@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swissgass – moto open world nel Canton Ticino</title>
+<meta name="description" content="Swissgass: gioco di moto open world. Tutto il Canton Ticino ricostruito da dati veri. Gratis per Mac e Windows.">
+<meta property="og:title" content="Swissgass">
+<meta property="og:description" content="Moto open world nel Canton Ticino vero. Gratis per Mac e Windows.">
+<meta property="og:image" content="img/notte.png">
+<link rel="icon" href="img/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/icona.png">
+<style>
+  :root {
+    --notte: #0e1319;
+    --blu: #18212e;
+    --ardesia: #2a3a52;
+    --rosso: #e8323c;
+    --rosso-chiaro: #ff5a63;
+    --oro: #ffd75a;
+    --testo: #e9edf2;
+    --tenue: #9aa7b6;
+    --bordo: rgba(255,255,255,.09);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--notte);
+    color: var(--testo);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; }
+  .contenitore { width: min(1100px, 100% - 40px); margin-inline: auto; }
+
+  /* barra */
+  header.barra {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(14,19,25,.78);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--bordo);
+  }
+  header.barra .contenitore { display: flex; align-items: center; gap: 12px; height: 60px; }
+  header.barra img { width: 34px; height: 34px; }
+  header.barra .nome { font-weight: 800; letter-spacing: .02em; font-size: 18px; }
+  header.barra nav { margin-left: auto; display: flex; gap: 22px; font-size: 15px; }
+  header.barra nav a { text-decoration: none; color: var(--tenue); }
+  header.barra nav a:hover { color: var(--testo); }
+  @media (max-width: 560px) { header.barra nav a:not(.scarica-breve) { display: none; } }
+
+  /* apertura */
+  .apertura {
+    position: relative; overflow: hidden;
+    min-height: min(88vh, 760px);
+    display: flex; align-items: center;
+    background:
+      radial-gradient(ellipse 70% 60% at 70% 55%, rgba(255,215,90,.16), transparent 60%),
+      radial-gradient(ellipse 60% 50% at 75% 60%, rgba(255,70,80,.14), transparent 70%),
+      linear-gradient(180deg, var(--ardesia) 0%, var(--blu) 60%, var(--notte) 100%);
+  }
+  .monti { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: auto; z-index: 1; }
+  .apertura .contenitore {
+    position: relative; z-index: 2;
+    display: grid; grid-template-columns: 1.15fr .85fr; gap: 40px; align-items: center;
+    padding: 70px 0 110px;
+  }
+  .apertura h1 {
+    margin: 0 0 6px;
+    font-size: clamp(48px, 9vw, 96px); line-height: .95;
+    font-weight: 900; letter-spacing: -.03em;
+  }
+  .apertura h1 span { color: var(--rosso-chiaro); }
+  .sopratitolo {
+    display: inline-block; margin-bottom: 18px;
+    font-size: 13px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase;
+    color: var(--oro);
+  }
+  .apertura p.lead { font-size: clamp(18px, 2.2vw, 22px); color: #cdd5df; max-width: 32em; margin: 18px 0 30px; }
+  .apertura .logo-grande {
+    width: min(100%, 400px); justify-self: center;
+    filter: drop-shadow(0 30px 60px rgba(0,0,0,.55));
+    transform: rotate(-4deg);
+    animation: galleggia 6s ease-in-out infinite;
+  }
+  @keyframes galleggia { 50% { transform: rotate(-2deg) translateY(-10px); } }
+  @media (prefers-reduced-motion: reduce) { .apertura .logo-grande { animation: none; } }
+  @media (max-width: 820px) {
+    .apertura .contenitore { grid-template-columns: 1fr; text-align: center; padding-top: 40px; }
+    .apertura .logo-grande { width: 220px; grid-row: 1; }
+    .apertura p.lead { margin-inline: auto; }
+    .pulsanti { justify-content: center; }
+  }
+
+  .pulsanti { display: flex; flex-wrap: wrap; gap: 12px; }
+  .pulsante {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 14px 22px; border-radius: 14px;
+    font-weight: 700; font-size: 16px; text-decoration: none;
+    transition: transform .15s, background .15s, box-shadow .15s;
+  }
+  .pulsante:hover { transform: translateY(-2px); }
+  .pulsante.primario {
+    background: linear-gradient(180deg, var(--rosso-chiaro), #c8222d);
+    box-shadow: 0 10px 30px rgba(232,50,60,.35);
+    color: #fff;
+  }
+  .pulsante.secondario { background: rgba(255,255,255,.08); border: 1px solid var(--bordo); }
+  .pulsante.secondario:hover { background: rgba(255,255,255,.14); }
+  .pulsante svg { width: 20px; height: 20px; flex: none; }
+  .nota-versione { margin-top: 14px; font-size: 14px; color: var(--tenue); }
+
+  /* sezioni */
+  section { padding: 90px 0; }
+  h2 {
+    font-size: clamp(30px, 4.5vw, 44px); line-height: 1.1; letter-spacing: -.02em;
+    margin: 0 0 14px; font-weight: 850;
+  }
+  .sotto { color: var(--tenue); font-size: 18px; max-width: 40em; margin: 0 0 44px; }
+
+  /* galleria */
+  .galleria { display: grid; grid-template-columns: 2fr 1fr; grid-template-rows: 1fr 1fr; gap: 16px; }
+  .galleria figure { margin: 0; position: relative; border-radius: 18px; overflow: hidden; border: 1px solid var(--bordo); background: var(--blu); }
+  .galleria figure:first-child { grid-row: span 2; }
+  .galleria img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s; }
+  .galleria figure:hover img { transform: scale(1.04); }
+  .galleria figcaption {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    padding: 30px 16px 12px; font-weight: 600; font-size: 15px;
+    background: linear-gradient(transparent, rgba(0,0,0,.75));
+  }
+  @media (max-width: 720px) {
+    .galleria { grid-template-columns: 1fr; grid-template-rows: none; }
+    .galleria figure:first-child { grid-row: auto; }
+  }
+
+  /* caratteristiche */
+  .griglia { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+  .carta {
+    padding: 26px; border-radius: 18px;
+    background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02));
+    border: 1px solid var(--bordo);
+  }
+  .carta .icona {
+    width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center;
+    background: rgba(232,50,60,.14); color: var(--rosso-chiaro); margin-bottom: 16px;
+  }
+  .carta .icona svg { width: 24px; height: 24px; }
+  .carta h3 { margin: 0 0 6px; font-size: 19px; }
+  .carta p { margin: 0; color: var(--tenue); font-size: 15.5px; }
+
+  /* numeri */
+  .numeri { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin-top: 50px; }
+  .numero { text-align: center; padding: 22px 10px; border-top: 2px solid var(--rosso); }
+  .numero b { display: block; font-size: clamp(32px, 5vw, 46px); font-weight: 900; letter-spacing: -.02em; }
+  .numero span { color: var(--tenue); font-size: 15px; }
+
+  /* comandi */
+  .sfondo-alt { background: var(--blu); border-block: 1px solid var(--bordo); }
+  .comandi { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 28px; }
+  .comando { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--bordo); }
+  kbd {
+    min-width: 40px; padding: 5px 10px; border-radius: 8px; text-align: center;
+    font: 700 14px ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: #263244; border: 1px solid #3a4656; border-bottom-width: 3px; color: #fff;
+  }
+  .comando span { color: #cdd5df; }
+
+  /* scarica */
+  .scarica { text-align: center; }
+  .scarica .sotto { margin-inline: auto; }
+  .piattaforme { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; text-align: left; }
+  .piattaforma { padding: 26px; border-radius: 18px; border: 1px solid var(--bordo); background: rgba(255,255,255,.03); }
+  .piattaforma h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; font-size: 21px; }
+  .piattaforma h3 svg { width: 24px; height: 24px; }
+  .piattaforma .pulsante { width: 100%; justify-content: center; margin-top: 10px; }
+  .piattaforma small { display: block; color: var(--tenue); margin-top: 14px; font-size: 14px; }
+  .aiuto { margin-top: 34px; color: var(--tenue); font-size: 15px; }
+  .aiuto summary { cursor: pointer; color: var(--testo); font-weight: 600; }
+  .aiuto div { max-width: 40em; margin: 12px auto 0; text-align: left; }
+
+  footer { padding: 40px 0 50px; color: var(--tenue); font-size: 14px; border-top: 1px solid var(--bordo); }
+  footer .contenitore { display: flex; flex-wrap: wrap; gap: 14px 30px; justify-content: space-between; align-items: center; }
+  footer .marchio { display: flex; align-items: center; gap: 10px; color: var(--testo); font-weight: 700; }
+  footer img { width: 26px; height: 26px; }
+</style>
+</head>
+<body>
+
+<header class="barra">
+  <div class="contenitore">
+    <img src="img/logo.svg" alt="">
+    <span class="nome">Swissgass</span>
+    <nav>
+      <a href="#mondo">Il mondo</a>
+      <a href="#comandi">Comandi</a>
+      <a href="#scarica" class="scarica-breve">Scarica</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<section class="apertura">
+  <div class="contenitore">
+    <div>
+      <span class="sopratitolo">Moto open world · Canton Ticino</span>
+      <h1>Swiss<span>gass</span></h1>
+      <p class="lead">Tutto il Ticino vero, da Airolo a Chiasso: le sue strade, i suoi paesi, i suoi laghi. Sali in sella e dai gas.</p>
+      <div class="pulsanti">
+        <a class="pulsante primario" href="#scarica">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+          Scarica gratis
+        </a>
+        <a class="pulsante secondario" href="#mondo">Guarda il gioco</a>
+      </div>
+      <div class="nota-versione" id="versione">Per Mac e Windows</div>
+    </div>
+    <img class="logo-grande" src="img/logo.svg" alt="Logo di Swissgass: una moto in impennata con il fumo della sgommata">
+  </div>
+  <svg class="monti" viewBox="0 0 1440 160" preserveAspectRatio="none" aria-hidden="true">
+    <path fill="#141b25" d="M0 160V96l90-40 70 30 110-62 90 48 80-30 120 64 100-52 90 34 130-70 110 58 90-26 120 50 90-34 110 40 40-12v72z"/>
+    <path fill="#0e1319" d="M0 160v-34l130-26 110 30 140-40 120 34 160-28 120 30 150-36 130 30 140-24 150 30 90-14v48z"/>
+  </svg>
+</section>
+
+<section id="mondo">
+  <div class="contenitore">
+    <h2>Un cantone intero da esplorare</h2>
+    <p class="sotto">Il terreno, le foto aeree, le strade e gli edifici vengono da dati geografici veri. Ogni curva che conosci è lì dove te l'aspetti.</p>
+
+    <div class="galleria">
+      <figure>
+        <img src="img/notte.png" alt="Di notte in moto in Piazza Castello a Locarno, con le luci della città sulla collina" loading="lazy">
+        <figcaption>Locarno di notte</figcaption>
+      </figure>
+      <figure>
+        <img src="img/panoramica.png" alt="Moto sulla Via Panoramica sopra Muralto con vista sul lago" loading="lazy">
+        <figcaption>Via Panoramica, Muralto</figcaption>
+      </figure>
+      <figure>
+        <img src="img/a13.png" alt="Viadotti dell'autostrada A13 con svincoli e gallerie" loading="lazy">
+        <figcaption>Gli svincoli della A13</figcaption>
+      </figure>
+    </div>
+
+    <div class="numeri">
+      <div class="numero"><b>2 812</b><span>km² di territorio</span></div>
+      <div class="numero"><b>19</b><span>regioni</span></div>
+      <div class="numero"><b>360</b><span>km/h con la 1000</span></div>
+      <div class="numero"><b>5</b><span>tipi di meteo</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="sfondo-alt">
+  <div class="contenitore">
+    <h2>Cosa trovi</h2>
+    <p class="sotto">Un mondo vivo, che cambia con l'ora e con il tempo.</p>
+    <div class="griglia">
+      <div class="carta">
+        <div class="icona"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20l6-12 4 7 3-4 5 9z"/></svg></div>
+        <h3>Territorio vero</h3>
+        <p>Montagne, valli, il Lago Maggiore, fiumi e torrenti, ricostruiti dai dati di swisstopo.</p>
+      </div>
+      <div class="carta">
+        <div class="icona"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21L10 3M18 21L14 3M12 6v2M12 11v2M12 16v2"/></svg></div>
+        <h3>Strade vere</h3>
+        <p>Incroci, rotonde, ponti, gallerie e l'A13 con le sue due carreggiate e gli svincoli.</p>
+      </div>
+      <div class="carta">
+        <div class="icona"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M5.5 17l4-7h5l4 7M9 7h3l2.5 3"/></svg></div>
+        <h3>Garage</h3>
+        <p>Moto e una macchina da drift, con impennate, stoppie, derapate, cadute e danni.</p>
+      </div>
+      <div class="carta">
+        <div class="icona"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 8z"/><path d="M9 21l1-2M13 21l1-2"/></svg></div>
+        <h3>Giorno, notte e meteo</h3>
+        <p>Sereno, nuvole, nebbia, pioggia e neve. Dall'alba al tramonto, fino alle luci della notte.</p>
+      </div>
+      <div class="carta">
+        <div class="icona"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V10l4-3 4 3v11M13 21v-7l3-2 3 2v7"/></svg></div>
+        <h3>Città e paesi</h3>
+        <p>Ognuno con i suoi colori, le facciate e i tetti. In Verzasca rustici di sasso e tetti in piode.</p>
+      </div>
+      <div class="carta">
+        <div class="icona"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg></div>
+        <h3>Mappa e ricerca</h3>
+        <p>Minimappa, mappa grande, ricerca dei luoghi e scelta del punto di partenza.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="comandi">
+  <div class="contenitore">
+    <h2>Comandi</h2>
+    <p class="sotto">Tastiera e via. Premi <kbd>H</kbd> nel gioco per vederli tutti.</p>
+    <div class="comandi">
+      <div class="comando"><kbd>WASD</kbd><span>Guida (anche le frecce)</span></div>
+      <div class="comando"><kbd>Spazio</kbd><span>Freno dietro / derapata</span></div>
+      <div class="comando"><kbd>Shift</kbd><span>Impennata</span></div>
+      <div class="comando"><kbd>E</kbd><span>Stoppie</span></div>
+      <div class="comando"><kbd>C</kbd><span>Telecamera</span></div>
+      <div class="comando"><kbd>G</kbd><span>Garage</span></div>
+      <div class="comando"><kbd>P</kbd><span>Mappa e partenza</span></div>
+      <div class="comando"><kbd>T</kbd><span>Ora del giorno</span></div>
+      <div class="comando"><kbd>R</kbd><span>Torna sulla strada</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="scarica" class="scarica sfondo-alt">
+  <div class="contenitore">
+    <h2>Scarica Swissgass</h2>
+    <p class="sotto">Gratis. La regione di Locarno è già dentro, le altre si scaricano entrando. Gli aggiornamenti si installano dal pulsante <b>Aggiorna</b> nel gioco.</p>
+
+    <div class="piattaforme">
+      <div class="piattaforma">
+        <h3><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.8 1.2 1.8 2.6 3.1 2.6 1.3-.1 1.7-.8 3.3-.8 1.5 0 1.9.8 3.3.8 1.4 0 2.2-1.3 3-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.4-1-2.4-4.1zM13.9 5c.7-.8 1.2-2 1-3.1-1 0-2.2.7-2.9 1.5-.6.7-1.2 1.9-1 3 1.1.1 2.2-.6 2.9-1.4z"/></svg>Mac</h3>
+        <a class="pulsante primario" data-file="Mac-arm64.dmg" href="https://github.com/sim40702-debug/swissgass/releases/latest">Chip Apple (M1, M2, M3…)</a>
+        <a class="pulsante secondario" data-file="Mac-x64.dmg" href="https://github.com/sim40702-debug/swissgass/releases/latest">Mac con Intel</a>
+        <small>Al primo avvio: tasto destro sull'app → Apri.</small>
+      </div>
+      <div class="piattaforma">
+        <h3><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5l7.4-1v7H3zM11.3 4.4L21 3v8.5h-9.7zM3 12.4h7.4v7.1L3 18.5zM11.3 12.4H21V21l-9.7-1.4z"/></svg>Windows</h3>
+        <a class="pulsante primario" data-file="Windows-Installazione.exe" href="https://github.com/sim40702-debug/swissgass/releases/latest">Installazione</a>
+        <a class="pulsante secondario" data-file="Windows-Portatile.exe" href="https://github.com/sim40702-debug/swissgass/releases/latest">Portatile (senza installare)</a>
+        <small>Se compare l'avviso blu: Ulteriori informazioni → Esegui comunque.</small>
+      </div>
+    </div>
+
+    <details class="aiuto">
+      <summary>Non sai quale Mac hai?</summary>
+      <div>Menu Apple → <b>Informazioni su questo Mac</b>. Se alla voce “Chip” leggi Apple M1, M2, M3 o successivi scegli <b>Chip Apple</b>; se leggi “Processore Intel” scegli <b>Mac con Intel</b>.</div>
+    </details>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="contenitore">
+    <div class="marchio"><img src="img/logo.svg" alt="">Swissgass</div>
+    <div>Dati: Ufficio federale di topografia swisstopo · © OpenStreetMap contributors (ODbL)</div>
+  </div>
+</footer>
+
+<script>
+  // Collega i pulsanti ai file dell'ultima versione (se GitHub risponde; altrimenti resta la pagina Releases)
+  fetch("https://api.github.com/repos/sim40702-debug/swissgass/releases?per_page=20")
+    .then(r => r.ok ? r.json() : [])
+    .then(lista => {
+      const rel = lista.find(r => !r.draft && !r.prerelease && r.tag_name.startsWith("anteprima-v"));
+      if (!rel) return;
+      document.querySelectorAll("[data-file]").forEach(a => {
+        const f = rel.assets.find(x => x.name.endsWith(a.dataset.file));
+        if (f) a.href = f.browser_download_url;
+      });
+      const v = rel.tag_name.replace("anteprima-v", "");
+      document.getElementById("versione").textContent = "Versione " + v + " · per Mac e Windows";
+    })
+    .catch(() => {});
+</script>
+</body>
+</html>
