@@ -3,15 +3,23 @@
 Versione giocabile **leggera** di **tutto il Canton Ticino** (2 812 km², 19 regioni), con il terreno vero di swisstopo e le strade vere di OpenStreetMap.
 La versione principale del gioco resta quella in Unreal Engine 5.
 
-### In preparazione (prossima versione) – Locarno più vera
+### Novità di questa versione (0.17.0) – Locarno più vera
 
-- **Piazza Grande** con la forma vera, i ciottoli con le guide di granito, i **portici** (ci si passa sotto) e i palazzi con altezze e tetti misurati.
-- **Lungolago**: passeggiata, moli, alberi, palme, panchine e fontane dove sono nella realtà.
-- **Strade di Locarno** con le quote vere, vie pedonali percorribili e molti meno scalini sotto le ruote.
-- **La presa cambia con il fondo**: asfalto, lastre, porfido, ciottoli, legno, ghiaia e marciapiedi.
-- Solo a Locarno: le altre regioni non cambiano. Il punto di partenza è ora sulla pavimentazione di Piazza Grande.
+- **Piazza Grande**: forma vera, ciottoli con le guide di granito, **portici** sotto cui si passa, palazzi con altezze e tetti misurati. Si parte da qui.
+- **Lungolago**: passeggiata, moli, alberi, palme, panchine e fontane dove li indica OpenStreetMap.
+- **Quote reali**: le strade di Locarno seguono il terreno misurato da swisstopo (fuori di oltre 0,5 m: prima il 12,4 % dei punti, ora l'1,0 %). Si percorrono anche circa 6 km di vie pedonali.
+- **Superfici**: la presa cambia tra asfalto, lastre, porfido, ciottoli, legno, ghiaia e marciapiedi. Sui ciottoli si frena più lungo e il dietro parte prima.
+- **Meno scalini sotto le ruote**: nel centro i salti oltre 14 cm passano da 2867 a 25. Tolto quello da 1,5 m sopra Via ai Monti.
+- **Muri di sostegno** dove una via pedonale corre più in alto della strada accanto.
+- Le altre regioni del Ticino non cambiano. Non serve riscaricare le regioni già scaricate.
 
-### Novità di questa versione (0.16.2) – moto più veloci e mappa impennate su tutte le moto
+**Da sapere**
+- Restano **25 salti** nel centro, quasi tutti dove una via pedonale incontra una strada più bassa. Il più alto è di 0,82 m, vicino a Via Madonna delle Grazie.
+- Fuori Locarno restano due scalini già presenti prima (al massimo 0,24 m), segnalati da `prova_quote.mjs`.
+- Colori delle facciate, finestre e balconi sono plausibili, non rilevati. I muri di sostegno, le barriere e le siepi si vedono ma non fermano la moto.
+- **Non ancora provato** su un PC con scheda video dedicata, né l'app installata su Mac e Windows: FPS e memoria video non sono stati misurati.
+
+### Novità della 0.16.2 – moto più veloci e mappa impennate su tutte le moto
 
 - **MRW Sport 1000 RR**: velocità massima da 295 a **360 km/h**.
 - **MRW SM 450**: velocità massima da 165 a **180 km/h**.
