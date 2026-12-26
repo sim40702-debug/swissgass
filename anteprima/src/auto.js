@@ -8,6 +8,7 @@
 // La differenza tra i due e' l'angolo di derapata.
 
 import { quotaSuolo, calcolaMarcia, urtoControMontagna } from "./moto.js";
+import { aderenzaDi, ADERENZE } from "./locarno.js";
 import { dentroEdificio } from "./edifici.js";
 import { accelerazioneMax } from "./moto_modelli.js";
 
@@ -78,13 +79,15 @@ export function aggiornaAuto(auto, tasti, dt, terreno, strade, edifici) {
   let giroVoluto = v * Math.tan(angoloRuote) / dati.passo;
   // le gomme hanno un limite: in curva non si supera una certa forza di lato (1.25 g su asfalto, 0.75 g sul prato).
   // Senza questo limite a 100 km/h un colpo di sterzo faceva girare la macchina su se stessa.
-  const giroMax = (auto.suStrada ? 12.3 : 7.4) * (tasti.frenoDietro ? 1.5 : 1) / Math.max(Math.abs(v), 4);
+  const presa = sotto.strada !== null ? aderenzaDi(sotto.strada) / ADERENZE.asfalto : 1;   // 1 ovunque, meno sui fondi veri di Locarno
+  const giroMax = (auto.suStrada ? 12.3 * presa : 7.4) * (tasti.frenoDietro ? 1.5 : 1) / Math.max(Math.abs(v), 4);
   giroVoluto = Math.max(-giroMax, Math.min(giroMax, giroVoluto));
   // quanta presa hanno le gomme dietro
   let presaDietro = 1;
   if (tasti.frenoDietro && Math.abs(v) > 3) presaDietro = 0.35;                                // freno a mano
   else if (tasti.su && Math.abs(auto.sterzoDolce) > 0.8 && v > 18) presaDietro = 0.78;           // troppo gas in curva
   if (!auto.suStrada) presaDietro *= 0.7;
+  else presaDietro *= presa;
   // con poca presa dietro la macchina gira piu' di quanto vorrebbe lo sterzo (sovrasterzo)
   const giroDerapata = giroVoluto * (1 + (1 - presaDietro) * 0.9);
   auto.giroAuto += (giroDerapata - auto.giroAuto) * Math.min(1, dt * 3.5);

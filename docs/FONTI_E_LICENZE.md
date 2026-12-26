@@ -14,6 +14,7 @@ Stato: verifica iniziale fatta nello Sprint 0. La verifica definitiva (con data 
 | Confini cantonali e comunali | swisstopo swissBOUNDARIES3D | OGD swisstopo | Indicare la fonte | Da scaricare (Sprint A) |
 | Laghi, fiumi, boschi (controllo) | swisstopo swissTLM3D / OSM | OGD swisstopo / ODbL | Indicare la fonte | Da valutare (Sprint C) |
 | Foto aeree (colore del terreno) | swisstopo SWISSIMAGE 10 cm, versione a 2 m | OGD swisstopo | Indicare la fonte | In uso (0.8.0) |
+| Altezze e tetti degli edifici, chiome degli alberi (solo Locarno) | swisstopo swissSURFACE3D raster (0,5 m) | OGD swisstopo | Indicare la fonte | In uso (dettaglio Locarno) |
 | Terreno fuori dalla Svizzera (bordo Italia e Grigioni, solo sfondo) | Copernicus DEM GLO-30 (Italia) / swissALTI3D (Grigioni) | Licenza Copernicus DEM / OGD swisstopo | Indicare la fonte | Da verificare (Sprint A) |
 
 ## Note importanti

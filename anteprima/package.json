@@ -34,6 +34,7 @@
       "src/**/*",
       "dati/**/*",
       "cantone/**/*",
+      "locarno/**/*",
       "modelli/**/*",
       "terzi/**/*",
       "node_modules/three/**/*",

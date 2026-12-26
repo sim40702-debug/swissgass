@@ -40,6 +40,8 @@ import { creaZone, aggiornaZona } from "./zone.js";
 import { preparaRegioni, aggiornaRegioni, richiediFotoHD, PARTENZA_EST, PARTENZA_NORD } from "./regioni.js";
 import { preparaCantone } from "./cantone.js";
 import { aggiungiSfondo } from "./sfondo.js";
+import { caricaLocarno } from "./locarno.js";
+import { aggiungiLocarno, aggiornaLocarno } from "./locarno_disegno.js";
 
 // Punto di partenza: Piazza Grande, Locarno (coordinate LV95)
 
@@ -323,7 +325,7 @@ async function avvia() {
     const usoSuolo = await caricaUsoSuolo();
     terreno.uso = creaMascheraUso(usoSuolo, terreno);
     await mostraStato("Caricamento delle strade (OpenStreetMap)...");
-    const strade = await caricaStrade();
+    const strade = await caricaStrade(await caricaLocarno());   // dettaglio reale: solo se la regione contiene Locarno
     adattaTerreno(terreno, strade);   // il terreno segue le strade (prima di disegnarlo)
     await caricaFotoHD();   // foto aeree di dettaglio (facoltative: terreno_hd.js)
     const terrenoMesh = aggiungiTerreno(terreno, scena, disegnatore, ambiente);
@@ -344,6 +346,7 @@ async function avvia() {
     aggiungiStrade(strade, scena, terreno, { edifici: edifici, luoghi: luoghi, ambiente: ambiente });
     const lontano = aggiungiLontano(scena, edifici, strade);   // sagome delle citta' e strade principali oltre i dettagli (lontano.js)
     aggiungiOpere(strade, scena, terreno);
+    aggiungiLocarno(scena, terreno, strade, ambiente);
     // Terreno, strade ed edifici si costruiscono a pezzi vicino alla moto: dopo uno spostamento improvviso
     // (partenza, tasto R, scelta sulla mappa) si prepara subito quello che sta attorno al punto di arrivo
     const preparaVicinanze = function (x, z) {
@@ -552,6 +555,7 @@ async function avvia() {
       riflessiMoto();
       aggiornaEdifici(edifici, bench.attivo ? bench.x : telecamera.position.x, bench.attivo ? bench.z : telecamera.position.z, vero, ambiente);
       aggiornaLontano(lontano, edifici, bench.attivo ? bench.x : telecamera.position.x, bench.attivo ? bench.z : telecamera.position.z, vero);
+      aggiornaLocarno(strade.locarno, bench.attivo ? bench.x : telecamera.position.x, bench.attivo ? bench.z : telecamera.position.z, vero);
       aggiornaStrade(strade, bench.attivo ? bench.x : telecamera.position.x, bench.attivo ? bench.z : telecamera.position.z, vero);
       aggiornaFaro(moto);
       tempoGioco = tempoGioco + vero;

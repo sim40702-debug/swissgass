@@ -15,8 +15,8 @@ const FUORI_DAL_CUORE_M = 2000;      // si cambia regione quando si e' usciti da
 const PREPARA_A_M = 2500;            // si prepara la regione vicina quando mancano 2.5 km al bordo del cuore
 
 // Piazza Grande a Locarno: la partenza se non ne e' stata scelta un'altra
-export const PARTENZA_EST = 2704700;
-export const PARTENZA_NORD = 1114200;
+export const PARTENZA_EST = 2704830;
+export const PARTENZA_NORD = 1114025;
 
 const app = typeof window !== "undefined" ? window.regioniApp : null;
 const ascoltatori = [];

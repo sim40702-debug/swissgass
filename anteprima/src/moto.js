@@ -4,6 +4,7 @@
 
 import { quotaTerreno } from "./terreno.js";
 import { stradaSotto } from "./strade.js";
+import { aderenzaDi, vibrazioneDi } from "./locarno.js";
 import { dentroEdificio } from "./edifici.js";
 import { MOTO, costruisciMoto, accelerazioneMax } from "./moto_modelli.js";
 import { aggiornaAuto } from "./auto.js";
@@ -263,7 +264,10 @@ export function aggiornaMoto(moto, tasti, dt, terreno, strade, edifici) {
   if (nelLago) massima = 3;
 
   // Aderenza: quanta forza le gomme possono dare (in curva e in frenata insieme)
-  const aderenza = moto.suStrada ? ADERENZA_ASFALTO : ADERENZA_PRATO;
+  // (a Locarno l'asfalto, i ciottoli di Piazza Grande, il porfido e i marciapiedi tengono in modo diverso: locarno.js)
+  if (!moto.inAria) moto.superficie = moto.suStrada ? (sotto.strada.superficie || "asfalto") : "prato";
+  const aderenza = moto.suStrada ? (moto.inAria || sotto.strada === null ? ADERENZA_ASFALTO : aderenzaDi(sotto.strada)) : ADERENZA_PRATO;
+  const scivola = moto.suStrada ? ADERENZA_ASFALTO / aderenza : 1;   // piu' di 1: il dietro parte prima
   const limite = Math.min(aderenza, Math.tan(s.pieghaMax)) * G;   // m/s2
 
   let accMotore = 0;   // m/s2 dati dal motore in questo istante
@@ -361,7 +365,7 @@ export function aggiornaMoto(moto, tasti, dt, terreno, strade, edifici) {
   // Freno dietro (Spazio) tirato forte + sterzo, in velocita': la ruota dietro si blocca e scivola fuori.
   // La moto entra di traverso e gira piu' stretta. Lasciando il freno torna dritta.
   const derapataVoluta = (tasti.frenoDietro && v > 6 && !moto.inAria && moto.impennata < 0.05)
-    ? moto.sterzoDolce * 0.6 * Math.min(1, v / 15)
+    ? moto.sterzoDolce * Math.min(0.75, 0.6 * scivola) * Math.min(1, v / 15)
     : 0;
   const rapidita = derapataVoluta !== 0 ? 2.5 : 3.5;
   moto.derapata += Math.max(-rapidita * dt, Math.min(rapidita * dt, derapataVoluta - moto.derapata));
@@ -447,6 +451,13 @@ export function aggiornaMoto(moto, tasti, dt, terreno, strade, edifici) {
       const voluta = (suolo.y - moto.y) / dt;
       moto.vy += (Math.max(-v * 0.5, Math.min(v * 0.5, voluta)) - moto.vy) * 0.3;
       if (!Number.isFinite(moto.vy)) moto.vy = 0;
+      // Locarno: su un cordolo le ruote salgono subito e le sospensioni lo assorbono (il telaio lo segue in un attimo)
+      if (strade.locarno) {
+        const salto = suolo.y - moto.y - Math.tan(moto.beccheggio) * moto.velocita * dt;
+        if (Math.abs(salto) > 0.04 && Math.abs(salto) < 0.4) moto.molla = Math.max(-0.2, Math.min(0.2, moto.molla + salto));
+      }
+      const vibra = vibrazioneDi(suolo.strada);
+      if (vibra > 0) moto.molla += vibra * Math.min(1.5, v / 14) * Math.sin(moto.x * 9.1 + moto.z * 7.3);
       moto.y = suolo.y;
     }
   }

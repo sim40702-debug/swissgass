@@ -8,6 +8,7 @@ import { quotaTerreno } from "./terreno.js";
 import { aggiungiMeteo } from "./meteo_shader.js";
 import { liberaDopoCaricamento } from "./memoria.js";
 import { texturaSasso } from "./facciate.js";
+import { correggiQuoteStrade, appoggiaPiazze, terrenoSottoPiazze, registraMarciapiedi, pesoLocarno, inPiazza, pavimentatoLocarno, piazzaSotto, marciapiedeSotto, viaPedonaleSotto } from "./locarno.js";
 
 export const CELLA = 40;   // griglia di ricerca: celle da 40 x 40 m
 
@@ -33,7 +34,7 @@ function rigida(strada) {
   return strada.g || (strada.b && !stradaVeloce(strada));
 }
 
-function sistemaQuote(lista) {
+function sistemaQuote(lista, locarno) {
   // nodi: per ogni posizione, i gruppi di punti alla stessa quota (un ponte che passa sopra resta un gruppo a parte)
   const nodi = new Map();
   const gruppoDi = [];   // per ogni strada, per ogni punto: il suo gruppo
@@ -121,6 +122,13 @@ function sistemaQuote(lista) {
   for (const c of variabili) {
     c.peso = c.opera === 0 ? LAMBDA : (c.normale === 0 ? LAMBDA * 0.02 : LAMBDA * 0.05);
     if (c.sulPonte && c.normale === 0) c.peso = 0;   // in mezzo a un ponte la quota del terreno (il fondo del fiume) non conta
+  }
+  // Locarno (locarno.js): le quote dei dati sono quelle vere misurate, quindi contano di piu' (si ammorbidiscono su
+  // circa 8 m invece di 22): i dossi e le rampe veri restano
+  if (locarno) for (const [k, gruppi] of nodi) {
+    const v = k.split(",");
+    const f = pesoLocarno(locarno, v[0] / 2, v[1] / 2);
+    if (f > 0) for (const c of gruppi) if (c.opera === 0 && !c.veloce) c.peso = LAMBDA + (1 / (8 * 8) - LAMBDA) * f;
   }
   // vicino ai capi di un ponte il terreno dei dati e' quello SOTTO il ponte (la riva): li' i dati contano poco,
   // cosi' la strada veloce arriva al ponte in piano invece di fare una conca
@@ -541,7 +549,8 @@ export function adattaTerreno(terreno, strade) {
   const sotto = new Map();     // cella -> quota piu' bassa tra le strade che la cella puo' toccare
   const vicino = new Map();    // cella -> [distanza dal bordo, quota voluta] della strada piu' vicina
   const ponti = new Map();     // cella -> quota massima sotto un ponte
-  for (const strada of strade.lista) {
+  const conVie = strade.locarno ? strade.lista.concat(strade.locarno.pedonali) : strade.lista;   // Locarno: anche le vie pedonali
+  for (const strada of conVie) {
     if (strada.g) continue;
     const p = strada.p;
     // per ogni cella: il punto piu' vicino di QUESTA strada (un elenco, perche' una strada a tornanti passa
@@ -641,7 +650,7 @@ export function adattaTerreno(terreno, strade) {
   }
   // ultimo controllo: sotto ogni punto della carreggiata (centro e bordi) il terreno deve stare sotto l'asfalto;
   // dove non e' cosi' (tornanti strettissimi) si abbassano i quattro punti di griglia intorno
-  for (const strada of strade.lista) {
+  for (const strada of conVie) {
     if (strada.g || strada.b) continue;
     const p = strada.p, n = p.length / 3;
     for (let i = 0; i < n; i++) {
@@ -661,6 +670,7 @@ export function adattaTerreno(terreno, strade) {
       }
     }
   }
+  if (strade.locarno) terrenoSottoPiazze(strade.locarno, terreno);
   return vicino.size;
 }
 
@@ -1092,12 +1102,14 @@ function riempiTraCarreggiate(lista) {
   return barriere;
 }
 
-export async function caricaStrade() {
+// "locarno" (facoltativo): il dettaglio reale della citta', da caricaLocarno()
+export async function caricaStrade(locarno) {
   const risposta = await fetch("dati/strade.json");
   if (!risposta.ok) {
     throw new Error("Mancano i dati delle strade: " + (await risposta.text()));
   }
   const dati = await risposta.json();
+  if (locarno) correggiQuoteStrade(locarno, dati.strade);
   preparaRete(dati.strade);
   larghezzaRaccordi(dati.strade);
   // i sottopassi corti (meno di 80 m) hanno la volta piu' bassa di una galleria vera: 4.2 m invece di 5
@@ -1129,7 +1141,7 @@ export async function caricaStrade() {
     }
     if (sopra) strada.alta = 4.2;
   }
-  const quote = sistemaQuote(dati.strade);
+  const quote = sistemaQuote(dati.strade, locarno);
   const gradoStrade = stessoPiano(dati.strade, costruisciGriglia(dati.strade), quote);
 
   // strade veloci: corsie affiancate agli svincoli, larghezze che cambiano piano, spartitraffico asfaltato
@@ -1142,12 +1154,17 @@ export async function caricaStrade() {
   const grado = new Int32Array(dati.strade.length);
   grado.set(gradoStrade);
   for (let s = vere; s < grado.length; s++) grado[s] = s;
-  return { lista: dati.strade, griglia: griglia, incroci: quote.incroci, grado: grado, barriere: barriere };
+  const strade = { lista: dati.strade, griglia: griglia, incroci: quote.incroci, grado: grado, barriere: barriere, locarno: null };
+  if (locarno) {
+    appoggiaPiazze(locarno, dati.strade, function (x, z, y) { return stradaSotto(strade, x, z, y); });
+    strade.locarno = locarno;
+  }
+  return strade;
 }
 
 // Il punto e' sull'asfalto di una strada qualsiasi (non in galleria)? "margine" allarga la carreggiata
 export function sullAsfalto(strade, x, z, margine) {
-  return copertoDaAltra(strade, x, z, -1, margine || 0);
+  return (strade.locarno !== null && strade.locarno !== undefined && pavimentatoLocarno(strade.locarno, x, z, 0)) || copertoDaAltra(strade, x, z, -1, margine || 0);
 }
 
 // Distanza (lungo la strada) dal punto t del segmento i al primo incrocio in avanti (verso = 1) o indietro (-1)
@@ -1627,7 +1644,7 @@ function texturaSterrato(anisotropia) {
 }
 
 // Nastro con UV: u da 0 a 1 attraverso la strada, v = metri / 8 lungo la strada
-function nastroConUV(p, larghezza, alzata, g, colore, offsetLato, quotaBordo) {
+function nastroConUV(p, larghezza, alzata, g, colore, offsetLato, quotaBordo, nascosto) {
   const punti = p.length / 3;
   let distanza = 0;
   const base = g.posizioni.length / 3;
@@ -1655,7 +1672,7 @@ function nastroConUV(p, larghezza, alzata, g, colore, offsetLato, quotaBordo) {
     g.posizioni.push(x + latoX, yA, z + latoZ, x - latoX, yB, z - latoZ);
     g.uv.push(0, distanza / 8, 1, distanza / 8);
     g.colori.push(colore.r, colore.g, colore.b, colore.r, colore.g, colore.b);
-    if (i > 0) {
+    if (i > 0 && !(nascosto && nascosto(x, z) && nascosto(p[i * 3 - 3], p[i * 3 - 1]))) {
       const k = base + i * 2;
       g.indici.push(k - 2, k, k - 1, k - 1, k, k + 1);
     }
@@ -1687,6 +1704,7 @@ function meshDa(g, materiale, ricevi) {
 // conta solo l'asfalto vero dell'altra (non il suo capo arrotondato ne' il margine): cosi' le righe non si
 // interrompono dove un pezzo di autostrada continua nel successivo o dove le due carreggiate si sfiorano.
 function copertoDaAltra(strade, x, z, escludi, margine, perRighe) {
+  if (strade.locarno && escludi >= 0 && inPiazza(strade.locarno, x, z)) return true;   // sulle piazze di Locarno niente righe, toppe o marciapiedi
   const cx = Math.floor(x / CELLA);
   const cz = Math.floor(z / CELLA);
   const veloceIo = perRighe && escludi >= 0 && stradaVeloce(strade.lista[escludi]);
@@ -2180,6 +2198,7 @@ export function aggiungiStrade(strade, scena, terreno, contesto) {
       const indice = pezzo.indici[lavoro.prossimo];
       lavoro.prossimo++;
       const strada = strade.lista[indice];
+      if (strada.sottoPiazza) continue;      // Locarno: la strada e' tutta su una piazza pavimentata (locarno_disegno.js)
       const lar = function (i) { return larghezzaIn(strada, i); };
       if (strada.riemp) {
         // spartitraffico e zone tra una rampa e la carreggiata: asfalto un po' piu' scuro, i bordi seguono le due strade
@@ -2197,7 +2216,9 @@ export function aggiungiStrade(strade, scena, terreno, contesto) {
         const alzata = (strada.w >= 7 ? 0.014 : (strada.w >= 5.5 ? 0.008 : 0.002)) + ((indice * 7) % 5) * 0.0012;
         const bordo = strada.b ? null : function (x, z, y) { return quotaSuAltra(strade, indice, x, z, y); };
         const fondo = strada.sf === "c" ? gruppo.selciato : (strada.sf === "t" ? gruppo.sterrato : gruppo.asfalto);
-        nastroConUV(strada.p, lar, alzata, fondo, new THREE.Color(v, v, v), 0, bordo);
+        // sotto le piazze di Locarno il nastro non serve (lo copre la pavimentazione)
+        const nascosto = strade.locarno ? function (x, z) { return inPiazza(strade.locarno, x, z); } : null;
+        nastroConUV(strada.p, lar, alzata, fondo, new THREE.Color(v, v, v), 0, bordo, nascosto);
       }
       // righe: non sulle strade che in OpenStreetMap non ne hanno (lane_markings=no), sull'acciottolato e sullo sterrato
       if ((strada.w >= 5.5 || stradaVeloce(strada)) && strada.m !== 0 && !strada.sf) {
@@ -2297,6 +2318,10 @@ export function aggiungiStrade(strade, scena, terreno, contesto) {
     pezzo.gruppo = insieme;
     pezzo.lavoro = null;
     pezzo.pre = null;
+    if (strade.locarno && !pezzo.registrato) {   // Locarno: sui marciapiedi disegnati ci si sale davvero
+      registraMarciapiedi(strade.locarno, gruppo.marciapiedi);
+      pezzo.registrato = true;
+    }
     return true;
   };
 
@@ -2515,8 +2540,14 @@ function dentroPoligonoLocale(p, x, z) {
 // Cerca la strada sotto il punto (x, z). Se ce ne sono due (ponte sopra una strada)
 // sceglie quella con la quota piu' vicina a "quotaAttuale".
 export function stradaSotto(strade, x, z, quotaAttuale) {
+  const locarno = strade.locarno;
+  if (locarno) {
+    const piazza = piazzaSotto(locarno, x, z, quotaAttuale);
+    if (piazza !== null && piazza.differenza < 3) return piazza;
+  }
   const cx = Math.floor(x / CELLA);
   const cz = Math.floor(z / CELLA);
+  const sovrapposte = locarno ? new Map() : null;      // Locarno: tutte le carreggiate che coprono il punto
   let migliore = null;
   for (let ix = cx - 1; ix <= cx + 1; ix++) {
     for (let iz = cz - 1; iz <= cz + 1; iz++) {
@@ -2543,11 +2574,21 @@ export function stradaSotto(strade, x, z, quotaAttuale) {
         }
         const y = p[i + 1] + (p[i + 4] - p[i + 1]) * t;
         const differenza = Math.abs(y - quotaAttuale);
+        if (sovrapposte && !strada.g && !strada.b && differenza < 1.5) {
+          const c = sovrapposte.get(s);
+          if (!c || distanza < c.distanza) sovrapposte.set(s, { distanza: distanza, y: y, grado: strade.grado[s] });
+        }
         // due strade sullo stesso piano (incrocio): vale la piu' importante, la stessa che si vede disegnata sopra
         const g = strade.grado ? strade.grado[s] : 0;
         const stessoPianoQui = migliore !== null && differenza < 1.5 && migliore.differenza < 1.5;
-        if (migliore === null || (stessoPianoQui ? g < migliore.grado : differenza < migliore.differenza)) {
+        // Regione di Locarno: tra i pezzi della STESSA strada vale il piu' vicino. Prima vinceva il primo trovato, che
+        // spesso era il pezzo accanto: in salita le ruote appoggiavano "a scala", fino a mezzo metro fuori dall'asfalto.
+        const stessaStrada = stessoPianoQui && locarno && migliore.numero === s;
+        if (migliore === null || (stessaStrada ? distanza < migliore.distanza : (stessoPianoQui ? g < migliore.grado : differenza < migliore.differenza))) {
           migliore = {
+            numero: s,
+            distanza: distanza,
+            larghezza: larghezza,
             grado: g,
             y: y,
             nome: strada.n,
@@ -2555,11 +2596,36 @@ export function stradaSotto(strade, x, z, quotaAttuale) {
             ponte: strada.b,
             differenza: differenza,
             direzioneX: bx - ax,
-            direzioneZ: bz - az
+            direzioneZ: bz - az,
+            superficie: strada.superficie
           };
         }
       }
     }
+  }
+  if (sovrapposte !== null && sovrapposte.size > 1 && migliore.differenza < 1.5 && !migliore.galleria && !migliore.ponte) {
+    // una laterale che sale entra nella carreggiata principale: sul bordo le due quote si raccordano in un metro e
+    // mezzo (prima c'era uno scalino)
+    let altra = null;
+    for (const [s, c] of sovrapposte) if (s !== migliore.numero && (altra === null || c.grado < altra.grado)) altra = c;
+    if (altra !== null) {
+      const peso = Math.min(Math.max((migliore.larghezza / 2 + 0.5 - migliore.distanza) / 1.5, 0), 1);
+      migliore.y = altra.y + (migliore.y - altra.y) * peso;
+      migliore.differenza = Math.abs(migliore.y - quotaAttuale);
+    }
+  }
+  if (locarno && migliore !== null && migliore.differenza > 2) {      // una via pedonale sopra una galleria (o sotto un ponte)
+    const via = viaPedonaleSotto(locarno, x, z, quotaAttuale);
+    if (via !== null && via.differenza < 1.5) return via;
+  }
+  if (locarno && (migliore === null || (!migliore.galleria && !migliore.ponte))) {
+    const y = marciapiedeSotto(locarno, x, z, quotaAttuale);
+    if (y !== null) {
+      if (migliore === null) migliore = { grado: 1e9, nome: "", galleria: 0, ponte: 0, direzioneX: 1, direzioneZ: 0 };
+      // il marciapiede sta sopra la strada (il margine di mezzo metro della carreggiata non lo copre)
+      if (migliore.y === undefined || y > migliore.y) { migliore.y = y; migliore.superficie = "marciapiede"; migliore.differenza = Math.abs(y - quotaAttuale); }
+    }
+    if (migliore === null) migliore = viaPedonaleSotto(locarno, x, z, quotaAttuale);
   }
   return migliore;
 }

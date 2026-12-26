@@ -3,6 +3,14 @@
 Versione giocabile **leggera** di **tutto il Canton Ticino** (2 812 km², 19 regioni), con il terreno vero di swisstopo e le strade vere di OpenStreetMap.
 La versione principale del gioco resta quella in Unreal Engine 5.
 
+### In preparazione (prossima versione) – Locarno più vera
+
+- **Piazza Grande** con la forma vera, i ciottoli con le guide di granito, i **portici** (ci si passa sotto) e i palazzi con altezze e tetti misurati.
+- **Lungolago**: passeggiata, moli, alberi, palme, panchine e fontane dove sono nella realtà.
+- **Strade di Locarno** con le quote vere, vie pedonali percorribili e molti meno scalini sotto le ruote.
+- **La presa cambia con il fondo**: asfalto, lastre, porfido, ciottoli, legno, ghiaia e marciapiedi.
+- Solo a Locarno: le altre regioni non cambiano. Il punto di partenza è ora sulla pavimentazione di Piazza Grande.
+
 ### Novità di questa versione (0.16.2) – moto più veloci e mappa impennate su tutte le moto
 
 - **MRW Sport 1000 RR**: velocità massima da 295 a **360 km/h**.

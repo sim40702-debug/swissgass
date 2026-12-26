@@ -12,6 +12,8 @@
 // solo vicino alla moto (LOD: livello di dettaglio).
 // Serve anche per le collisioni: la moto non puo' passare dentro un edificio.
 
+import { correggiEdifici, stringiStrade, sottoPortico, PORTICO, TINTE_PIAZZA } from "./locarno.js";
+import { disegnaPortico } from "./locarno_disegno.js";
 import * as THREE from "three";
 import { creaMateriali } from "./facciate.js";
 import { profiloQui, scegliPesato, coloreVariato } from "./luoghi.js";
@@ -69,6 +71,11 @@ function siIncrociano(ax, az, bx, bz, cx, cz, dx, dz) {
   return o(ax, az, bx, bz, cx, cz) !== o(ax, az, bx, bz, dx, dz) && o(cx, cz, dx, dz, ax, az) !== o(cx, cz, dx, dz, bx, bz);
 }
 export function pulisciEdifici(edifici, strade) {
+  if (strade.locarno) {      // Locarno: altezze, tetti e portici veri; la strada si stringe invece di togliere la casa
+    correggiEdifici(strade.locarno, edifici);
+    edifici.griglia = costruisciGriglia(edifici.lista);
+    stringiStrade(strade.locarno, edifici, strade, larghezzaIn);
+  }
   const MARGINE = 0.15;
   const tenuti = [];
   const visti = new Set();
@@ -308,6 +315,14 @@ function nuovoPezzo() {
   return p;
 }
 
+// Colore del tetto dalla foto aerea: si tiene la tinta vera ma si schiarisce (la foto comprende le ombre, la texture
+// delle tegole scurisce ancora)
+function coloreTettoVero(vero, colore) {
+  colore.setHex(vero.colore);
+  const forte = Math.max(colore.r, colore.g, colore.b, 0.02);
+  colore.multiplyScalar(Math.min(1.8, 0.95 / forte));
+}
+
 // Aggiunge i muri, il tetto e i dettagli di un edificio
 function costruisciEdificio(i, e, ctx) {
   const p = e.p;
@@ -362,6 +377,8 @@ function costruisciEdificio(i, e, ctx) {
     coloreVariato(profilo.muri[Math.floor(r[1] * profilo.muri.length)], r[2], r[3], profilo.sfumatura, _colMuro);
   }
   coloreVariato(profilo.tetti[Math.floor(r[4] * profilo.tetti.length)], r[5], r[3], 0, _colTetto);
+  if (e.portici) _colMuro.setHex(TINTE_PIAZZA[Math.abs(Math.round(e.cx * 3 + e.cz)) % TINTE_PIAZZA.length]);
+  if (e.vero && e.vero.colore >= 0) coloreTettoVero(e.vero, _colTetto);
   const ardesia = e.b > 600 || profilo.famiglia === "pietra" && r[5] < 0.4;
 
   const chiave = Math.floor(e.cx / PEZZO) + "," + Math.floor(e.cz / PEZZO);
@@ -393,6 +410,25 @@ function costruisciEdificio(i, e, ctx) {
     // normale verso l'esterno
     const nx = verso * (bz - az) / lungo, nz = -verso * (bx - ax) / lungo;
     let negozio = false;
+    const portico = e.portici && e.portici.find(function (q) { return q.lato === k; });
+    if (portico) {
+      disegnaPortico(portico, gruppi, _colMuro, ax, az, bx, bz, nx, nz, aggiungiVertice, muro, seme + k);
+      muro(gruppoMuro, _colMuro, ax, az, bx, bz, portico.y + PORTICO.alto, muroTop, seme + k, Math.max(1, Math.round((muroTop - portico.y - PORTICO.alto) / 3)));
+      if (lungo > 6) nmoduli.push([ax, az, bx, bz, nx, nz, lungo]);
+      continue;
+    }
+    // muro tra due case con il portico: nei primi metri dalla piazza parte da sopra il portico (li' sotto si passa)
+    if (e.portici) {
+      const pr = e.portici.find(function (q) { return q.lato === j || (q.lato + 1) % punti === k; });
+      if (pr) {
+        const daA = (pr.lato + 1) % punti === k, t = Math.min(PORTICO.profondo / lungo, 1);
+        const mx = daA ? ax + (bx - ax) * t : bx + (ax - bx) * t, mz = daA ? az + (bz - az) * t : bz + (az - bz) * t;
+        const alto = muroTop - pr.y - PORTICO.alto;
+        muro(gruppoMuro, _colMuro, daA ? ax : mx, daA ? az : mz, daA ? mx : bx, daA ? mz : bz, pr.y + PORTICO.alto, muroTop, seme + k, Math.max(1, Math.round(alto / 3)));
+        if (t < 1) muro(gruppoMuro, _colMuro, daA ? mx : ax, daA ? mz : az, daA ? bx : mx, daA ? bz : mz, e.b, muroTop, seme + k, piani);
+        continue;
+      }
+    }
     if (conNegozi && lungo >= 4.5 && piani >= 2) {
       const mx = (ax + bx) / 2 + nx * 6, mz = (az + bz) / 2 + nz * 6;
       const strada = stradaVicina(ctx.strade, mx, mz, 9);
@@ -441,7 +477,21 @@ function costruisciEdificio(i, e, ctx) {
   const gruppoTegole = ardesia ? gruppi.ardesia : gruppi.tegole;
   const coloreFalda = ardesia ? _colMuro.clone().setHex(0xffffff).multiplyScalar(0.9 + r[5] * 0.2) : _colTetto;
   const spiovente = e.t === 1 && (e.k === 1 || e.area < 900);
-  if (e.k === 2) {
+  if (e.vero && e.vero.alzata > 0 && e.k !== 2) {
+    // tetto misurato (Locarno): due falde con l'altezza vera del colmo, su qualsiasi pianta
+    const assi = assiDelTetto(e, null);
+    tettoAFalde(gruppoTegole, gruppi.liscio, false, e, assi, e.vero.alzata, 0.5, 0.25, coloreFalda, _colMuro, seme);
+    if (r[1] < 0.7 && e.area > 40) {
+      const t = (rnd() - 0.5) * 1.2 * assi.lunga, f = assi.meta * 0.3 * (rnd() < 0.5 ? 1 : -1);
+      const x = assi.cx + assi.ux * t + assi.sx * f, z = assi.cz + assi.uz * t + assi.sz * f;
+      if (dentroPoligono(p, x, z)) scatola(det, x, e.h + e.vero.alzata * 0.7 - 0.4, z, 0.6, 1.6, 0.6, Math.atan2(assi.uz, assi.ux), new THREE.Color(0xa9a396));
+    }
+  } else if (e.vero && e.k !== 2) {
+    tettoPiatto(gruppi.piatto, e, _colTetto, seme);
+    impiantiSulTetto(det, e, facciata, rnd, zona);
+  } else if (e.torre) {
+    tettoAPunta(gruppoTegole, e, _colTetto, e.torre, seme);
+  } else if (e.k === 2) {
     // campanile: guglia a punta
     tettoAPunta(gruppoTegole, e, _colTetto, Math.max(4, Math.sqrt(e.area) * 1.3), seme);
   } else if (e.k === 1 && (punti !== 4 || e.r === 1)) {
@@ -459,7 +509,7 @@ function costruisciEdificio(i, e, ctx) {
   }
 
   // ---- Balconi (dettagli che si vedono solo da vicino) ----
-  if (e.k === 0 && piani >= 3 && facciata !== "capannone" && facciata !== "pietra" && facciata !== "uffici" && r[3] < profilo.balconi) {
+  if (e.k === 0 && !e.portici && piani >= 3 && facciata !== "capannone" && facciata !== "pietra" && facciata !== "uffici" && r[3] < profilo.balconi) {
     const lato = nmoduli.length > 0 ? nmoduli[Math.floor(rnd() * nmoduli.length)] : null;
     if (lato) balconi(det, e, lato, piani, facciata, rnd, _colMuro);
   }
@@ -1045,7 +1095,7 @@ export function dentroEdificio(edifici, x, z, y) {
   if (!lista) return false;
   for (const i of lista) {
     const edificio = edifici.lista[i];
-    if (y < edificio.h && y > edificio.b - 2 && dentroPoligono(edificio.p, x, z)) {
+    if (y < edificio.h && y > edificio.b - 2 && dentroPoligono(edificio.p, x, z) && !sottoPortico(edificio, x, z, y)) {
       return true;
     }
   }
