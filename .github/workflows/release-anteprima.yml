@@ -5,9 +5,9 @@
 # Si puo' anche avviare a mano: Actions -> Release anteprima Ticino -> Run workflow.
 #
 # 0) "versione": legge la versione e controlla se la release esiste gia'
-# 1) "app":  prende la mappa del cantone e la regione di Locarno dalla pre-release "ticino-completo-dati"
+# 1) "windows", "mac": prende la mappa del cantone e la regione di Locarno dalla pre-release "ticino-completo-dati"
 #            (dati VERI swisstopo e OpenStreetMap, preparati dal workflow "Ticino completo")
-#            e costruisce l'app Electron su un Mac e su un PC Windows
+#            e costruisce l'app Electron su un Mac e su un PC Windows (passi in costruisci-app.yml)
 # 2) "release": pubblica i file nella pagina Releases di GitHub
 
 name: Release anteprima Ticino
@@ -17,6 +17,7 @@ on:
     branches: [main]
     paths:
       - "anteprima/**"
+      - ".github/workflows/costruisci-app.yml"
       - ".github/workflows/release-anteprima.yml"
   workflow_dispatch:
 
@@ -44,104 +45,31 @@ jobs:
             echo "nuova=true" >> $GITHUB_OUTPUT
           fi
 
-  app:
+  windows:
     needs: versione
     if: needs.versione.outputs.nuova == 'true' || github.event_name == 'workflow_dispatch'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-latest
-            comando: build:mac
-            nome: mac
-          - os: windows-latest
-            comando: build:win
-            nome: windows
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
+    uses: ./.github/workflows/costruisci-app.yml
+    with: { os: windows-latest, comando: "build:win", nome: windows }
 
-      # Dalla 0.15.3 il gioco e' il TICINO COMPLETO: nell'app ci sono la mappa di tutto il cantone e la regione
-      # di Locarno; le altre regioni il gioco le scarica da solo. I dati li prepara il workflow
-      # "Ticino completo" e stanno nella pre-release "ticino-completo-dati".
-      - name: Prendi la mappa del cantone e la regione di partenza (Locarno)
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p scarico anteprima/cantone anteprima/dati
-          gh release download ticino-completo-dati -D scarico -p cantone.tar.gz -p regione_R_2696_1106.tar.gz
-          tar -xzf scarico/cantone.tar.gz -C anteprima/cantone
-          tar -xzf scarico/regione_R_2696_1106.tar.gz -C anteprima/dati
-          # foto di dettaglio a 0,5 m della regione di Locarno (facoltative: se il pacchetto non c'e' l'app funziona lo stesso)
-          if gh release download ticino-completo-dati -D scarico -p hd_R_2696_1106.tar.gz; then
-            tar -xzf scarico/hd_R_2696_1106.tar.gz -C anteprima/dati
-          else
-            echo "nessun pacchetto HD per Locarno"
-          fi
-          ls anteprima/cantone anteprima/dati | head -40
+  mac:
+    needs: versione
+    if: needs.versione.outputs.nuova == 'true' || github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/costruisci-app.yml
+    with: { os: macos-latest, comando: "build:mac", nome: mac }
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-          cache: npm
-          cache-dependency-path: anteprima/package-lock.json
+  # Riserva: a volte GitHub non ha Mac arm64 liberi e dopo 15 minuti annulla il lavoro (successo alla 0.17.1).
+  # Allora si costruisce su un Mac Intel: i due .dmg (arm64 e x64) sono gli stessi.
+  mac_riserva:
+    needs: [versione, mac]
+    if: always() && needs.versione.result == 'success' && needs.mac.result != 'success' && needs.mac.result != 'skipped'
+    uses: ./.github/workflows/costruisci-app.yml
+    with: { os: macos-15-intel, comando: "build:mac", nome: mac }
 
-      - name: Controlla i dati scaricati
-        shell: bash
-        run: |
-          echo "::warning::dati prima della build (${{ matrix.nome }}): $(ls anteprima/dati 2>&1 | tr '\n' ' ')"
-
-      - name: Installa
-        working-directory: anteprima
-        run: npm ci
-
-      - name: Costruisci l'app
-        working-directory: anteprima
-        run: npm run ${{ matrix.comando }}
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: "false"
-
-      - name: Controlla che i dati siano dentro l'app
-        working-directory: anteprima
-        shell: bash
-        run: |
-          echo "::warning::cartelle in dist (${{ matrix.nome }}): $(find dist -maxdepth 5 -type d -name app -o -maxdepth 5 -type d -name '*.app' | tr '\n' ' ')"
-          echo "::warning::contenuto app (${{ matrix.nome }}): $(find dist -maxdepth 6 -path '*app/*' -maxdepth 6 | grep -v node_modules | head -20 | tr '\n' ' ')"
-          trovati=$(find dist -name terreno.bin -path "*app/dati/*" | wc -l)
-          if [ "$trovati" -eq 0 ]; then
-            echo "ERRORE: nell'app mancano i dati (dati/terreno.bin)"
-            exit 1
-          fi
-          # BUG-008: i file che il gioco importa devono esserci tutti nell'app (non solo sul computer di sviluppo)
-          for file in cantone/cantone.json cantone/regioni.json cantone/stato.json dati/terreno.json regioni_main.js terzi/three/loaders/GLTFLoader.js terzi/three/objects/Sky.js terzi/three/environments/RoomEnvironment.js \
-                      node_modules/three/build/three.module.js src/gioco.js modelli/SM450_Telaio.glb grafica/icona.png; do
-            if [ "$(find dist -path "*app/$file" | wc -l)" -eq 0 ]; then
-              echo "::error::Nell'app manca $file"
-              exit 1
-            fi
-          done
-          # tutti i moduli del gioco (src/*.js) devono essere nell'app: un import mancante ferma il gioco
-          for percorso in src/*.js; do
-            nome=$(basename "$percorso")
-            if [ "$(find dist -path "*app/src/$nome" | wc -l)" -eq 0 ]; then
-              echo "::error::Nell'app manca src/$nome"
-              exit 1
-            fi
-          done
-
-      - name: Salva l'app
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-${{ matrix.nome }}
-          path: |
-            anteprima/dist/*.dmg
-            anteprima/dist/*.exe
-          if-no-files-found: error
-
+  # Basta Windows per pubblicare: se manca il Mac la release esce lo stesso. Poi, con "Re-run failed jobs", si rifa' il Mac
+  # e i suoi file si aggiungono alla release.
   release:
-    needs: [versione, app]
-    if: needs.versione.outputs.nuova == 'true'
+    needs: [versione, windows, mac, mac_riserva]
+    if: always() && needs.versione.outputs.nuova == 'true' && needs.windows.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
