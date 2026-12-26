@@ -1,0 +1,102 @@
+# Costruisce l'app (Mac o Windows) e la salva come artefatto "app-<nome>". NON pubblica niente: il token sa solo leggere.
+# Lo usa "Release anteprima Ticino", una volta per ogni computer.
+name: Costruisci app (nessuna pubblicazione)
+
+on:
+  workflow_call:
+    inputs:
+      os: { type: string, required: true }
+      comando: { type: string, required: true }
+      nome: { type: string, required: true }
+  # PROVA TEMPORANEA: costruisce il Mac su un runner Intel
+  push:
+    branches: [claude/great-mccarthy-uxwi7u]
+    paths: [".github/workflows/costruisci-app.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    runs-on: ${{ inputs.os || 'macos-15-intel' }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      # Dalla 0.15.3 il gioco e' il TICINO COMPLETO: nell'app ci sono la mappa di tutto il cantone e la regione
+      # di Locarno; le altre regioni il gioco le scarica da solo. I dati li prepara il workflow
+      # "Ticino completo" e stanno nella pre-release "ticino-completo-dati".
+      - name: Prendi la mappa del cantone e la regione di partenza (Locarno)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p scarico anteprima/cantone anteprima/dati
+          gh release download ticino-completo-dati -D scarico -p cantone.tar.gz -p regione_R_2696_1106.tar.gz
+          tar -xzf scarico/cantone.tar.gz -C anteprima/cantone
+          tar -xzf scarico/regione_R_2696_1106.tar.gz -C anteprima/dati
+          # foto di dettaglio a 0,5 m della regione di Locarno (facoltative: se il pacchetto non c'e' l'app funziona lo stesso)
+          if gh release download ticino-completo-dati -D scarico -p hd_R_2696_1106.tar.gz; then
+            tar -xzf scarico/hd_R_2696_1106.tar.gz -C anteprima/dati
+          else
+            echo "nessun pacchetto HD per Locarno"
+          fi
+          ls anteprima/cantone anteprima/dati | head -40
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: anteprima/package-lock.json
+
+      - name: Controlla i dati scaricati
+        shell: bash
+        run: |
+          echo "::warning::dati prima della build (${{ inputs.nome || 'mac' }}): $(ls anteprima/dati 2>&1 | tr '\n' ' ')"
+
+      - name: Installa
+        working-directory: anteprima
+        run: npm ci
+
+      - name: Costruisci l'app
+        working-directory: anteprima
+        run: npm run ${{ inputs.comando || 'build:mac' }}
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+
+      - name: Controlla che i dati siano dentro l'app
+        working-directory: anteprima
+        shell: bash
+        run: |
+          echo "::warning::cartelle in dist (${{ inputs.nome || 'mac' }}): $(find dist -maxdepth 5 -type d -name app -o -maxdepth 5 -type d -name '*.app' | tr '\n' ' ')"
+          echo "::warning::contenuto app (${{ inputs.nome || 'mac' }}): $(find dist -maxdepth 6 -path '*app/*' -maxdepth 6 | grep -v node_modules | head -20 | tr '\n' ' ')"
+          trovati=$(find dist -name terreno.bin -path "*app/dati/*" | wc -l)
+          if [ "$trovati" -eq 0 ]; then
+            echo "ERRORE: nell'app mancano i dati (dati/terreno.bin)"
+            exit 1
+          fi
+          # BUG-008: i file che il gioco importa devono esserci tutti nell'app (non solo sul computer di sviluppo)
+          for file in cantone/cantone.json cantone/regioni.json cantone/stato.json dati/terreno.json regioni_main.js terzi/three/loaders/GLTFLoader.js terzi/three/objects/Sky.js terzi/three/environments/RoomEnvironment.js \
+                      node_modules/three/build/three.module.js src/gioco.js modelli/SM450_Telaio.glb grafica/icona.png; do
+            if [ "$(find dist -path "*app/$file" | wc -l)" -eq 0 ]; then
+              echo "::error::Nell'app manca $file"
+              exit 1
+            fi
+          done
+          # tutti i moduli del gioco (src/*.js) devono essere nell'app: un import mancante ferma il gioco
+          for percorso in src/*.js; do
+            nome=$(basename "$percorso")
+            if [ "$(find dist -path "*app/src/$nome" | wc -l)" -eq 0 ]; then
+              echo "::error::Nell'app manca src/$nome"
+              exit 1
+            fi
+          done
+
+      - name: Salva l'app
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-${{ inputs.nome || 'mac' }}
+          path: |
+            anteprima/dist/*.dmg
+            anteprima/dist/*.exe
+          if-no-files-found: error
