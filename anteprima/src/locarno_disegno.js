@@ -9,6 +9,7 @@ import { matrici, formaPanchina, formaCestino } from "./arredo.js";
 import { unisci } from "./dettagli.js";
 import { quotaTerreno } from "./terreno.js";
 import { stradaVicina, sullAsfalto } from "./strade.js";
+import { texturaSasso } from "./facciate.js";
 import { piazzaSotto, viaPedonaleSotto, PORTICO } from "./locarno.js";
 
 let seme = 7;
@@ -186,6 +187,32 @@ function nastro(g, via, pali) {
   }
 }
 
+// Muro di sostegno: dove il bordo di una via pedonale resta sospeso (la strada accanto e' piu' bassa) scende fino al
+// terreno. Sopra una carreggiata non si mette: li' la via e' una passerella.
+const VUOTO_M = 0.45, MURO_MAX_M = 8;
+function muriSostegno(g, via, terreno, strade) {
+  const p = via.p, n = p.length / 3;
+  for (const lato of [-1, 1]) {
+    const bordo = [];
+    let lungo = 0;
+    for (let i = 0; i < n; i++) {
+      const a = Math.max(i - 1, 0) * 3, b = Math.min(i + 1, n - 1) * 3, l = Math.hypot(p[b] - p[a], p[b + 2] - p[a + 2]) || 1;
+      const m = lato * (via.ww[i] / 2 - 0.02), x = p[i * 3] - (p[b + 2] - p[a + 2]) / l * m, z = p[i * 3 + 2] + (p[b] - p[a]) / l * m;
+      if (i > 0) lungo += Math.hypot(p[i * 3] - p[i * 3 - 3], p[i * 3 + 2] - p[i * 3 - 1]);
+      bordo.push({ x: x, y: p[i * 3 + 1] - 0.01, z: z, terra: quotaTerreno(terreno, x, z), v: lungo });
+    }
+    for (let i = 1; i < n; i++) {
+      const a = bordo[i - 1], b = bordo[i], mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
+      if (via.coperto && via.coperto[i] && via.coperto[i - 1]) continue;
+      const vuoto = Math.max(a.y - a.terra, b.y - b.terra, (a.y + b.y) / 2 - quotaTerreno(terreno, mx, mz));
+      if (vuoto < VUOTO_M || vuoto > MURO_MAX_M || sullAsfalto(strade, mx, mz, 0) || sullAsfalto(strade, a.x, a.z, 0)) continue;
+      const giu = Math.min(a.terra, b.terra, quotaTerreno(terreno, mx, mz)) - 0.4, k = g.posizioni.length / 3;
+      for (const q of [a, b]) for (const y of [q.y, Math.min(giu, q.y - 0.3)]) { g.posizioni.push(q.x, y, q.z); g.uv.push(q.v / 2, y / 2); }
+      g.indici.push(k, k + 1, k + 2, k + 2, k + 1, k + 3);
+    }
+  }
+}
+
 // --- Barriere vere (siepi, ringhiere, guardrail, muri) ------------------------------------------------------------
 const COLORI_BARRIERE = [[0.13, 0.22, 0.09], [0.17, 0.19, 0.2], [0.62, 0.64, 0.66], [0.5, 0.48, 0.44]];
 function scatola(g, ax, ay, az, bx, by, bz, da, a, spesso, colore) {
@@ -225,6 +252,12 @@ export function aggiungiLocarno(scena, terreno, strade, ambiente) {
     const [nome, sopra] = k.split(",");
     suoli.add(mesh(gruppi[k], materiale(nome, ambiente, sopra === "1")));
   }
+
+  // ---- muri di sostegno delle vie pedonali ----
+  const muri = nuovo();
+  const soloStrade = Object.assign({}, strade, { locarno: null });      // "sull'asfalto" qui vuol dire su una carreggiata
+  for (const via of loc.pedonali) muriSostegno(muri, via, terreno, soloStrade);
+  if (muri.indici.length > 0) suoli.add(mesh(muri, new THREE.MeshStandardMaterial({ map: texturaSasso(), roughness: 0.95, metalness: 0, side: THREE.DoubleSide }), true));
 
   // ---- arredo ----
   const ferro = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.1 });

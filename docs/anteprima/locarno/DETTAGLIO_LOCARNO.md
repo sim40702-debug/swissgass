@@ -35,6 +35,9 @@ campate dei portici, disegno delle guide di granito, valori di aderenza.
 Con meno aderenza il dietro parte prima in derapata; ciottoli e porfido fanno vibrare le sospensioni. Vale per moto e macchina.
 Sotto i portici si passa; pilastri e muri fermano.
 
+Le vie pedonali che corrono accanto a una strada più bassa (per esempio sopra Via ai Monti) stanno fuori dalla carreggiata e hanno
+il muro di sostegno fino al terreno. Il muro si vede soltanto: non ferma la moto.
+
 **Vale per tutta la regione di Locarno, non solo per il centro**: l'appoggio delle ruote ora usa il pezzo di strada più vicino. Prima
 poteva usare il pezzo accanto, e in salita le ruote stavano fino a mezzo metro sopra o sotto l'asfalto che si vedeva.
 
@@ -60,7 +63,7 @@ Prova `prova_locarno.mjs` (26 dicembre 2026), prima = stesso gioco senza dettagl
 |---|---|---|
 | Quote delle strade a più di 0,5 m dal terreno vero | 12,4 % | 1,0 % |
 | Il 95 % delle quote sta entro | 0,76 m | 0,24 m |
-| Salti sotto le ruote oltre 14 cm nel perimetro | 2867 in 37,7 km | 26 in 44,2 km (comprese le vie pedonali) |
+| Salti sotto le ruote oltre 14 cm nel perimetro | 2867 in 37,7 km | 25 in 44,2 km (comprese le vie pedonali) |
 | Terreno che spunta da strade, piazze, marciapiedi | – | 0 punti su circa 38 000 |
 | Strade a più di 300 m dal perimetro | – | invariate |
 
@@ -94,8 +97,8 @@ risultano più lenti (22 % e 10 %), mentre la misura mirata sugli stessi luoghi 
 
 ## Limiti conosciuti
 
-- **26 salti rimasti**, quasi tutti dove una via pedonale (nella realtà una scala o un muretto) tocca una strada più bassa. Il peggiore
-  è di 1,5 m, sulla via pedonale sopra Via ai Monti.
+- **25 salti rimasti**, quasi tutti dove una via pedonale (nella realtà una scala o un muretto) tocca una strada più bassa. Il peggiore
+  è di 0,82 m, vicino a Via Madonna delle Grazie.
 - 21 edifici del perimetro sono ancora tolti perché il loro contorno finisce sull'asfalto.
 - Barriere e siepi di OpenStreetMap si vedono ma non fermano la moto.
 - La minimappa non disegna ancora le piazze pavimentate.

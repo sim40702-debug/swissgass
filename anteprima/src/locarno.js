@@ -280,6 +280,28 @@ export function appoggiaPiazze(loc, lista, stradaQui) {
     }
     registraTriangoli(loc.triangoli, area.v, area.i, area);
   }
+  // un sentiero che corre ACCANTO a una strada ma piu' in alto (o piu' in basso) non deve invadere la carreggiata: si
+  // sposta di lato quanto basta (al massimo 1.5 m). I capi e gli attraversamenti restano dove sono.
+  for (const via of loc.pedonali) {
+    const p = via.p;
+    for (let i = 3; i + 5 < p.length; i += 3) {
+      const s = stradaQui(p[i], p[i + 2], p[i + 1]);
+      if (s === null || s.numero === undefined || s.ponte || s.galleria || s.larghezza === undefined || s.differenza < 0.3) continue;
+      const l = Math.hypot(s.direzioneX, s.direzioneZ) || 1, dx = s.direzioneX / l, dz = s.direzioneZ / l;
+      const vx = p[i + 3] - p[i - 3], vz = p[i + 5] - p[i - 1];
+      if (Math.abs(vx * dx + vz * dz) < 0.9 * Math.hypot(vx, vz)) continue;      // non e' parallelo: attraversa
+      const q = lista[s.numero].p;
+      let lato = 0, vicino = 1e9;
+      for (let k = 0; k + 5 < q.length; k += 3) {
+        const bx = q[k + 3] - q[k], bz = q[k + 5] - q[k + 2], t = Math.min(1, Math.max(0, ((p[i] - q[k]) * bx + (p[i + 2] - q[k + 2]) * bz) / (bx * bx + bz * bz || 1)));
+        const ex = p[i] - q[k] - bx * t, ez = p[i + 2] - q[k + 2] - bz * t, e = Math.hypot(ex, ez);
+        if (e < vicino) { vicino = e; lato = Math.sign(-dz * ex + dx * ez); }
+      }
+      const sposta = s.larghezza / 2 + via.ww[i / 3] / 2 + 0.1 - vicino;
+      if (sposta <= 0 || sposta > 1.5) continue;
+      p[i] -= dz * lato * sposta; p[i + 2] += dx * lato * sposta;
+    }
+  }
   // due vie pedonali che si toccano hanno una quota sola nel punto in comune
   const nodi = new Map();
   for (const via of loc.pedonali) for (let i = 0; i < via.p.length; i += 3) inGriglia(nodi, Math.round(via.p[i] * 2) + "," + Math.round(via.p[i + 2] * 2), via.p[i + 1]);
