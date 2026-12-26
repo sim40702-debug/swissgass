@@ -58,6 +58,9 @@ Su Windows scrivi `python` al posto di `python3`.
 | `src/locarno.js` | Dettaglio reale di Locarno: quote, piazze, superfici e aderenza, portici (solo se la regione contiene Locarno) |
 | `src/locarno_disegno.js` | Dettaglio reale di Locarno: pavimentazioni, lungolago, pontili, arredo |
 | `locarno/locarno.json` | Dati di Locarno creati da `tools/geo/passo10_locarno.py` |
+| `src/stazione.js` | Stazione di Locarno: superfici, urti, posizione di treni e arredo |
+| `src/stazione_disegno.js` | Stazione di Locarno: il modello |
+| `locarno/stazione.json` | Dati della stazione creati da `tools/geo/passo11_stazione.py` |
 | `src/alberi.js` | Boschi e alberi vicino alla moto |
 | `src/aggiorna.js` | Pulsante e pannello "Aggiorna" |
 | `src/dettagli.js` | Semafori, cartelli, lampioni, strisce, località |

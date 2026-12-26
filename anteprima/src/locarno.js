@@ -6,10 +6,12 @@
 // delle funzioni qui sotto viene usata (stesso gioco di prima, stesso peso).
 // Verso il bordo del perimetro le correzioni sfumano a zero, quindi non ci sono gradini con il resto della regione.
 
+import { caricaStazione, preparaStazione, sostituisciEdifici } from "./stazione.js";
+
 // Aderenza delle gomme per superficie (1.05 = asfalto asciutto, 0.75 = prato: vedi moto.js)
-export const ADERENZE = { asfalto: 1.05, marciapiede: 0.95, lastre: 0.92, porfido: 0.88, legno: 0.8, ciottoli: 0.78, ghiaia: 0.62 };
+export const ADERENZE = { asfalto: 1.05, marciapiede: 0.95, lastre: 0.92, porfido: 0.88, legno: 0.8, ciottoli: 0.78, ghiaia: 0.62, massicciata: 0.55 };
 // Vibrazione sulle sospensioni (metri, a 50 km/h): il fondo irregolare si sente
-const VIBRAZIONI = { ciottoli: 0.008, porfido: 0.003, ghiaia: 0.005, legno: 0.003 };
+const VIBRAZIONI = { ciottoli: 0.008, porfido: 0.003, ghiaia: 0.005, legno: 0.003, massicciata: 0.012 };
 
 export function aderenzaDi(strada) {
   return (strada && ADERENZE[strada.superficie]) || ADERENZE.asfalto;
@@ -41,11 +43,11 @@ export async function caricaLocarno() {
   if (Math.abs(PIAZZA_GRANDE[0] - info.centro_lv95[0]) > info.lato_x_m / 2 || Math.abs(PIAZZA_GRANDE[1] - info.centro_lv95[1]) > info.lato_z_m / 2) return null;
   const risposta = await fetch("locarno/locarno.json");
   if (!risposta.ok) return null;
-  return preparaLocarno(await risposta.json(), info.centro_lv95);
+  return preparaLocarno(await risposta.json(), info.centro_lv95, await caricaStazione());
 }
 
 // Da decimetri rispetto all'origine del file a metri nelle coordinate della regione
-export function preparaLocarno(dati, centro) {
+export function preparaLocarno(dati, centro, stazione) {
   const dx = dati.origine[0] - centro[0], dz = centro[1] - dati.origine[1];
   const X = function (v) { return v / 10 + dx; };
   const Z = function (v) { return v / 10 + dz; };
@@ -96,6 +98,7 @@ export function preparaLocarno(dati, centro) {
   loc.fontane = punti(dati.fontane);
   loc.dissuasori = punti(dati.dissuasori);
   loc.barriere = dati.barriere.map(function (q) { return { tipo: q.t, alto: q.h / 10, p: coppie(q.p) }; });
+  if (stazione) preparaStazione(loc, stazione, centro);      // la stazione: superfici, alberi, urti (stazione.js)
   // griglie per la fisica
   loc.triangoli = new Map();
   loc.marciapiedi = new Map();
@@ -361,6 +364,7 @@ export function terrenoSottoPiazze(loc, terreno) {
 // --- Edifici ------------------------------------------------------------------------------------------------------
 // Altezze di gronda e colmo, tetto e colore veri; edifici che nei dati mancano; portici di Piazza Grande
 export function correggiEdifici(loc, edifici) {
+  if (loc.stazione) sostituisciEdifici(loc.stazione, edifici);
   const veri = new Map();
   for (const v of loc.edifici) inGriglia(veri, chiave(v.x, v.z, 2), v);
   const portici = new Map();
@@ -368,7 +372,7 @@ export function correggiEdifici(loc, edifici) {
   let corretti = 0;
   for (const e of edifici.lista) {
     const p = e.p, n = p.length / 2;
-    if (pesoLocarno(loc, p[0], p[1]) === 0) continue;
+    if (e.invisibile || pesoLocarno(loc, p[0], p[1]) === 0) continue;
     let cx = 0, cz = 0;
     for (let k = 0; k < p.length; k += 2) { cx += p[k] / n; cz += p[k + 1] / n; }
     let migliore = null, distanza = 0.3;
@@ -442,7 +446,7 @@ export function stringiStrade(loc, edifici, strade, larghezzaIn) {
   };
   for (const e of edifici.lista) {
     const p = e.p, n = p.length / 2;
-    if (pesoLocarno(loc, p[0], p[1]) === 0) continue;
+    if (e.invisibile || pesoLocarno(loc, p[0], p[1]) === 0) continue;
     const x0 = Math.min.apply(null, p.filter(function (_, i) { return i % 2 === 0; })) - 8, x1 = Math.max.apply(null, p.filter(function (_, i) { return i % 2 === 0; })) + 8;
     const z0 = Math.min.apply(null, p.filter(function (_, i) { return i % 2 === 1; })) - 8, z1 = Math.max.apply(null, p.filter(function (_, i) { return i % 2 === 1; })) + 8;
     for (let cx = Math.floor(x0 / 40); cx <= Math.floor(x1 / 40); cx++) for (let cz = Math.floor(z0 / 40); cz <= Math.floor(z1 / 40); cz++) {

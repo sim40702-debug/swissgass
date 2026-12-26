@@ -51,6 +51,7 @@ Su Windows scrivi `python` al posto di `python3`.
 | 7 | `python3 passo7_esporta_anteprima.py --anteprima` | Prepara i dati del gioco (anteprima) | 1-3 minuti |
 | 8 | `python3 passo8_foto_aeree.py --anteprima` | Foto aeree SWISSIMAGE sul terreno | qualche minuto |
 | 10 | `python3 passo10_locarno.py` | Dettaglio reale di Locarno (`anteprima/locarno/locarno.json`) | 1-3 minuti la prima volta, poi 30 secondi |
+| 11 | `python3 passo11_stazione.py` | Stazione di Locarno (`anteprima/locarno/stazione.json`), facoltativo; si controlla con `prova_stazione.mjs` | pochi secondi, dopo il passo 10 |
 
 Il **passo 10** è facoltativo: `locarno.json` è già su Git (circa 320 KB), si rifà solo per aggiornare i dati. Serve la regione
 `R_2696_1106` in `anteprima/dati`. Scarica swissALTI3D 2 m, swissSURFACE3D raster 0,5 m, SWISSIMAGE (solo per il colore dei tetti) e

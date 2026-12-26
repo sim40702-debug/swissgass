@@ -3,7 +3,20 @@
 Versione giocabile **leggera** di **tutto il Canton Ticino** (2 812 km², 19 regioni), con il terreno vero di swisstopo e le strade vere di OpenStreetMap.
 La versione principale del gioco resta quella in Unreal Engine 5.
 
-### Novità di questa versione (0.17.0) – Locarno più vera
+### Novità di questa versione (0.17.1) – La stazione di Locarno
+
+- **Edificio della stazione** rifatto dalle fotografie: due torri con il cornicione a mensole, cinque arcate, ali con la balaustra, scalinata, orologio che segna l'ora del gioco.
+- **Binari lisci**: sette binari con rotaie, traverse, pietrisco, scambi, respingenti e linea aerea al posto delle rotaie storte. Anche gli altri binari del Ticino sono più regolari.
+- **Marciapiedi e tettoie** alle altezze misurate, con colonne, panchine, cartelli, tabelloni, orologi e luci accese di notte. Ci si può salire in moto.
+- **Attorno**: ingresso della ferrovia per Domodossola, treni fermi, bus, posteggio, deposito bici, vecchio magazzino merci, grande palma e cedro.
+- Sulle insegne della stazione e sul treno rosso c'è un marchio inventato, **GAS GAS GAS**.
+
+**Da sapere**
+- Treni e bus sono fermi e dentro l'edificio non si entra. L'interno e la stazione sotterranea non ci sono.
+- Colori e piccoli particolari sono letti a occhio dalle fotografie; auto e panchine sono messe in posizioni plausibili.
+- Non ancora provato su un PC con scheda video dedicata, né l'app installata su Mac e Windows.
+
+### Novità della 0.17.0 – Locarno più vera
 
 - **Piazza Grande**: forma vera, ciottoli con le guide di granito, **portici** sotto cui si passa, palazzi con altezze e tetti misurati. Si parte da qui.
 - **Lungolago**: passeggiata, moli, alberi, palme, panchine e fontane dove li indica OpenStreetMap.

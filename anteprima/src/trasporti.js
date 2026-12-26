@@ -2,6 +2,7 @@
 // con le cabine che si muovono davvero.
 
 import * as THREE from "three";
+import { binarioDellaStazione } from "./stazione.js";
 
 export async function caricaTrasporti() {
   const trasporti = { ferrovie: [], funivie: [] };
@@ -98,8 +99,26 @@ function unisciPezzi(pezzi) {
   return catene;
 }
 
+// Nei dati i punti dei binari sono arrotondati a 10 cm ogni 4 m: le rotaie venivano a zig-zag. Qui ogni punto si sposta
+// verso la media dei vicini, ma mai piu' di 12 cm (l'errore di arrotondamento): le curve vere restano. I capi stanno fermi.
+function raddrizza(punti) {
+  if (punti.length < 4) return punti;
+  const veri = punti.map(function (v) { return v.clone(); });
+  for (let giro = 0; giro < 30; giro++) {
+    const prima = punti.map(function (v) { return [v.x, v.y, v.z]; });
+    for (let i = 1; i + 1 < punti.length; i++) {
+      const p = punti[i], v = veri[i];
+      p.x = v.x + Math.min(Math.max((prima[i - 1][0] + prima[i][0] * 2 + prima[i + 1][0]) / 4 - v.x, -0.12), 0.12);
+      p.y = v.y + Math.min(Math.max((prima[i - 1][1] + prima[i][1] * 2 + prima[i + 1][1]) / 4 - v.y, -0.12), 0.12);
+      p.z = v.z + Math.min(Math.max((prima[i - 1][2] + prima[i][2] * 2 + prima[i + 1][2]) / 4 - v.z, -0.12), 0.12);
+    }
+  }
+  return punti;
+}
+
 // --- Ferrovie e funicolari -----------------------------------------------------
-function aggiungiFerrovie(ferrovie, scena, mobili) {
+function aggiungiFerrovie(ferrovie, scena, mobili, locarno) {
+  const stazione = locarno ? locarno.stazione : null;
   const massicciata = [];
   const rotaie = [];
 
@@ -120,12 +139,17 @@ function aggiungiFerrovie(ferrovie, scena, mobili) {
 
   for (const f of ferrovie) {
     if (f.g) continue;   // in galleria non si vede
-    const punti = vettoriDa(f.p, 3);
+    if (stazione && f.t === "rail" && binarioDellaStazione(stazione, f.p)) continue;   // rifatto in stazione_disegno.js
+    const punti = raddrizza(vettoriDa(f.p, 3));
     if (punti.length < 2) continue;
     const scartamento = f.t === "rail" ? 0.72 : 0.5;   // binario normale o a scartamento ridotto
     nastro(massicciata, punti, 3.2, 0, 0);
     nastro(rotaie, punti, 0.08, -scartamento, 0.15);
     nastro(rotaie, punti, 0.08, scartamento, 0.15);
+  }
+  if (stazione) for (const n of Object.keys(stazione.binari)) {   // a est del ponte stradale: solo la striscia di pietrisco
+    const punti = vettoriDa(stazione.binari[n].p, 3).filter(function (v) { return v.x > 1519 + stazione.dx; });
+    if (punti.length > 1) nastro(massicciata, punti, 3.6, 0, 0.02);
   }
   if (massicciata.length > 0) scena.add(mesh(massicciata, 0x7a7065, -3));
   if (rotaie.length > 0) scena.add(mesh(rotaie, 0x3c3c3c, -5));
@@ -221,9 +245,9 @@ function aggiungiFunivie(funivie, scena, mobili) {
   }
 }
 
-export function aggiungiTrasporti(trasporti, scena) {
+export function aggiungiTrasporti(trasporti, scena, locarno) {
   const mobili = [];
-  aggiungiFerrovie(trasporti.ferrovie, scena, mobili);
+  aggiungiFerrovie(trasporti.ferrovie, scena, mobili, locarno);
   aggiungiFunivie(trasporti.funivie, scena, mobili);
   return mobili;
 }
