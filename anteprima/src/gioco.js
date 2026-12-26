@@ -24,7 +24,7 @@ import { caricaFotoHD, uniformiHD, eventiStreaming } from "./terreno_hd.js";
 import { creaErba, aggiornaErba } from "./erba.js";
 import { creaParticelle, aggiornaParticelle } from "./particelle.js";
 
-const VERSIONE = "0.17.0";
+const VERSIONE = "0.17.1";
 document.getElementById("versioneCarica").textContent = "v" + VERSIONE;
 import { creaAmbiente, aggiornaAmbiente, posizionaLuce, impostaOra } from "./ambiente.js";
 import { caricaAlberiSingoli, creaAlberi, aggiornaAlberi } from "./alberi.js";
@@ -358,7 +358,7 @@ async function avvia() {
 
     await mostraStato("Treni, funicolari e teleferiche...");
     const trasporti = await caricaTrasporti();
-    const mobili = aggiungiTrasporti(trasporti, scena);
+    const mobili = aggiungiTrasporti(trasporti, scena, strade.locarno);
 
     await mostraStato("Segnaletica, lampioni e arredo urbano...");
     aggiungiDettagli(dettagli, scena, terreno, strade, { edifici: edifici, luoghi: luoghi, ambiente: ambiente });

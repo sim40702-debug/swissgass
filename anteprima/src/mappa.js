@@ -283,6 +283,7 @@ export function preparaMinimappa(o) {
       x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]);
       z0 = Math.min(z0, p[i + 1]); z1 = Math.max(z1, p[i + 1]);
     }
+    if (e.invisibile && (x1 - x0 < 8 || z1 - z0 < 8)) continue;      // colonne, auto e treni della stazione: solo urti
     const el = { s: 0, x0: x0, x1: x1, z0: z0, z1: z1, e: e };
     indicizza(indEdifici, el, x0, z0, x1, z1);
     if (e.k === 1) chiese.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2 });

@@ -80,6 +80,7 @@ export function pulisciEdifici(edifici, strade) {
   const tenuti = [];
   const visti = new Set();
   for (const e of edifici.lista) {
+    if (e.invisibile) { tenuti.push(e); continue; }
     const p = e.p;
     const n = p.length / 2;
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
@@ -325,6 +326,7 @@ function coloreTettoVero(vero, colore) {
 
 // Aggiunge i muri, il tetto e i dettagli di un edificio
 function costruisciEdificio(i, e, ctx) {
+  if (e.invisibile) return;      // solo urti: lo disegna un modello a parte (stazione di Locarno)
   const p = e.p;
   const punti = p.length / 2;
   if (punti < 3) return;

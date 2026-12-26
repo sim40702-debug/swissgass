@@ -11,6 +11,7 @@ import { quotaTerreno } from "./terreno.js";
 import { stradaVicina, sullAsfalto } from "./strade.js";
 import { texturaSasso } from "./facciate.js";
 import { piazzaSotto, viaPedonaleSotto, PORTICO } from "./locarno.js";
+import { aggiungiStazione, aggiornaStazione, disegnaMassicciata } from "./stazione_disegno.js";
 
 let seme = 7;
 function caso() {
@@ -94,13 +95,14 @@ const DISEGNI = {
     }
     return c;
   },
+  massicciata: function () { return disegnaMassicciata(tela, grigio, caso); },
   legno: function () {
     const [c, g] = tela("#4d463c");
     for (let y = 0; y < 1024; y += 26) { g.fillStyle = grigio(118, 34, 14); g.fillRect(0, y + 1, 1024, 23); }
     return c;
   }
 };
-const RILIEVI = { ciottoli: 0.05, porfido: 0.025, lastre: 0.01, ghiaia: 0.03, asfalto: 0.015, legno: 0.01 };
+const RILIEVI = { ciottoli: 0.05, porfido: 0.025, lastre: 0.01, ghiaia: 0.03, massicciata: 0.06, asfalto: 0.015, legno: 0.01 };
 
 function materiale(nome, ambiente, sopra) {
   const mappa = new THREE.CanvasTexture(DISEGNI[nome]());
@@ -307,6 +309,7 @@ export function aggiungiLocarno(scena, terreno, strade, ambiente) {
   if (barriere.indici.length > 0) fini.add(mesh(barriere, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05, side: THREE.DoubleSide }), true));
 
   scena.add(suoli, fini);
+  aggiungiStazione(scena, loc, terreno, ambiente);
   const r = loc.rettangolo;
   loc.disegno = { suoli: suoli, fini: fini, attesa: 0, x0: r[0], x1: r[1], z0: r[2], z1: r[3], conti: conti };
   return loc.disegno;
@@ -319,6 +322,7 @@ export function aggiornaLocarno(loc, x, z, dt) {
   d.attesa -= dt;
   if (d.attesa > 0) return;
   d.attesa = 0.25;
+  aggiornaStazione(loc, x, z);
   const lontano = Math.hypot(Math.max(d.x0 - x, 0, x - d.x1), Math.max(d.z0 - z, 0, z - d.z1));
   d.suoli.visible = lontano < 2500;
   d.fini.visible = lontano < 150;

@@ -95,9 +95,26 @@ risultano più lenti (22 % e 10 %), mentre la misura mirata sugli stessi luoghi 
 ![Piazza Grande dal casco](screenshot/piazza_casco.jpg)
 ![Lungolago](screenshot/lungolago_sella.jpg)
 
+## La stazione (0.17.1)
+
+| Prima | Adesso |
+|---|---|
+| ![](screenshot/stazione_prima.jpg) | ![](screenshot/stazione_facciata.jpg) |
+
+![](screenshot/stazione_binari.jpg)
+![](screenshot/stazione_marciapiede.jpg)
+![](screenshot/stazione_treno.jpg)
+
+- `tools/geo/passo11_stazione.py` crea `anteprima/locarno/stazione.json`: superfici, sette binari lisciati, tettoie, portali e alberi.
+  Le posizioni vengono da OpenStreetMap e dalla foto aerea SWISSIMAGE, le quote da swissALTI3D e swissSURFACE3D.
+- `src/stazione.js`: superfici su cui si guida, urti e posizione dell'arredo. `src/stazione_disegno.js`: il modello (circa 140 mila triangoli).
+- Facciate, cornici e colori sono ricavati a occhio da fotografie pubbliche, usate solo come riferimento e non distribuite.
+- L'arredo minore, le auto e i treni in sosta sono plausibili, non rilevati. Al posto del marchio delle ferrovie c'è "GAS GAS GAS".
+- Controllo: `node tools/anteprima_prova/prova_stazione.mjs` (pochi secondi).
+
 ## Limiti conosciuti
 
-- **25 salti rimasti**, quasi tutti dove una via pedonale (nella realtà una scala o un muretto) tocca una strada più bassa. Il peggiore
+- **24 salti rimasti**, quasi tutti dove una via pedonale (nella realtà una scala o un muretto) tocca una strada più bassa. Il peggiore
   è di 0,82 m, vicino a Via Madonna delle Grazie.
 - 21 edifici del perimetro sono ancora tolti perché il loro contorno finisce sull'asfalto.
 - Barriere e siepi di OpenStreetMap si vedono ma non fermano la moto.

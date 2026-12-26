@@ -22,6 +22,7 @@ Stato: verifica iniziale fatta nello Sprint 0. La verifica definitiva (con data 
 - **OSM (ODbL)**: il gioco è un "lavoro prodotto" dai dati, quindi basta l'attribuzione. Se un giorno pubblichiamo un **database** derivato (per esempio un file con le strade elaborate), quel database deve restare sotto ODbL.
 - **swisstopo**: dal 1° marzo 2021 i dati standard sono Open Government Data gratuiti; l'obbligo è citare la fonte.
 - Le immagini aeree **SWISSIMAGE** (swisstopo) sono Open Government Data: dalla release 0.8.0 sono usate come colore del terreno nell'anteprima (risoluzione 2 m). Obbligo: citare la fonte.
+- **Fotografie della stazione di Locarno** (Wikimedia Commons, autori vari): guardate solo come riferimento per il modello della 0.17.1. Nessuna foto o texture derivata è nel gioco. I marchi delle ferrovie sono sostituiti da "GAS GAS GAS".
 - **Google Maps / Google Street View non si usano**: dati e immagini protetti.
 
 ## Testo per i crediti del gioco (bozza)

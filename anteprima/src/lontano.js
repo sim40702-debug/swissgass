@@ -41,7 +41,7 @@ export function celleDegliEdifici(lista) {
   for (const e of lista) {
     if (!e.p || e.p.length < 6) continue;
     const area = superficie(e.p);
-    if (area < 4) continue;
+    if (area < 4 || (e.invisibile && area < 80)) continue;      // colonne, auto e bus della stazione: solo urti
     let cx = e.cx, cz = e.cz;
     if (cx === undefined) {
       cx = 0; cz = 0;
