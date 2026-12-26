@@ -172,12 +172,12 @@ function creaTavola() {
     g.fillStyle = "#15181c"; g.fillRect(0, 26, w, 70);
     for (let k = 0; k < 9; k++) { g.fillStyle = "#3c4a56"; g.fillRect(10 + k * 114, 30, 100, 58); }
     for (const x of [130, 460, 800]) { g.fillStyle = "#1b1f24"; g.fillRect(x, 26, 84, 126); g.fillStyle = "#46545f"; g.fillRect(x + 6, 34, 34, 104); g.fillRect(x + 44, 34, 34, 104); }
-    testo("FART", 330, 128, 34, "#fff", "center", "bold italic"); testo("Locarnese", 660, 128, 26, "#fff");
+    testo("GASS", 330, 128, 34, "#fff", "center", "bold italic"); testo("Locarnese", 740, 128, 18, "#fff");
   });
   cella("busPosta", 0, 864, 1024, 160, function (w) {
     fondo("#f7c600"); g.fillStyle = "#15181c"; g.fillRect(0, 26, w, 68);
     for (let k = 0; k < 8; k++) { g.fillStyle = "#3c4a56"; g.fillRect(12 + k * 128, 30, 112, 58); }
-    g.fillStyle = "#c8161d"; g.fillRect(0, 132, w, 8); testo("AutoPostale", 600, 116, 28, "#c8161d");
+    g.fillStyle = "#c8161d"; g.fillRect(0, 132, w, 8); testo("AuraPostale", 600, 116, 28, "#c8161d");
   });
   const muso = function (nome, x, corpo, basso, scritta) {
     cella(nome, x, 384, 192, 192, function (w, h) { fondo(corpo); g.fillStyle = "#14171b"; g.fillRect(14, 22, w - 28, 88); g.fillStyle = "#44525e"; g.fillRect(24, 40, w - 48, 62); g.fillStyle = basso; g.fillRect(0, h - 46, w, 46); g.fillStyle = "#fff6d0"; g.fillRect(16, 124, 30, 14); g.fillRect(w - 46, 124, 30, 14); testo(scritta, w / 2, 31, 18, "#ff9a2a"); });
