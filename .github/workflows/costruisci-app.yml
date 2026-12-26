@@ -8,17 +8,13 @@ on:
       os: { type: string, required: true }
       comando: { type: string, required: true }
       nome: { type: string, required: true }
-  # PROVA TEMPORANEA: costruisce il Mac su un runner Intel
-  push:
-    branches: [claude/great-mccarthy-uxwi7u]
-    paths: [".github/workflows/costruisci-app.yml"]
 
 permissions:
   contents: read
 
 jobs:
   app:
-    runs-on: ${{ inputs.os || 'macos-15-intel' }}
+    runs-on: ${{ inputs.os }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -52,7 +48,7 @@ jobs:
       - name: Controlla i dati scaricati
         shell: bash
         run: |
-          echo "::warning::dati prima della build (${{ inputs.nome || 'mac' }}): $(ls anteprima/dati 2>&1 | tr '\n' ' ')"
+          echo "::warning::dati prima della build (${{ inputs.nome }}): $(ls anteprima/dati 2>&1 | tr '\n' ' ')"
 
       - name: Installa
         working-directory: anteprima
@@ -60,7 +56,7 @@ jobs:
 
       - name: Costruisci l'app
         working-directory: anteprima
-        run: npm run ${{ inputs.comando || 'build:mac' }}
+        run: npm run ${{ inputs.comando }}
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
 
@@ -68,8 +64,8 @@ jobs:
         working-directory: anteprima
         shell: bash
         run: |
-          echo "::warning::cartelle in dist (${{ inputs.nome || 'mac' }}): $(find dist -maxdepth 5 -type d -name app -o -maxdepth 5 -type d -name '*.app' | tr '\n' ' ')"
-          echo "::warning::contenuto app (${{ inputs.nome || 'mac' }}): $(find dist -maxdepth 6 -path '*app/*' -maxdepth 6 | grep -v node_modules | head -20 | tr '\n' ' ')"
+          echo "::warning::cartelle in dist (${{ inputs.nome }}): $(find dist -maxdepth 5 -type d -name app -o -maxdepth 5 -type d -name '*.app' | tr '\n' ' ')"
+          echo "::warning::contenuto app (${{ inputs.nome }}): $(find dist -maxdepth 6 -path '*app/*' -maxdepth 6 | grep -v node_modules | head -20 | tr '\n' ' ')"
           trovati=$(find dist -name terreno.bin -path "*app/dati/*" | wc -l)
           if [ "$trovati" -eq 0 ]; then
             echo "ERRORE: nell'app mancano i dati (dati/terreno.bin)"
@@ -95,7 +91,7 @@ jobs:
       - name: Salva l'app
         uses: actions/upload-artifact@v4
         with:
-          name: app-${{ inputs.nome || 'mac' }}
+          name: app-${{ inputs.nome }}
           path: |
             anteprima/dist/*.dmg
             anteprima/dist/*.exe
