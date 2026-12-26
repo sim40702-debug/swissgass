@@ -10,6 +10,7 @@
 // Sono APPROSSIMAZIONI (non misurate): il raggio dei raccordi, la lunghezza delle isole e la linea di precedenza.
 // Dopo, dettagli.js disegna le linee di STOP e di precedenza dove OpenStreetMap ha il cartello (stop, give_way, semaforo).
 
+import { inPiazza } from "./locarno.js";
 import * as THREE from "three";
 
 const COLORE_CORDOLO = new THREE.Color(0xd8d5cd);
@@ -77,6 +78,7 @@ export function calcolaIncroci(strade, chiaveNodo, larghezzaIn) {
   for (const nodo of nodi.values()) {
     const b = nodo.bracci;
     if (b.length < 3) continue;
+    if (strade.locarno && inPiazza(strade.locarno, nodo.x, nodo.z)) continue;   // piazze di Locarno: pavimentazione unica
     if (new Set(b.map(function (a) { return a.s; })).size < 2) continue;
     b.sort(function (a, c) { return a.ang - c.ang; });
     nodo.raccordi = [];

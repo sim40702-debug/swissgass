@@ -11,7 +11,9 @@ globalThis.fetch = async function (url) {
   return { ok: ok, json: async () => JSON.parse(fs.readFileSync(f, "utf8")), text: async () => "manca " + url, arrayBuffer: async () => { const b = fs.readFileSync(f); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); } };
 };
 const { caricaStrade, larghezzaIn, stradaVicina } = await import(path.join(radice, "src/strade.js"));
-const strade = await caricaStrade();
+// RADICE_APP puo' essere una copia vecchia, senza il dettaglio di Locarno. LOCARNO=0: senza dettaglio (confronto)
+const conLocarno = process.env.LOCARNO !== "0" && fs.existsSync(path.join(radice, "src/locarno.js"));
+const strade = await caricaStrade(conLocarno ? await (await import(path.join(radice, "src/locarno.js"))).caricaLocarno() : null);
 const lista = strade.lista;
 
 // 1) nodi in comune

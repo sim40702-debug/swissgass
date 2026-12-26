@@ -8,6 +8,7 @@
 import * as THREE from "three";
 import { unisci, aBordoStrada } from "./dettagli.js";
 import { zonaQui, ZONA } from "./edifici.js";
+import { pesoLocarno } from "./locarno.js";
 
 function casuale(seme) {
   let s = seme >>> 0;
@@ -107,7 +108,7 @@ function texturaLimite() {
 }
 
 // --- Forme ---
-function formaPanchina() {
+export function formaPanchina() {
   const sedile = new THREE.BoxGeometry(1.7, 0.06, 0.42);
   sedile.translate(0, 0.46, 0);
   const schienale = new THREE.BoxGeometry(1.7, 0.4, 0.05);
@@ -118,7 +119,7 @@ function formaPanchina() {
   g2.translate(1.56, 0, 0);
   return unisci([[sedile, 0x8a6a45], [schienale, 0x8a6a45], [g1, 0x2d3034], [g2, 0x2d3034]]);
 }
-function formaCestino() {
+export function formaCestino() {
   const c = new THREE.CylinderGeometry(0.22, 0.2, 0.8, 10);
   c.translate(0, 0.55, 0);
   const palo = new THREE.CylinderGeometry(0.03, 0.03, 0.6, 6);
@@ -150,7 +151,7 @@ function formaPalo(altezza) {
   return g;
 }
 
-function matrici(oggetti, forma, materiale, scena, ombra) {
+export function matrici(oggetti, forma, materiale, scena, ombra) {
   if (oggetti.length === 0) return null;
   // celle da 400 m: la scheda video scarta quelle fuori dallo schermo (e fuori dalle ombre)
   const celle = new Map();
@@ -257,6 +258,7 @@ export function aggiungiArredoUrbano(scena, terreno, strade, ctx, lampioni, dett
       if (ctx.edifici && dentro(ctx.edifici, x + nx * 1.2, z + nz * 1.2, y + 1)) continue;
       const angolo = Math.atan2(nx, nz);
       const r = rnd();
+      if (r < 0.8 && pesoLocarno(strade.locarno, x, z) > 0) continue;   // a Locarno panchine e cestini sono quelli veri
       if (r < 0.45) {
         panchine.push({ x: x, y: y, z: z, angolo: angolo + Math.PI });
       } else if (r < 0.8) {

@@ -2,5 +2,6 @@ numpy
 rasterio
 pyproj
 shapely
+scipy
 pillow
 requests

@@ -4,10 +4,12 @@
 // Ogni ciuffo e' una coppia di piani incrociati con una texture di fili d'erba (disegnata qui, niente file),
 // il colore segue il terreno e il vento li fa ondeggiare. Tutti i ciuffi di una cella sono UNA InstancedMesh.
 
+import { pavimentatoLocarno, pesoLocarno } from "./locarno.js";
 import * as THREE from "three";
 import { quotaTerreno, boscoQui } from "./terreno.js";
 import { stradaVicina } from "./strade.js";
-import { dentroEdificio } from "./edifici.js";
+import { dentroEdificio, zonaQui } from "./edifici.js";
+import { usoQui } from "./uso_suolo.js";
 
 const CELLA = 20;
 let RAGGIO = 38;          // metri attorno alla moto (impostazioni: 0 = spenta)
@@ -161,6 +163,10 @@ function creaCella(erba, cx, cz) {
     if (Math.hypot(dx, dz) / 1.5 > 0.9) continue;
     const strada = stradaVicina(erba.strade, x, z, 12);
     if (strada !== null && strada.distanza < strada.larghezza / 2 + 1.2) continue;   // fuori dall'asfalto e dal marciapiede
+    if (erba.strade.locarno && pesoLocarno(erba.strade.locarno, x, z) > 0) {      // centro di Locarno: erba solo nei parchi e nei prati veri
+      if (pavimentatoLocarno(erba.strade.locarno, x, z)) continue;
+      if (usoQui(erba.terreno, x, z) === 0 && zonaQui(erba.edifici, x, z).densita > 0.08) continue;
+    }
     if (dentroEdificio(erba.edifici, x, z, y + 1)) continue;
     // nel bosco fitto il sottobosco e' fatto dai cespugli degli alberi: qui meno ciuffi
     if (boscoQui(erba.terreno, x, z) && rnd() < 0.6) continue;

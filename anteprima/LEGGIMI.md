@@ -55,6 +55,9 @@ Su Windows scrivi `python` al posto di `python3`.
 | `src/onde.js` | Acqua con onde e riflessi |
 | `src/uso_suolo.js` | Parchi e giardini (facoltativo) |
 | `src/edifici.js` | Edifici e collisioni |
+| `src/locarno.js` | Dettaglio reale di Locarno: quote, piazze, superfici e aderenza, portici (solo se la regione contiene Locarno) |
+| `src/locarno_disegno.js` | Dettaglio reale di Locarno: pavimentazioni, lungolago, pontili, arredo |
+| `locarno/locarno.json` | Dati di Locarno creati da `tools/geo/passo10_locarno.py` |
 | `src/alberi.js` | Boschi e alberi vicino alla moto |
 | `src/aggiorna.js` | Pulsante e pannello "Aggiorna" |
 | `src/dettagli.js` | Semafori, cartelli, lampioni, strisce, località |

@@ -50,6 +50,12 @@ Su Windows scrivi `python` al posto di `python3`.
 | 6 | `python3 passo6_verifica_terreno.py --pilota` | Controlla che il terreno segua swisstopo | 1 minuto |
 | 7 | `python3 passo7_esporta_anteprima.py --anteprima` | Prepara i dati del gioco (anteprima) | 1-3 minuti |
 | 8 | `python3 passo8_foto_aeree.py --anteprima` | Foto aeree SWISSIMAGE sul terreno | qualche minuto |
+| 10 | `python3 passo10_locarno.py` | Dettaglio reale di Locarno (`anteprima/locarno/locarno.json`) | 1-3 minuti la prima volta, poi 30 secondi |
+
+Il **passo 10** è facoltativo: `locarno.json` è già su Git (circa 320 KB), si rifà solo per aggiornare i dati. Serve la regione
+`R_2696_1106` in `anteprima/dati`. Scarica swissALTI3D 2 m, swissSURFACE3D raster 0,5 m, SWISSIMAGE (solo per il colore dei tetti) e
+OpenStreetMap; i file restano in `dati/download/locarno` e si riusano (`--di-nuovo` li riscarica).
+Poi si controlla con `node tools/anteprima_prova/prova_locarno.mjs`. Spiegazione: `docs/anteprima/locarno/DETTAGLIO_LOCARNO.md`.
 
 Il passo 2 scarica anche le dighe (`opere_...json`); il passo 7 ne ricava `opere.json` (diga di Contra) e il livello del Lago di Vogorno.
 Nella zona "Valle Verzasca" e sopra i 650 m il passo 7 riconosce i rustici (campo `s` di `edifici.json`) e scrive per le strade

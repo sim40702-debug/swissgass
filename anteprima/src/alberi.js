@@ -8,6 +8,7 @@
 // Il carattere del verde cambia da paese a paese (luoghi.js): ad Ascona e Locarno molte palme,
 // a Losone viali di latifoglie, a Ponte Brolla vegetazione di sasso e castagni.
 
+import { alberiConLocarno, inPiazza, pavimentatoLocarno, pesoLocarno } from "./locarno.js";
 import * as THREE from "three";
 import { quotaTerreno, boscoQui } from "./terreno.js";
 import { stradaVicina } from "./strade.js";
@@ -267,10 +268,17 @@ function creaCella(mondo, cx, cz) {
   // Alberi singoli di OpenStreetMap che cadono in questa cella
   const singoli = mondo.alberiSingoli.get(cx + "," + cz) || [];
   for (const [x, z] of singoli) {
+    if (mondo.specie.size > 0 && pavimentatoLocarno(mondo.strade.locarno, x, z, -0.3) && !inPiazza(mondo.strade.locarno, x, z)) continue;   // non in mezzo a una via pedonale
     const y = quotaTerreno(mondo.terreno, x, z);
     const strada = stradaVicina(mondo.strade, x, z, 10);
     if (strada !== null && strada.distanza < strada.larghezza / 2 + 0.5) continue;
     const info = profiloQui(mondo.luoghi, x, z);
+    const specie = mondo.specie.get(x + "," + z);
+    if (specie !== undefined) {      // Locarno: specie vera (OpenStreetMap); i platani e i tigli sono latifoglie
+      const nome = specie === 1 ? "palma" : (specie === 2 ? "conifera" : (rnd() < 0.5 ? "lat1" : "lat2"));
+      citta[nome].push([x, y, z, 0.85 + rnd() * 0.35, rnd() * 6, rnd()]);
+      continue;
+    }
     scegliUrbano(citta, info, x, y, z, rnd, y < mondo.terreno.info.livello_lago + 9);
   }
 
@@ -306,6 +314,10 @@ function creaCella(mondo, cx, cz) {
       if (!ok) continue;
       const y = postoLibero(mondo, x, z, 2.2);
       if (y === null) continue;
+      if (mondo.strade.locarno) {      // Locarno: niente alberi sulle piazze ne' tra la passeggiata e il lago (li' solo quelli veri)
+        if (pavimentatoLocarno(mondo.strade.locarno, x, z, 1.5)) continue;
+        if (y < mondo.terreno.info.livello_lago + 4 && pesoLocarno(mondo.strade.locarno, x, z) > 0) continue;
+      }
       void quota;
       if (uso === 4) citta[rnd() < 0.7 ? "cipresso" : "cespuglio"].push([x, y, z, 0.9 + rnd() * 0.4, rnd() * 6, rnd()]);
       else scegliUrbano(citta, profilo, x, y, z, rnd, y < mondo.terreno.info.livello_lago + 9);
@@ -364,6 +376,8 @@ function scegliUrbano(citta, profilo, x, y, z, rnd, vicinoLago) {
 
 export function creaAlberi(scena, terreno, strade, edifici, alberiSingoli, contesto) {
   // Alberi singoli divisi per cella
+  const conLocarno = alberiConLocarno(strade.locarno, alberiSingoli);
+  alberiSingoli = conLocarno.alberi;
   const perCella = new Map();
   for (let i = 0; i + 1 < alberiSingoli.length; i += 2) {
     const chiave = Math.floor(alberiSingoli[i] / CELLA) + "," + Math.floor(alberiSingoli[i + 1] / CELLA);
@@ -379,6 +393,7 @@ export function creaAlberi(scena, terreno, strade, edifici, alberiSingoli, conte
     tempo: contesto.ambiente.uniformi.tempo,
     ambiente: contesto.ambiente,
     alberiSingoli: perCella,
+    specie: conLocarno.specie,
     celle: new Map(),
     statistiche: { ms: 0, celle: 0 },   // costo medio di una cella di alberi (si legge nel benchmark)
     attesa: 0
