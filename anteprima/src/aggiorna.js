@@ -26,8 +26,12 @@ async function controlla(mostraPannello) {
       installa.style.display = "inline-block";
       pulsante.textContent = "Aggiorna a " + infoAggiornamento.nuova;
       pulsante.classList.add("nuova");
+    } else if (infoAggiornamento.senzaFile) {
+      testo.textContent = "La versione " + infoAggiornamento.nuova + " e' uscita, ma manca il file per questo computer.";
+    } else if (infoAggiornamento.prossima) {
+      testo.textContent = "La versione " + infoAggiornamento.prossima + " e' in preparazione: riprova tra qualche minuto (hai la " + infoAggiornamento.attuale + ").";
     } else {
-      testo.textContent = "Hai gia' l'ultima versione (" + infoAggiornamento.attuale + ").";
+      testo.textContent = "Hai l'ultima versione pubblicata (" + infoAggiornamento.attuale + ").";
     }
   } catch (errore) {
     testo.textContent = "Non riesco a controllare: " + errore.message;
@@ -80,6 +84,10 @@ if (window.aggiornamenti) {
 
   // Controllo automatico all'avvio (senza aprire il pannello)
   controlla(false);
+  // ...e poi ogni mezz'ora, se non si sta scaricando e il pannello e' chiuso: il pulsante diventa rosso da solo
+  setInterval(function () {
+    if (!scaricando && pannello.style.display !== "block" && !(infoAggiornamento && infoAggiornamento.disponibile)) controlla(false);
+  }, 30 * 60 * 1000);
 } else {
   document.getElementById("aggiorna").style.display = "none";
 }

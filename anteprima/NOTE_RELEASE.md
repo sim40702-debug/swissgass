@@ -3,7 +3,14 @@
 Versione giocabile **leggera** di **tutto il Canton Ticino** (2 812 km², 19 regioni), con il terreno vero di swisstopo e le strade vere di OpenStreetMap.
 La versione principale del gioco resta quella in Unreal Engine 5.
 
-### Novità di questa versione (0.17.1) – La stazione di Locarno
+### Novità di questa versione (0.17.2) – Pulsante Aggiorna più affidabile
+
+- **Aggiorna** ora distingue i casi: versione nuova pronta, versione **in preparazione** (esce dopo qualche minuto), file mancante per il tuo computer. Prima diceva sempre "Hai già l'ultima versione".
+- Se GitHub limita le richieste, il gioco cerca la versione nuova per un'altra strada. Ricontrolla da solo ogni mezz'ora.
+- Chi ha la 0.17.1 o una versione precedente usa ancora il controllo vecchio fino a questo aggiornamento. Se non trova niente, si scarica da questa pagina.
+- Nomi inventati sui bus della stazione: **GASS** e **AuraPostale**.
+
+### Novità della 0.17.1 – La stazione di Locarno
 
 - **Edificio della stazione** rifatto dalle fotografie: due torri con il cornicione a mensole, cinque arcate, ali con la balaustra, scalinata, orologio che segna l'ora del gioco.
 - **Binari lisci**: sette binari con rotaie, traverse, pietrisco, scambi, respingenti e linea aerea al posto delle rotaie storte. Anche gli altri binari del Ticino sono più regolari.

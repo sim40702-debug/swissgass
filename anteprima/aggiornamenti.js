@@ -14,6 +14,11 @@ const os = require("os");
 const path = require("path");
 
 const URL_ULTIMA_RELEASE = "https://api.github.com/repos/sim40702-debug/swissgass/releases/latest";
+// Riserva: l'API di GitHub accetta poche richieste all'ora per ogni connessione (con le reti mobili si divide con altri)
+const URL_PAGINA_RELEASE = "https://github.com/sim40702-debug/swissgass/releases/latest";
+const URL_SCARICO = "https://github.com/sim40702-debug/swissgass/releases/download/";
+// La versione in preparazione: tra l'unione in main e la pubblicazione passano parecchi minuti
+const URL_VERSIONE_MAIN = "https://raw.githubusercontent.com/sim40702-debug/swissgass/main/anteprima/package.json";
 const PREFISSO_TAG = "anteprima-v";
 
 // "0.2.10" -> [0, 2, 10]  (per confrontare le versioni numero per numero)
@@ -33,39 +38,75 @@ function versionePiuNuova(nuova, attuale) {
   return false;
 }
 
-// Quale file della release serve a questo computer?
-function fileGiusto(release) {
-  let fine;
-  if (process.platform === "darwin") {
-    fine = "-Mac-" + process.arch + ".dmg";                // arm64 oppure x64
-  } else if (process.platform === "win32") {
-    fine = process.env.PORTABLE_EXECUTABLE_FILE ? "-Windows-Portatile.exe" : "-Windows-Installazione.exe";
-  } else {
+// Come finisce il nome del file che serve a questo computer (null = sistema non previsto)
+function fineDelNome() {
+  if (process.platform === "darwin") return "-Mac-" + process.arch + ".dmg";      // arm64 oppure x64
+  if (process.platform === "win32") return process.env.PORTABLE_EXECUTABLE_FILE ? "-Windows-Portatile.exe" : "-Windows-Installazione.exe";
+  return null;
+}
+
+// Mai dalla memoria: la risposta deve essere quella di adesso
+async function leggi(url, tipo) {
+  const risposta = await net.fetch(url, { cache: "no-store", headers: { "User-Agent": "Swissgass", "Accept": tipo, "Cache-Control": "no-cache" } });
+  if (!risposta.ok) throw new Error("GitHub non risponde (" + risposta.status + ")");
+  return risposta;
+}
+
+// Ultima release pubblicata: { nuova, url, nome, note }. url e' null se manca il file per questo computer.
+async function ultimaRelease() {
+  const fine = fineDelNome();
+  try {
+    const release = await (await leggi(URL_ULTIMA_RELEASE, "application/vnd.github+json")).json();
+    const file = fine === null ? null : release.assets.find(function (f) { return f.name.endsWith(fine); }) || null;
+    return {
+      nuova: release.tag_name.replace(PREFISSO_TAG, ""),
+      url: file ? file.browser_download_url : null,
+      nome: file ? file.name : null,
+      note: release.body || ""
+    };
+  } catch (errore) {
+    // Riserva: la pagina web dell'ultima release. Prende la versione piu' alta del gioco che ci trova.
+    console.log("API di GitHub non disponibile (" + errore.message + "): leggo la pagina web");
+    let testo;
+    try {
+      testo = await (await leggi(URL_PAGINA_RELEASE, "text/html")).text();
+    } catch (altroErrore) {
+      throw errore;
+    }
+    let nuova = null;
+    for (const trovato of testo.matchAll(/\/releases\/tag\/anteprima-v(\d+\.\d+\.\d+)/g)) {
+      if (nuova === null || versionePiuNuova(trovato[1], nuova)) nuova = trovato[1];
+    }
+    if (nuova === null) throw errore;
+    const nome = fine === null ? null : "Swissgass-" + nuova + fine;
+    return { nuova: nuova, url: nome ? URL_SCARICO + PREFISSO_TAG + nuova + "/" + nome : null, nome: nome, note: "" };
+  }
+}
+
+// Versione gia' in main ma non ancora pubblicata (null se non c'e' o non si riesce a sapere)
+async function inPreparazione(pubblicata) {
+  try {
+    const versione = (await (await leggi(URL_VERSIONE_MAIN, "application/json")).json()).version;
+    return versionePiuNuova(versione, pubblicata) ? versione : null;
+  } catch (errore) {
     return null;
   }
-  return release.assets.find(function (file) {
-    return file.name.endsWith(fine);
-  }) || null;
 }
 
 async function controlla() {
-  const risposta = await net.fetch(URL_ULTIMA_RELEASE, {
-    headers: { "User-Agent": "Swissgass", "Accept": "application/vnd.github+json" }
-  });
-  if (!risposta.ok) {
-    throw new Error("GitHub non risponde (" + risposta.status + ")");
-  }
-  const release = await risposta.json();
-  const nuova = release.tag_name.replace(PREFISSO_TAG, "");
+  const ultima = await ultimaRelease();
   const attuale = app.getVersion();
-  const file = fileGiusto(release);
+  const piuNuova = versionePiuNuova(ultima.nuova, attuale);
+  const prossima = await inPreparazione(ultima.nuova);
   return {
     attuale: attuale,
-    nuova: nuova,
-    disponibile: versionePiuNuova(nuova, attuale) && file !== null,
-    url: file ? file.browser_download_url : null,
-    nome: file ? file.name : null,
-    note: release.body || ""
+    nuova: ultima.nuova,
+    disponibile: piuNuova && ultima.url !== null,
+    senzaFile: piuNuova && ultima.url === null,
+    prossima: prossima !== null && versionePiuNuova(prossima, attuale) ? prossima : null,
+    url: ultima.url,
+    nome: ultima.nome,
+    note: ultima.note
   };
 }
 
