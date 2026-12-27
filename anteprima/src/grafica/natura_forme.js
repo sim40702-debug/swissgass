@@ -134,7 +134,7 @@ export const SPECIE_NATURA = {
 // Livelli: lati dei tubi per grado di ramo (0 = quel grado non si disegna), salto = un anello ogni tanti, carte = parte delle carte,
 // piega = carte piegate a V (4 triangoli invece di 2)
 export const LIVELLI_NATURA = {
-  ricco: { lati: [10, 6, 3], salto: [1, 1, 2], carte: 1, piega: true },
+  ricco: { lati: [9, 5, 3], salto: [1, 1, 2], carte: 1, piega: true },
   vicino: { lati: [7, 4, 0], salto: [1, 2, 3], carte: 0.42, piega: false },
   medio: { lati: [4, 0, 0], salto: [3, 9, 9], carte: 0.17, piega: false }
 };
@@ -351,7 +351,6 @@ function carta(c, s, k, sk, strato, scala, piega) {
 export function formaNatura(nome, livello) {
   const s = SPECIE_NATURA[nome], sk = scheletro(nome), L = LIVELLI_NATURA[livello], c = new Cantiere();
   const corteccia = STRATO[s.corteccia], foglia = STRATO[s.foglia];
-  for (const r of sk.rami) if (L.lati[r.livello] > 0) tubo(c, r, L.lati[r.livello], Math.min(L.salto[r.livello], r.punti.length - 1), corteccia, s.metri, s);
   let quota = L.carte, scala = 1, piega = L.piega;
   if (s.tipo === "conifera") { quota = { ricco: 1, vicino: 0.6, medio: 0.24 }[livello]; scala = { ricco: 1, vicino: 1.12, medio: 1.4 }[livello]; }
   else if (s.tipo === "palma") { quota = { ricco: 1, vicino: 0.9, medio: 0.6 }[livello]; scala = { ricco: 1, vicino: 1.02, medio: 1.12 }[livello]; }
@@ -361,8 +360,37 @@ export function formaNatura(nome, livello) {
     scala = Math.pow(1 / quota, 0.4);                                       // meno carte, piu' grandi: la chioma resta piena uguale
   }
   const n = Math.round(sk.carte.length * quota);
-  for (let i = 0; i < n; i++) carta(c, s, sk.carte[i], sk, foglia, scala, piega);
+  // Prima le carte esterne, poi quelle interne, i rami per ultimi: cio' che resta nascosto si scarta con la profondita' e non si
+  // calcola (la chioma ha 3-4 strati di foglie uno sull'altro)
+  const usate = sk.carte.slice(0, n), yc = s.chioma ? (s.tipo === "chioma" ? s.chioma[2] : null) : s.alto;
+  const fuori = function (k) { const x = k.p.x + k.dir.x * k.lato / 2, y = k.p.y + k.dir.y * k.lato / 2, z = k.p.z + k.dir.z * k.lato / 2; return Math.hypot(x, yc === null ? 0 : (y - yc) * 0.8, z); };
+  usate.sort(function (a, b) { return fuori(b) - fuori(a); });
+  for (const k of usate) carta(c, s, k, sk, foglia, scala, piega);
+  for (const r of sk.rami) if (L.lati[r.livello] > 0) tubo(c, r, L.lati[r.livello], Math.min(L.salto[r.livello], r.punti.length - 1), corteccia, s.metri, s);
   const g = c.finisci();
+  g.computeBoundingSphere();
+  return g;
+}
+
+// Forma con la sua ombra: in coda ai vertici c'e' una forma piu' leggera, che si usa SOLO nel passaggio delle ombre
+// (natura_bosco.js cambia drawRange in quel momento). L'ombra di un albero non ha bisogno di quattromila triangoli.
+export function conOmbra(forma, leggera) {
+  const g = new THREE.BufferGeometry(), nv = forma.attributes.position.count, mv = leggera.attributes.position.count;
+  for (const nome of ["position", "uv", "aNatura"]) {
+    const a = forma.attributes[nome], b = leggera.attributes[nome], v = new a.array.constructor(a.array.length + b.array.length);
+    v.set(a.array); v.set(b.array, a.array.length);
+    g.setAttribute(nome, new THREE.BufferAttribute(v, a.itemSize));
+  }
+  const na = forma.attributes.normal.data.array, nb = leggera.attributes.normal.data.array, n = new Int8Array(na.length + nb.length);
+  n.set(na); n.set(nb, na.length);
+  g.setAttribute("normal", new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(n, 4), 3, 0, true));
+  const ia = forma.index.array, ib = leggera.index.array, i = nv + mv > 65535 ? new Uint32Array(ia.length + ib.length) : new Uint16Array(ia.length + ib.length);
+  i.set(ia);
+  for (let k = 0; k < ib.length; k++) i[ia.length + k] = ib[k] + nv;
+  g.setIndex(new THREE.BufferAttribute(i, 1));
+  g.setDrawRange(0, ia.length);
+  g.userData.vista = [0, ia.length];
+  g.userData.ombra = [ia.length, ib.length];
   g.computeBoundingSphere();
   return g;
 }

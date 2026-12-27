@@ -11,7 +11,7 @@ import { formaNatura, SPECIE_NATURA } from "./natura_forme.js";
 import { uniformiNatura, assicuraNatura, PRIMA_CORTECCIA } from "./natura_texture.js";
 import { TRASLUCE, bordiMorbidi } from "./natura_materiale.js";
 
-const LATI = 8, CELLA = 128, GRANDE = 512;
+const LATI = 8, CELLA = 112, GRANDE = 512;
 export const statoImpostor = { pronto: false, ms: 0 };
 const uniformi = { tImpC: { value: null }, tImpN: { value: null }, uImp: { value: [] } };
 let elenco = [];             // specie, una riga dell'atlante ciascuna
@@ -63,7 +63,7 @@ export function cuociImpostor(disegnatore) {
       void main() {
         vec4 c = texture(tNatura, vec3(vUv, vS));
         if (vS < ${PRIMA_CORTECCIA - 0.5} && c.a < 0.42) discard;
-        esce = uCosa < 0.5 ? vec4(sqrt(c.rgb * (0.62 + 0.38 * vL) * (0.4 + 0.6 * vL)), 1.0) : vec4(normalize(vN) * 0.5 + 0.5, 1.0);
+        esce = uCosa < 0.5 ? vec4(sqrt(c.rgb * (0.72 + 0.28 * vL) * (0.4 + 0.6 * vL)), 1.0) : vec4(normalize(vN) * 0.5 + 0.5, 1.0);
       }`
   });
   const copia = new THREE.ShaderMaterial({
@@ -193,7 +193,7 @@ export function cartelloni(materiale, codici) {
           // la tinta dell'albero, tranne sul tronco (poco verde)
           vec3 coI = cI.rgb * cI.rgb;
           float verdeI = smoothstep(1.0, 1.25, coI.g / max(coI.r, 0.001));
-          diffuseColor.rgb *= coI * mix(vec3(1.0), vColor, 0.25 + 0.75 * verdeI);
+          diffuseColor.rgb *= coI * mix(vec3(1.0), vec3(0.95, 1.08, 1.02), verdeI) * mix(vec3(1.0), vColor, 0.25 + 0.75 * verdeI);
         }`)
       .replace("#include <normal_fragment_begin>", `
         float faceDirection = 1.0;

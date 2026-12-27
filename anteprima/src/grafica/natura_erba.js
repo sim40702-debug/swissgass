@@ -74,7 +74,7 @@ const VENTO_ERBA = `
       }`;
 
 // Tinta del prato in lineare: la scrive erba.js secondo ora e stagione se serve; di serie il verde medio delle foto aeree
-export const verdeTerra = { value: new THREE.Color(0.1, 0.13, 0.045) };
+export const verdeTerra = { value: new THREE.Color(0.115, 0.165, 0.065) };
 
 export function materialeErba(tempo) {
   return materialeNatura(tempo, {

@@ -100,6 +100,7 @@ export function materialeNatura(tempo, opzioni) {
             aN *= smoothstep(0.06, 0.36, taglioN);
             aN = clamp((aN - 0.42) / max(fwidth(aN), 0.05) + 0.5, 0.0, 1.0);
             if (aN < 0.06) discard;
+            cN.rgb *= vec3(0.95, 1.08, 1.02);       // le foto sono di fine estate: un filo piu' verdi
             diffuseColor.a = aN;
             #ifdef USE_COLOR
               cN.rgb *= vColor;
@@ -109,7 +110,7 @@ export function materialeNatura(tempo, opzioni) {
               cN.rgb *= mix(1.0, dot(vColor, vec3(0.333)), 0.6);        // la corteccia non prende il verde della chioma
             #endif
           }
-          diffuseColor.rgb *= cN.rgb * (0.62 + 0.38 * luceN);
+          diffuseColor.rgb *= cN.rgb * (0.72 + 0.28 * luceN);
           ${o.mescola}
         }`)
       // le due facce di una foglia prendono la stessa luce (quella della chioma)
@@ -129,8 +130,10 @@ export function materialeNatura(tempo, opzioni) {
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
         if (fogliaN < 0.5) roughnessFactor = 0.95;`)
       .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>" + TRASLUCE)
+      // ombra letta una volta sola, non sfumata (17 letture): tra le foglie non si nota e la chioma costa un terzo in meno
+      .replace("#include <shadowmap_pars_fragment>", "#undef SHADOWMAP_TYPE_PCF_SOFT\n#undef SHADOWMAP_TYPE_PCF\n#include <shadowmap_pars_fragment>")
       .replace("#include <aomap_fragment>", `#include <aomap_fragment>
-        reflectedLight.indirectDiffuse *= 0.3 + 0.7 * luceN;
+        reflectedLight.indirectDiffuse *= 0.42 + 0.58 * luceN;
         reflectedLight.directDiffuse *= 0.45 + 0.55 * luceN;
         reflectedLight.directSpecular *= luceN * (fogliaN > 0.5 ? 0.35 : 1.0);`);
   });

@@ -27,7 +27,7 @@ function array(dati, lato, srgb) {
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true;
-  t.anisotropy = srgb ? 4 : 2;
+  t.anisotropy = srgb ? 2 : 1;
   t.unpackAlignment = 1;
   t.onUpdate = function () { t.onUpdate = null; t.image.data = null; };      // copiata sulla scheda video: la memoria si libera
   t.needsUpdate = true;
