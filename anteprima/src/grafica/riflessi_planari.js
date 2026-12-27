@@ -181,10 +181,12 @@ export function creaRiflessiPlanari(ctx) {
     }
     return scegli(o);
   }
-  // Nella riflessione della strada la strada non c'e' (e nemmeno marciapiedi e righe): resta cio' che sta sopra il piano.
+  // Nella riflessione della strada non c'e' niente di cio' che e' steso per terra (asfalto, righe, marciapiedi, banchine, piazze
+  // di Locarno): sta un paio di centimetri sopra il piano e, visto dalla telecamera specchiata che sta sotto, coprirebbe tutto.
+  // Si riconosce dal polygonOffset; i muri di cemento lungo le strade ce l'hanno anche loro ma senza colori ne' disegno.
   function sceglieStrada(o) {
-    const p = o.parent;
-    if (o.isMesh && p !== null && (p === ctx.gruppi.strade || p.parent === ctx.gruppi.strade) && !o.userData.campo && o.material.polygonOffset && o.material.polygonOffsetFactor <= -2) return false;
+    const m = o.material;
+    if (o.isMesh && m && m.polygonOffset && m.polygonOffsetFactor < 0 && (m.map || m.vertexColors || m.polygonOffsetFactor < -1)) return false;
     return scegli(o);
   }
 
