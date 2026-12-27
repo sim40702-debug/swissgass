@@ -104,8 +104,8 @@ function codiceTerreno(livello) {
             vec3 larga = foto;
           #endif
           float lumL = dot(larga, vec3(0.3, 0.59, 0.11));
-          vec3 cR = cRoc * mix(1.0, clamp(lumL / 0.14, 0.45, 1.08), 0.7) * 0.92 * mix(vec3(1.0), larga * tolto / (lumL + 0.004), 0.2);
-          cR = mix(cR, uPbrMedia[${S.roccia}].rgb * (lumL / 0.14), lonR * 0.8);
+          vec3 cR = cRoc * mix(1.0, clamp(lumL / 0.14, 0.45, 1.08), 0.7) * 0.75 * mix(vec3(1.0), larga * tolto / (lumL + 0.004), 0.2);
+          cR = mix(cR, uPbrMedia[${S.roccia}].rgb * (lumL / 0.17), lonR * 0.8);
           cR *= mix(vec3(1.0), cVic, vicR * 0.85);
           // muschio e arbusti nelle cenge: dove la foto e' verde e la roccia fa gradino
           float cengia = smoothstep(0.42, 0.72, hRoc + medioT * 0.5) * smoothstep(0.1, 0.45, (larga.g - max(larga.r, larga.b)) / (larga.g + 0.01) + 0.12) * smoothstep(0.35, 0.6, nT.y);
