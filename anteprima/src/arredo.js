@@ -14,6 +14,7 @@ import { pesoLocarno } from "./locarno.js";
 import { campoFisso } from "./grafica/istanze_campo.js";
 import { collegaEmissivo, statoScala } from "./grafica/emissive_scala.js";
 import { aggiungiLampade } from "./grafica/emissive.js";
+import { pellicola } from "./grafica/emissive_cartelli.js";
 
 function casuale(seme) {
   let s = seme >>> 0;
@@ -261,7 +262,7 @@ export function aggiungiArredoUrbano(scena, terreno, strade, ctx, lampioni, dett
   risultato.pensiline = pensiline.length;
 
   // ---- Cartelli: pedoni davanti alle strisce ----
-  const matPedoni = creaMaterialePBR("cartello", { map: texturaPedoni(), roughness: 0.5, metalness: 0.1 });
+  const matPedoni = pellicola(creaMaterialePBR("cartello", { map: texturaPedoni(), roughness: 0.5, metalness: 0.1 }));
   const palo = unisci([[formaPalo(2.3), 0x8d9096]]);
   const pannello = new THREE.PlaneGeometry(0.55, 0.55);
   pannello.translate(0, 2.15, 0.03);
@@ -290,7 +291,7 @@ export function aggiungiArredoUrbano(scena, terreno, strade, ctx, lampioni, dett
   const marcati = new Set();
   for (const luogo of luoghi) {
     const entrata = luogo.t === "city" ? 650 : (luogo.t === "town" ? 500 : 380);
-    const matNome = creaMaterialePBR("cartello", { map: texturaCartello(luogo.n, "#f3c614", "#1f2326", "#1f2326"), roughness: 0.5 });
+    const matNome = pellicola(creaMaterialePBR("cartello", { map: texturaCartello(luogo.n, "#f3c614", "#1f2326", "#1f2326"), roughness: 0.5 }));
     const oggetti = [];
     for (let si = 0; si < strade.lista.length; si++) {
       const strada = strade.lista[si];
