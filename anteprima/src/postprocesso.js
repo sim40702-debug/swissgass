@@ -1,43 +1,31 @@
-// Post-elaborazione dell'immagine: la scena viene disegnata in alta gamma dinamica (HDR) con anti-aliasing 4x,
-// poi un passaggio finale aggiunge: bagliore (bloom) leggero sulle luci forti, tone mapping ACES,
-// correzione colore (contrasto, saturazione, toni caldi alle luci e freddi nelle ombre), vignettatura,
-// nitidezza e un velo di rumore che toglie le fasce di colore nel cielo.
-// Costo: un disegno della scena (come prima) + 6 passaggi a schermo intero a risoluzione ridotta.
-// In qualita' Bassa si disegna direttamente sullo schermo come prima (impostaPost(false)).
+// Catena UNICA di post-elaborazione. Ordine (vincolante, vedi docs/GRAFICA.md):
+//
+//   1. scena HDR            la scena e' disegnata in lineare su un bersaglio a mezza precisione (HalfFloat), con MSAA
+//   2. luce volumetrica     src/grafica/volumetrica.js  (dentro il passaggio di COMPOSIZIONE HDR, insieme all'AO)
+//   3. bagliore (bloom)     src/grafica/bagliore.js
+//   4. esposizione e tone mapping   src/grafica/colore.js   (una volta sola)
+//   5. color grading                src/grafica/colore.js
+//   6. conversione sRGB     qui, una volta sola (lineareASRGB nel passaggio FINALE)
+//   7. antialiasing         FXAA sull'immagine sRGB (qui)
+//
+// Note sul motore (three.js): l'MSAA non e' un passaggio ma si risolve quando si legge il bersaglio della scena,
+// quindi sta al punto 1 (bordi delle geometrie); l'FXAA del punto 7 pulisce quello che resta dopo il tone mapping.
+// Quando si disegna su un bersaglio three.js non applica ne' tone mapping ne' sRGB: lo fanno solo i punti 4 e 6.
+// In qualita' Bassa la catena e' spenta (post.attivo = false): si disegna direttamente sullo schermo e tone mapping
+// ACES + sRGB li fa three.js nei materiali (anche li' una volta sola), esattamente come prima.
+// Proprietario: coordinatore. I moduli della catena hanno ciascuno il proprio proprietario (docs/GRAFICA.md).
 
 import * as THREE from "three";
+import { materialeSchermo, OPZIONI_HDR } from "./grafica/schermo.js";
+import { effettoAttivo, livello } from "./grafica/effetti.js";
 
-const VERTICE = `
-  varying vec2 vUv;
-  void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
-
-// Luci forti: soglia morbida sulla luminosita' HDR, con media di 4 campioni (evita scintillii)
-const FRAMMENTO_LUCI = `
-  uniform sampler2D tDiffuse;
-  uniform vec2 uPixel;
-  uniform float uSoglia;
-  varying vec2 vUv;
-  vec3 campione(vec2 o) { return min(texture2D(tDiffuse, vUv + o * uPixel).rgb, vec3(24.0)); }
-  void main() {
-    vec3 c = (campione(vec2(-1.0, -1.0)) + campione(vec2(1.0, -1.0)) + campione(vec2(-1.0, 1.0)) + campione(vec2(1.0, 1.0))) * 0.25;
-    float l = max(c.r, max(c.g, c.b));
-    float k = clamp((l - uSoglia) / max(l, 1e-4), 0.0, 1.0);
-    gl_FragColor = vec4(c * k, 1.0);
-  }`;
-
-// Sfocatura gaussiana separabile a 9 campioni (7 con il trucco dei campioni lineari)
-const FRAMMENTO_SFOCA = `
-  uniform sampler2D tDiffuse;
-  uniform vec2 uDir;
-  varying vec2 vUv;
-  void main() {
-    vec3 s = texture2D(tDiffuse, vUv).rgb * 0.2270270270;
-    s += texture2D(tDiffuse, vUv + uDir * 1.3846153846).rgb * 0.3162162162;
-    s += texture2D(tDiffuse, vUv - uDir * 1.3846153846).rgb * 0.3162162162;
-    s += texture2D(tDiffuse, vUv + uDir * 3.2307692308).rgb * 0.0702702703;
-    s += texture2D(tDiffuse, vUv - uDir * 3.2307692308).rgb * 0.0702702703;
-    gl_FragColor = vec4(s, 1.0);
-  }`;
+// msaa = campioni dell'anti-aliasing della scena; ao = ombre di contatto; fxaa = antialiasing finale
+export const PRESET = {
+  bassa: { attivo: false, msaa: 0, ao: false, fxaa: false },
+  media: { attivo: true, msaa: 4, ao: true, fxaa: false },
+  alta: { attivo: true, msaa: 4, ao: true, fxaa: true },
+  ultra: { attivo: true, msaa: 4, ao: true, fxaa: true }
+};
 
 // Occlusione ambientale (AO) dallo spazio schermo: le zone dove due superfici si incontrano (muri e strada,
 // sotto le moto, vicino ai marciapiedi) ricevono meno luce ambiente. Usa solo la profondita' della scena.
@@ -112,137 +100,131 @@ const FRAMMENTO_SFOCA_AO = `
     gl_FragColor = vec4(v, v, v, 1.0);
   }`;
 
-const FRAMMENTO_FINALE = `
+// COMPOSIZIONE HDR: scena x ombre di contatto, poi la luce volumetrica (GLSL del modulo volumetrica.js)
+function frammentoComposizione(glslVolumetrica) {
+  return `
   uniform sampler2D tScena;
-  uniform sampler2D tBagliore1;
-  uniform sampler2D tBagliore2;
   uniform sampler2D tAO;
-  uniform float uAO;
-  uniform vec2 uPixel;
-  uniform float uEsposizione;
-  uniform float uBagliore;
   uniform sampler2D tProfondita;
-  uniform vec3 uSole;       // posizione del sole sullo schermo (uv) e intensita' del riverbero
-  uniform float uAspetto;
-  uniform float uGrigio;    // 0 sereno, 1 meteo pessimo
-  uniform float uNotte;
-  uniform float uTempo;
+  uniform float uAO;
   varying vec2 vUv;
-
-  vec3 RRTAndODTFit(vec3 v) {
-    vec3 a = v * (v + 0.0245786) - 0.000090537;
-    vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081;
-    return a / b;
-  }
-  vec3 aces(vec3 c) {
-    const mat3 entrata = mat3(vec3(0.59719, 0.07600, 0.02840), vec3(0.35458, 0.90834, 0.13383), vec3(0.04823, 0.01566, 0.83777));
-    const mat3 uscita = mat3(vec3(1.60475, -0.10208, -0.00327), vec3(-0.53108, 1.10813, -0.07276), vec3(-0.07367, -0.00605, 1.07602));
-    c *= uEsposizione / 0.6;
-    c = entrata * c;
-    c = RRTAndODTFit(c);
-    c = uscita * c;
-    return clamp(c, 0.0, 1.0);
-  }
-  float rumore(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + uTempo) * 43758.5453); }
-
+  ${glslVolumetrica}
   void main() {
     vec3 c = texture2D(tScena, vUv).rgb;
     // AO: scurisce soprattutto le zone in ombra/ambiente; le luci molto forti ne risentono meno
     float ao = mix(1.0, texture2D(tAO, vUv).r, uAO);
     c *= mix(ao, 1.0, clamp((max(c.r, max(c.g, c.b)) - 1.2) * 0.4, 0.0, 0.6));
-    // nitidezza: la differenza con i vicini, solo sulla luminosita' e limitata (niente aloni)
-    vec3 vic = (texture2D(tScena, vUv + vec2(uPixel.x, 0.0)).rgb + texture2D(tScena, vUv - vec2(uPixel.x, 0.0)).rgb +
-                texture2D(tScena, vUv + vec2(0.0, uPixel.y)).rgb + texture2D(tScena, vUv - vec2(0.0, uPixel.y)).rgb) * 0.25;
-    vec3 det = clamp(c - vic, vec3(-0.6), vec3(0.6));
-    c += det * 0.28;
-    // bagliore
-    c += (texture2D(tBagliore1, vUv).rgb * 0.65 + texture2D(tBagliore2, vUv).rgb * 0.9) * uBagliore;
-    // riverbero del sole: alone morbido nel cielo e un velo leggero sulle cose davanti (obiettivo sporco)
-    if (uSole.z > 0.0) {
-      float dS = length((vUv - uSole.xy) * vec2(uAspetto, 1.0));
-      float alone = exp(-dS * 4.5) * 0.28 + exp(-dS * 20.0) * 0.8 + exp(-dS * 90.0) * 2.5;
-      float cielo = step(0.99999, texture2D(tProfondita, vUv).x);
-      c += vec3(1.0, 0.84, 0.6) * alone * uSole.z * mix(0.2, 1.0, cielo);
-    }
-    c = aces(max(c, 0.0));
-    // correzione colore (in spazio display, dopo il tone mapping)
-    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    c = mix(vec3(l), c, (1.10 + 0.06 * (1.0 - uNotte)) * (1.0 - 0.38 * uGrigio));   // saturazione (meno con meteo brutto)
-    c = mix(c, c * c * (3.0 - 2.0 * c), 0.28);                              // curva a S morbida (contrasto)
-    vec3 caldo = vec3(1.035, 1.0, 0.955);
-    vec3 freddo = vec3(0.955, 0.99, 1.045);
-    c *= mix(freddo, caldo, smoothstep(0.1, 0.8, l));                       // ombre fredde, luci calde
-    // vignettatura leggera
-    vec2 q = vUv - 0.5;
-    float v = 1.0 - dot(q, q) * 0.62;
-    c *= clamp(v, 0.0, 1.0);
-    // rumore finissimo contro le fasce di colore
-    c += (rumore(gl_FragCoord.xy) - 0.5) / 255.0;
-    gl_FragColor = vec4(c, 1.0);
-    #include <colorspace_fragment>
+    c = volumetricaApplica(c, vUv, texture2D(tProfondita, vUv).x);
+    gl_FragColor = vec4(max(c, 0.0), 1.0);
   }`;
-
-function materialeSchermo(frammento, uniformi) {
-  return new THREE.ShaderMaterial({
-    uniforms: uniformi, vertexShader: VERTICE, fragmentShader: frammento,
-    depthTest: false, depthWrite: false, toneMapped: false
-  });
 }
 
-export function creaPostprocesso(disegnatore) {
-  const post = { attivo: true, bagliore: 1, ao: true, larghezza: 0, altezza: 0 };
+// FINALE: nitidezza, + bagliore, esposizione, tone mapping, color grading, sRGB (GLSL del modulo colore.js)
+function frammentoFinale(glslColore) {
+  return `
+  uniform sampler2D tHDR;
+  uniform sampler2D tBagliore;
+  uniform float uBagliore;
+  uniform vec2 uPixel;
+  uniform float uLumaInAlfa;   // 1 = dopo c'e' l'FXAA (vuole la luminosita' nel canale alfa)
+  varying vec2 vUv;
+  ${glslColore}
+  vec3 lineareASRGB(vec3 c) {
+    return mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
+  }
+  void main() {
+    vec3 c = texture2D(tHDR, vUv).rgb;
+    // nitidezza: la differenza con i vicini, limitata (niente aloni)
+    vec3 vic = (texture2D(tHDR, vUv + vec2(uPixel.x, 0.0)).rgb + texture2D(tHDR, vUv - vec2(uPixel.x, 0.0)).rgb +
+                texture2D(tHDR, vUv + vec2(0.0, uPixel.y)).rgb + texture2D(tHDR, vUv - vec2(0.0, uPixel.y)).rgb) * 0.25;
+    c += clamp(c - vic, vec3(-0.6), vec3(0.6)) * 0.28;
+    c += texture2D(tBagliore, vUv).rgb * uBagliore;          // 3. bagliore
+    c = coloreEsposizione(max(c, 0.0));                      // 4. esposizione
+    c = coloreToneMapping(c);                                //    tone mapping (una volta sola)
+    c = coloreGrading(clamp(c, 0.0, 1.0), vUv);              // 5. color grading
+    c = lineareASRGB(clamp(c, 0.0, 1.0));                    // 6. sRGB (una volta sola)
+    c = clamp(coloreFinitura(c, vUv), 0.0, 1.0);
+    gl_FragColor = vec4(c, mix(1.0, dot(c, vec3(0.299, 0.587, 0.114)), uLumaInAlfa));
+  }`;
+}
+
+// 7. ANTIALIASING: FXAA (Timothy Lottes, versione compatta) sull'immagine gia' in sRGB; la luminosita' e' nel canale alfa
+const FRAMMENTO_FXAA = `
+  uniform sampler2D tDiffuse;
+  uniform vec2 uPixel;
+  varying vec2 vUv;
+  void main() {
+    vec4 m = texture2D(tDiffuse, vUv);
+    float lNO = texture2D(tDiffuse, vUv + vec2(-1.0, 1.0) * uPixel).a;
+    float lNE = texture2D(tDiffuse, vUv + vec2(1.0, 1.0) * uPixel).a;
+    float lSO = texture2D(tDiffuse, vUv + vec2(-1.0, -1.0) * uPixel).a;
+    float lSE = texture2D(tDiffuse, vUv + vec2(1.0, -1.0) * uPixel).a;
+    float lM = m.a;
+    float lMin = min(lM, min(min(lNO, lNE), min(lSO, lSE)));
+    float lMax = max(lM, max(max(lNO, lNE), max(lSO, lSE)));
+    if (lMax - lMin < max(0.0312, lMax * 0.125)) { gl_FragColor = vec4(m.rgb, 1.0); return; }
+    vec2 dir = vec2(-((lNO + lNE) - (lSO + lSE)), (lNO + lSO) - (lNE + lSE));
+    float riduci = max((lNO + lNE + lSO + lSE) * 0.03125, 0.0078125);
+    dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + riduci), vec2(-8.0), vec2(8.0)) * uPixel;
+    vec4 a = 0.5 * (texture2D(tDiffuse, vUv + dir * (1.0 / 3.0 - 0.5)) + texture2D(tDiffuse, vUv + dir * (2.0 / 3.0 - 0.5)));
+    vec4 b = a * 0.5 + 0.25 * (texture2D(tDiffuse, vUv + dir * -0.5) + texture2D(tDiffuse, vUv + dir * 0.5));
+    gl_FragColor = vec4((b.a < lMin || b.a > lMax) ? a.rgb : b.rgb, 1.0);
+  }`;
+
+// grafica = l'oggetto creato da src/grafica/indice.js (moduli bagliore, volumetrica, colore; schermo)
+export function creaPostprocesso(disegnatore, grafica) {
+  const post = { attivo: true, ao: true, fxaa: true, msaa: 4, larghezza: 0, altezza: 0, qualita: "media" };
+  const schermo = grafica.schermo;
+  const bagliore = grafica.bagliore, volumetrica = grafica.volumetrica, colore = grafica.colore;
   const dimensione = new THREE.Vector2();
-  const avanti = new THREE.Vector3(), vSole = new THREE.Vector3();
 
-  // un triangolo che copre lo schermo
-  const geometria = new THREE.BufferGeometry();
-  geometria.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
-  geometria.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
-  const schermo = new THREE.Mesh(geometria, null);
-  schermo.frustumCulled = false;
-  const scenaSchermo = new THREE.Scene();
-  scenaSchermo.add(schermo);
-  const telecameraSchermo = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-
-  const uLuci = { tDiffuse: { value: null }, uPixel: { value: new THREE.Vector2() }, uSoglia: { value: 1.0 } };
-  const uSfocaA = { tDiffuse: { value: null }, uDir: { value: new THREE.Vector2() } };
-  const uFinale = {
-    tScena: { value: null }, tBagliore1: { value: null }, tBagliore2: { value: null },
-    uPixel: { value: new THREE.Vector2() }, uEsposizione: { value: 1.1 }, uBagliore: { value: 0.16 },
-    uNotte: { value: 0 }, uTempo: { value: 0 }, tAO: { value: null }, uAO: { value: 0.9 },
-    tProfondita: { value: null }, uSole: { value: new THREE.Vector3(0.5, 0.5, 0) }, uAspetto: { value: 1.78 }, uGrigio: { value: 0 }
-  };
   const uAO = {
     tProfondita: { value: null }, uProj: { value: new THREE.Vector2(1, 1) }, uNearFar: { value: new THREE.Vector2(0.3, 9000) },
     uRaggio: { value: 1.6 }, uFrame: { value: 0 }
   };
   const uSfocaAO = { tDiffuse: { value: null }, tProfondita: { value: null }, uDir: { value: new THREE.Vector2() }, uNearFar: uAO.uNearFar };
+  const uComposizione = Object.assign({ tScena: { value: null }, tAO: { value: null }, tProfondita: { value: null }, uAO: { value: 0.9 } }, volumetrica.uniformi);
+  const uFinale = Object.assign({
+    tHDR: { value: null }, tBagliore: { value: null }, uBagliore: { value: 0 }, uPixel: { value: new THREE.Vector2() }, uLumaInAlfa: { value: 0 }
+  }, colore.uniformi);
+  const uFxaa = { tDiffuse: { value: null }, uPixel: { value: new THREE.Vector2() } };
   const matAO = materialeSchermo(FRAMMENTO_AO, uAO);
   const matSfocaAO = materialeSchermo(FRAMMENTO_SFOCA_AO, uSfocaAO);
-  const matLuci = materialeSchermo(FRAMMENTO_LUCI, uLuci);
-  const matSfoca = materialeSchermo(FRAMMENTO_SFOCA, uSfocaA);
-  const matFinale = materialeSchermo(FRAMMENTO_FINALE, uFinale);
+  const matComposizione = materialeSchermo(frammentoComposizione(volumetrica.glsl), uComposizione);
+  const matFinale = materialeSchermo(frammentoFinale(colore.glsl), uFinale);
+  const matFxaa = materialeSchermo(FRAMMENTO_FXAA, uFxaa);
 
-  const opzioniMezze = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
+  // 1. scena HDR (lineare, mezza precisione) con profondita' leggibile dai passaggi successivi
   const rtScena = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: true, samples: 4 });
   rtScena.texture.generateMipmaps = false;
   rtScena.depthTexture = new THREE.DepthTexture(4, 4);
   rtScena.depthTexture.type = THREE.UnsignedIntType;
-  const rtAO = new THREE.WebGLRenderTarget(4, 4, opzioniMezze);
-  const rtAO2 = new THREE.WebGLRenderTarget(4, 4, opzioniMezze);
-  const rtA1 = new THREE.WebGLRenderTarget(4, 4, opzioniMezze);
-  const rtB1 = new THREE.WebGLRenderTarget(4, 4, opzioniMezze);
-  const rtA2 = new THREE.WebGLRenderTarget(4, 4, opzioniMezze);
-  const rtB2 = new THREE.WebGLRenderTarget(4, 4, opzioniMezze);
+  const rtAO = new THREE.WebGLRenderTarget(4, 4, OPZIONI_HDR);
+  const rtAO2 = new THREE.WebGLRenderTarget(4, 4, OPZIONI_HDR);
+  const rtHDR = new THREE.WebGLRenderTarget(4, 4, OPZIONI_HDR);           // scena composta (AO + luce volumetrica)
+  const rtSRGB = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });   // 8 bit, gia' sRGB
+  const nero = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+  nero.needsUpdate = true;
+  const bianco = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+  bianco.needsUpdate = true;
+  post.bersagli = { scena: rtScena, hdr: rtHDR, srgb: rtSRGB, ao: rtAO };   // (per prove e strumenti)
 
-  // statistiche: con piu' passaggi "info.render" ripartirebbe da zero ad ogni disegno
+  // statistiche: con piu' passaggi "info.render" ripartirebbe da zero ad ogni disegno; lo azzera gioco.js a inizio fotogramma
   disegnatore.info.autoReset = false;
 
-  function passaggio(materiale, bersaglio) {
-    schermo.material = materiale;
-    disegnatore.setRenderTarget(bersaglio);
-    disegnatore.render(scenaSchermo, telecameraSchermo);
-  }
+  // Qualita' e interruttori (chiamata da impostazioni.js)
+  post.imposta = function (chiave) {
+    const p = livello(PRESET, chiave);
+    post.qualita = chiave;
+    post.attivo = p.attivo;
+    post.ao = p.ao && effettoAttivo("ao");
+    post.fxaa = p.fxaa && effettoAttivo("antialias");
+    if (p.attivo && rtScena.samples !== p.msaa) {
+      rtScena.samples = p.msaa;
+      rtScena.dispose();   // si ricrea al prossimo disegno con i nuovi campioni
+    }
+    post.msaa = p.msaa;
+  };
 
   function ridimensiona() {
     disegnatore.getDrawingBufferSize(dimensione);
@@ -251,30 +233,34 @@ export function creaPostprocesso(disegnatore) {
     post.larghezza = w;
     post.altezza = h;
     rtScena.setSize(w, h);
-    const w1 = Math.max(2, (w / 4) | 0), h1 = Math.max(2, (h / 4) | 0);
-    const w2 = Math.max(2, (w / 16) | 0), h2 = Math.max(2, (h / 16) | 0);
+    rtHDR.setSize(w, h);
+    rtSRGB.setSize(w, h);
     rtAO.setSize(Math.max(2, (w / 2) | 0), Math.max(2, (h / 2) | 0));
     rtAO2.setSize(rtAO.width, rtAO.height);
-    rtA1.setSize(w1, h1);
-    rtB1.setSize(w1, h1);
-    rtA2.setSize(w2, h2);
-    rtB2.setSize(w2, h2);
+    bagliore.ridimensiona(w, h);
+    volumetrica.ridimensiona(w, h);
   }
 
-  // Disegna un fotogramma. "esposizione" e' quella dell'ambiente (disegnatore.toneMappingExposure)
+  // Disegna un fotogramma. atmo = { direzioneSole, grigio, dt }
   post.disegna = function (scena, telecamera, notte, tempo, atmo) {
     if (!post.attivo) {
-      disegnatore.info.reset();
       disegnatore.setRenderTarget(null);
       disegnatore.render(scena, telecamera);
       return;
     }
     ridimensiona();
-    disegnatore.info.reset();
+    const w = post.larghezza, h = post.altezza;
+    const stato = {
+      texScena: rtScena.texture, texProfondita: rtScena.depthTexture, telecamera: telecamera, ambiente: grafica.ctx.ambiente,
+      sole: grafica.ctx.sole, notte: notte, tempo: tempo, dt: atmo && atmo.dt ? atmo.dt : 0.016, larghezza: w, altezza: h, atmo: atmo || null,
+      esposizione: disegnatore.toneMappingExposure
+    };
+
+    // 1. scena HDR
     disegnatore.setRenderTarget(rtScena);
     disegnatore.render(scena, telecamera);
 
-    const w = post.larghezza, h = post.altezza;
+    // ombre di contatto (AO) dalla profondita', a meta' risoluzione
     if (post.ao) {
       uAO.tProfondita.value = rtScena.depthTexture;
       uSfocaAO.tProfondita.value = rtScena.depthTexture;
@@ -282,65 +268,45 @@ export function creaPostprocesso(disegnatore) {
       uAO.uProj.value.set(tg * telecamera.aspect, tg);
       uAO.uNearFar.value.set(telecamera.near, telecamera.far);
       uAO.uFrame.value = (tempo * 7.31) % 1;
-      passaggio(matAO, rtAO);
+      schermo.passaggio(matAO, rtAO);
       uSfocaAO.tDiffuse.value = rtAO.texture;
       uSfocaAO.uDir.value.set(1.6 / rtAO.width, 0);
-      passaggio(matSfocaAO, rtAO2);
+      schermo.passaggio(matSfocaAO, rtAO2);
       uSfocaAO.tDiffuse.value = rtAO2.texture;
       uSfocaAO.uDir.value.set(0, 1.6 / rtAO.height);
-      passaggio(matSfocaAO, rtAO);
-      uFinale.tAO.value = rtAO.texture;
+      schermo.passaggio(matSfocaAO, rtAO);
     }
-    uFinale.uAO.value = post.ao ? 0.9 : 0;
-    if (!post.ao) uFinale.tAO.value = rtA1.texture;
-    uFinale.uEsposizione.value = disegnatore.toneMappingExposure;
-    uFinale.tProfondita.value = rtScena.depthTexture;
-    uFinale.uAspetto.value = telecamera.aspect;
-    uFinale.uGrigio.value = atmo ? atmo.grigio : 0;
-    // sole sullo schermo (solo se davanti alla telecamera, sopra l'orizzonte e non coperto dalle nuvole)
-    uFinale.uSole.value.z = 0;
-    if (atmo && atmo.direzioneSole && atmo.direzioneSole.y > 0.02) {
-      telecamera.getWorldDirection(avanti);
-      const davanti = avanti.dot(atmo.direzioneSole);
-      if (davanti > 0.15) {
-        vSole.copy(atmo.direzioneSole).multiplyScalar(1000).add(telecamera.position).project(telecamera);
-        uFinale.uSole.value.set(vSole.x * 0.5 + 0.5, vSole.y * 0.5 + 0.5, Math.pow((davanti - 0.15) / 0.85, 2.0) * (1 - atmo.grigio * 0.85) * Math.min(1, atmo.direzioneSole.y * 6) * 0.9);
-      }
+
+    // 2. luce volumetrica + composizione HDR (se non c'e' niente da comporre si usa direttamente la scena)
+    volumetrica.disegna(stato);
+    let texHDR = rtScena.texture;
+    if (post.ao || volumetrica.attiva) {
+      uComposizione.tScena.value = rtScena.texture;
+      uComposizione.tProfondita.value = rtScena.depthTexture;
+      uComposizione.tAO.value = post.ao ? rtAO.texture : bianco;
+      uComposizione.uAO.value = post.ao ? 0.9 : 0;
+      schermo.passaggio(matComposizione, rtHDR);
+      texHDR = rtHDR.texture;
     }
-    uFinale.uBagliore.value = 0.2 * post.bagliore * (1 + notte * 0.9);
-    uFinale.uNotte.value = notte;
-    uFinale.uTempo.value = (tempo % 100) * 0.37;
+
+    // 3. bagliore
+    const b = bagliore.disegna(texHDR, stato);
+
+    // 4-6. esposizione, tone mapping, color grading, sRGB
+    colore.aggiorna(stato);
+    uFinale.tHDR.value = texHDR;
+    uFinale.tBagliore.value = b ? b.texture : nero;
+    uFinale.uBagliore.value = b ? b.intensita : 0;
     uFinale.uPixel.value.set(1 / w, 1 / h);
-    if (post.bagliore > 0) {
-      // luci forti -> 1/4 -> sfocatura -> 1/16 -> sfocatura
-      uLuci.tDiffuse.value = rtScena.texture;
-      uLuci.uPixel.value.set(2 / w, 2 / h);
-      uLuci.uSoglia.value = 1.15 - notte * 0.55;
-      passaggio(matLuci, rtA1);
-      uSfocaA.tDiffuse.value = rtA1.texture;
-      uSfocaA.uDir.value.set(1 / rtA1.width, 0);
-      passaggio(matSfoca, rtB1);
-      uSfocaA.tDiffuse.value = rtB1.texture;
-      uSfocaA.uDir.value.set(0, 1 / rtA1.height);
-      passaggio(matSfoca, rtA1);
-      // livello piu' largo: parte da quello sfocato
-      uLuci.tDiffuse.value = rtA1.texture;
-      uLuci.uPixel.value.set(2 / rtA1.width, 2 / rtA1.height);
-      uLuci.uSoglia.value = 0.0;
-      passaggio(matLuci, rtA2);
-      uSfocaA.tDiffuse.value = rtA2.texture;
-      uSfocaA.uDir.value.set(1 / rtA2.width, 0);
-      passaggio(matSfoca, rtB2);
-      uSfocaA.tDiffuse.value = rtB2.texture;
-      uSfocaA.uDir.value.set(0, 1 / rtA2.height);
-      passaggio(matSfoca, rtA2);
+    uFinale.uLumaInAlfa.value = post.fxaa ? 1 : 0;
+    schermo.passaggio(matFinale, post.fxaa ? rtSRGB : null);
+
+    // 7. antialiasing
+    if (post.fxaa) {
+      uFxaa.tDiffuse.value = rtSRGB.texture;
+      uFxaa.uPixel.value.set(1 / w, 1 / h);
+      schermo.passaggio(matFxaa, null);
     }
-    uFinale.tScena.value = rtScena.texture;
-    uFinale.tBagliore1.value = rtA1.texture;
-    uFinale.tBagliore2.value = rtA2.texture;
-    // se il bagliore e' spento le texture contengono l'ultimo valore: lo azzero con uBagliore
-    if (post.bagliore <= 0) uFinale.uBagliore.value = 0;
-    passaggio(matFinale, null);
   };
 
   return post;

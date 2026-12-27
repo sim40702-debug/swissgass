@@ -20,6 +20,7 @@ import { caricaUsoSuolo, creaMascheraUso } from "./uso_suolo.js";
 import { creaPrecipitazioni } from "./precipitazioni.js";
 import { creaBenchmark, inMarkdown } from "./benchmark.js";
 import { creaPostprocesso } from "./postprocesso.js";
+import { creaGrafica } from "./grafica/indice.js";
 import { caricaFotoHD, uniformiHD, eventiStreaming } from "./terreno_hd.js";
 import { creaErba, aggiornaErba } from "./erba.js";
 import { creaParticelle, aggiornaParticelle } from "./particelle.js";
@@ -88,9 +89,6 @@ sole.shadow.normalBias = 0.05;
 // Ora del giorno, cielo con stelle e luna, nuvole, nebbia e meteo
 const ambiente = creaAmbiente(scena, disegnatore, sole, emisfero, telecamera);
 
-// Post-elaborazione (HDR, anti-aliasing, bagliore, colori): vedi postprocesso.js
-const post = creaPostprocesso(disegnatore);
-
 // Fumo delle gomme, polvere e spruzzi dietro la moto
 const particelle = creaParticelle(scena);
 
@@ -102,6 +100,11 @@ const faro = new THREE.SpotLight(0xfff0d0, 0, 90, 0.5, 0.95, 1.4);
 faro.castShadow = false;
 scena.add(faro);
 scena.add(faro.target);
+
+// Grafica: i sei moduli di src/grafica/ (istanze, materiali PBR, riflessi planari, bagliore, luce volumetrica, colore)
+// e la catena unica di post-elaborazione (HDR, bagliore, tone mapping, colori, sRGB, antialiasing): vedi docs/GRAFICA.md
+const grafica = creaGrafica({ disegnatore: disegnatore, scena: scena, telecamera: telecamera, ambiente: ambiente, sole: sole, emisfero: emisfero, faro: faro });
+const post = creaPostprocesso(disegnatore, grafica);
 
 // Riflessi: la scena (metalli della moto, vetri) riflette il cielo vero. Si rifa' quando cambia l'ora.
 let ultimaOraRiflessi = -99;
@@ -410,13 +413,19 @@ async function avvia() {
     preparaVicinanze(moto.x, moto.z);
 
     // Impostazioni e test delle prestazioni
-    const mondo = { lontano: lontano, erba: erba, disegnatore: disegnatore, telecamera: telecamera, scena: scena, alberi: alberi, terrenoMesh: terrenoMesh, sole: sole, ambiente: ambiente, edifici: edifici, strade: strade, riflessi: aggiornaRiflessi, precipitazioni: precipitazioni, post: post };
+    const mondo = { lontano: lontano, erba: erba, disegnatore: disegnatore, telecamera: telecamera, scena: scena, alberi: alberi, terrenoMesh: terrenoMesh, sole: sole, ambiente: ambiente, edifici: edifici, strade: strade, riflessi: aggiornaRiflessi, precipitazioni: precipitazioni, post: post, grafica: grafica };
     // foto di dettaglio facoltative (pacchetto a parte): si scaricano in secondo piano solo con i profili che le usano
     mondo.richiediFotoHD = function () {
       richiediFotoHD(regioni, async function () {
         if (await caricaFotoHD()) applicaQualita(qualitaSalvata(), mondo);
       });
     };
+    // i moduli grafici ricevono il mondo caricato (una volta), prima di compilare i programmi della scheda video
+    grafica.prepara({
+      terreno: terreno, terrenoMesh: terrenoMesh, strade: strade, edifici: edifici, luoghi: luoghi, dettagli: dettagli, alberi: alberi,
+      erba: erba, lontano: lontano, trasporti: trasporti, mobili: mobili, acqua: acquaDati, usoSuolo: usoSuolo, moto: moto,
+      precipitazioni: precipitazioni, particelle: particelle, regioni: regioni
+    });
     applicaQualita(qualitaSalvata(), mondo);
     const test = creaTest();
     const bench = creaBenchmark({
@@ -461,6 +470,9 @@ async function avvia() {
     window.__mrw.terreno = terreno;
     window.__mrw.strade = strade;
     window.__mrw.alberi = alberi;
+    window.__mrw.grafica = grafica;
+    window.__mrw.post = post;
+    window.__mrw.mondo = mondo;
     preparaMenu(mondo, function () {
       avviaTest(test);
     }, function () {
@@ -498,7 +510,9 @@ async function avvia() {
       precipitazioni.uniformi.uInt.value = 1;
       disegnatore.compile(scena, telecamera);
       riflessiMoto();
-      post.disegna(scena, telecamera, 0, 0);   // un fotogramma vero: compila anche i programmi delle ombre
+      disegnatore.info.reset();
+      grafica.aggiorna({ dt: 0.016, tempo: 0, telecamera: telecamera, moto: moto, ambiente: ambiente, scena: scena, x: telecamera.position.x, z: telecamera.position.z });
+      post.disegna(scena, telecamera, 0, 0, { direzioneSole: ambiente.direzioneSole, grigio: 0, dt: 0.016 });   // un fotogramma vero: compila anche i programmi delle ombre
       precipitazioni.pioggia.visible = pv;
       precipitazioni.neve.visible = nv;
     }
@@ -614,7 +628,14 @@ async function avvia() {
       // Con una mappa grande aperta (N, K) il mondo 3D e' coperto: non lo si disegna, cosi' tutta la
       // potenza va alla mappa e la si sposta senza scatti
       const coperto = elMappaGrande.style.display === "block" || elMappaCantone.style.display === "block";
-      if (!coperto) post.disegna(scena, telecamera, ambiente.uniformi.notte.value, tempoGioco, { direzioneSole: ambiente.direzioneSole, grigio: ambiente.mix ? ambiente.mix.grigio : 0 });
+      if (!coperto) {
+        disegnatore.info.reset();   // i contatori valgono per tutto il fotogramma (riflessioni, scena, passaggi della catena)
+        grafica.aggiorna({
+          dt: vero, tempo: tempoGioco, telecamera: telecamera, moto: moto, ambiente: ambiente, scena: scena,
+          x: bench.attivo ? bench.x : telecamera.position.x, z: bench.attivo ? bench.z : telecamera.position.z
+        });
+        post.disegna(scena, telecamera, ambiente.uniformi.notte.value, tempoGioco, { direzioneSole: ambiente.direzioneSole, grigio: ambiente.mix ? ambiente.mix.grigio : 0, dt: vero });
+      }
       // tempi CPU (JavaScript) del fotogramma: aggiornamenti, e invio dei disegni alla scheda video (per le prove automatiche)
       const tm = window.__mrw && window.__mrw.tempi;
       if (tm && tm.js.length < 3000) { tm.js.push(prima - inizioFotogramma); tm.render.push(performance.now() - prima); }
