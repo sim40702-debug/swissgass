@@ -63,7 +63,7 @@ export function sagomeLontane(materiale) {
   }
   const uLod = dissolvi(materiale);
   const precedente = materiale.onBeforeCompile;
-  const chiavePrec = materiale.customProgramCacheKey();
+  const chiavePrec = materiale.customProgramCacheKey;   // la funzione, non il testo (vedi istanze_campo.js)
   materiale.onBeforeCompile = function (shader, disegnatore) {
     precedente(shader, disegnatore);
     shader.uniforms.uSagoma = { value: sagoma };
@@ -93,7 +93,7 @@ export function sagomeLontane(materiale) {
           vColor = baseA * vec3(instanceColor.rg, mod(instanceColor.b, 2.0));
         }`);
   };
-  materiale.customProgramCacheKey = function () { return chiavePrec + "|sagome"; };
+  materiale.customProgramCacheKey = function () { return chiavePrec.call(this) + "|sagome"; };
   return uLod;
 }
 

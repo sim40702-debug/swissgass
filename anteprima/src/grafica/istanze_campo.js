@@ -50,7 +50,10 @@ export function dissolvi(materiale, uLod) {
   if (lodDi.has(materiale)) return lodDi.get(materiale);
   const gamma = uLod || { value: new THREE.Vector4(-2, -1, 1e8, 1e9) };
   const precedente = materiale.onBeforeCompile;
-  const chiavePrec = materiale.customProgramCacheKey ? materiale.customProgramCacheKey() : "";
+  // Chiave precedente: se il materiale ne ha una sua (vento, PBR...) si richiama la FUNZIONE a ogni uso, perche' con i materiali
+  // PBR cambia con la qualita'; se ha solo quella di serie (il testo di onBeforeCompile) si fissa adesso, prima di avvolgerlo.
+  const chiavePropria = Object.prototype.hasOwnProperty.call(materiale, "customProgramCacheKey") ? materiale.customProgramCacheKey : null;
+  const chiaveFissa = chiavePropria ? "" : materiale.customProgramCacheKey();
   materiale.onBeforeCompile = function (shader, disegnatore) {
     if (precedente) precedente(shader, disegnatore);
     shader.uniforms.uLod = gamma;
@@ -79,7 +82,7 @@ export function dissolvi(materiale, uLod) {
           }
         #endif`);
   };
-  materiale.customProgramCacheKey = function () { return chiavePrec + "|lod"; };
+  materiale.customProgramCacheKey = function () { return (chiavePropria ? chiavePropria.call(this) : chiaveFissa) + "|lod"; };
   materiale.defines = materiale.defines || {};
   if (parametri.dissolvenza) materiale.defines.DISSOLVENZA = "";
   lodDi.set(materiale, gamma);
