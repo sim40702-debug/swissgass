@@ -823,7 +823,7 @@ function modificaFacciata(materiale, atlante, notte, probabilitaLuce, ambiente, 
       {
         vec4 nF4 = textureGrad(tRilievo, uvBay, gradX, gradY);
         ruvF = nF4.b;
-        float lontanoF = length(vViewPosition), dettF = 1.0 - smoothstep(${livello >= 3 ? "60.0, 190.0" : "30.0, 75.0"}, lontanoF);
+        float lontanoF = length(vViewPosition), dettF = 1.0 - smoothstep(${livello >= 3 ? "60.0, 190.0" : "22.0, 55.0"}, lontanoF);
         vetroF = 1.0 - smoothstep(0.16, 0.42, nF4.b);
         pbrH = nF4.a;
         vec2 dxF = dFdx(vBay) * 3.0, dyF = dFdy(vBay) * 3.0;       // metri lungo il muro

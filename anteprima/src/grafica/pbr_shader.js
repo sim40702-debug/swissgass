@@ -216,6 +216,7 @@ const BASE = {
 //  alternativa { strato, se: "condizione GLSL" } = un altro strato dove vale la condizione (proiezioni pareti e oggetto)
 //  disegno     { uniform: rilievoDi(...), metriX, metriY (metri per unita' di UV), parallasse (m), distanza, normale, ruvidaMedia }
 //              oppure { strato, media: [r, g, b], metriX, metriY, parallasse... } = uno strato della biblioteca al posto della map
+//  soloUltra   true = lo strato si aggiunge al disegno solo in Ultra (due letture in meno in Alta)
 //  codice(livello)  GLSL proprio al posto della lettura dello strato (terreno, facciate); extra = GLSL dopo il colore
 export function rendiPBR(materiale, opzioni) {
   const o = Object.assign({}, BASE, opzioni);
@@ -254,7 +255,7 @@ export function rendiPBR(materiale, opzioni) {
       diffuseColor.rgb *= 1.0 + macchiaP * ${n3(o.macchie * 1.5)};
       pbrRuv += macchiaP * ${n3(o.ruvido * 0.16)};
       ${disegno ? disegno.colore : ""}
-      ${o.codice ? o.codice(livello) : (o.strato ? codiceStrato(o, livello) : "")}
+      ${o.codice ? o.codice(livello) : (o.strato && !(o.soloUltra && livello < 3) ? codiceStrato(o, livello) : "")}
       ${o.colature > 0 ? `
       {
         // sporco che cola: strisce strette in orizzontale e lunghe in verticale, solo sulle superfici in piedi

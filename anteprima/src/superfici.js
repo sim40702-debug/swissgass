@@ -50,10 +50,10 @@ const NOMI = {
   // (la texture del selciato copre tutta la larghezza della strada, in media 4.5 m, e 8 m in lungo)
   "selciato": { macchie: 0.26, disegno: { strato: "selciato", media: [0.27, 0.258, 0.228], metriX: 4.5, metriY: 8, parallasse: 0.03 } },
   "sterrato": { strato: "ghiaia", scala: 0.8, colore: 0.65, normale: 0.9, macchie: 0.3, ao: 0.7 },
-  "locarno-ciottoli": { strato: "granito", colore: 0.35, normale: 0.5, macchie: 0.26, ao: 0.2, distanza: 26, disegno: { fuga: [0x71, 0x6d, 0x65], tondo: 6, metriX: 6, metriY: 6, alto: 0.03, liscio: 0.6, ruvida: 0.97, parallasse: 0.03 } },
+  "locarno-ciottoli": { strato: "granito", soloUltra: true, colore: 0.35, normale: 0.5, macchie: 0.26, ao: 0.2, distanza: 26, disegno: { fuga: [0x71, 0x6d, 0x65], tondo: 6, metriX: 6, metriY: 6, alto: 0.03, liscio: 0.6, ruvida: 0.97, parallasse: 0.03 } },
   "locarno-porfido": { macchie: 0.26, disegno: { strato: "cubetti", media: [0.195, 0.162, 0.138], metriX: 6, metriY: 6, parallasse: 0.012 } },
   "locarno-lastre": { strato: "granito", colore: 0.75, normale: 1, macchie: 0.3, ao: 0.3, disegno: { fuga: [0x7d, 0x7a, 0x74], tondo: 3, metriX: 6, metriY: 6, alto: 0.008, liscio: 0.66, ruvida: 0.95 } },
-  "locarno-legno": { strato: "granito", colore: 0.2, normale: 0.6, macchie: 0.3, ao: 0.2, disegno: { fuga: [0x4d, 0x46, 0x3c], tondo: 3, metriX: 6, metriY: 6, alto: 0.012, liscio: 0.7, ruvida: 0.95 } },
+  "locarno-legno": { strato: "granito", soloUltra: true, colore: 0.2, normale: 0.6, macchie: 0.3, ao: 0.2, disegno: { fuga: [0x4d, 0x46, 0x3c], tondo: 3, metriX: 6, metriY: 6, alto: 0.012, liscio: 0.7, ruvida: 0.95 } },
   "locarno-ghiaia": { strato: "ghiaia", scala: 0.7, colore: 0.9, normale: 1, macchie: 0.24, ao: 0.8 },
   "locarno-massicciata": { strato: "pietrisco", colore: 0.9, normale: 1.1, macchie: 0.24, ao: 0.9 },
   "locarno-asfalto": { strato: "asfalto", usurato: "asfaltoRovinato", sogliaUsura: 0.7, colore: 0.75, normale: 1.1, macchie: 0.3, ao: 0.5 }
