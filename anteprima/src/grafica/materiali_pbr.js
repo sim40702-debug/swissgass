@@ -44,6 +44,7 @@ export function creaMaterialiPBR(ctx) {
       preparaBiblioteca(m.preset.latoTexture);
     }
     impostaLivello(m.dettaglio ? m.preset.livello : 0);
+    mappa.terra = m.dettaglio ? 1 : 0;      // in Bassa il cielo di sempre, senza montagne e suolo nei riflessi
     if (!m.dettaglio) liberaBiblioteca();
   };
   m.prepara = function () {};
