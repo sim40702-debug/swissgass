@@ -1,8 +1,8 @@
 {
- "data": "2026-12-27T12:10:09.351Z",
+ "data": "2026-12-27T12:42:16.756Z",
  "qualita": "bassa",
  "finestra": "960x540",
- "caricamento_s": 32,
+ "caricamento_s": 26.8,
  "fotogrammi_misurati": 24,
  "ambiente": {
   "scheda_video": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
@@ -17,26 +17,26 @@
    "nome": "Locarno, Piazza Grande (centro storico, giorno)",
    "ora": 14,
    "meteo": "sereno",
-   "fps": 3.57,
-   "ms_fotogramma": 280,
-   "ms_mediana": 0.2,
-   "ms_p95": 729.8,
-   "ms_cpu_js": 6.92,
-   "ms_cpu_invio_disegni": 13.49,
-   "chiamate": 675,
-   "triangoli": 2477685,
-   "geometrie": 477,
+   "fps": 3.98,
+   "ms_fotogramma": 251.5,
+   "ms_mediana": 0.6,
+   "ms_p95": 583.6,
+   "ms_cpu_js": 8.38,
+   "ms_cpu_invio_disegni": 13.74,
+   "chiamate": 723,
+   "triangoli": 2485725,
+   "geometrie": 525,
    "texture": 81,
    "programmi": 65,
    "gpu": {
     "texture_MB": 207.2,
-    "buffer_MB": 160.4,
+    "buffer_MB": 161.5,
     "renderbuffer_MB": 6,
-    "totale_MB": 373.6,
+    "totale_MB": 374.7,
     "n_texture": 85,
-    "n_buffer": 2823
+    "n_buffer": 3063
    },
-   "heap_js_MB": 632,
+   "heap_js_MB": 641,
    "pixel": [
     720,
     405
@@ -54,33 +54,39 @@
     ],
     "strada": ""
    },
-   "assestamento_s": 31
+   "costruzione_forzata": {
+    "giri": 144,
+    "ms": 7726,
+    "oggetti": "5829:525",
+    "mancanti": []
+   },
+   "assestamento_s": 37
   },
   {
    "id": "lungolago_tramonto",
    "nome": "Lungolago di Locarno (lago, tramonto)",
    "ora": 18.4,
    "meteo": "variabile",
-   "fps": 4.74,
-   "ms_fotogramma": 210.9,
-   "ms_mediana": 0.1,
-   "ms_p95": 578.6,
-   "ms_cpu_js": 6.58,
-   "ms_cpu_invio_disegni": 10.55,
-   "chiamate": 798,
-   "triangoli": 2661943,
-   "geometrie": 721,
-   "texture": 93,
+   "fps": 5.25,
+   "ms_fotogramma": 190.3,
+   "ms_mediana": 0.2,
+   "ms_p95": 414.3,
+   "ms_cpu_js": 1.58,
+   "ms_cpu_invio_disegni": 12.86,
+   "chiamate": 868,
+   "triangoli": 2680676,
+   "geometrie": 875,
+   "texture": 96,
    "programmi": 65,
    "gpu": {
-    "texture_MB": 226.7,
-    "buffer_MB": 198.8,
+    "texture_MB": 232.1,
+    "buffer_MB": 204.1,
     "renderbuffer_MB": 9,
-    "totale_MB": 434.5,
-    "n_texture": 97,
-    "n_buffer": 4439
+    "totale_MB": 445.2,
+    "n_texture": 100,
+    "n_buffer": 5209
    },
-   "heap_js_MB": 702,
+   "heap_js_MB": 622,
    "pixel": [
     720,
     405
@@ -98,33 +104,39 @@
     ],
     "strada": ""
    },
-   "assestamento_s": 32
+   "costruzione_forzata": {
+    "giri": 60,
+    "ms": 2159,
+    "oggetti": "5961:875",
+    "mancanti": []
+   },
+   "assestamento_s": 27
   },
   {
    "id": "stazione_notte",
    "nome": "Stazione FFS di Locarno (notte)",
    "ora": 22.5,
    "meteo": "sereno",
-   "fps": 2.67,
-   "ms_fotogramma": 374.8,
-   "ms_mediana": 0.1,
-   "ms_p95": 853.6,
-   "ms_cpu_js": 5.69,
-   "ms_cpu_invio_disegni": 17.08,
+   "fps": 3.14,
+   "ms_fotogramma": 318.1,
+   "ms_mediana": 1.5,
+   "ms_p95": 689.6,
+   "ms_cpu_js": 1.6,
+   "ms_cpu_invio_disegni": 14.97,
    "chiamate": 1059,
-   "triangoli": 2865810,
-   "geometrie": 929,
+   "triangoli": 2866562,
+   "geometrie": 1006,
    "texture": 99,
    "programmi": 66,
    "gpu": {
     "texture_MB": 238.6,
-    "buffer_MB": 214.9,
+    "buffer_MB": 216.2,
     "renderbuffer_MB": 12,
-    "totale_MB": 465.5,
+    "totale_MB": 466.8,
     "n_texture": 103,
-    "n_buffer": 5563
+    "n_buffer": 5958
    },
-   "heap_js_MB": 593,
+   "heap_js_MB": 610,
    "pixel": [
     720,
     405
@@ -142,33 +154,39 @@
     ],
     "strada": ""
    },
-   "assestamento_s": 61
+   "costruzione_forzata": {
+    "giri": 48,
+    "ms": 2649,
+    "oggetti": "5999:1006",
+    "mancanti": []
+   },
+   "assestamento_s": 41
   },
   {
    "id": "galleria",
    "nome": "Galleria Mappo-Morettina (interno)",
    "ora": 12.5,
    "meteo": "sereno",
-   "fps": 4.1,
-   "ms_fotogramma": 243.9,
-   "ms_mediana": 1.6,
-   "ms_p95": 640.5,
-   "ms_cpu_js": 1.58,
-   "ms_cpu_invio_disegni": 20.42,
+   "fps": 4.88,
+   "ms_fotogramma": 204.7,
+   "ms_mediana": 0.1,
+   "ms_p95": 441.7,
+   "ms_cpu_js": 1.48,
+   "ms_cpu_invio_disegni": 13.51,
    "chiamate": 1348,
    "triangoli": 2768304,
-   "geometrie": 1206,
+   "geometrie": 1253,
    "texture": 106,
    "programmi": 66,
    "gpu": {
     "texture_MB": 261.2,
-    "buffer_MB": 230.8,
+    "buffer_MB": 231.5,
     "renderbuffer_MB": 15,
-    "totale_MB": 506.9,
+    "totale_MB": 507.7,
     "n_texture": 110,
-    "n_buffer": 7362
+    "n_buffer": 7597
    },
-   "heap_js_MB": 592,
+   "heap_js_MB": 585,
    "pixel": [
     720,
     405
@@ -186,33 +204,39 @@
     ],
     "strada": ""
    },
-   "assestamento_s": 33
+   "costruzione_forzata": {
+    "giri": 48,
+    "ms": 1287,
+    "oggetti": "6195:1253",
+    "mancanti": []
+   },
+   "assestamento_s": 34
   },
   {
    "id": "a13_pioggia",
    "nome": "A13 a Tenero (pioggia intensa, asfalto bagnato)",
    "ora": 16,
    "meteo": "pioggia_intensa",
-   "fps": 5.54,
-   "ms_fotogramma": 180.4,
-   "ms_mediana": 0.2,
-   "ms_p95": 407.8,
-   "ms_cpu_js": 1.31,
-   "ms_cpu_invio_disegni": 13.67,
+   "fps": 5.45,
+   "ms_fotogramma": 183.5,
+   "ms_mediana": 0.1,
+   "ms_p95": 390.5,
+   "ms_cpu_js": 1.48,
+   "ms_cpu_invio_disegni": 12.41,
    "chiamate": 753,
    "triangoli": 2340079,
-   "geometrie": 1230,
-   "texture": 114,
+   "geometrie": 1252,
+   "texture": 112,
    "programmi": 66,
    "gpu": {
-    "texture_MB": 277.9,
-    "buffer_MB": 234,
+    "texture_MB": 264.4,
+    "buffer_MB": 234.4,
     "renderbuffer_MB": 18,
-    "totale_MB": 530,
-    "n_texture": 118,
-    "n_buffer": 7791
+    "totale_MB": 516.8,
+    "n_texture": 116,
+    "n_buffer": 7909
    },
-   "heap_js_MB": 688,
+   "heap_js_MB": 766,
    "pixel": [
     720,
     405
@@ -230,33 +254,39 @@
     ],
     "strada": ""
    },
-   "assestamento_s": 44
+   "costruzione_forzata": {
+    "giri": 96,
+    "ms": 3793,
+    "oggetti": "6204:1252",
+    "mancanti": []
+   },
+   "assestamento_s": 38
   },
   {
    "id": "diga_verzasca",
    "nome": "Diga di Contra e Lago di Vogorno (mattino)",
    "ora": 10,
    "meteo": "sereno",
-   "fps": 3.87,
-   "ms_fotogramma": 258.6,
+   "fps": 3.91,
+   "ms_fotogramma": 255.6,
    "ms_mediana": 0.1,
-   "ms_p95": 542.8,
-   "ms_cpu_js": 1.55,
-   "ms_cpu_invio_disegni": 10.94,
+   "ms_p95": 546.3,
+   "ms_cpu_js": 1.65,
+   "ms_cpu_invio_disegni": 8.44,
    "chiamate": 421,
    "triangoli": 2189892,
-   "geometrie": 1339,
-   "texture": 117,
+   "geometrie": 1349,
+   "texture": 116,
    "programmi": 66,
    "gpu": {
-    "texture_MB": 291.4,
-    "buffer_MB": 245.1,
+    "texture_MB": 284.6,
+    "buffer_MB": 245.3,
     "renderbuffer_MB": 21,
-    "totale_MB": 557.5,
-    "n_texture": 121,
-    "n_buffer": 8320
+    "totale_MB": 550.9,
+    "n_texture": 120,
+    "n_buffer": 8370
    },
-   "heap_js_MB": 588,
+   "heap_js_MB": 580,
    "pixel": [
     720,
     405
@@ -274,19 +304,25 @@
     ],
     "strada": ""
    },
-   "assestamento_s": 34
+   "costruzione_forzata": {
+    "giri": 48,
+    "ms": 1932,
+    "oggetti": "6175:1349",
+    "mancanti": []
+   },
+   "assestamento_s": 45
   },
   {
    "id": "valle_nebbia",
    "nome": "Valle Verzasca, Lavertezzo (bosco e rustici, nebbia al mattino)",
    "ora": 7.5,
    "meteo": "nebbia",
-   "fps": 5.47,
-   "ms_fotogramma": 182.8,
+   "fps": 4.77,
+   "ms_fotogramma": 209.7,
    "ms_mediana": 0.2,
-   "ms_p95": 392.9,
-   "ms_cpu_js": 1.44,
-   "ms_cpu_invio_disegni": 6.67,
+   "ms_p95": 538.1,
+   "ms_cpu_js": 1.57,
+   "ms_cpu_invio_disegni": 6.58,
    "chiamate": 175,
    "triangoli": 1631214,
    "geometrie": 612,
@@ -300,7 +336,7 @@
     "n_texture": 117,
     "n_buffer": 4782
    },
-   "heap_js_MB": 589,
+   "heap_js_MB": 608,
    "pixel": [
     720,
     405
@@ -318,33 +354,39 @@
     ],
     "strada": ""
    },
-   "assestamento_s": 34
+   "costruzione_forzata": {
+    "giri": 48,
+    "ms": 1672,
+    "oggetti": "4746:612",
+    "mancanti": []
+   },
+   "assestamento_s": 33
   },
   {
    "id": "panorama",
    "nome": "Panorama su Locarno e il lago da Via Eco, in collina (pomeriggio)",
    "ora": 16.5,
    "meteo": "sereno",
-   "fps": 3.09,
-   "ms_fotogramma": 323.6,
-   "ms_mediana": 2.5,
-   "ms_p95": 698.2,
-   "ms_cpu_js": 6.58,
-   "ms_cpu_invio_disegni": 15.2,
-   "chiamate": 1089,
-   "triangoli": 2828520,
-   "geometrie": 763,
+   "fps": 2.73,
+   "ms_fotogramma": 366.3,
+   "ms_mediana": 0.2,
+   "ms_p95": 838.1,
+   "ms_cpu_js": 2.67,
+   "ms_cpu_invio_disegni": 14.95,
+   "chiamate": 1225,
+   "triangoli": 2864833,
+   "geometrie": 898,
    "texture": 120,
    "programmi": 66,
    "gpu": {
     "texture_MB": 285.7,
-    "buffer_MB": 224.1,
+    "buffer_MB": 229,
     "renderbuffer_MB": 27,
-    "totale_MB": 536.8,
+    "totale_MB": 541.7,
     "n_texture": 124,
-    "n_buffer": 5657
+    "n_buffer": 6317
    },
-   "heap_js_MB": 567,
+   "heap_js_MB": 601,
    "pixel": [
     720,
     405
@@ -362,7 +404,13 @@
     ],
     "strada": ""
    },
-   "assestamento_s": 62
+   "costruzione_forzata": {
+    "giri": 168,
+    "ms": 16733,
+    "oggetti": "5927:898",
+    "mancanti": []
+   },
+   "assestamento_s": 61
   }
  ]
 }
