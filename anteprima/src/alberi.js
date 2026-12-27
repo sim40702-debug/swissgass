@@ -298,7 +298,8 @@ function* postiCella(mondo, cx, cz) {
   const prendi = function (x, z) { presi.set(Math.floor(x / DISTANZA_MINIMA) * 20011 + Math.floor(z / DISTANZA_MINIMA), [x, z]); };
   // liste per specie: [x, y, z, scala, giro, tinta]
   const bosco = { lat1: [], lat2: [], lat3: [], conifera: [], cespuglio: [] };
-  const citta = { lat1: [], lat2: [], lat3: [], conifera: [], cipresso: [], palma: [], cespuglio: [] };
+  const scarti = { lat1: [], lat2: [], lat3: [], conifera: [], cipresso: [], palma: [], cespuglio: [] };
+  const tutti = { lat1: [], lat2: [], lat3: [], conifera: [], cipresso: [], palma: [], cespuglio: [] };
   const rnd = casuale(cx * 73856093 ^ cz * 19349663);
 
   // Alberi nel bosco (con un sottobosco di cespugli)
@@ -311,22 +312,33 @@ function* postiCella(mondo, cx, cz) {
     const tinta = rnd();
     if (!boscoQui(mondo.terreno, x, z)) continue;
     const y = postoLibero(mondo, x, z);
-    if (y === null || occupato(x, z) || vietato(x, z, 2.5)) continue;
-    prendi(x, z);
-    if (y > QUOTA_CONIFERE) bosco.conifera.push([x, y, z, scala, giro, tinta]);
-    else if (y > 800 && rnd() < 0.35) bosco.conifera.push([x, y, z, scala, giro, tinta]);   // conifere sparse in quota
+    if (y === null) continue;
+    // troppo vicino a un altro tronco, sui binari o in acqua: l'albero non si mette, ma i numeri si estraggono lo stesso
+    // (cosi' tutti gli altri alberi della cella restano dove sono sempre stati)
+    const salta = occupato(x, z) || vietato(x, z, 2.5);
+    let dove;
+    if (y > QUOTA_CONIFERE) dove = bosco.conifera;
+    else if (y > 800 && rnd() < 0.35) dove = bosco.conifera;   // conifere sparse in quota
     else {
       const r = rnd();
-      (r < 0.34 ? bosco.lat2 : (r < 0.7 ? bosco.lat3 : bosco.lat1)).push([x, y, z, scala, giro, tinta]);
+      dove = r < 0.34 ? bosco.lat2 : (r < 0.7 ? bosco.lat3 : bosco.lat1);
+    }
+    if (!salta) {
+      prendi(x, z);
+      dove.push([x, y, z, scala, giro, tinta]);
     }
     if (rnd() < 0.22) {
       const sx = x + (rnd() - 0.5) * 6, sz = z + (rnd() - 0.5) * 6;
-      if (boscoQui(mondo.terreno, sx, sz) && !vietato(sx, sz, 1.5) && postoLibero(mondo, sx, sz, 1.6) !== null) bosco.cespuglio.push([sx, quotaTerreno(mondo.terreno, sx, sz), sz, 0.6 + rnd() * 0.7, rnd() * 6, rnd()]);
+      if (boscoQui(mondo.terreno, sx, sz)) {
+        const basso = [sx, quotaTerreno(mondo.terreno, sx, sz), sz, 0.6 + rnd() * 0.7, rnd() * 6, rnd()];
+        if (!vietato(sx, sz, 1.5) && postoLibero(mondo, sx, sz, 1.6) !== null) bosco.cespuglio.push(basso);
+      }
     }
   }
 
   // Alberi singoli di OpenStreetMap che cadono in questa cella
   yield;
+  const citta = tutti;
   const singoli = mondo.alberiSingoli.get(cx + "," + cz) || [];
   for (const [x, z] of singoli) {
     if (mondo.specie.size > 0 && pavimentatoLocarno(mondo.strade.locarno, x, z, -0.3) && !inPiazza(mondo.strade.locarno, x, z)) continue;   // non in mezzo a una via pedonale
@@ -376,13 +388,16 @@ function* postiCella(mondo, cx, cz) {
       }
       if (!ok) continue;
       const y = postoLibero(mondo, x, z, 2.2);
-      if (y === null || occupato(x, z) || vietato(x, z, 2.5)) continue;
+      if (y === null) continue;
       if (mondo.strade.locarno) {      // Locarno: niente alberi sulle piazze ne' tra la passeggiata e il lago (li' solo quelli veri)
         if (pavimentatoLocarno(mondo.strade.locarno, x, z, 1.5)) continue;
         if (y < mondo.terreno.info.livello_lago + 4 && pesoLocarno(mondo.strade.locarno, x, z) > 0) continue;
       }
       void quota;
-      prendi(x, z);
+      // come nel bosco: chi non ci sta finisce in una lista che si butta, gli altri non si spostano
+      const salta = occupato(x, z) || vietato(x, z, 2.5);
+      if (!salta) prendi(x, z);
+      const citta = salta ? scarti : tutti;
       if (uso === 4) citta[rnd() < 0.7 ? "cipresso" : "cespuglio"].push([x, y, z, 0.9 + rnd() * 0.4, rnd() * 6, rnd()]);
       else scegliUrbano(citta, profilo, x, y, z, rnd, y < mondo.terreno.info.livello_lago + 9);
     }
