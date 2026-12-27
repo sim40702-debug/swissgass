@@ -9,6 +9,7 @@ import { aggiungiArredoUrbano } from "./arredo.js";
 import { creaSegnali } from "./segnali.js";
 import { aggiungiDettaglio } from "./superfici.js";
 import { aggiungiMeteo } from "./meteo_shader.js";
+import { formaLuciSemaforo, materialeLuciSemaforo } from "./grafica/emissive_semafori.js";
 import { campoFisso } from "./grafica/istanze_campo.js";
 import { lineaArresto, lineaPrecedenza } from "./incroci.js";
 
@@ -73,13 +74,7 @@ function formaSemaforo() {
   const scatola = new THREE.BoxGeometry(0.32, 0.95, 0.25);
   scatola.translate(0, 3.0, 0);
   const parti = [[palo(3.5), 0x3b3d40], [scatola, 0x1c1c1c]];
-  const luci = [0xe8322c, 0xf2b31b, 0x2fbf4a];
-  for (let i = 0; i < 3; i++) {
-    const luce = new THREE.CircleGeometry(0.09, 10);
-    luce.rotateY(Math.PI);
-    luce.translate(0, 3.3 - i * 0.3, -0.13);
-    parti.push([luce, luci[i]]);
-  }
+  // le tre lenti sono una forma a parte che si accende (grafica/emissive_semafori.js)
   return unisci(parti);
 }
 
@@ -228,7 +223,13 @@ export function aggiungiDettagli(dettagli, scena, terreno, strade, contesto) {
     aggiungiArredoUrbano(scena, terreno, strade, contesto, lampioni, dettagli, testaLampione());
     creaSegnali(scena, terreno, strade, contesto, dettagli);
   }
-  istanze(formaSemaforo(), semafori, scena, creaMaterialePBR("metalloVerniciato", { vertexColors: true, roughness: 0.55, metalness: 0.35 }), true, 450, "semafori");
+  campoFisso(semafori, {
+    nome: "semafori", genitore: scena, ombra: true, lato: 80, raggioForma: 4,
+    livelli: [
+      { forma: formaSemaforo(), materiale: creaMaterialePBR("metalloVerniciato", { vertexColors: true, roughness: 0.55, metalness: 0.35 }), a: 450 },
+      { forma: formaLuciSemaforo(3.3, 0.3, 0.1, -0.132), materiale: materialeLuciSemaforo(contesto.ambiente), a: 450, ombra: false }
+    ]
+  });
   // STOP e precedenze: li disegna segnali.js (forme e segni giusti per la Svizzera)
   if (!contesto) {
     istanze(formaStop(), stop, scena);
