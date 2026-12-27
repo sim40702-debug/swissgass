@@ -1,0 +1,131 @@
+{
+  "nota": "Inquadrature fisse per screenshot e misure (tools/grafica/misura.mjs). x, z = coordinate del gioco (metri dal centro della regione di Locarno, LV95 2704000/1114000); la moto va sulla strada piu' vicina. cam: dist/alt = distanza e altezza dalla moto, ang = gradi rispetto a 'dietro la moto' (0 = da dietro, 180 = da davanti), guardaAvanti/guardaAlt = punto guardato. Con cam.assoluto: dx,dy,dz = posizione della telecamera e gx,gy,gz = punto guardato, in metri dalla moto lungo gli assi del mondo (x est, y su, z sud).",
+  "inquadrature": [
+    {
+      "id": "piazza_giorno",
+      "nome": "Locarno, Piazza Grande (centro storico, giorno)",
+      "x": 804,
+      "z": -18,
+      "ora": 14,
+      "meteo": "sereno",
+      "cam": {
+        "dist": 10,
+        "alt": 3.0,
+        "ang": 25,
+        "guardaAvanti": 14,
+        "guardaAlt": 3.0
+      }
+    },
+    {
+      "id": "lungolago_tramonto",
+      "nome": "Lungolago di Locarno (lago, tramonto)",
+      "x": 1247,
+      "z": 70,
+      "ora": 18.4,
+      "meteo": "variabile",
+      "cam": {
+        "assoluto": true,
+        "dx": -9,
+        "dy": 3.2,
+        "dz": -7,
+        "gx": 40,
+        "gy": -1.5,
+        "gz": 6
+      }
+    },
+    {
+      "id": "stazione_notte",
+      "nome": "Stazione FFS di Locarno (notte)",
+      "x": 1188,
+      "z": -353,
+      "ora": 22.5,
+      "meteo": "sereno",
+      "cam": {
+        "dist": 11,
+        "alt": 3.5,
+        "ang": -25,
+        "guardaAvanti": 12,
+        "guardaAlt": 2.0
+      }
+    },
+    {
+      "id": "galleria",
+      "nome": "Galleria Mappo-Morettina (interno)",
+      "x": 1646,
+      "z": -1749,
+      "ora": 12.5,
+      "meteo": "sereno",
+      "cam": {
+        "dist": 6,
+        "alt": 2.0,
+        "ang": 8,
+        "guardaAvanti": 30,
+        "guardaAlt": 1.5
+      }
+    },
+    {
+      "id": "a13_pioggia",
+      "nome": "A13 a Tenero (pioggia intensa, asfalto bagnato)",
+      "x": 5756,
+      "z": -381,
+      "ora": 16,
+      "meteo": "pioggia_intensa",
+      "attesa": 25,
+      "cam": {
+        "dist": 9,
+        "alt": 2.6,
+        "ang": 12,
+        "guardaAvanti": 25,
+        "guardaAlt": 1.2
+      }
+    },
+    {
+      "id": "diga_verzasca",
+      "nome": "Diga di Contra e Lago di Vogorno (mattino)",
+      "x": 4800,
+      "z": -3100,
+      "ora": 10,
+      "meteo": "sereno",
+      "cam": {
+        "dist": 14,
+        "alt": 6,
+        "ang": 60,
+        "guardaAvanti": 30,
+        "guardaAlt": 0
+      }
+    },
+    {
+      "id": "valle_nebbia",
+      "nome": "Valle Verzasca, Lavertezzo (bosco e rustici, nebbia al mattino)",
+      "x": 3938,
+      "z": -10048,
+      "ora": 7.5,
+      "meteo": "nebbia",
+      "attesa": 20,
+      "cam": {
+        "dist": 10,
+        "alt": 3.5,
+        "ang": -20,
+        "guardaAvanti": 20,
+        "guardaAlt": 2.5
+      }
+    },
+    {
+      "id": "panorama",
+      "nome": "Panorama su Locarno e il lago da Via Eco, in collina (pomeriggio)",
+      "x": 551,
+      "z": -1102,
+      "ora": 16.5,
+      "meteo": "sereno",
+      "cam": {
+        "assoluto": true,
+        "dx": -6,
+        "dy": 22,
+        "dz": -30,
+        "gx": 150,
+        "gy": -110,
+        "gz": 900
+      }
+    }
+  ]
+}
