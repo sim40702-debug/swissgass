@@ -93,5 +93,14 @@ window.__disegna = function (n) {
 window.__tabella = function () {
   return "texture: " + JSON.stringify(statoNatura) + "  impostor: " + JSON.stringify(statoImpostor) + "\n" + NOMI.map(function (n) { return n.padEnd(12) + LIV.map(function (l) { return l + " " + triangoli(forma(n, l)); }).join("  ") + "  lontano 2"; }).join("\n");
 };
-window.__prova = { THREE: THREE, scena: scena, metti: metti, guarda: guarda, luce: luce, tempo: tempo, messi: function () { return messi; } };
+window.__prova = { THREE: THREE, d: d, mat: mat, sole: sole, scena: scena, metti: metti, guarda: guarda, luce: luce, tempo: tempo, messi: function () { return messi; } };
 window.__pronta = true;
+// Costo relativo di una vista (ms per disegno, media di "n"): per confrontare varianti nella stessa corsa
+window.__tempo = function (nome, n, cambia) {
+  window.__disegna(nome);
+  if (cambia) cambia(window.__prova);
+  const gl = d.getContext(), px = new Uint8Array(4), giro = function () { d.render(scena, cam); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
+  giro(); giro();
+  const t = performance.now(); for (let i = 0; i < n; i++) giro();
+  return +((performance.now() - t) / n).toFixed(1);
+};
