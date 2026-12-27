@@ -22,11 +22,11 @@ Cambiano solo numeri: nessuna ricompilazione tra giorno e notte.
 
 Lavora sull'immagine HDR lineare, prima di esposizione e tone mapping.
 
-1. **Primo passo** a 1/2: 13 letture in 5 gruppi, ognuno pesato `1 / (1 + luminosità)` (Karis): un punto isolato fortissimo non
-   lampeggia. Poi la soglia morbida.
+1. **Primo passo** a 1/2: 4 letture filtrate (tutto il quadrato 4 x 4), pesate `1 / (1 + luminosità)` (Karis): un punto isolato
+   fortissimo non lampeggia. Poi la soglia morbida.
 2. **Discesa**: 13 letture. Ogni gradino è esattamente la metà del precedente (misure arrotondate a multipli di 2^(n-1)): con
    misure dispari i gradini piccoli "nuotano".
-3. **Salita**: tenda 3 x 3 sommata sul posto (nessun bersaglio in più).
+3. **Salita** fino a 1/4: tenda 3 x 3 sommata sul posto (nessun bersaglio in più).
 
 Le soglie (`REGOLE`) sono in **unità a schermo** = scena x esposizione / 0,6, quindi valgono a ogni ora.
 
@@ -35,8 +35,8 @@ Le soglie (`REGOLE`) sono in **unità a schermo** = scena x esposizione / 0,6, q
 | `sogliaGiorno` | 4,2 | misurato: facciate chiare e strada fino a 3, neve e cielo chiaro fino a 3,3 |
 | `sogliaNotte` | 1,9 | finestre appena sotto, vetrine attorno, lampade molto sopra |
 | `ginocchio` | 0,3 | larghezza della soglia morbida |
-| `pesi` | 1 / 0,8 / 0,62 / 0,45 / 0,32 / 0,22 | dal gradino stretto al largo. Alone lattiginoso? abbassare gli ultimi |
-| `intensita` | 0,16 | forza generale |
+| `pesi` | 1 / 0,72 / 0,5 / 0,34 / 0,22 / 0,15 | dal gradino stretto al largo. Alone lattiginoso? abbassare gli ultimi |
+| `intensita` | 0,2 | forza generale |
 | `massimo` | 24 | oltre, una sorgente non fa più alone |
 
 Di giorno il cielo ha 12 unità di soglia in più (si riconosce dalla profondità): nuvole e orizzonte non fanno mai alone. Il
@@ -44,7 +44,7 @@ riverbero del sole è di `volumetrica.js`.
 
 | | Bassa | Media | Alta | Ultra |
 |---|---|---|---|---|
-| gradini | spento | 4 | 5 | 6 |
+| gradini dell'alone (dal 1/4 in giù) | spento | 3 | 5 | 6 |
 | forza | - | 0,85 | 1 | 1 |
 | luci vere nella riserva | 0 | 1 | 2 | 4 |
 
@@ -88,6 +88,14 @@ Se si cambia `lampadaGalleria.illuminamento` va cambiato anche `SOTTO` in `emiss
 SpotLight senza ombre, in numero fisso, sempre in scena. Prendono le lampade più vicine alla moto; la quota di ognuna dipende
 solo dalle distanze e vale 0 nel momento in cui un'altra la supera: niente scatti. La chiazza della stessa lampada cala della
 stessa quota. Servono a moto, pilota e muri.
+
+## Costi misurati (grafica software, 800 x 450, Alta)
+
+| Cosa | Costo |
+|---|---|
+| Bagliore a 5 gradini | 6,9 ms contro 3,0 di quello a 2 livelli (un fotogramma: 1100–1900 ms all'aperto, 125 in galleria) |
+| Una luce vera della riserva | 1–2% del fotogramma, dentro il rumore; 4 luci: circa +4% |
+| Chiazze di luce | 1 disegno per tipo in vista; tempo dentro il rumore |
 
 ## Prova
 
