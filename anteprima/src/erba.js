@@ -164,6 +164,8 @@ function creaCella(erba, cx, cz) {
   const quanti = Math.round(CIUFFI_PER_CELLA * DENSITA);
   for (let i = 0; i < quanti * 2 && posti.length < quanti; i++) {
     const x = (cx + rnd()) * CELLA, z = (cz + rnd()) * CELLA;
+    // nel bosco fitto il sottobosco e' fatto dai cespugli degli alberi: qui meno ciuffi
+    if (boscoQui(erba.terreno, x, z) && rnd() < 0.6) continue;
     const y = quotaTerreno(erba.terreno, x, z);
     if (y < lago + 0.6) continue;
     // pendenza: niente erba sulle pareti ripide
@@ -176,8 +178,6 @@ function creaCella(erba, cx, cz) {
       if (usoQui(erba.terreno, x, z) === 0 && zonaQui(erba.edifici, x, z).densita > 0.08) continue;
     }
     if (dentroEdificio(erba.edifici, x, z, y + 1) || vietato(x, z, 0.6)) continue;
-    // nel bosco fitto il sottobosco e' fatto dai cespugli degli alberi: qui meno ciuffi
-    if (boscoQui(erba.terreno, x, z) && rnd() < 0.6) continue;
     posti.push([x, y - Math.min(0.3, Math.hypot(dx, dz) / 1.5 * 0.3), z]);   // sui pendii il ciuffo affonda un po': la parte a valle non resta sospesa
   }
   if (posti.length === 0) return 0;

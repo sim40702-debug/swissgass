@@ -14,6 +14,7 @@ import * as THREE from "three";
 
 const PASSO = 6;                         // metri: si riscelgono i blocchi quando la telecamera si e' spostata di tanto
 const GIRO = 7 * Math.PI / 180;          // ... o e' girata di tanto
+const RITARDO = 200;                     // ms: un campo cambiato mentre si guida (cella nuova in fondo) si riscrive al massimo cosi' spesso
 const SEMPRE_CON_OMBRA = 110;            // metri: chi fa ombra si tiene anche fuori dall'inquadratura (l'ombra puo' entrarci)
 
 // Valori comuni, scritti da istanze.js (tabella PRESET): valgono per tutti i campi
@@ -99,7 +100,7 @@ export function scriviLod(uLod, da, a) {
 //            (palo + pannello + retro di un cartello: stesse posizioni, forme e materiali diversi)
 export function creaCampo(opzioni) {
   const o = Object.assign({ nome: "campo", genitore: null, ombra: false, ricevi: true, scalaDistanza: true, posti: 32 }, opzioni);
-  const campo = { nome: o.nome, celle: new Map(), livelli: [], sporco: true, totale: 0, disegnate: 0 };
+  const campo = { nome: o.nome, celle: new Map(), livelli: [], sporco: true, scelto: -1e9, totale: 0, disegnate: 0, ms: 0, scelte: 0 };
 
   for (const l of o.livelli) {
     const liv = { da: l.da || 0, a: l.a, daVera: 0, aVera: 0, posti: o.posti, uLod: dissolvi(l.materiale), ombra: l.ombra === undefined ? o.ombra : l.ombra, mesh: null };
@@ -182,7 +183,7 @@ export function creaCampo(opzioni) {
     campo.disegnate = 0;
     for (const l of campo.livelli) {
       const da = l.daVera * (1 - parametri.sfuma) - PASSO, a = l.aVera + PASSO;
-      tratti.length = 0;
+      nTratti = 0;
       let n = 0;
       for (const cella of campo.celle.values()) {
         const dc = Math.hypot(cella.x - vista.x, cella.z - vista.z);
@@ -191,9 +192,14 @@ export function creaCampo(opzioni) {
           const d = Math.hypot(b.x - vista.x, b.z - vista.z);
           if (d - b.piano > a || d + b.piano < da) continue;
           if (!(l.ombra && d - b.piano < SEMPRE_CON_OMBRA) && !inquadrato(b, d)) continue;
-          const ultimo = tratti[tratti.length - 1];
+          const ultimo = nTratti > 0 ? tratti[nTratti - 1] : null;
           if (ultimo && ultimo.cella === cella && ultimo.inizio + ultimo.quanti === b.inizio) ultimo.quanti += b.quanti;
-          else tratti.push({ cella: cella, inizio: b.inizio, quanti: b.quanti });
+          else {
+            // i tratti si riusano: nessun oggetto nuovo da raccogliere (niente pause del garbage collector)
+            const t = tratti[nTratti] || (tratti[nTratti] = { cella: null, inizio: 0, quanti: 0 });
+            t.cella = cella; t.inizio = b.inizio; t.quanti = b.quanti;
+            nTratti++;
+          }
           n += b.quanti;
         }
       }
@@ -208,6 +214,7 @@ export function creaCampo(opzioni) {
 }
 
 const tratti = [];
+let nTratti = 0;
 
 function scriviIstanze(l, n) {
   const mesh = l.mesh;
@@ -223,14 +230,21 @@ function scriviIstanze(l, n) {
   }
   const m = mesh.instanceMatrix, c = mesh.instanceColor;
   let k = 0;
-  for (const t of tratti) {
-    m.array.set(t.cella.mat.subarray(t.inizio * 16, (t.inizio + t.quanti) * 16), k * 16);
-    if (t.cella.col) c.array.set(t.cella.col.subarray(t.inizio * 3, (t.inizio + t.quanti) * 3), k * 3);
+  for (let i = 0; i < nTratti; i++) {
+    const t = tratti[i], mat = t.cella.mat, col = t.cella.col;
+    copia(mat, t.inizio * 16, t.quanti * 16, m.array, k * 16);
+    if (col) copia(col, t.inizio * 3, t.quanti * 3, c.array, k * 3);
     else c.array.fill(1, k * 3, (k + t.quanti) * 3);
     k += t.quanti;
   }
   m.clearUpdateRanges(); m.addUpdateRange(0, n * 16); m.needsUpdate = true;
   c.clearUpdateRanges(); c.addUpdateRange(0, n * 3); c.needsUpdate = true;
+}
+
+// Copia "n" numeri: per pochi numeri il ciclo costa meno di subarray + set
+function copia(da, i, n, a, j) {
+  if (n > 400) a.set(da.subarray(i, i + n), j);
+  else for (const fine = i + n; i < fine; i++, j++) a[j] = da[i];
 }
 
 // Il blocco si vede, o si vedrebbe prima della prossima scelta (margine per lo spostamento e per il giro)?
@@ -257,7 +271,15 @@ export function aggiornaCampi(telecamera) {
     tronco.setFromProjectionMatrix(proiezione.multiplyMatrices(telecamera.projectionMatrix, telecamera.matrixWorldInverse));
     vista.piani = tronco.planes.slice(0, 4);   // i quattro lati: vicino e lontano li fa la distanza
   }
-  for (const c of campi) if (cambiata || c.sporco) c.seleziona();
+  for (const c of campi) {
+    const adesso = performance.now();
+    if (c.totale === 0 && !c.sporco) continue;
+    if (!cambiata && !(c.sporco && adesso - c.scelto > RITARDO)) continue;
+    c.scelto = adesso;
+    c.seleziona();
+    c.ms += performance.now() - adesso;
+    c.scelte++;
+  }
 }
 
 // Dopo un cambio di qualita' o dell'interruttore: distanze, sfumature e (solo se serve) programmi
@@ -284,7 +306,7 @@ export function dissolviNastro(materiale, a) {
 }
 
 export function elencoCampi() {
-  return campi.map(function (c) { return { nome: c.nome, totale: c.totale, disegnate: c.disegnate, celle: c.celle.size }; });
+  return campi.map(function (c) { return { nome: c.nome, totale: c.totale, disegnate: c.disegnate, celle: c.celle.size, scelte: c.scelte, ms: +c.ms.toFixed(1) }; });
 }
 
 // --- Oggetti fissi (cartelli, arredo, paletti) ---------------------------------------------------------------------

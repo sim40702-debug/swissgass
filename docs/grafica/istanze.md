@@ -53,7 +53,7 @@ gli alberi entro 300 m si fanno subito. Con `dt >= 0.5` (strumenti di misura) si
 | `alberi.medio` | 170 | 260 | 350 | 500 | metri delle forme medie; oltre, sagome |
 | `alberi.cespugli` | 110 | 170 | 230 | 320 | dove spariscono i cespugli |
 | `alberi.ombreBosco` | no | no | sì | sì | ombre degli alberi del bosco |
-| `erba.raggio`, `erba.densita` | 1 / 1 | 1,4 / 1,5 | 1,6 / 1,8 | 1,6 / 1,9 | moltiplicano i valori di `impostazioni.js` |
+| `erba.raggio`, `erba.densita` | 1 / 1 | 1,4 / 1,3 | 1,6 / 1,5 | 1,6 / 1,6 | moltiplicano i valori di `impostazioni.js` |
 | `natura.raggio`, `natura.densita` | 0 / 0 | 170 / 0,7 | 260 / 1 | 380 / 1,3 | massi, ghiaioni, tronchi (0 = spenti) |
 
 Raggio totale e densità dei boschi restano in `impostazioni.js` (`raggioAlberi`, `densitaAlberi`). Le distanze di base dei
