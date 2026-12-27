@@ -137,7 +137,9 @@ function frammentoFinale(glslColore) {
     // nitidezza: la differenza con i vicini, limitata (niente aloni)
     vec3 vic = (texture2D(tHDR, vUv + vec2(uPixel.x, 0.0)).rgb + texture2D(tHDR, vUv - vec2(uPixel.x, 0.0)).rgb +
                 texture2D(tHDR, vUv + vec2(0.0, uPixel.y)).rgb + texture2D(tHDR, vUv - vec2(0.0, uPixel.y)).rgb) * 0.25;
-    c += clamp(c - vic, vec3(-0.6), vec3(0.6)) * 0.28;
+    // lo scurimento e' limitato in proporzione al punto stesso: attorno a un punto molto piu' chiaro (stella, lampada)
+    // non nasce l'anello scuro a "+" che lo faceva sembrare una crocetta
+    c += clamp(c - vic, -0.35 * c, vec3(0.6)) * 0.28;
     c += texture2D(tBagliore, vUv).rgb * uBagliore;          // 3. bagliore
     c = coloreEsposizione(max(c, 0.0));                      // 4. esposizione
     c = coloreToneMapping(c);                                //    tone mapping (una volta sola)
