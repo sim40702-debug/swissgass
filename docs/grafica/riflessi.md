@@ -80,3 +80,19 @@ sostituisce con quadrati da 250 m solo dove c'e' il lago. Fisica e mappa non cam
 - Un nuovo specchio d'acqua piano: `registraAcqua({ nome, quota, mesh, dentro(x, z), minX, maxX, minZ, maxZ })`.
 - Un materiale steso per terra che chiama `aggiungiMeteo` con `bagnato` >= 0,8, `DoubleSide` e `polygonOffset` si aggancia da solo.
 - Un campo di istanze si riflette solo se il nome e' in `CAMPI_SI`.
+
+## Misure (800 x 450, grafica software, prima e dopo lanciati insieme)
+
+| Inquadratura | Disegni | Triangoli | GPU MB | ms per fotogramma |
+|---|---|---|---|---|
+| Alta, lungolago_tramonto | 863 -> 1053 | 4111k -> 3967k | 672 -> 680 | 942 -> 993 (+5%) |
+| Alta, a13_pioggia | 867 -> 976 | 3700k -> 3656k | 738 -> 739 | 751 -> 771 (+3%) |
+| Alta, diga_verzasca | 579 -> 736 | 4695k -> 4754k | 761 -> 764 | 1225 -> 1403 (+15%) |
+| Alta, panorama | 1008 -> 1296 | 5102k -> 5118k | 848 -> 861 | 1336 -> 1298 (-3%) |
+| Alta, strada_bagnata_notte | 1166 -> 1334 | 4769k -> 4656k | 868 -> 881 | 1138 -> 1223 (+7%) |
+| Bassa, lungolago_tramonto | 323 -> 334 | 2853k -> 2201k | 349 -> 338 | 179 -> 167 |
+| Bassa, a13_pioggia | 381 -> 389 | 2043k -> 1361k | 373 -> 360 | 144 -> 105 |
+| Bassa, diga_verzasca | 322 -> 329 | 1981k -> 1313k | 398 -> 385 | 258 -> 276 |
+
+I triangoli non salgono perche' l'acqua non si disegna piu' due volte per tutta la regione. Solo il passaggio di riflessione, in
+Alta: lago 145-280 disegni e 470-760 mila triangoli, strada 85-150 disegni e 280-630 mila; dura il 7-10% del resto dello stesso fotogramma.
