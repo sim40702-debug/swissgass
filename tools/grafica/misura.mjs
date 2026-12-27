@@ -91,7 +91,7 @@ const pagina = await browser.newPage({ viewport: { width: +larg, height: +alt } 
 pagina.setDefaultTimeout(600000);
 const errori = [];
 pagina.on("pageerror", (e) => errori.push("pageerror: " + e.message));
-pagina.on("console", (m) => { if (m.type() === "error" && !/404|GPU stall/.test(m.text())) errori.push("console: " + m.text()); if (m.type() === "warning" && /THREE|WebGL: INVALID|GL_INVALID/.test(m.text()) && !/GPU stall/.test(m.text())) errori.push("avviso: " + m.text()); });
+pagina.on("console", (m) => { if (m.type() === "error" && !/status of 404|GPU stall/.test(m.text())) errori.push("console: " + m.text()); if (m.type() === "warning" && /THREE|WebGL: INVALID|GL_INVALID/.test(m.text()) && !/GPU stall/.test(m.text())) errori.push("avviso: " + m.text()); });
 await pagina.addInitScript(tracciaGL);
 const prima = inquadrature[0];
 await pagina.addInitScript(([q, i, c]) => {
