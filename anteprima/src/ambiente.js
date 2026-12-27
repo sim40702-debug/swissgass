@@ -144,8 +144,20 @@ export function creaAmbiente(scena, disegnatore, sole, hemi, telecamera) {
   const geoStelle = new THREE.BufferGeometry();
   geoStelle.setAttribute("position", new THREE.Float32BufferAttribute(posStelle, 3));
   geoStelle.setAttribute("color", new THREE.Float32BufferAttribute(colStelle, 3));
+  // ogni stella e' un dischetto sfumato (non un quadrato a bordo netto: l'antialiasing e la nitidezza lo deformavano a crocetta)
+  const latoStella = 16, datiStella = new Uint8Array(latoStella * latoStella * 4);
+  for (let y = 0; y < latoStella; y++) {
+    for (let x = 0; x < latoStella; x++) {
+      const dx = (x + 0.5) / latoStella * 2 - 1, dy = (y + 0.5) / latoStella * 2 - 1, d2 = dx * dx + dy * dy;
+      const a = Math.max(0, Math.exp(-d2 * 3.2) - 0.04) / 0.96 * Math.max(0, 1 - d2);
+      const i = (y * latoStella + x) * 4;
+      datiStella[i] = datiStella[i + 1] = datiStella[i + 2] = 255; datiStella[i + 3] = Math.round(a * 255);
+    }
+  }
+  const texStella = new THREE.DataTexture(datiStella, latoStella, latoStella, THREE.RGBAFormat);
+  texStella.magFilter = THREE.LinearFilter; texStella.minFilter = THREE.LinearFilter; texStella.needsUpdate = true;
   const matStelle = new THREE.PointsMaterial({
-    size: 2.2, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0, fog: false, depthWrite: false
+    size: 4, map: texStella, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0, fog: false, depthWrite: false
   });
   const stelle = new THREE.Points(geoStelle, matStelle);
   stelle.frustumCulled = false;
