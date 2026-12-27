@@ -3,16 +3,13 @@
 // La neve dipende dalla QUOTA: sotto la quota della neve non c'e'; sopra si scioglie in modo graduale (transizione di 240 m).
 // Si aggiunge a un materiale gia' esistente senza toccare il suo programma (si concatena a onBeforeCompile).
 
-import * as THREE from "three";
+import { concatena } from "./grafica/pbr_shader.js";
 
 // opzioni: neve = quanto il materiale si copre (0-1, 0 = per niente), bagnato = quanto cambia con la pioggia (0-1),
 // pozzanghere = chiazze lucide (solo strade), orizzontale = soglia della pendenza per la neve
 export function aggiungiMeteo(materiale, ambiente, opzioni) {
   const o = Object.assign({ neve: 1, bagnato: 1, pozzanghere: false }, opzioni || {});
-  const precedente = materiale.onBeforeCompile;
-  const chiavePrec = materiale.customProgramCacheKey ? materiale.customProgramCacheKey() : "";
-  materiale.onBeforeCompile = function (shader, disegnatore) {
-    if (precedente) precedente(shader, disegnatore);
+  return concatena(materiale, function () { return "|meteo" + o.neve + "-" + o.bagnato + (o.pozzanghere ? "p" : ""); }, function (shader) {
     const u = ambiente.uniformi;
     shader.uniforms.uBagnato = u.bagnato;
     shader.uniforms.uNeveDin = u.neveDin;
@@ -39,19 +36,27 @@ export function aggiungiMeteo(materiale, ambiente, opzioni) {
         // il rumore (costoso) si calcola solo dove c'e' bagnato o neve: nel sereno questo blocco non costa quasi nulla
         if (b > 0.002 || base > 0.002) {
           float rm = hMeteo(floor(vMeteoPos.xz * 0.6));
+          #ifdef PBR_ATTIVO
+          // i materiali PBR hanno l'altezza del rilievo: l'acqua e la neve riempiono prima i punti bassi
+          float bassoP = (0.6 - pbrH) * pbrVicino;
+          #else
+          float bassoP = 0.0;
+          #endif
           float grana = nMeteo(vMeteoPos.xz * 0.9) * 0.6 + nMeteo(vMeteoPos.xz * 4.1) * 0.4;
           ${o.bagnato > 0 ? `
           float su = smoothstep(0.5, 0.9, nMondo.y);
           diffuseColor.rgb *= mix(1.0, ${o.pozzanghere ? "0.58" : "0.7"}, b);
           ${o.pozzanghere ? `
-          float pozza = smoothstep(0.58, 0.7, nMeteo(vMeteoPos.xz * 0.23) * 0.65 + nMeteo(vMeteoPos.xz * 0.7) * 0.35) * su;
+          float pozza = smoothstep(0.58, 0.7, nMeteo(vMeteoPos.xz * 0.23) * 0.65 + nMeteo(vMeteoPos.xz * 0.7) * 0.35 + bassoP * 0.16) * su;
           roughnessFactor = mix(roughnessFactor, mix(0.5, 0.09, pozza), b * su);
-          diffuseColor.rgb *= mix(1.0, 0.8, pozza * b);` : `
+          diffuseColor.rgb *= mix(1.0, 0.8, pozza * b);
+          normal = normalize(mix(normal, nonPerturbedNormal, pozza * b * 0.94));   // l'acqua ferma e' piana` : `
           roughnessFactor = mix(roughnessFactor, max(0.18, roughnessFactor * 0.45), b);`}` : ""}
           ${o.neve > 0 ? `
-          float coperta = clamp((base - (grana - 0.5) * 0.45) * 1.25, 0.0, 1.0);
+          float coperta = clamp((base - (grana - 0.5) * 0.45 + bassoP * 0.35 * step(0.01, base)) * 1.25, 0.0, 1.0);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.93, 0.98) * (0.92 + rm * 0.08), coperta);
-          roughnessFactor = mix(roughnessFactor, 0.88, coperta);` : ""}
+          roughnessFactor = mix(roughnessFactor, 0.88, coperta);
+          normal = normalize(mix(normal, nonPerturbedNormal, coperta * 0.8));` : ""}
         }
       }`;
     shader.fragmentShader = shader.fragmentShader
@@ -67,11 +72,5 @@ export function aggiungiMeteo(materiale, ambiente, opzioni) {
           return mix(mix(hMeteo(i), hMeteo(i + vec2(1.0, 0.0)), f.x), mix(hMeteo(i + vec2(0.0, 1.0)), hMeteo(i + vec2(1.0, 1.0)), f.x), f.y);
         }`)
       .replace("#include <lights_physical_fragment>", blocco + "\n#include <lights_physical_fragment>");
-  };
-  materiale.customProgramCacheKey = function () {
-    return chiavePrec + "|meteo" + o.neve + "-" + o.bagnato + (o.pozzanghere ? "p" : "");
-  };
-  return materiale;
+  });
 }
-
-void THREE;
