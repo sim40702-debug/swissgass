@@ -520,7 +520,8 @@ export function creaGallerie(ctx) {
         const vista = u.vista || w.vista;
         if (vista && d < q.vista) serve = true;
         if (vista && a.opaco < 0.995 && d >= q.velo[0]) serve = true;      // il velo non copre ancora
-        if (vista && d < area) ombreVolute = 1;
+        // verso l'uscita le ombre di fuori tornano un po' alla volta con la distanza: piene ai due terzi di "area"
+        if (vista && d < area) ombreVolute = Math.max(ombreVolute, Math.min(1, (area - d) / (area * 0.35) + 0.01));
       }
     }
     // veli

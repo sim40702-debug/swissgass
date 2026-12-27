@@ -42,7 +42,8 @@ Lo stato si ricalcola da zero a ogni fotogramma: teletrasporto, ripartenza e cam
 Prima si disegnano una volta sola ciascuno, al massimo 40 (circa 1,5 MB) per fotogramma, i più vicini all'uscita per primi, su un quadratino da 8 punti.
 
 **Ombre del sole.** In profondità `sole.shadow.intensity` scende a 0 in mezzo secondo (è un numero negli shader, nessuna
-ricompilazione), poi `autoUpdate = false` ferma il passaggio delle ombre. Tornano a circa 1,45 x `areaOmbre` dall'uscita.
+ricompilazione), poi `autoUpdate = false` ferma il passaggio delle ombre. Verso l'uscita tornano
+un po' alla volta con la distanza: da 1,45 x `areaOmbre` (in Alta 80 m) a circa due terzi (52 m), dove sono piene.
 
 ## Parametri (`PRESET` in `gallerie.js`)
 
