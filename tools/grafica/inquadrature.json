@@ -236,6 +236,30 @@
         "guardaAvanti": 12,
         "guardaAlt": 2.0
       }
+    },
+    {
+      "id": "raggi_bosco_mattino",
+      "nome": "Strada nel bosco a Golino al mattino, contro sole (raggi tra gli alberi)",
+      "x": -4545, "z": -765, "ora": 6.7, "meteo": "sereno", "attesa": 20,
+      "cam": { "assoluto": true, "dx": -9, "dy": 2.6, "dz": 1, "gx": 30, "gy": 9, "gz": 1 }
+    },
+    {
+      "id": "nebbia_valle",
+      "nome": "Panorama su Locarno e il lago con la nebbia (le fasce si vedrebbero qui)",
+      "x": 551, "z": -1102, "ora": 8.5, "meteo": "nebbia",
+      "cam": { "assoluto": true, "dx": -6, "dy": 22, "dz": -30, "gx": 150, "gy": -60, "gz": 900 }
+    },
+    {
+      "id": "controluce_tramonto",
+      "nome": "Lago Maggiore dal Gambarogno contro il sole basso (sera, foschia sul lago)",
+      "x": 1845, "z": 3703, "ora": 17.6, "meteo": "sereno",
+      "cam": { "assoluto": true, "dx": 7, "dy": 4, "dz": -2, "gx": -40, "gy": 6, "gz": -4 }
+    },
+    {
+      "id": "lampioni_nebbia",
+      "nome": "Via con lampioni a Solduno (notte, nebbia)",
+      "x": 437, "z": 253, "ora": 22.5, "meteo": "nebbia",
+      "cam": { "dist": 9, "alt": 3, "ang": 15, "guardaAvanti": 14, "guardaAlt": 1.8 }
     }
   ]
 }
