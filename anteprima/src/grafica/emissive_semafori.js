@@ -4,6 +4,7 @@
 // opposta. E' solo disegno: nel gioco i semafori non hanno regole ne' traffico.
 
 import * as THREE from "three";
+import { concatena } from "./pbr_shader.js";
 import { uniformeScala, collegaEmissivo } from "./emissive_scala.js";
 
 const LENTI = [[1.0, 0.045, 0.02], [1.0, 0.5, 0.03], [0.05, 0.85, 0.32]];      // rosso, giallo, verde (lineari)
@@ -64,7 +65,7 @@ export function materialeLuciSemaforo(ambiente) {
 // y0, y1 = altezza della fascia in metri dal centro; passo = larghezza di un finestrino (0 = vetro unico)
 export function accendiFinestrini(materiale, y0, y1, passo) {
   collegaEmissivo(materiale, "finestrinoTreno");
-  materiale.onBeforeCompile = function (shader) {
+  return concatena(materiale, function () { return "|finestrini" + y0 + "," + y1 + "," + passo; }, function (shader) {
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vFinP;\nvarying vec3 vFinN;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvFinP = position;\nvFinN = normal;");
@@ -76,7 +77,5 @@ export function accendiFinestrini(materiale, y0, y1, passo) {
         ${passo > 0 ? `vetroF *= step(0.14, fract(lungoF / ${passo.toFixed(2)} + 0.5));` : ""}
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.06, 0.07), vetroF);
         totalEmissiveRadiance *= vetroF;`);
-  };
-  materiale.customProgramCacheKey = function () { return "finestrini" + y0 + "," + y1 + "," + passo; };
-  return materiale;
+  });
 }
