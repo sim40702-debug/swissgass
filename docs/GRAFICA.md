@@ -202,6 +202,12 @@ toccano le parti di dati, quote, urti e ricerca della strada: solo materiali e o
 | 3b | **6 Colore** | `grafica/colore.js`, `grafica/colore_*.js`, `ambiente.js` (esposizione e colori di luce, cielo e nebbia) |
 | extra | **7 Gallerie** (chiesto dall'utente a lavori in corso) | `grafica/gallerie.js`, `docs/grafica/gallerie.md`, `tools/grafica/prova_gallerie.mjs`; modifiche minime, concordate, a `gioco.js`, `grafica/indice.js`, `grafica/effetti.js`, `tools/grafica/inquadrature.json` (solo aggiunte) e, se indispensabile, una riga di marcatura in `opere.js` |
 
+| extra | **8 Geometria della natura** (chiesto dall'utente: "come un vero gioco tripla A, poligoni e texture fatti bene") | `grafica/natura_*.js`, `anteprima/grafica/natura/**`, `tools/grafica/scarica_natura.*`, `tools/grafica/prova_natura.mjs`, `docs/grafica/natura.md`; dopo la consegna 1b del subagent 2 anche `alberi.js`, `grafica/istanze_alberi.js`, `grafica/istanze_natura.js`, `erba.js` (forme) |
+| extra | **2 PBR** (stessa richiesta) | texture fotografiche CC0 (ambientCG, Poly Haven) in `anteprima/grafica/texture/**` con `LICENZE.md`, script `tools/grafica/scarica_texture.*` |
+| extra | **9 Edifici e arredo** (stessa richiesta, da lanciare dopo l'ondata 2) | geometria vera di facciate (davanzali, balconi, cornici, persiane, gronde, comignoli), arredo, barriere |
+
+Risorse esterne: solo CC0, ridimensionate, dentro `anteprima/grafica/` (già inclusa nel pacchetto Electron), ognuna annotata in un `LICENZE.md` con fonte e licenza.
+
 Il subagent 7 nasce da una richiesta dell'utente: in galleria non si deve disegnare né costruire nulla del mondo esterno. Lavora in parallelo all'ondata 1 e viene unito dopo di essa.
 
 ## 7. Budget di prestazioni
