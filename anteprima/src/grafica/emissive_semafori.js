@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { concatena } from "./pbr_shader.js";
 import { uniformeScala, collegaEmissivo } from "./emissive_scala.js";
 
-const LENTI = [[1.0, 0.045, 0.02], [1.0, 0.5, 0.03], [0.05, 0.85, 0.32]];      // rosso, giallo, verde (lineari)
+const LENTI = [[1.0, 0.03, 0.01], [1.0, 0.42, 0.01], [0.0, 0.62, 0.17]];      // rosso, giallo, verde (lineari)
 const CICLO = 46;                                                              // secondi: verde 19, giallo 3, rosso 24
 
 // Tre dischi (rosso in alto) rivolti a -z; quota = altezza del rosso, passo = distanza tra le lenti

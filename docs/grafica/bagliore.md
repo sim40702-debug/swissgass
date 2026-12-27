@@ -57,13 +57,13 @@ Luminanza HDR del punto più chiaro, in unità della scena. A schermo: x 2,6 di 
 | `spia` | 0,5 | 0,3 | | `neonPensilina` | 0,25 | 3 |
 | `schermo` (tabelloni, orologi) | 0,45 | 0,4 | | `lampadaGalleria` | 4 | 4 |
 | `vetroStazione` | 0 | 0,55 | | `lampione` | 0 | 5 |
-| `sagomaLontana` | 0 | 0,55 | | `semaforo` | 3,4 | 2,8 |
+| `sagomaLontana` | 0 | 0,55 | | `semaforo` | 2,6 | 1,5 |
 | `finestra` | 0 | 0,75 | | `freccia` (pronta, nessun modello la ha) | 6 | 6 |
 | `finestrinoTreno` | 0,1 | 0,8 | | `fanalino` / `stop` | 1,6 / 6,5 | 3,2 / 7,5 |
 | `insegna` | 0,6 | 1 | | `fiamma` (scarico) | 3 | 4 |
 | `vetrina` | 0,25 | 1,15 | | `faro` | 6 | 14 |
 
-I semafori stanno sotto i lampioni di proposito: una luce colorata oltre 3 diventa bianca nel tone mapping e il verde non si
+I semafori stanno sotto i lampioni di proposito: una luce colorata oltre 2,5 circa diventa bianca nel tone mapping e il verde non si
 distingue più dal rosso.
 
 **Regola per i testi**: ciò che si deve leggere sta sotto 0,75 di notte (sotto la soglia), così l'alone non copre le lettere.

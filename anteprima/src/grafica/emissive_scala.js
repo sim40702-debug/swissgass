@@ -22,7 +22,7 @@ export const SCALA = {
   neonPensilina:   { colore: 0xfff2dc, giorno: 0.25, notte: 3.0,  bassa: [0.15, 2.75] },    // plafoniere e lampioni della stazione
   lampione:        { colore: 0xffc987, giorno: 0,    notte: 5.0,  bassa: [0, 6] },
   lampadaGalleria: { colore: 0xffe2a8, giorno: 4.0,  notte: 4.0,  bassa: [1, 1] },
-  semaforo:        { colore: 0xffffff, giorno: 3.4,  notte: 2.8,  bassa: [0.6, 0.6] },
+  semaforo:        { colore: 0xffffff, giorno: 2.6,  notte: 1.5,  bassa: [0.6, 0.6] },
   fanalino:        { colore: 0xff1a10, giorno: 1.6,  notte: 3.2,  bassa: null },    // luce di posizione dietro
   stop:            { colore: 0xff1a10, giorno: 6.5,  notte: 7.5,  bassa: null },    // stessa lampada mentre si frena
   freccia:         { colore: 0xff8a10, giorno: 6.0,  notte: 6.0,  bassa: null },
