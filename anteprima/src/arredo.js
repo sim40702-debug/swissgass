@@ -12,6 +12,8 @@ import { unisci, aBordoStrada } from "./dettagli.js";
 import { zonaQui, ZONA } from "./edifici.js";
 import { pesoLocarno } from "./locarno.js";
 import { campoFisso } from "./grafica/istanze_campo.js";
+import { collegaEmissivo, statoScala } from "./grafica/emissive_scala.js";
+import { aggiungiLampade } from "./grafica/emissive.js";
 
 function casuale(seme) {
   let s = seme >>> 0;
@@ -156,7 +158,7 @@ function formaPalo(altezza) {
 
 // Fin dove si vede ogni tipo (metri, preset Alta: gli altri preset li moltiplicano, vedi grafica/istanze.js).
 // Regola: sparisce quando e' alto meno di 3-4 punti dello schermo.
-const VISTA = { testa: 1500, macchia: 700, panchina: 230, cestino: 200, pensilina: 480, cartello: 320, paese: 420, arredo: 300 };
+const VISTA = { testa: 1500, panchina: 230, cestino: 200, pensilina: 480, cartello: 320, paese: 420, arredo: 300 };
 
 // Copie di una forma: oggetti = [{ x, y, z, angolo, s }]. Ritorna il campo (o null se non ce ne sono)
 export function matrici(oggetti, forma, materiale, scena, ombra, opzioni) {
@@ -166,25 +168,35 @@ export function matrici(oggetti, forma, materiale, scena, ombra, opzioni) {
   }, opzioni || {}));
 }
 
+// Direzione della strada nel punto agganciato, con la pendenza vera
+function direzioneStrada(strade, s) {
+  const via = strade.lista[s.indice], i = s.segmento, p = via && via.p;
+  if (!p || !(i + 5 < p.length)) return [s.dirX, 0, s.dirZ];
+  return [p[i + 3] - p[i], p[i + 4] - p[i + 1], p[i + 5] - p[i + 2]];
+}
+
 export function aggiungiArredoUrbano(scena, terreno, strade, ctx, lampioni, dettagli, formaTesta) {
   const amb = ctx.ambiente;
   const risultato = { panchine: 0, cestini: 0, pensiline: 0, cartelli: 0 };
 
   // ---- Lampioni accesi di notte ----
-  const matTesta = creaMaterialePBR("metalloVerniciato", { color: 0x35383d, emissive: 0xffd9a0, emissiveIntensity: 0, roughness: 0.4 });
+  const matTesta = collegaEmissivo(creaMaterialePBR("metalloVerniciato", { color: 0x35383d, roughness: 0.4 }), "lampione");
   matTesta.fog = true;
   matrici(lampioni, formaTesta, matTesta, scena, false, { nome: "lampade", a: VISTA.testa, tinta: 0, lato: 200 });
 
-  // alone (puntini luminosi) all'altezza della lampada e macchia di luce sulla strada
+  // chiazza di luce a terra (e riserva di luci vere) sotto ogni lampada, inclinata come la strada: grafica/emissive.js
+  // Alone a puntini all'altezza della lampada: tiene visibili i lampioni lontani, piu' piccoli di un punto dello schermo
   const alone = texturaAlone();
   const punti = [];
-  const macchie = [];
+  const lampade = [];
   for (const l of lampioni) {
     // la lampada e' 1.35 m davanti al palo, nella direzione del braccio
     const bx = l.x - Math.sin(l.angolo) * 1.35, bz = l.z - Math.cos(l.angolo) * 1.35;
     punti.push(bx, l.y + 6.0, bz);
-    macchie.push({ x: bx, y: l.y + 0.1, z: bz, angolo: 0, s: 1 });
+    const s = l.strada;
+    lampade.push({ x: bx, y: l.y + 5.96, z: bz, suolo: s ? s.y : l.y, lungo: s ? direzioneStrada(strade, s) : undefined });
   }
+  aggiungiLampade(scena, "lampione", lampade);
   if (punti.length > 0) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(punti, 3));
@@ -195,23 +207,12 @@ export function aggiungiArredoUrbano(scena, terreno, strade, ctx, lampioni, dett
     const nuvola = new THREE.Points(geo, matAlone);
     nuvola.frustumCulled = false;
     scena.add(nuvola);
-    const piano = new THREE.PlaneGeometry(15, 15);
-    piano.rotateX(-Math.PI / 2);
-    const matMacchia = new THREE.MeshBasicMaterial({
-      map: alone, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffb862,
-      polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, fog: false
-    });
-    // di giorno il gruppo e' spento e le macchie non si disegnano
-    const pozze = new THREE.Group();
-    scena.add(pozze);
-    matrici(macchie, piano, matMacchia, pozze, false, { nome: "macchie di luce", a: VISTA.macchia, tinta: 0, lato: 200, ricevi: false, raggioForma: 11 });
     amb.osservatori.push(function () {
       const n = amb.uniformi.notte.value;
-      matTesta.emissiveIntensity = n * 6;
-      matAlone.opacity = n * 0.85;
-      matMacchia.opacity = n * (0.55 + 0.35 * amb.uniformi.bagnato.value);   // l'asfalto bagnato riflette di piu'
+      // con la catena l'alone lo fa il bagliore: qui resta un puntino stretto. In Bassa come prima
+      matAlone.opacity = n * (statoScala.bassa ? 0.85 : 0.6);
+      matAlone.size = statoScala.bassa ? 5.5 : 1.7;
       nuvola.visible = n > 0.02;
-      pozze.visible = n > 0.02;
     });
   }
 
