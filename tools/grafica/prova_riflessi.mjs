@@ -91,7 +91,7 @@ const attesi = await pagina.evaluate(async () => {
     let ultima = null, buchi = 0, sx = 0, ns = 0;
     for (let r = Math.floor(base[1]); r >= Math.max(0, Math.floor(cima[1]) - 12); r--) {
       let c = 0; for (let k = 0; k < L; k++) if (rosso(k, r)) { c++; sx += k + X0 + 0.5 - (base[0] + (cima[0] - base[0]) * (base[1] - r) / (base[1] - cima[1])); ns++; }   // il palo in prospettiva pende
-      if (c) ultima = r; else if (r > cima[1] + 3) buchi++;
+      if (c) ultima = r; else if (r > cima[1] + 3 && (!piano || r > (base[1] + cima[1]) / 2)) buchi++;   // sulla strada il riflesso si sfuma salendo: conta la meta' vicina al contatto
     }
     return { atteso: cima[1], trovato: ultima, errore: ultima === null ? null : +(ultima + 0.5 - cima[1]).toFixed(1), buchi: buchi, scartoX: ns ? +(sx / ns).toFixed(1) : null, lungo: +(base[1] - cima[1]).toFixed(0) };
   };
@@ -149,7 +149,8 @@ if (attesi.attivo) {
     T.muovi = null; T.palStrada = palo;
     return { ris, stato: T.stato() };
   });
-  controlla(s.ris.every((v) => v.trovato !== null && Math.abs(v.scartoX) <= 2.5 && v.buchi <= 3), "strada bagnata, telecamera in movimento [scarto x, buchi]: " + JSON.stringify(s.ris.map((v) => [v.scartoX, v.buchi])) + " attive " + s.stato.attive);
+  // (la strada vera pende un po' diversamente dal piano: il riflesso giusto e' quello della strada, quindi tolleranza piu' larga)
+  controlla(s.ris.every((v) => v.trovato !== null && Math.abs(v.scartoX) <= 2.5 + 0.05 * v.lungo && v.buchi <= 2), "strada bagnata, telecamera in movimento [scarto x, buchi]: " + JSON.stringify(s.ris.map((v) => [v.scartoX, v.buchi])) + " attive " + s.stato.attive);
   await foto("strada_palo");
   await P(() => __prova.togli(__prova.palStrada));
 }
