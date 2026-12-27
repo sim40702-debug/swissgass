@@ -2,7 +2,7 @@
 //   node tools/grafica/misura.mjs <cartella_uscita> <qualita> [id1,id2,...|tutte] [larghezza=960] [altezza=540]
 // Per ogni inquadratura di tools/grafica/inquadrature.json: porta la moto nel punto, imposta ora e meteo,
 // blocca la telecamera, aspetta che il mondo vicino sia costruito, misura e salva lo screenshot.
-// Scrive <cartella>/<qualita>/<id>.png e <cartella>/misure_<qualita>.json (+ .md).
+// Scrive <cartella>/<qualita>/<id>.jpg (FORMATO=png per PNG) e <cartella>/misure_<qualita>.json (+ .md).
 //
 // Variabili: RADICE_APP=<cartella anteprima> (per misurare un worktree), UI=1 (lascia l'interfaccia nello screenshot),
 //            FOTOGRAMMI=24 (fotogrammi misurati), ATTESA_MAX=90 (secondi massimi di assestamento per inquadratura).
@@ -182,7 +182,8 @@ for (const inq of inquadrature) {
       pixel: [m.disegnatore.domElement.width, m.disegnatore.domElement.height]
     };
   }, N_FOTOGRAMMI);
-  await pagina.screenshot({ path: path.join(uscita, qualita, inq.id + ".png"), timeout: 600000 });
+  if (process.env.FORMATO === "png") await pagina.screenshot({ path: path.join(uscita, qualita, inq.id + ".png"), timeout: 600000 });
+  else await pagina.screenshot({ path: path.join(uscita, qualita, inq.id + ".jpg"), type: "jpeg", quality: 90, timeout: 600000 });
   const r = { id: inq.id, nome: inq.nome, ora: inq.ora, meteo: inq.meteo, ...misura, posa, assestamento_s: +((Date.now() - tInizio) / 1000).toFixed(0) };
   risultati.push(r);
   console.log(inq.id.padEnd(22), (r.fps + " FPS").padStart(10), (r.ms_fotogramma + " ms").padStart(10), (r.chiamate + " disegni").padStart(13), (Math.round(r.triangoli / 1000) + "k tri").padStart(10), (r.gpu.totale_MB + " MB GPU").padStart(14), " cpu js " + r.ms_cpu_js + " ms");
