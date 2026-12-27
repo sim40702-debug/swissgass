@@ -69,7 +69,7 @@ function codiceTerreno(livello) {
           pbrAO = mix(1.0, smoothstep(-0.3, 0.5, nP.a), kP * 0.7);
           // la foto a 2 m per punto da vicino e' solo chiazze sfocate: si usa la sua media e il disegno lo mettono gli strati
           #ifdef USE_MAP
-            diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(map, vMapUv, 3.0).rgb * (1.0 + medioT * 0.35), 0.7 * kP * (1.0 - hdPeso));
+            diffuseColor.rgb = mix(diffuseColor.rgb, textureLod(map, vMapUv, 3.0).rgb * (1.0 + medioT * 0.35), 0.7 * kP * (1.0 - hdPeso));
           #endif
           // tinta: meta' dello strato, meta' solo chiaro e scuro (la foto comanda)
           vec3 vP = pbrVar(cP, sP);
@@ -86,7 +86,7 @@ function codiceTerreno(livello) {
           ${parete("vPbrPos.xz", "pbrDx.xz", "pbrDy.xz", "wR.y", "0.75")}
           // tinta e luminosita' dalla foto molto sfocata: le strisce della foto stirata spariscono
           #ifdef USE_MAP
-            vec3 larga = texture2D(map, vMapUv, 4.5).rgb;
+            vec3 larga = textureLod(map, vMapUv, 4.5).rgb;
           #else
             vec3 larga = foto;
           #endif
@@ -136,7 +136,7 @@ function materialeTerreno(ambiente) {
         }`);
   });
   aggiungiDettaglio(m, { macchie: 0, grana: 0, rugosita: 0.12, rilievo: 0.09, scalaRilievo: 2.2, nome: "terreno",
-    pbr: { nome: "terreno", codice: codiceTerreno, macchie: 0.22, distanza: 110 } });
+    pbr: { nome: "terreno", codice: codiceTerreno, macchie: 0.22, distanza: 170 } });
   aggiungiFotoHD(m);
   return aggiungiMeteo(m, ambiente, { neve: 1, bagnato: 0.8 });
 }

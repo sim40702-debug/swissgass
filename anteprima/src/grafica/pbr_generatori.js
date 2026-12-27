@@ -24,7 +24,8 @@ export const STRATI = [
   { nome: "granito", metri: 2, alto: 0.004 },
   { nome: "legno", metri: 2, alto: 0.006 },
   { nome: "corteccia", metri: 2, alto: 0.04 },
-  { nome: "metallo", metri: 2, alto: 0.0014 }
+  { nome: "metallo", metri: 2, alto: 0.0014 },
+  { nome: "fogliame", metri: 2, alto: 0.09 }
 ];
 export const INDICE_STRATO = {};
 STRATI.forEach(function (s, i) { INDICE_STRATO[s.nome] = i; });
@@ -305,6 +306,28 @@ const RICETTE = {
       const v = 206 + (m[i] - 0.5) * 34 + g[i] * 18;
       c[i * 3] = mesci(v, 128, rug); c[i * 3 + 1] = mesci(v, 82, rug); c[i * 3 + 2] = mesci(v, 54, rug);
       r[i] = lim(0.42 + (m[i] - 0.5) * 0.34 + g[i] * 0.14 + rug * 0.42, 0, 1);
+    }
+  }
+};
+
+RICETTE.fogliame = function (L, h, r, c) {
+  // chioma vista da fuori: foglie sovrapposte a piu' strati, buchi scuri tra i rametti
+  const m = fbm(L, 7, 4, 131, 0.55), d = dado(132);
+  for (let i = 0; i < h.length; i++) { h[i] = 0; r[i] = 0.95; c[i * 3] = 26; c[i * 3 + 1] = 36; c[i * 3 + 2] = 18; }
+  for (let k = 0; k < L * L / 26; k++) {
+    const x = d() * L, y = d() * L, a = d() * 6.283, lungo = (7 + d() * 6) * L / 512, largo = lungo * (0.42 + d() * 0.14), tono = d();
+    const ciuffo = m[Math.floor(y) * L + Math.floor(x)], alto = lim((ciuffo - 0.2) * 1.05 + (d() - 0.5) * 0.34, 0.06, 0.94);
+    const ca = Math.cos(a), sa = Math.sin(a), R = Math.ceil(lungo), piega = (d() - 0.5) * 0.12;
+    for (let j = -R; j <= R; j++) for (let i2 = -R; i2 <= R; i2++) {
+      const u = (i2 * ca + j * sa) / lungo, v = (-i2 * sa + j * ca) / largo;
+      if (Math.abs(u) > 1 || Math.abs(v) > (1 - u * u) * (1 - u * 0.25)) continue;      // foglia a punta
+      const i = ((Math.floor(y) + j) % L + L) % L * L + ((Math.floor(x) + i2) % L + L) % L;
+      const q = alto + u * piega + (1 - Math.abs(v)) * 0.045;
+      if (q < h[i]) continue;
+      h[i] = lim(q, 0, 1);
+      const luce = (0.42 + alto * 0.85) * (Math.abs(v) < 0.1 ? 1.16 : 1 - Math.abs(v) * 0.08);
+      c[i * 3] = (62 + tono * 48) * luce; c[i * 3 + 1] = (100 + tono * 40) * luce; c[i * 3 + 2] = (34 + tono * 18) * luce;
+      r[i] = 0.62 + (1 - alto) * 0.25;
     }
   }
 };

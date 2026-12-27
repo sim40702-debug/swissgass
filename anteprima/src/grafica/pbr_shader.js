@@ -246,3 +246,11 @@ export function rendiPBR(materiale, opzioni) {
     shader.fragmentShader = f;
   });
 }
+
+// Erba e fogliame a piani incrociati: le due facce del piano devono prendere la stessa luce (la normale della geometria
+// guarda in alto; three.js sulle facce viste da dietro la gira verso terra e meta' dei ciuffi diventava nera)
+export function normaleUnica(materiale) {
+  return concatena(materiale, function () { return "|unica"; }, function (shader) {
+    shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n  normal = normalize(vNormal);\n  nonPerturbedNormal = normal;");
+  });
+}

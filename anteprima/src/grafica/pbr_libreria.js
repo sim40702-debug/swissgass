@@ -14,6 +14,7 @@ import { rendiPBR } from "./pbr_shader.js";
 export const PRONTI = {
   // natura
   corteccia: { fisico: { roughness: 0.94, metalness: 0 }, mappe: { strato: "corteccia", proiezione: "pareti", scala: 0.6, colore: 0.9, normale: 1.1, macchie: 0.3, ao: 0.8, distanza: 45 } },
+  fogliame: { fisico: { roughness: 0.8, metalness: 0 }, mappe: { strato: "fogliame", proiezione: "pareti", colore: 0.85, normale: 0.9, macchie: 0.3, ao: 0.9, distanza: 130 } },
   terriccio: { fisico: { roughness: 0.97, metalness: 0 }, mappe: { strato: "terra", colore: 0.9, macchie: 0.25, ao: 0.8, distanza: 50 } },
   prato: { fisico: { roughness: 0.9, metalness: 0 }, mappe: { strato: "erba", colore: 0.9, normale: 0.6, macchie: 0.35, ao: 0.8, distanza: 70 } },
   ghiaia: { fisico: { roughness: 0.92, metalness: 0 }, mappe: { strato: "ghiaia", colore: 0.9, macchie: 0.25, ao: 0.8 } },

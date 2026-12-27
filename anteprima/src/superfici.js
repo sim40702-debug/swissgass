@@ -141,10 +141,16 @@ export function aggiungiDettaglio(materiale, opzioni) {
   });
 }
 
-// Fogliame: le chiome sono forme morbide a "nuvola"; da vicino il programma della scheda video aggiunge puntini di foglie
+// Fogliame (qualita' Bassa; dalla Media lo strato "fogliame" della biblioteca): le chiome sono forme morbide a "nuvola"; da vicino il programma della scheda video aggiunge puntini di foglie
 // chiari e scuri, grumi di colore e una normale ruvida (la luce si frange come tra foglie vere). Sfuma con la distanza.
 export function aggiungiFogliame(materiale) {
-  return concatena(materiale, function () { return "|fogliame"; }, function (shader) {
+  rendiPBR(materiale, {
+    strato: "fogliame", proiezione: "pareti", colore: 0.85, normale: 0.9, ruvido: 0.8, macchie: 0.3, ao: 0.9, distanza: 130,
+    // luce che attraversa le foglie: le cime dei ciuffi tendono al giallo-verde
+    extra: "diffuseColor.rgb *= mix(vec3(1.0), vec3(1.16, 1.08, 0.74), clamp(pbrH - 0.45, 0.0, 1.0) * pbrVicino);"
+  });
+  return concatena(materiale, function () { return livelloPBR.valore > 0 ? "" : "|fogliame"; }, function (shader) {
+    if (livelloPBR.valore > 0) return;      // foglie vere dalla biblioteca
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vFogPos;")
       .replace("#include <begin_vertex>", `#include <begin_vertex>
