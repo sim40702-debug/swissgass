@@ -32,25 +32,30 @@ const CARREGGIATA = `
 // la volta e le pareti ricevono la luce delle lampade rimandata dall'asfalto (il cielo qui non arriva)
 const LUCE_GALLERIA = `
       totalEmissiveRadiance += diffuseColor.rgb * vec3(0.2, 0.19, 0.165) * (0.8 - 0.4 * normalize(vPbrNor).y * (gl_FrontFacing ? 1.0 : -1.0));`;
-const PORFIDO = { fuga: [0x5b, 0x54, 0x50], tondo: 4, metriX: 6, metriY: 6, alto: 0.016, liscio: 0.62, ruvida: 0.95 };
 const NOMI = {
   "asfalto": { strato: "asfalto", usurato: "asfaltoRovinato", sogliaUsura: 0.67, colore: 0.75, normale: 1.1, macchie: 0.3, ao: 0.5, extra: CARREGGIATA },
   "galleria": { strato: "asfalto", usurato: "asfaltoRovinato", sogliaUsura: 0.78, colore: 0.7, normale: 1, macchie: 0.35, ao: 0.4, cielo: 0.25, extra: CARREGGIATA },
   "righe": { strato: "asfalto", colore: 0.22, normale: 0.55, ruvido: 0.5, macchie: 0.14, ao: 0.3, extra: CONSUMO(0.1) },
   "arresto": { strato: "asfalto", colore: 0.22, normale: 0.55, ruvido: 0.5, macchie: 0.14, ao: 0.3, extra: CONSUMO(0.12) },
-  "marciapiede": { strato: "cemento", scala: 0.8, colore: 0.6, normale: 1, macchie: 0.28, ao: 0.5 },
+  "marciapiede": { strato: "granito", colore: 0.45, normale: 1, macchie: 0.28, ao: 0.5 },
   "banchina": { strato: "ghiaia", colore: 0.8, normale: 1, macchie: 0.35, ao: 0.8 },
-  "muro": { strato: "cemento", proiezione: "pareti", scala: 1.4, colore: 0.9, normale: 1.3, macchie: 0.32, colature: 0.6, ao: 0.6 },
+  "muro": { strato: "cemento", proiezione: "pareti", colore: 0.9, normale: 1.2, macchie: 0.32, colature: 0.6, ao: 0.6 },
   "parapetto": { strato: "cemento", proiezione: "pareti", colore: 0.9, normale: 1.2, macchie: 0.3, colature: 0.5, ao: 0.6 },
-  "portali": { strato: "cemento", proiezione: "pareti", scala: 1.6, colore: 1, normale: 1.4, macchie: 0.36, colature: 0.75, ao: 0.6 },
+  "portali": { strato: "cemento", proiezione: "pareti", colore: 1, normale: 1.2, macchie: 0.36, colature: 0.75, ao: 0.6 },
   "cornici": { strato: "cemento", proiezione: "pareti", colore: 0.9, normale: 1.2, macchie: 0.28, colature: 0.6, ao: 0.6 },
-  "galleria_int": { strato: "cemento", proiezione: "pareti", scala: 1.6, colore: 0.9, normale: 1.1, macchie: 0.34, colature: 0.65, ao: 0.6, cielo: 0.2, extra: LUCE_GALLERIA },
-  "locarno-ciottoli": { strato: "granito", colore: 0.35, normale: 0.5, macchie: 0.26, ao: 0.2, distanza: 26, disegno: { fuga: [0x71, 0x6d, 0x65], tondo: 6, metriX: 6, metriY: 6, alto: 0.03, liscio: 0.6, ruvida: 0.97, parallasse: 0.03 } },
-  "locarno-porfido": { strato: "granito", colore: 0.45, normale: 0.6, macchie: 0.26, ao: 0.2, distanza: 26, disegno: Object.assign({ parallasse: 0.016 }, PORFIDO) },
+  "galleria_int": { strato: "cemento", proiezione: "pareti", colore: 0.9, normale: 1.1, macchie: 0.34, colature: 0.65, ao: 0.6, cielo: 0.2, extra: LUCE_GALLERIA },
+  "sasso": { strato: "roccia", proiezione: "pareti", scala: 0.45, colore: 0.9, normale: 0.9, macchie: 0.25, ao: 0.8, distanza: 60 },
+  "ghiaione": { strato: "granito", proiezione: "pareti", colore: 0.6, normale: 1, macchie: 0.25, ao: 0.3, distanza: 30 },
+  "tronco": { strato: "corteccia", proiezione: "oggetto", scala: 0.5, colore: 0.9, normale: 1, macchie: 0.2, ao: 0.8, distanza: 45 },
+  // (la texture del selciato copre tutta la larghezza della strada, in media 4.5 m, e 8 m in lungo)
+  "selciato": { macchie: 0.26, disegno: { strato: "selciato", media: [0.27, 0.258, 0.228], metriX: 4.5, metriY: 8, parallasse: 0.03 } },
+  "sterrato": { strato: "ghiaia", scala: 0.8, colore: 0.65, normale: 0.9, macchie: 0.3, ao: 0.7 },
+  "locarno-ciottoli": { strato: "granito", soloUltra: true, colore: 0.35, normale: 0.5, macchie: 0.26, ao: 0.2, distanza: 26, disegno: { fuga: [0x71, 0x6d, 0x65], tondo: 6, metriX: 6, metriY: 6, alto: 0.03, liscio: 0.6, ruvida: 0.97, parallasse: 0.03 } },
+  "locarno-porfido": { macchie: 0.26, disegno: { strato: "cubetti", media: [0.195, 0.162, 0.138], metriX: 6, metriY: 6, parallasse: 0.012 } },
   "locarno-lastre": { strato: "granito", colore: 0.75, normale: 1, macchie: 0.3, ao: 0.3, disegno: { fuga: [0x7d, 0x7a, 0x74], tondo: 3, metriX: 6, metriY: 6, alto: 0.008, liscio: 0.66, ruvida: 0.95 } },
-  "locarno-legno": { strato: "granito", colore: 0.2, normale: 0.6, macchie: 0.3, ao: 0.2, disegno: { fuga: [0x4d, 0x46, 0x3c], tondo: 3, metriX: 6, metriY: 6, alto: 0.012, liscio: 0.7, ruvida: 0.95 } },
+  "locarno-legno": { strato: "granito", soloUltra: true, colore: 0.2, normale: 0.6, macchie: 0.3, ao: 0.2, disegno: { fuga: [0x4d, 0x46, 0x3c], tondo: 3, metriX: 6, metriY: 6, alto: 0.012, liscio: 0.7, ruvida: 0.95 } },
   "locarno-ghiaia": { strato: "ghiaia", scala: 0.7, colore: 0.9, normale: 1, macchie: 0.24, ao: 0.8 },
-  "locarno-massicciata": { strato: "ghiaia", scala: 1.7, colore: 0.9, normale: 1.2, macchie: 0.24, ao: 0.9 },
+  "locarno-massicciata": { strato: "pietrisco", colore: 0.9, normale: 1.1, macchie: 0.24, ao: 0.9 },
   "locarno-asfalto": { strato: "asfalto", usurato: "asfaltoRovinato", sogliaUsura: 0.7, colore: 0.75, normale: 1.1, macchie: 0.3, ao: 0.5 }
 };
 
@@ -84,7 +89,8 @@ export function aggiungiDettaglio(materiale, opzioni) {
     const r = Object.assign({}, ricetta);
     const tela = materiale.map && materiale.map.image;
     if (r.disegno) {
-      if (tela && tela.getContext) r.disegno = Object.assign({}, r.disegno, { uniform: rilievoDi({ colore: tela }, r.disegno) });
+      if (r.disegno.strato) r.disegno = Object.assign({}, r.disegno);
+      else if (tela && tela.getContext) r.disegno = Object.assign({}, r.disegno, { uniform: rilievoDi({ colore: tela }, r.disegno) });
       else delete r.disegno;
     }
     if (o.nome === "marciapiede" && typeof document !== "undefined" && tela) {
@@ -145,9 +151,17 @@ export function aggiungiDettaglio(materiale, opzioni) {
 // chiari e scuri, grumi di colore e una normale ruvida (la luce si frange come tra foglie vere). Sfuma con la distanza.
 export function aggiungiFogliame(materiale) {
   rendiPBR(materiale, {
-    strato: "fogliame", proiezione: "pareti", colore: 0.85, normale: 0.9, ruvido: 0.8, macchie: 0.3, ao: 0.9, distanza: 130,
-    // luce che attraversa le foglie: le cime dei ciuffi tendono al giallo-verde
-    extra: "diffuseColor.rgb *= mix(vec3(1.0), vec3(1.16, 1.08, 0.74), clamp(pbrH - 0.45, 0.0, 1.0) * pbrVicino);"
+    // tronco e rami stanno nella stessa forma: si riconoscono dal colore (piu' rosso che verde) e prendono la corteccia
+    strato: "fogliame", alternativa: { strato: "corteccia", se: "vColor.r > vColor.g * 1.03" },
+    proiezione: "pareti", colore: 0.85, normale: 0.9, ruvido: 0.8, macchie: 0.3, ao: 0.9, scala: 1.5, distanza: 105,
+    extra: `
+      if (pbrVicino > 0.0 && vColor.g >= vColor.r) {
+        // luce che attraversa le foglie: le cime dei ciuffi tendono al giallo-verde
+        diffuseColor.rgb *= mix(vec3(1.0), vec3(1.16, 1.08, 0.74), clamp(pbrH - 0.45, 0.0, 1.0) * pbrVicino);
+        // sagoma frastagliata: dove la chioma gira di lato restano solo le foglie piu' sporgenti (niente triangoli in piu')
+        float taglioF = abs(dot(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), normalize(vViewPosition)));
+        if (pbrH < (0.5 - taglioF * 2.0) * pbrVicino) discard;
+      }`
   });
   return concatena(materiale, function () { return livelloPBR.valore > 0 ? "" : "|fogliame"; }, function (shader) {
     if (livelloPBR.valore > 0) return;      // foglie vere dalla biblioteca

@@ -1,6 +1,7 @@
 // Dettaglio reale di Locarno: disegno di piazze, vie pedonali, pontili, portici e arredo (dati e fisica in locarno.js).
 // Poche mesh unite per materiale: fuori Locarno (oltre 2.5 km dal centro) spariscono tutte, l'arredo oltre 900 m.
 
+import { creaMaterialePBR } from "./grafica/pbr_libreria.js";
 import * as THREE from "three";
 import { aggiungiMeteo } from "./meteo_shader.js";
 import { aggiungiDettaglio } from "./superfici.js";
@@ -9,7 +10,7 @@ import { matrici, formaPanchina, formaCestino } from "./arredo.js";
 import { unisci } from "./dettagli.js";
 import { quotaTerreno } from "./terreno.js";
 import { stradaVicina, sullAsfalto } from "./strade.js";
-import { texturaSasso } from "./facciate.js";
+import { texturaSasso, murodiSasso } from "./facciate.js";
 import { piazzaSotto, viaPedonaleSotto, PORTICO } from "./locarno.js";
 import { aggiungiStazione, aggiornaStazione, disegnaMassicciata } from "./stazione_disegno.js";
 
@@ -37,13 +38,21 @@ const DISEGNI = {
   // ciottoli di fiume posati a mano, con una guida di lastre di granito ogni 6 m (Piazza Grande)
   ciottoli: function () {
     const [c, g] = tela("#716d65");
+    // file che ondeggiano e sassi di misure diverse: con le file dritte, da lontano la piazza sembrava una stuoia
     for (let y = 0; y < 1024; y += 16) {
-      for (let x = (y / 16 % 2) * 8; x < 1024; x += 17) {
-        const w = 6.2 + caso() * 2, h = 5.6 + caso() * 2;
-        g.fillStyle = grigio(122, 72, caso() < 0.3 ? 9 : 3);
-        g.beginPath();
-        g.ellipse((x + caso() * 4) % 1024, y + 8 + caso() * 3, w, h, caso() * 3, 0, 7);
-        g.fill();
+      let x = caso() * 17;
+      const fine = x + 1016;
+      while (x < fine) {
+        const w = 5.4 + caso() * 3.2, h = 5.2 + caso() * 2.6;
+        const cx = x + w, cy = y + 8 + Math.sin(x * 0.0307 + y * 0.0123) * 4 + (caso() - 0.5) * 4, giro = caso() * 3;
+        g.fillStyle = grigio(140 + 10 * Math.sin(x * 0.0123 + 2) * Math.cos(y * 0.0184), 58, caso() < 0.3 ? 9 : 3);
+        for (const a of [0, 1024, -1024]) for (const b of [0, 1024, -1024]) {      // il disegno si ripete senza tagli ai bordi
+          if (cx + a < -10 || cx + a > 1034 || cy + b < -10 || cy + b > 1034) continue;
+          g.beginPath();
+          g.ellipse(cx + a, cy + b, w, h, giro, 0, 7);
+          g.fill();
+        }
+        x += w * 2 + 1.5 + caso() * 2.5;
       }
     }
     for (let y = 0; y < 1024; y += 128) {
@@ -259,10 +268,10 @@ export function aggiungiLocarno(scena, terreno, strade, ambiente) {
   const muri = nuovo();
   const soloStrade = Object.assign({}, strade, { locarno: null });      // "sull'asfalto" qui vuol dire su una carreggiata
   for (const via of loc.pedonali) muriSostegno(muri, via, terreno, soloStrade);
-  if (muri.indici.length > 0) suoli.add(mesh(muri, new THREE.MeshStandardMaterial({ map: texturaSasso(), roughness: 0.95, metalness: 0, side: THREE.DoubleSide }), true));
+  if (muri.indici.length > 0) suoli.add(mesh(muri, murodiSasso(new THREE.MeshStandardMaterial({ map: texturaSasso(), roughness: 0.95, metalness: 0, side: THREE.DoubleSide })), true));
 
   // ---- arredo ----
-  const ferro = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.1 });
+  const ferro = creaMaterialePBR("metalloVerniciato", { vertexColors: true, roughness: 0.7, metalness: 0.1 });
   const posa = function (nome, lista, forma, giro) {
     const oggetti = [];
     for (const [x, z, dato] of lista) {
@@ -306,7 +315,7 @@ export function aggiungiLocarno(scena, terreno, strade, ambiente) {
       }
     }
   }
-  if (barriere.indici.length > 0) fini.add(mesh(barriere, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05, side: THREE.DoubleSide }), true));
+  if (barriere.indici.length > 0) fini.add(mesh(barriere, creaMaterialePBR("pietra", { vertexColors: true, roughness: 0.85, metalness: 0.05, side: THREE.DoubleSide }), true));
 
   scena.add(suoli, fini);
   aggiungiStazione(scena, loc, terreno, ambiente);

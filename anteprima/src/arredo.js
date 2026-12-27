@@ -6,6 +6,7 @@
 // Ogni tipo e' un campo di istanze (grafica/istanze_campo.js): una chiamata per tipo, solo quello che sta vicino e dentro
 // l'inquadratura, e in fondo si dissolve.
 
+import { creaMaterialePBR } from "./grafica/pbr_libreria.js";
 import * as THREE from "three";
 import { unisci, aBordoStrada } from "./dettagli.js";
 import { zonaQui, ZONA } from "./edifici.js";
@@ -170,7 +171,7 @@ export function aggiungiArredoUrbano(scena, terreno, strade, ctx, lampioni, dett
   const risultato = { panchine: 0, cestini: 0, pensiline: 0, cartelli: 0 };
 
   // ---- Lampioni accesi di notte ----
-  const matTesta = new THREE.MeshStandardMaterial({ color: 0x35383d, emissive: 0xffd9a0, emissiveIntensity: 0, roughness: 0.4 });
+  const matTesta = creaMaterialePBR("metalloVerniciato", { color: 0x35383d, emissive: 0xffd9a0, emissiveIntensity: 0, roughness: 0.4 });
   matTesta.fog = true;
   matrici(lampioni, formaTesta, matTesta, scena, false, { nome: "lampade", a: VISTA.testa, tinta: 0, lato: 200 });
 
@@ -251,15 +252,15 @@ export function aggiungiArredoUrbano(scena, terreno, strade, ctx, lampioni, dett
       }
     }
   }
-  matrici(panchine, formaPanchina(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.1 }), scena, true, { nome: "panchine", a: VISTA.panchina });
-  matrici(cestini, formaCestino(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 }), scena, true, { nome: "cestini", a: VISTA.cestino });
-  matrici(pensiline, formaPensilina(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.3 }), scena, true, { nome: "pensiline", a: VISTA.pensilina, raggioForma: 4 });
+  matrici(panchine, formaPanchina(), creaMaterialePBR("legnoMobile", { vertexColors: true, roughness: 0.7, metalness: 0.1 }), scena, true, { nome: "panchine", a: VISTA.panchina });
+  matrici(cestini, formaCestino(), creaMaterialePBR("metalloVerniciato", { vertexColors: true, roughness: 0.6, metalness: 0.2 }), scena, true, { nome: "cestini", a: VISTA.cestino });
+  matrici(pensiline, formaPensilina(), creaMaterialePBR("metalloVerniciato", { vertexColors: true, roughness: 0.4, metalness: 0.3 }), scena, true, { nome: "pensiline", a: VISTA.pensilina, raggioForma: 4 });
   risultato.panchine = panchine.length;
   risultato.cestini = cestini.length;
   risultato.pensiline = pensiline.length;
 
   // ---- Cartelli: pedoni davanti alle strisce ----
-  const matPedoni = new THREE.MeshStandardMaterial({ map: texturaPedoni(), roughness: 0.5, metalness: 0.1 });
+  const matPedoni = creaMaterialePBR("cartello", { map: texturaPedoni(), roughness: 0.5, metalness: 0.1 });
   const palo = unisci([[formaPalo(2.3), 0x8d9096]]);
   const pannello = new THREE.PlaneGeometry(0.55, 0.55);
   pannello.translate(0, 2.15, 0.03);
@@ -269,7 +270,7 @@ export function aggiungiArredoUrbano(scena, terreno, strade, ctx, lampioni, dett
   }
   // il pannello guarda verso chi arriva: girato di 180 gradi (aBordoStrada guarda verso -z)
   pannello.rotateY(Math.PI);
-  const ferroPali = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.4 });
+  const ferroPali = creaMaterialePBR("acciaio", { vertexColors: true, roughness: 0.5, metalness: 0.4 });
   campoFisso(cartelliPedoni, {
     nome: "cartelli pedoni", genitore: scena, lato: 80,
     livelli: [{ forma: palo, materiale: ferroPali, a: VISTA.cartello, ombra: true }, { forma: pannello, materiale: matPedoni, a: VISTA.cartello }]
@@ -277,7 +278,7 @@ export function aggiungiArredoUrbano(scena, terreno, strade, ctx, lampioni, dett
   risultato.cartelli += cartelliPedoni.length;
 
   // ---- Ingresso dei paesi: cartello con il nome + limite 50 ----
-  const matLimite = new THREE.MeshStandardMaterial({ map: texturaLimite(), roughness: 0.5 });
+  const matLimite = creaMaterialePBR("cartello", { map: texturaLimite(), roughness: 0.5 });
   const formaLimite = new THREE.CircleGeometry(0.33, 20);
   formaLimite.translate(0, 2.4, 0.03);
   const paloCartello = unisci([[formaPalo(2.8), 0x8d9096]]);
@@ -288,7 +289,7 @@ export function aggiungiArredoUrbano(scena, terreno, strade, ctx, lampioni, dett
   const marcati = new Set();
   for (const luogo of luoghi) {
     const entrata = luogo.t === "city" ? 650 : (luogo.t === "town" ? 500 : 380);
-    const matNome = new THREE.MeshStandardMaterial({ map: texturaCartello(luogo.n, "#f3c614", "#1f2326", "#1f2326"), roughness: 0.5 });
+    const matNome = creaMaterialePBR("cartello", { map: texturaCartello(luogo.n, "#f3c614", "#1f2326", "#1f2326"), roughness: 0.5 });
     const oggetti = [];
     for (let si = 0; si < strade.lista.length; si++) {
       const strada = strade.lista[si];
@@ -320,7 +321,7 @@ export function aggiungiArredoUrbano(scena, terreno, strade, ctx, lampioni, dett
     campoFisso(oggetti, { nome: "paese " + luogo.n, genitore: scena, posti: 8, livelli: [{ forma: pannelloNome, materiale: matNome, a: VISTA.paese }] });
     risultato.cartelli += oggetti.length;
   }
-  matrici(paliPaesi, paloCartello, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.4 }), scena, true, { nome: "pali dei paesi", a: VISTA.paese });
+  matrici(paliPaesi, paloCartello, creaMaterialePBR("acciaio", { vertexColors: true, roughness: 0.5, metalness: 0.4 }), scena, true, { nome: "pali dei paesi", a: VISTA.paese });
   return risultato;
 }
 

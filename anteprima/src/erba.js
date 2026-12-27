@@ -5,6 +5,8 @@
 // il colore segue il terreno e il vento li fa ondeggiare. Tutti i ciuffi sono UN campo di istanze (una chiamata di disegno,
 // grafica/istanze_campo.js): al limite della distanza si dissolvono invece di comparire a quadrati.
 
+import { rendiPBR, normaleUnica } from "./grafica/pbr_shader.js";
+import { aggiungiMeteo } from "./meteo_shader.js";
 import { pavimentatoLocarno, pesoLocarno } from "./locarno.js";
 import * as THREE from "three";
 import { quotaTerreno, boscoQui } from "./terreno.js";
@@ -93,8 +95,11 @@ function materiale(tempo, ambiente) {
         }`);
   };
   m.customProgramCacheKey = function () { return "erba-vento"; };
-  // le facce non devono sembrare piatte: normale verso l'alto (come l'erba vera, illuminata dall'alto)
-  void ambiente;
+  // le facce non devono sembrare piatte: normale verso l'alto (come l'erba vera, illuminata dall'alto) su tutte e due le facce
+  normaleUnica(m);
+  // tinta a chiazze e ruvidita' irregolare come il prato sotto; il disegno dei fili ha gia' il suo rilievo
+  rendiPBR(m, { nome: "ciuffi", macchie: 0.3, ruvido: 0.5 });
+  aggiungiMeteo(m, ambiente, { neve: 0.7, bagnato: 0.6 });
   return m;
 }
 

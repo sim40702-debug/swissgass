@@ -1,6 +1,7 @@
 // Opere stradali: gallerie vere (tubo con luci e portali), piloni sotto i ponti, paravalanghe e dighe.
 // Il terreno si vede solo da sopra: dentro la montagna si vede solo il tubo della galleria.
 
+import { vestiPBR } from "./grafica/pbr_libreria.js";
 import * as THREE from "three";
 import { aggiungiDettaglio } from "./superfici.js";
 import { quotaTerreno, dentroArea } from "./terreno.js";
@@ -380,7 +381,7 @@ export function aggiungiDighe(dighe, scena, terreno) {
   geometria.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   geometria.computeVertexNormals();
   geometria.computeBoundingSphere();
-  const mesh = new THREE.Mesh(geometria, new THREE.MeshStandardMaterial({ map: texturaCementoDiga(), roughness: 0.93, metalness: 0, side: THREE.DoubleSide }));
+  const mesh = new THREE.Mesh(geometria, vestiPBR(new THREE.MeshStandardMaterial({ map: texturaCementoDiga(), roughness: 0.93, metalness: 0, side: THREE.DoubleSide }), "cemento", { scala: 1.6, colature: 0.35, distanza: 90 }));
   mesh.receiveShadow = true;
   mesh.castShadow = true;
   scena.add(mesh);
