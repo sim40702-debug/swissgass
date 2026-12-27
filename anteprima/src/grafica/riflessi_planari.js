@@ -14,6 +14,7 @@
 // Questo file e' il GESTORE: decide quali canali ("acqua", "strada") sono attivi e cosa entra in ogni riflessione.
 
 import * as THREE from "three";
+import { creaRiva, agganciaRiva } from "./riflessi_riva.js";
 import { formaTerreno } from "./riflessi_terreno.js";
 import { effettoAttivo, livello } from "./effetti.js";
 import { canali, impostaRiflessiNegliShader } from "./riflessi_glsl.js";
@@ -38,12 +39,13 @@ export const PRESET = {
 const PARTE_MINIMA = 0.006;      // acqua: sotto lo 0,6% dello schermo non vale un disegno della scena
 const DISSOLVI = 0.35;           // secondi per accendere o spegnere una riflessione
 const NASCOSTA = 12;             // fotogrammi senza vedere l'acqua prima di spegnerla (evita accendi-spegni dietro i pali)
+const ALTO = 25;                 // metri sopra l'acqua oltre i quali non si riflettono gli alberi vicini alla telecamera
 // Campi di istanze (istanze_campo.js) che si riflettono: solo cose alte o luminose. Erba, massi, tombini, cestini... no.
 const CAMPI_SI = /^campo-(alberi|arredo|lampade|lampion|piloni|pensiline|semafor)/;
 
 export function creaRiflessiPlanari(ctx) {
   const r = { attivo: false, preset: PRESET.media, stato: { attive: [], acqua: null, disegni: {}, piano: null } };
-  let mondo = null, specchio = null, forme = null, figliStrade = -1, tRaggi = 0, turno = 0;
+  let mondo = null, specchio = null, riva = null, forme = null, figliStrade = -1, tRaggi = 0, turno = 0;
   const pianoStrada = creaPianoStrada();
   const canale = {
     acqua: { forza: 0, voluta: false, superficie: null, punti: 0 },
@@ -59,9 +61,11 @@ export function creaRiflessiPlanari(ctx) {
     alzaLago();
     if (r.attivo) {
       if (!specchio) specchio = r.specchio = creaSpecchio(ctx);
+      if (!riva) riva = r.riva = creaRiva(ctx);
       return;
     }
     if (specchio) specchio.libera();
+    if (riva) riva.libera();
     for (const c of Object.values(canale)) { c.forza = 0; c.voluta = false; }
     canale.acqua.superficie = null;
     r.stato.attive = [];
@@ -73,6 +77,7 @@ export function creaRiflessiPlanari(ctx) {
     agganciaStrade(ctx.gruppi.esterno, false);
     figliStrade = ctx.gruppi.strade.children.length;
     registraLago(m);
+    if (lago !== null && lago.forma !== null) for (const p of m.terrenoMesh.pezzi) agganciaRiva(p.materiale);
   };
 
   // Il Lago Maggiore e' il foglio grande quanto la regione creato in terreno.js. Nei dati il pelo dell'acqua e' gia' nel terreno
@@ -133,7 +138,7 @@ export function creaRiflessiPlanari(ctx) {
   }
 
   // --- Cosa entra nella riflessione ----------------------------------------------------------------------------------
-  // Per ogni oggetto si decide una volta sola di che tipo e' (0 mai, 1 sempre, 2 secondo distanza e grandezza, 3 alberi)
+  // Per ogni oggetto si decide una volta sola di che tipo e' (0 mai, 1 sempre, 2 secondo distanza e grandezza, 3 sagome dei boschi, 4 alberi singoli)
   const tipi = new WeakMap(), centro = new THREE.Vector3(), occhio = new THREE.Vector3();
   function classifica(o) {
     const t = { tipo: 2, sfera: null };
@@ -141,7 +146,7 @@ export function creaRiflessiPlanari(ctx) {
     if (o.isLight || o.type === "Group" || o.type === "Object3D") t.tipo = 1;
     else if (o === ctx.ambiente.cielo || o === ctx.ambiente.stelle || o === ctx.ambiente.luna || o === ctx.ambiente.nuvole) t.tipo = 1;
     else if (!mat || o.isPoints || o.isSprite || (mat.userData && mat.userData.acqua)) t.tipo = 0;
-    else if (o.userData.campo) t.tipo = CAMPI_SI.test(o.name) ? 1 : 0;
+    else if (o.userData.campo) t.tipo = !CAMPI_SI.test(o.name) ? 0 : (o.name.startsWith("campo-alberi") ? 4 : 1);
     else if (o.isInstancedMesh) {
       if (o.boundingSphere === null) o.computeBoundingSphere();
       t.sfera = o.boundingSphere;
@@ -152,10 +157,10 @@ export function creaRiflessiPlanari(ctx) {
     } else t.tipo = 1;
     // un oggetto appena nato non ha ancora la posizione nel mondo (la calcola il disegno vero, dopo di noi)
     o.updateWorldMatrix(true, false);
-    if (t.tipo > 1 && !(t.sfera && t.sfera.radius > 0)) t.tipo = 1;
+    if ((t.tipo === 2 || t.tipo === 3) && !(t.sfera && t.sfera.radius > 0)) t.tipo = 1;
     return t;
   }
-  let regola = null, inScena = null, conMoto = false;
+  let regola = null, inScena = null, conMoto = false, dallAlto = false;
   function scegli(o) {
     if (o.parent === ctx.scena) {
       // sulla scena vera stanno anche particelle, pioggia, segni delle gomme, veli delle gallerie: non si riflettono
@@ -166,11 +171,12 @@ export function creaRiflessiPlanari(ctx) {
     let t = tipi.get(o);
     if (t === undefined) { t = classifica(o); tipi.set(o, t); }
     if (t.tipo < 2) return t.tipo === 1;
+    if (t.tipo === 4) return !dallAlto;
     const raggio = t.sfera.radius * o.matrixWorld.getMaxScaleOnAxis();
     const d = centro.copy(t.sfera.center).applyMatrix4(o.matrixWorld).distanceTo(occhio) - raggio;
     if (t.tipo === 3) return d < regola.alberi;
     if (d > regola.vista) return raggio > 400;                 // le montagne si vedono da lontano
-    return d < 1 || raggio / d > regola.minimo;
+    return d < 1 || raggio / d > (dallAlto ? regola.minimo * 1.5 : regola.minimo);
   }
   // Specchiata nell'acqua la strada si vede solo da sotto (i ponti) o di striscio: righe, marciapiedi e banchine non servono
   function sceglieAcqua(o) {
@@ -219,10 +225,13 @@ export function creaRiflessiPlanari(ctx) {
     if (nascosto) pilota.visible = true;            // vista dal casco: non ci si vede, ma nella pozza si'
     if (conMoto) { inScena.updateMatrixWorld(); if (pilota) pilota.updateMatrixWorld(); }
     const piano = acqua ? canale.acqua.superficie.piano : pianoStrada.piano;
+    // dall'alto (strada della diga, colline) gli alberi attorno alla telecamera stanno sulla sua stessa sponda, molto sopra
+    // l'acqua: non arrivano nel riflesso che si vede, ma erano due terzi dei triangoli
+    dallAlto = acqua && piano.distanceToPoint(occhio) > ALTO;
     terrenoLeggero(true);
     let ok = false;
     try {
-      ok = specchio.disegna(nome, ctx.scena, telecamera, piano, acqua ? 0.04 : -0.015, acqua ? sceglieAcqua : sceglieStrada);
+      ok = specchio.disegna(nome, ctx.scena, telecamera, piano, acqua ? 0.04 : 0.03, acqua ? sceglieAcqua : sceglieStrada);
     } finally {
       terrenoLeggero(false);
       if (nascosto) pilota.visible = false;
@@ -255,6 +264,10 @@ export function creaRiflessiPlanari(ctx) {
     if (conRaggi) tRaggi = 0.12;
     const vistaAcqua = Math.min(6000, ctx.scena.fog ? ctx.scena.fog.far * 0.85 : 6000);
     guardaAcqua(ctx.disegnatore, telecamera, vistaAcqua, conRaggi);
+    if (lago !== null && lago.forma !== null && !profondo) {
+      occhio.setFromMatrixPosition(telecamera.matrixWorld);
+      riva.aggiorna(mondo.terreno, lago.quota, occhio.x, occhio.z);
+    }
     const ca = canale.acqua, cs = canale.strada;
     let migliore = null;
     for (const s of superfici) {

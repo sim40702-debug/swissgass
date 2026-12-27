@@ -36,6 +36,13 @@ export const canali = { acqua: creaCanale(), strada: creaCanale() };
 // 1 = gli shader contengono i riflessi. Cambia solo dal menu (qualita' o interruttore), come i livelli dei materiali PBR.
 export const riflessiNegliShader = { valore: 0 };
 const registrati = new Set();
+// Un materiale il cui codice dipende da questo interruttore (acqua e strade si registrano da sole)
+export function dipendeDaiRiflessi(materiale) {
+  if (registrati.has(materiale)) return false;
+  registrati.add(materiale);
+  materiale.addEventListener("dispose", function () { registrati.delete(materiale); });
+  return true;
+}
 export function impostaRiflessiNegliShader(v) {
   if (v === riflessiNegliShader.valore) return;
   riflessiNegliShader.valore = v;
@@ -107,9 +114,7 @@ export const GLSL_RIFLESSI = `
 //   dopo        GLSL subito dopo il riflesso (vede "riflesso", vec4)
 export function agganciaRiflesso(materiale, canale, opzioni) {
   const o = Object.assign({ testa: "", prima: "", materiale: "", larghezza: "material.roughness * material.roughness", normale: "inverseTransformDirection(normal, viewMatrix)", dopo: "", uniformi: null, chiave: "" }, opzioni);
-  if (registrati.has(materiale)) return materiale;
-  registrati.add(materiale);
-  materiale.addEventListener("dispose", function () { registrati.delete(materiale); });
+  if (!dipendeDaiRiflessi(materiale)) return materiale;
   return concatena(materiale, function () { return riflessiNegliShader.valore ? "|rifl-" + canale + o.chiave : ""; }, function (shader) {
     if (!riflessiNegliShader.valore) return;
     Object.assign(shader.uniforms, canali[canale], o.uniformi || {});
