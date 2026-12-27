@@ -137,7 +137,9 @@ function frammentoFinale(glslColore) {
     // nitidezza: la differenza con i vicini, limitata (niente aloni)
     vec3 vic = (texture2D(tHDR, vUv + vec2(uPixel.x, 0.0)).rgb + texture2D(tHDR, vUv - vec2(uPixel.x, 0.0)).rgb +
                 texture2D(tHDR, vUv + vec2(0.0, uPixel.y)).rgb + texture2D(tHDR, vUv - vec2(0.0, uPixel.y)).rgb) * 0.25;
-    c += clamp(c - vic, vec3(-0.6), vec3(0.6)) * 0.28;
+    // lo scurimento e' limitato in proporzione al punto stesso: attorno a un punto molto piu' chiaro (stella, lampada)
+    // non nasce l'anello scuro a "+" che lo faceva sembrare una crocetta
+    c += clamp(c - vic, -0.35 * c, vec3(0.6)) * 0.28;
     c += texture2D(tBagliore, vUv).rgb * uBagliore;          // 3. bagliore
     c = coloreEsposizione(max(c, 0.0));                      // 4. esposizione
     c = coloreToneMapping(c);                                //    tone mapping (una volta sola)
@@ -162,13 +164,23 @@ const FRAMMENTO_FXAA = `
     float lM = m.a;
     float lMin = min(lM, min(min(lNO, lNE), min(lSO, lSE)));
     float lMax = max(lM, max(max(lNO, lNE), max(lSO, lSE)));
-    if (lMax - lMin < max(0.0312, lMax * 0.125)) { gl_FragColor = vec4(m.rgb, 1.0); return; }
+    float soglia = max(0.0312, lMax * 0.125);
+    if (lMax - lMin < soglia) { gl_FragColor = vec4(m.rgb, 1.0); return; }
+    // un solo campione diverso dagli altri quattro e' un punto isolato (stella, lampada lontana), non un bordo:
+    // senza questa uscita i punti diventavano crocette
+    float a1 = min(lNO, lNE), a2 = max(lNO, lNE), b1 = min(lSO, lSE), b2 = max(lSO, lSE);
+    float max2 = max(max(min(a2, b2), max(a1, b1)), min(max(a2, b2), lM));
+    float min2 = min(min(max(a1, b1), min(a2, b2)), max(min(a1, b1), lM));
+    if (max2 - lMin < soglia || lMax - min2 < soglia) { gl_FragColor = vec4(m.rgb, 1.0); return; }
     vec2 dir = vec2(-((lNO + lNE) - (lSO + lSE)), (lNO + lSO) - (lNE + lSE));
     float riduci = max((lNO + lNE + lSO + lSE) * 0.03125, 0.0078125);
     dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + riduci), vec2(-8.0), vec2(8.0)) * uPixel;
     vec4 a = 0.5 * (texture2D(tDiffuse, vUv + dir * (1.0 / 3.0 - 0.5)) + texture2D(tDiffuse, vUv + dir * (2.0 / 3.0 - 0.5)));
     vec4 b = a * 0.5 + 0.25 * (texture2D(tDiffuse, vUv + dir * -0.5) + texture2D(tDiffuse, vUv + dir * 0.5));
-    gl_FragColor = vec4((b.a < lMin || b.a > lMax) ? a.rgb : b.rgb, 1.0);
+    vec4 r = (b.a < lMin || b.a > lMax) ? a : b;
+    // il punto non cambia piu' di meta' del contrasto locale: righe e fili larghi un punto non spariscono
+    float quanto = clamp(0.5 * (lMax - lMin) / max(abs(r.a - lM), 0.0001), 0.0, 1.0);
+    gl_FragColor = vec4(mix(m.rgb, r.rgb, quanto), 1.0);
   }`;
 
 // grafica = l'oggetto creato da src/grafica/indice.js (moduli bagliore, volumetrica, colore; schermo)

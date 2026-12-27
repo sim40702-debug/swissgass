@@ -14,6 +14,7 @@ import * as THREE from "three";
 import { creaCampo } from "./istanze_campo.js";
 
 export const MAX_LUCI_VERE = 4;
+export const SOPRA_VETRINA = 0.42;      // metri: il marciapiede davanti ai negozi non e' mai piatto come il terreno
 const VICINE = 4, LARGA = 256;      // vicine per lampada; punti per riga della tabella
 const vettori = function (n, y) { const l = []; for (let i = 0; i < n; i++) l.push(new THREE.Vector4(0, y, 0, 0)); return l; };
 const vuota = new THREE.DataTexture(new Float32Array(4), 1, 1, THREE.RGBAFormat, THREE.FloatType);
@@ -37,7 +38,8 @@ comuni.leggiFaro = null;                                        // funzione mess
 
 // uChForza = illuminamento al centro (unita' della scena); alta, raggio = metri della lampada
 // striscia = luce che esce da una vetrina: la forma ha gia' le uv (u da -1 a 1 lungo il muro, v da 0 al muro a 1 in fondo),
-//            i colori, e in "seme" l'illuminamento dei lampioni li' vicino
+//            nel colore (quante vetrine accese 0-1, nx / fino, nz / fino: normale del muro diviso la profondita'),
+//            e in "seme" l'illuminamento dei lampioni li' vicino
 export function materialeChiazza(opzioni) {
   const o = Object.assign({ alta: 6, raggio: 13, colore: 0xffffff, striscia: false, galleria: false }, opzioni);
   const uForza = { value: 0 }, uPrima = { value: 0 }, uNotte = { value: 0 };
@@ -88,10 +90,15 @@ export function materialeChiazza(opzioni) {
           float d2 = dot(d, d), bordo = max(0.0, 1.0 - d2 / (r * r)), q = 1.0 + d2 / (h * h);
           return bordo * bordo / (q * sqrt(q));
         }`)
+      .replace("#include <color_fragment>", o.striscia ? "diffuseColor.rgb *= vec3(1.0, 0.8, 0.56) * vColor.r;" : "#include <color_fragment>")
       .replace("#include <fog_fragment>", `
         ${o.striscia ? `
-        float bordo = clamp(1.0 - vChUv.y, 0.0, 1.0) * clamp(1.0 - pow(abs(vChUv.x), 8.0), 0.0, 1.0);
-        float disegno = bordo * bordo * (3.0 - 2.0 * bordo) * smoothstep(-0.05, 0.12, vChUv.y);` : `
+        // la striscia sta "SOPRA" metri sopra il marciapiede: si cerca il punto di terra che si vede li' sotto. Senza, dietro la striscia
+        // finirebbe il piede della vetrina accesa, che moltiplicato diventa una riga bianca
+        vec3 vR = vChMondo - cameraPosition;
+        float vT = vChUv.y + clamp(${SOPRA_VETRINA.toFixed(2)} / max(-vR.y, 0.05), 0.0, 1.0) * dot(vR.xz, vColor.gb);
+        float bordo = clamp(1.0 - vT, 0.0, 1.0) * clamp(1.0 - pow(abs(vChUv.x), 8.0), 0.0, 1.0);
+        float disegno = bordo * bordo * (3.0 - 2.0 * bordo) * smoothstep(0.0, 0.15, vT);` : `
         float disegno = chDisegno(vChMondo.xz - vChCentro.xz, ${o.alta.toFixed(2)}, ${o.raggio.toFixed(2)}) * vChPropria;`}
         if (disegno <= 0.0005) discard;
         vec3 lampada = diffuseColor.rgb * uChForza * disegno;

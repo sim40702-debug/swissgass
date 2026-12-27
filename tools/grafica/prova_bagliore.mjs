@@ -36,7 +36,7 @@ const pagina = await browser.newPage({ viewport: { width: +larg, height: +alt } 
 pagina.setDefaultTimeout(580000);
 const errori = [];
 pagina.on("pageerror", (e) => errori.push("pageerror: " + e.message));
-pagina.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !/404|GPU stall/.test(m.text())) errori.push(m.type() + ": " + m.text().slice(0, 1500)); });
+pagina.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !/status of 404|GPU stall/.test(m.text())) errori.push(m.type() + ": " + m.text().slice(0, 1500)); });
 await pagina.addInitScript(([q, i, c]) => {
   for (const [k, v] of Object.entries({ "mrw-qualita": q, "mrw-partenza": JSON.stringify({ x: i.x, z: i.z, nome: "prova", est: c[0] + i.x, nord: c[1] - i.z }), "mrw-ora": String(i.ora), "mrw-meteo": i.meteo, "mrw-meteo-realistico": "0", "mrw-ciclo": "0" })) localStorage.setItem(k, v);
 }, [qualita, pose[0], centro]);

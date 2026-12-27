@@ -71,7 +71,7 @@ export function aggiungiLampade(scena, nome, lampade) {
 
 // Luce che esce dalle vetrine: edifici.js la mette nei suoi pezzi (materiale "vetrine", acceso solo di notte)
 export function materialeVetrine() { return materialeDi("vetrina"); }
-export { luceLampade } from "./emissive_chiazze.js";
+export { luceLampade, SOPRA_VETRINA } from "./emissive_chiazze.js";
 
 // Lampade delle gallerie: chiamata da aggiungiOpere, che mette la mesh nel suo gruppo (sempre accese, giorno e notte)
 export function chiazzeGalleria(lampade) {

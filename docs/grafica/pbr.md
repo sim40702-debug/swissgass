@@ -116,9 +116,10 @@ N = normale, R = ruvidita', H = altezza, AO = dall'altezza, P = parallasse (solo
 `auto.js` ed `edifici.js` non creano materiali: `auto.js` e' fisica, `edifici.js` usa quelli di `facciate.js`.
 Vetri, luci, visiere e fanali delle moto restano lisci di proposito.
 
-**Mappa d'ambiente**: la stessa cupola del cielo del gioco senza il disco del sole (la sua luce la da' gia' la luce
-direzionale, contarla due volte dava puntini bianchi), con nuvole, montagne e suolo illuminato. Si rifa' quando il sole si sposta di 3 gradi o
-cambiano meteo e notte. `cielo` nella ricetta riduce il riflesso per cio' che sta al chiuso (gallerie).
+**Mappa d'ambiente** (`pbr_ambiente.js`): il cielo del gioco; dalla Media anche il profilo delle montagne e il suolo, nei riflessi.
+Il suolo parte dal colore dell'orizzonte (x 0,98 0,90 0,80 in basso): esposizione e luci di `ambiente.js` sono tarate sul cielo intero e
+le facciate prendono meta' della luce indiretta da sotto l'orizzonte. Un suolo scuro e verde rendeva oliva i muri chiari.
+Si rifa' quando il sole si sposta di 3 gradi o cambiano meteo, notte o qualita'. `cielo` nella ricetta riduce il riflesso al chiuso.
 
 ## Libreria per gli altri file
 

@@ -3,6 +3,7 @@
 
 import { creaMaterialePBR } from "./grafica/pbr_libreria.js";
 import * as THREE from "three";
+import { accendiFinestrini } from "./grafica/emissive_semafori.js";
 import { binarioDellaStazione } from "./stazione.js";
 import { campoFisso, vista } from "./grafica/istanze_campo.js";
 
@@ -163,7 +164,7 @@ function aggiungiFerrovie(ferrovie, scena, mobili, locarno) {
     if (percorso.totale < 50) continue;
     for (let k = 0; k < 2; k++) {
       const vettura = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.6, 9),
-        creaMaterialePBR("carrozzeria", { color: k === 0 ? 0xc8232c : 0xf0f0f0 }));
+        accendiFinestrini(creaMaterialePBR("carrozzeria", { color: k === 0 ? 0xc8232c : 0xf0f0f0 }), 0, 0.85, 1.5));
       scena.add(vettura);
       mobili.push({ tipo: "funicolare", oggetto: vettura, percorso: percorso, fase: k * 0.5, velocita: 4 });
     }
@@ -258,7 +259,7 @@ function aggiungiFunivie(funivie, scena, mobili) {
     if (f.t === "cable_car") {
       // funivia "a va e vieni": due cabine grandi, una sale mentre l'altra scende
       for (let k = 0; k < 2; k++) {
-        const cabina = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 4.5), creaMaterialePBR("carrozzeria", { color: 0xd8232a }));
+        const cabina = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 4.5), accendiFinestrini(creaMaterialePBR("carrozzeria", { color: 0xd8232a }), 0, 1.0, 1.5));
         scena.add(cabina);
         mobili.push({ tipo: "va_e_vieni", zona: zona, oggetto: cabina, funi: funi, lato: k, velocita: 8, fase: 0 });
       }
@@ -268,7 +269,7 @@ function aggiungiFunivie(funivie, scena, mobili) {
       const distanza = seggiovia ? 22 : 70;
       const quante = Math.max(2, Math.floor((funi[0].totale * 2) / distanza));
       const forma = seggiovia ? new THREE.BoxGeometry(2.2, 0.5, 0.8) : new THREE.BoxGeometry(2, 2.2, 2);
-      const cabine = new THREE.InstancedMesh(forma, creaMaterialePBR(seggiovia ? "metalloVerniciato" : "carrozzeria", { color: seggiovia ? 0x30343a : 0xf2c200 }), quante);
+      const cabine = new THREE.InstancedMesh(forma, seggiovia ? creaMaterialePBR("metalloVerniciato", { color: 0x30343a }) : accendiFinestrini(creaMaterialePBR("carrozzeria", { color: 0xf2c200 }), 0, 0.75, 0), quante);
       cabine.boundingSphere = new THREE.Sphere(zona.center.clone(), zona.radius + 5);   // le cabine girano sempre lungo la loro linea
       scena.add(cabine);
       mobili.push({ tipo: "anello", zona: zona, oggetto: cabine, funi: funi, quante: quante, velocita: seggiovia ? 2.5 : 5 });
