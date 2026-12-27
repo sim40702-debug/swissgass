@@ -59,13 +59,13 @@ export function bordiMorbidi(m) {
   m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor;
 }
 
-// opzioni: ruvido, mescola (GLSL dopo il colore: l'erba ci mette il colore del terreno), ventoErba
+// opzioni: mescola (GLSL dopo il colore: l'erba ci mette il colore del terreno), vento, normali (false = una lettura in meno)
 export function materialeNatura(tempo, opzioni) {
-  const o = Object.assign({ mescola: "", nome: "", vento: VENTO, testaV: "", vertice: "", testaF: "" }, opzioni);
+  const o = Object.assign({ mescola: "", nome: "", vento: VENTO, testaV: "", vertice: "", testaF: "", normali: true }, opzioni);
   const m = new THREE.MeshStandardMaterial({ roughness: 0.78, metalness: 0, side: THREE.DoubleSide });
   bordiMorbidi(m);
   m.name = "natura" + o.nome;
-  const piena = function () { return livelloPBR.valore > 0; };        // in Bassa niente normali delle foglie: una lettura in meno
+  const piena = function () { return o.normali && livelloPBR.valore > 0; };        // in Bassa niente normali delle foglie: una lettura in meno
   alCambioLivello(function () { m.needsUpdate = true; });
   concatena(m, function () { return "|natura" + o.nome + (piena() ? "" : "-"); }, function (shader) {
     Object.assign(shader.uniforms, { uTempoVento: tempo, tNatura: uniformiNatura.tNatura, tNaturaN: uniformiNatura.tNaturaN }, o.uniformi);

@@ -12,13 +12,13 @@ import { stradaVicina } from "./strade.js";
 import { dentroEdificio, zonaQui } from "./edifici.js";
 import { usoQui } from "./uso_suolo.js";
 import { creaCampo, parametri } from "./grafica/istanze_campo.js";
-import { formaErba, formaPrato, formaFelce, materialeErba } from "./grafica/natura_erba.js";
+import { formaErba, formaPrato, formaFelce, materialeErba, celleVicinePrima } from "./grafica/natura_erba.js";
 import { vietato } from "./grafica/istanze_zone.js";
 
 const CELLA = 20;
 let RAGGIO = 38;          // metri attorno alla moto (impostazioni: 0 = spenta)
 let DENSITA = 1;          // moltiplicatore del numero di ciuffi
-const CIUFFI_PER_CELLA = 230;
+const CIUFFI_PER_CELLA = 200;
 const VICINO = 20;         // metri: fin qui i ciuffi hanno cinque carte piegate, poi due incrociate
 
 let seme = 77;
@@ -30,7 +30,7 @@ function rnd() {
 export function creaErba(scena, terreno, strade, edifici, ambiente) {
   const tempo = ambiente.uniformi.tempo, veste = function () { return aggiungiMeteo(materialeErba(tempo), ambiente, { neve: 0.8, bagnato: 0.5 }); };
   const campo = function (nome, forme) {
-    return creaCampo({ nome: nome, genitore: scena, ombra: false, scalaDistanza: false, posti: 512, livelli: forme.map(function (f, i) { return { forma: f, materiale: veste(), da: i * 20, a: i * 20 + 20 }; }) });
+    return celleVicinePrima(creaCampo({ nome: nome, genitore: scena, ombra: false, scalaDistanza: false, posti: 512, livelli: forme.map(function (f, i) { return { forma: f, materiale: veste(), da: i * 20, a: i * 20 + 20 }; }) }));
   };
   // ciuffi di prato, erbe alte con i fiori, felci nel bosco: tre campi, forme in grafica/natura_erba.js
   const campi = [campo("erba", [formaErba(false), formaErba(true)]), campo("prato fiorito", [formaPrato()]), campo("felci", [formaFelce(false), formaFelce(true)])];

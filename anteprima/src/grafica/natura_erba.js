@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import { STRATO } from "./natura_texture.js";
 import { casualeNatura } from "./natura_forme.js";
+import { vista } from "./istanze_campo.js";
 import { materialeNatura } from "./natura_materiale.js";
 
 // carte = [{ strato, x, z, giro, largo, alto, fuori (inclinazione), u0, u1, tagli }]
@@ -60,6 +61,19 @@ export function formaFelce(lontano) {
   return mazzo(c);
 }
 
+// Le celle si disegnano dalla piu' vicina: l'erba dietro si scarta con la profondita' (in un prato i ciuffi si coprono piu' volte)
+export function celleVicinePrima(campo) {
+  const scegli = campo.seleziona;
+  campo.seleziona = function () {
+    const e = [...campo.celle.entries()];
+    e.sort(function (a, b) { return Math.hypot(a[1].x - vista.x, a[1].z - vista.z) - Math.hypot(b[1].x - vista.x, b[1].z - vista.z); });
+    campo.celle.clear();
+    for (const [k, c] of e) campo.celle.set(k, c);
+    scegli();
+  };
+  return campo;
+}
+
 const VENTO_ERBA = `
       {
         vec2 radice = vec2(0.0);
@@ -78,7 +92,7 @@ export const verdeTerra = { value: new THREE.Color(0.115, 0.165, 0.065) };
 
 export function materialeErba(tempo) {
   return materialeNatura(tempo, {
-    nome: "-erba", vento: VENTO_ERBA, uniformi: { uVerdeTerra: verdeTerra }, testaF: "\n        uniform vec3 uVerdeTerra;",
+    nome: "-erba", normali: false, vento: VENTO_ERBA, uniformi: { uVerdeTerra: verdeTerra }, testaF: "\n        uniform vec3 uVerdeTerra;",
     // piede = colore del prato (con la tinta dell'istanza), punta = colore del filo
     mescola: `{
             vec3 terraN = uVerdeTerra;
