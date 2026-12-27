@@ -4,7 +4,7 @@
 // Per ogni posa: screenshot, valori HDR dell'immagine (mediana, 99%, massimo; cielo e resto), quanto bagliore si somma,
 // numero di programmi. Variabili: RADICE_APP; SENZA=1 (anche lo screenshot senza bagliore); SFARFALLIO=1 (12 passi di
 // telecamera da 2 cm: differenza tra fotogrammi vicini); TEMPI=1 (bagliore e luci vere acceso/spento alternati);
-// GIORNO_NOTTE=1 (programmi compilati passando da giorno a notte); JS="..." (codice da eseguire nella pagina prima delle pose).
+// INQUADRATURE=file.json (altro elenco di pose); GIORNO_NOTTE=1 (programmi compilati passando da giorno a notte); JS="..." (codice da eseguire nella pagina prima delle pose).
 import { chromium } from "playwright";
 import http from "node:http";
 import fs from "node:fs";
@@ -15,7 +15,7 @@ const radice = process.env.RADICE_APP ? path.resolve(process.env.RADICE_APP) : p
 const [uscita, qualita = "alta", quali = "stazione_notte", larg = "800", alt = "450"] = process.argv.slice(2);
 if (!uscita) { console.error("uso: node tools/grafica/prova_bagliore.mjs <cartella> <qualita> <pose>"); process.exit(1); }
 fs.mkdirSync(uscita, { recursive: true });
-const tutte = JSON.parse(fs.readFileSync(path.join(qui, "inquadrature.json"), "utf8")).inquadrature;
+const tutte = JSON.parse(fs.readFileSync(process.env.INQUADRATURE || path.join(qui, "inquadrature.json"), "utf8")).inquadrature;
 const pose = quali.split(",").map(function (v) {
   const [id, resto] = v.split("@"), base = tutte.find((i) => i.id === id);
   if (!base) throw new Error("posa sconosciuta: " + id);
