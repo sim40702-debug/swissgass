@@ -53,7 +53,7 @@ export function aggiungiMeteo(materiale, ambiente, opzioni) {
           normal = normalize(mix(normal, nonPerturbedNormal, pozza * b * 0.94));   // l'acqua ferma e' piana` : `
           roughnessFactor = mix(roughnessFactor, max(0.18, roughnessFactor * 0.45), b);`}` : ""}
           ${o.neve > 0 ? `
-          float coperta = clamp((base - (grana - 0.5) * 0.45 + bassoP * 0.35 * step(0.01, base)) * 1.25, 0.0, 1.0);
+          float coperta = clamp((base - (grana - 0.5) * 0.45 + bassoP * 0.35) * 1.25, 0.0, 1.0) * smoothstep(0.0, 0.06, base);   // senza neve niente chiazze bianche quando piove
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.93, 0.98) * (0.92 + rm * 0.08), coperta);
           roughnessFactor = mix(roughnessFactor, 0.88, coperta);
           normal = normalize(mix(normal, nonPerturbedNormal, coperta * 0.8));` : ""}

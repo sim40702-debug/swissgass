@@ -53,7 +53,11 @@ function codiceTerreno(livello) {
         float verde = smoothstep(0.02, 0.2, (foto.g - max(foto.r, foto.b)) / (foto.g + 0.01));
         float distT = length(vViewPosition);
         // la foschia nelle foto aeree rende i prati grigio-azzurri: si toglie il velo blu dal verde (vicino e lontano)
-        vec3 tolto = mix(vec3(1.0), vec3(1.04, 1.03, 0.62), verde);
+        #ifdef USE_MAP
+          vec3 tolto = mix(vec3(1.0), vec3(1.04, 1.03, 0.62), verde);
+        #else
+          vec3 tolto = vec3(1.0);        // senza foto i colori sono calcolati: nessun velo da togliere
+        #endif
         diffuseColor.rgb *= tolto;
         // piu' vario a media scala: ciuffi e chiazze di qualche metro (dove la foto a 2 m per punto e' liscia)
         float medioT = dot(texture2D(tPbrRumore, vPbrPos.xz * 0.17).rg, vec2(0.6, 0.4)) - 0.5;
