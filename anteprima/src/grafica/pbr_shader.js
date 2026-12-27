@@ -42,7 +42,7 @@ export function concatena(materiale, chiave, modifica) {
 // Quanto vicino bisogna essere per avere il dettaglio, rispetto alla distanza scritta nella ricetta
 export const DISTANZE = [0, 0.45, 0.6, 1];
 // Strati in cui il colore segue l'altezza: fino all'Alta il chiaroscuro si ricava dalla mappa del rilievo (una lettura in meno)
-const COLORE_DA_ALTEZZA = { asfalto: 0.55, asfaltoRovinato: 0.8, cemento: 0.7, intonaco: 0.22, metallo: 0.3 };
+const COLORE_DA_ALTEZZA = { asfalto: 0.55, asfaltoRovinato: 0.8, cemento: 0.7, intonaco: 0.22, metallo: 0.3, fogliame: 1.3 };
 
 const n3 = function (v) { return Number(v).toFixed(4); };
 
@@ -220,11 +220,13 @@ export function rendiPBR(materiale, opzioni) {
   const firma = "|pbr" + JSON.stringify(o, function (k, v) { return k === "uniform" || k === "uniformi" ? undefined : typeof v === "function" ? (o.nome || String(v).length) : v; });
   return concatena(materiale, function () { return firma + livelloPBR.valore; }, function (shader) {
     const livello = livelloPBR.valore;
-    if (livello === 0) return;
+    // Le uniform si aggiungono SEMPRE, anche a livello 0: quando si torna a un livello gia' usato three.js riprende il
+    // programma pronto ma tiene le uniform dell'ultima compilazione (senza, Alta -> Bassa -> Alta faceva sparire il mondo).
     Object.assign(shader.uniforms, { tPbrN: uniformiPBR.tPbrN, tPbrC: uniformiPBR.tPbrC, tPbrRumore: uniformiPBR.tPbrRumore, uPbrMedia: uniformiPBR.uPbrMedia });
-    const oggetto = o.proiezione === "oggetto", disegno = o.disegno ? codiceDisegno(Object.assign({ distanza: 60, parallasse: 0 }, o.disegno), livello) : null;
     if (o.disegno) shader.uniforms.tPbrD = o.disegno.uniform;
     if (o.uniformi) Object.assign(shader.uniforms, o.uniformi);
+    if (livello === 0) return;
+    const oggetto = o.proiezione === "oggetto", disegno = o.disegno ? codiceDisegno(Object.assign({ distanza: 60, parallasse: 0 }, o.disegno), livello) : null;
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\n#define PBR_CON_NORMALE\nvarying vec3 vPbrPos;\nvarying vec3 vPbrNor;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>" + VERTICE(oggetto));

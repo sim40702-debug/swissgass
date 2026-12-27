@@ -21,7 +21,7 @@ import { creaMappaAmbiente } from "./pbr_ambiente.js";
 export const PRESET = {
   bassa: { dettaglio: false, livello: 0, anisotropia: 2, latoTexture: 256 },
   media: { dettaglio: true, livello: 1, anisotropia: 2, latoTexture: 256 },
-  alta: { dettaglio: true, livello: 2, anisotropia: 4, latoTexture: 512 },
+  alta: { dettaglio: true, livello: 2, anisotropia: 2, latoTexture: 512 },
   ultra: { dettaglio: true, livello: 3, anisotropia: 8, latoTexture: 512 }
 };
 

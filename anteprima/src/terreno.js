@@ -32,7 +32,7 @@ function codiceTerreno(livello) {
           if (${peso} > 0.05) {
             vec2 uvR = ${uv}, gxR = ${dx}, gyR = ${dy};
             vec4 nG = texture(tPbrN, vec3(uvR.yx * 0.032 + 0.37, ${S.roccia}.0));
-            vec3 cG = texture(tPbrC, vec3(uvR.yx * 0.032 + 0.37, ${S.roccia}.0)).rgb;
+            ${livello >= 3 ? `vec3 cG = texture(tPbrC, vec3(uvR.yx * 0.032 + 0.37, ${S.roccia}.0)).rgb;` : `vec3 cG = uPbrMedia[${S.roccia}].rgb * (0.45 + nG.a * 1.15);`}
             vec2 gG = pbrPend(nG) * ${grande};
             pbrDH += (vec2(dot(gG, gxR.yx), dot(gG, gyR.yx))) * ${peso} * roccia;
             cRoc += cG * ${peso}; hRoc += nG.a * ${peso};
@@ -90,7 +90,7 @@ function codiceTerreno(livello) {
           // i piani si scelgono con la normale vera della faccia: quella sfumata tra i vertici stirava il disegno sui cigli
           vec3 wR = abs(normalize(cross(pbrDx, pbrDy)));
           ${livello >= 3 ? "wR = max(wR - vec3(0.35, 0.45, 0.35), 0.0); wR *= wR;" : "wR.y *= 0.8; wR = max(wR / max(wR.x, max(wR.y, wR.z)) - 0.86, 0.0);"} wR /= (wR.x + wR.y + wR.z + 1e-5);
-          float vicR = 1.0 - smoothstep(DISTP * 0.35, DISTP, distT), hRoc = 0.0, hVic = 0.0;
+          float vicR = 1.0 - smoothstep(DISTP * ${livello >= 3 ? "0.35" : "0.25"}, DISTP * ${livello >= 3 ? "1.0" : "0.65"}, distT), hRoc = 0.0, hVic = 0.0;
           vec3 cRoc = vec3(0.0), cVic = vec3(0.0);
           ${parete("vPbrPos.zy", "pbrDx.zy", "pbrDy.zy", "wR.x", "0.75")}
           ${parete("vPbrPos.xy", "pbrDx.xy", "pbrDy.xy", "wR.z", "0.75")}

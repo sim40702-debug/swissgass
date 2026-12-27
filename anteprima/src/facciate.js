@@ -821,9 +821,9 @@ function modificaFacciata(materiale, atlante, notte, probabilitaLuce, ambiente, 
       const s = INDICE_STRATO[strato];
       return `
       {
-        vec4 nF4 = textureGrad(tRuvido, uvBay, gradX, gradY);
+        vec4 nF4 = textureGrad(tRilievo, uvBay, gradX, gradY);
         ruvF = nF4.b;
-        float lontanoF = length(vViewPosition), dettF = 1.0 - smoothstep(${livello >= 3 ? "60.0, 190.0" : "35.0, 95.0"}, lontanoF);
+        float lontanoF = length(vViewPosition), dettF = 1.0 - smoothstep(${livello >= 3 ? "60.0, 190.0" : "30.0, 75.0"}, lontanoF);
         vetroF = 1.0 - smoothstep(0.16, 0.42, nF4.b);
         pbrH = nF4.a;
         vec2 dxF = dFdx(vBay) * 3.0, dyF = dFdy(vBay) * 3.0;       // metri lungo il muro
@@ -832,7 +832,7 @@ function modificaFacciata(materiale, atlante, notte, probabilitaLuce, ambiente, 
         g += (vec2(h21(bayId * 3.1 + vSeme), h21(bayId * 5.7 + vSeme)) - 0.5) * 0.035 * vetroF;
         pbrDH += vec2(dot(g, dxF), dot(g, dyF));
         // occlusione: quanto il punto sta sotto la media di quello che ha attorno
-        float attornoF = dettF > 0.0 ? textureLod(tRuvido, uvBay, 4.0).a : nF4.a;
+        float attornoF = dettF > 0.0 ? textureLod(tRilievo, uvBay, 4.0).a : nF4.a;
         pbrAO = 1.0 - clamp((attornoF - nF4.a) * 1.7, 0.0, 0.62) * dettF;
         diffuseColor.rgb *= 1.0 - vetroF * 0.45;                  // il cielo nel vetro adesso e' un riflesso vero
         if (pbrVicino > 0.004) {
@@ -859,7 +859,7 @@ function modificaFacciata(materiale, atlante, notte, probabilitaLuce, ambiente, 
             float buio = 0.0;
             for (int i = 1; i <= 3; i++) {
               float su = float(i) * 0.15;
-              float hq = textureLod(tRuvido, pianoF(vBay + verso * su), 0.7).a;
+              float hq = textureLod(tRilievo, pianoF(vBay + verso * su), 0.7).a;
               buio = max(buio, smoothstep(0.0, 0.07, hq - (nF4.a + su)));
             }
             ombraF = 1.0 - buio * 0.88 * ombraVicino;
@@ -872,7 +872,8 @@ function modificaFacciata(materiale, atlante, notte, probabilitaLuce, ambiente, 
   return concatena(materiale, function () { return "|facciata-v4" + (livelloPBR.valore > 0 ? strato + livelloPBR.valore : ""); }, function (shader) {
     const livello = livelloPBR.valore;
     shader.uniforms.tLuce = { value: atlante.luce };
-    shader.uniforms.tRuvido = livello > 0 ? atlante.rilievo : { value: atlante.ruvido };
+    shader.uniforms.tRuvido = { value: atlante.ruvido };     // livello 0
+    shader.uniforms.tRilievo = atlante.rilievo;              // dal livello 1 (tutte e due sempre: vedi rendiPBR)
     shader.uniforms.uNotte = notte;
     shader.uniforms.uProb = { value: probabilitaLuce };
     shader.vertexShader = shader.vertexShader
@@ -881,7 +882,7 @@ function modificaFacciata(materiale, atlante, notte, probabilitaLuce, ambiente, 
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>
         uniform sampler2D tLuce;
-        uniform sampler2D tRuvido;
+        uniform sampler2D ${livello > 0 ? "tRilievo" : "tRuvido"};
         uniform float uNotte;
         uniform float uProb;
         varying vec2 vBay;
@@ -913,7 +914,7 @@ function modificaFacciata(materiale, atlante, notte, probabilitaLuce, ambiente, 
             vec2 passo = (dot(rt, r1) * dFdx(vBay) + dot(rt, r2) * dFdy(vBay)) / (abs(dt) > 1e-12 ? dt : 1e-12) * ${SPORGE.toFixed(3)} * vicF;
             vec2 base = fp;
             for (int i = 0; i < ${livello >= 3 ? 2 : 1}; i++) {
-              float giu = 0.5 - textureGrad(tRuvido, uvBay, gradX, gradY).a;       // 0.5 = piano del muro
+              float giu = 0.5 - textureGrad(tRilievo, uvBay, gradX, gradY).a;       // 0.5 = piano del muro
               fp = clamp(base + passo * giu, 0.0, 1.0);
               uvBay = vec2((variante + 0.03 + fp.x * 0.94) * 0.25, 0.03 + fp.y * 0.94);
             }

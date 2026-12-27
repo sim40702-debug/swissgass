@@ -44,8 +44,8 @@ const DISEGNI = {
       const fine = x + 1016;
       while (x < fine) {
         const w = 5.4 + caso() * 3.2, h = 5.2 + caso() * 2.6;
-        const cx = x + w, cy = y + 8 + Math.sin(x * 0.0307 + y * 0.0123) * 5 + (caso() - 0.5) * 6, giro = caso() * 3;
-        g.fillStyle = grigio(112 + 18 * Math.sin(x * 0.0123 + 2) * Math.cos(y * 0.0184), 80, caso() < 0.3 ? 9 : 3);
+        const cx = x + w, cy = y + 8 + Math.sin(x * 0.0307 + y * 0.0123) * 4 + (caso() - 0.5) * 4, giro = caso() * 3;
+        g.fillStyle = grigio(140 + 10 * Math.sin(x * 0.0123 + 2) * Math.cos(y * 0.0184), 58, caso() < 0.3 ? 9 : 3);
         for (const a of [0, 1024, -1024]) for (const b of [0, 1024, -1024]) {      // il disegno si ripete senza tagli ai bordi
           if (cx + a < -10 || cx + a > 1034 || cy + b < -10 || cy + b > 1034) continue;
           g.beginPath();
