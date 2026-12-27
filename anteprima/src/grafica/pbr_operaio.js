@@ -3,7 +3,28 @@
 
 import { STRATI, creaStrato, creaRumore, rilievoDaDisegno, rilievoDaAltezza, comprimiBC1, riduci, catenaBC1, stratoDaFoto, conChiaroscuro, CHIAROSCURO } from "./pbr_generatori.js";
 
-let tela = null;
+// JPEG -> punti RGBA (riga 0 in alto). ImageDecoder lavora solo nel processore; la strada del canvas passa dal processo grafico,
+// e con la scheda video occupata ogni lettura aspettava un fotogramma intero (80 s in tutto con la grafica software).
+async function decodifica(blob) {
+  if (typeof ImageDecoder !== "undefined") {
+    try {
+      const d = new ImageDecoder({ data: await blob.arrayBuffer(), type: blob.type || "image/jpeg", colorSpaceConversion: "none" });
+      const { image } = await d.decode();
+      const come = { format: "RGBA", colorSpace: "srgb" }, W = image.displayWidth, H = image.displayHeight;
+      const punti = new Uint8Array(image.allocationSize(come)), piano = await image.copyTo(punti, come);
+      image.close();
+      d.close();
+      if (piano[0].stride === W * 4 && piano[0].offset === 0) return { punti: punti, largo: W, alto: H };
+    } catch (errore) {
+      // formato non gestito: si passa dal canvas
+    }
+  }
+  const im = await createImageBitmap(blob), W = im.width, H = im.height;
+  const c = new OffscreenCanvas(W, H).getContext("2d", { willReadFrequently: true });
+  c.drawImage(im, 0, 0);
+  im.close();
+  return { punti: c.getImageData(0, 0, W, H).data, largo: W, alto: H };
+}
 
 const LAVORI = {
   strati: function (d) { return tuttiGliStrati(d.lato, d.bc1, d.cartella); },
@@ -13,13 +34,9 @@ const LAVORI = {
   foto: async function (d) {
     const r = await fetch(d.indirizzo);
     if (!r.ok) return { manca: true };
-    const immagine = await createImageBitmap(await r.blob());
-    const W = immagine.width, H = immagine.height;
-    if (W % 4 !== 0 || H % 4 !== 0) return { manca: true };
-    if (!tela || tela.canvas.width !== W || tela.canvas.height !== H) tela = new OffscreenCanvas(W, H).getContext("2d", { willReadFrequently: true });
-    tela.drawImage(immagine, 0, 0);
-    immagine.close();
-    return { largo: W, alto: H, mip: catenaBC1(tela.getImageData(0, 0, W, H).data, W, H) };
+    const f = await decodifica(await r.blob());
+    if (f.largo % 4 !== 0 || f.alto % 4 !== 0) return { manca: true };
+    return { largo: f.largo, alto: f.alto, mip: catenaBC1(f.punti, f.largo, f.alto) };
   }
 };
 
@@ -27,40 +44,34 @@ const LAVORI = {
 async function immagine(indirizzo, L) {
   const r = await fetch(indirizzo);
   if (!r.ok) throw new Error("manca " + indirizzo);
-  const im = await createImageBitmap(await r.blob());
-  const c = new OffscreenCanvas(L, L).getContext("2d", { willReadFrequently: true });
-  c.imageSmoothingQuality = "high";
-  c.drawImage(im, 0, 0, L, L);
-  im.close();
-  return c.getImageData(0, 0, L, L).data;
+  let q = await decodifica(await r.blob());
+  if (q.largo !== q.alto || q.largo < L) throw new Error("misura non prevista: " + indirizzo);
+  while (q.largo > L) q = { punti: riduci(q.punti, q.largo, q.alto), largo: q.largo >> 1, alto: q.alto >> 1 };
+  return q.punti;
+}
+function leggiFoto(i, L, cartella) {
+  const f = cartella + STRATI[i].nome + "/";
+  return Promise.all([immagine(f + "colore.jpg", L), immagine(f + "rilievo.jpg", L), immagine(f + "altezza.jpg", L)]).catch(function () { return null; });
 }
 // Lo strato fotografico se i file ci sono, altrimenti quello calcolato
-async function strato(i, L, cartella) {
-  const s = STRATI[i];
-  let ris = null;
-  if (s.foto && cartella) {
-    try {
-      const f = cartella + s.nome + "/";
-      const [colore, rilievo, altezza] = await Promise.all([immagine(f + "colore.jpg", L), immagine(f + "rilievo.jpg", L), immagine(f + "altezza.jpg", L)]);
-      ris = stratoDaFoto(colore, rilievo, altezza, L);
-    } catch (errore) {
-      ris = null;
-    }
-  }
-  const daFoto = ris !== null;
-  if (!ris) ris = creaStrato(i, L);
-  if (CHIAROSCURO.includes(s.nome)) conChiaroscuro(ris);
-  ris.daFoto = daFoto;
-  return ris;
+function strato(i, L, foto) {
+  const s = foto ? stratoDaFoto(foto[0], foto[1], foto[2], L) : creaStrato(i, L);
+  if (CHIAROSCURO.includes(STRATI[i].nome)) conChiaroscuro(s);
+  return s;
 }
 
 export async function tuttiGliStrati(L, bc1, cartella) {
-  let foto = 0;
+  let foto = 0, chieste = 0;
+  const inArrivo = [];
+  const inizio = Date.now();
   const n = STRATI.length, nrh = new Uint8Array(L * L * 4 * n), medie = [], livelli = [];
   let col = bc1 ? null : new Uint8Array(L * L * 4 * n);
   for (let i = 0; i < n; i++) {
-    const s = await strato(i, L, cartella);
-    if (s.daFoto) foto++;
+    // le immagini si chiedono con anticipo (6 strati, circa 70 MB): mentre una si decodifica si lavora su un'altra
+    while (chieste < n && chieste < i + 6) { inArrivo[chieste] = STRATI[chieste].foto && cartella ? leggiFoto(chieste, L, cartella) : null; chieste++; }
+    const f = await inArrivo[i], s = strato(i, L, f);
+    inArrivo[i] = null;
+    if (f) foto++;
     nrh.set(s.nrh, L * L * 4 * i);
     medie.push(s.media);
     if (!bc1) { col.set(s.col, L * L * 4 * i); continue; }
@@ -73,7 +84,7 @@ export async function tuttiGliStrati(L, bc1, cartella) {
       p = riduci(p, lato, lato); lato >>= 1;
     }
   }
-  return { nrh: nrh, col: col, mip: bc1 ? livelli : null, medie: medie, lato: L, n: n, foto: foto };
+  return { nrh: nrh, col: col, mip: bc1 ? livelli : null, medie: medie, lato: L, n: n, foto: foto, inizio: inizio, fine: Date.now() };
 }
 
 export async function lavora(tipo, dati) { return LAVORI[tipo](dati); }

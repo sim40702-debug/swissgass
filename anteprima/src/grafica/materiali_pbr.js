@@ -11,7 +11,7 @@
 // dei materiali che gli altri file importano.
 
 import { effettoAttivo, livello } from "./effetti.js";
-import { collegaDisegnatore, impostaAnisotropia, preparaBiblioteca, preparaRumore, statoTexture } from "./pbr_texture.js";
+import { collegaDisegnatore, impostaAnisotropia, preparaBiblioteca, liberaBiblioteca, preparaRumore, statoTexture } from "./pbr_texture.js";
 import { impostaLivello, livelloPBR } from "./pbr_shader.js";
 import { creaMappaAmbiente } from "./pbr_ambiente.js";
 
@@ -28,6 +28,13 @@ export const PRESET = {
 export function creaMaterialiPBR(ctx) {
   const m = { dettaglio: true, preset: PRESET.media, livello: livelloPBR, texture: statoTexture() };
   collegaDisegnatore(ctx.disegnatore);
+  // la biblioteca parte subito, mentre il gioco carica la mappa: con la qualita' dell'ultima volta (impostazioni.js)
+  try {
+    const p = livello(PRESET, localStorage.getItem("mrw-qualita") || "media");
+    if (p.dettaglio && effettoAttivo("dettaglioMateriali")) { impostaAnisotropia(p.anisotropia); preparaBiblioteca(p.latoTexture); }
+  } catch (errore) {
+    // memoria del browser non disponibile: si comincia in m.imposta
+  }
   m.imposta = function (chiave) {
     m.preset = livello(PRESET, chiave);
     m.dettaglio = m.preset.dettaglio && effettoAttivo("dettaglioMateriali");
@@ -37,6 +44,7 @@ export function creaMaterialiPBR(ctx) {
       preparaBiblioteca(m.preset.latoTexture);
     }
     impostaLivello(m.dettaglio ? m.preset.livello : 0);
+    if (!m.dettaglio) liberaBiblioteca();
   };
   m.prepara = function () {};
   // Mappa d'ambiente. gioco.js ne crea ancora una sua (aggiornaRiflessi): quando la cambia, qui si rimette la nostra e la sua

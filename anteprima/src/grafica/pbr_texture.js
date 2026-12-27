@@ -11,7 +11,7 @@ const N = STRATI.length;
 
 function segnapostoArray(rgba, colore) {
   const d = new Uint8Array(4 * N);
-  for (let i = 0; i < N; i++) d.set(rgba, i * 4);
+  for (let i = 0; i < N; i++) d.set(colore ? STRATI[i].tinta.concat(255) : rgba, i * 4);
   const t = new THREE.DataArrayTexture(d, 1, 1, N);
   t.colorSpace = colore ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   t.needsUpdate = true;
@@ -22,54 +22,63 @@ function segnaposto(rgba) {
   t.needsUpdate = true;
   return t;
 }
-const PIATTO = [128, 128, 217, 160];
+const PIATTO = [128, 128, 217, 140];
+function mediaDi(s, v) {
+  const c = new THREE.Color().setRGB(s.tinta[0] / 255, s.tinta[1] / 255, s.tinta[2] / 255, THREE.SRGBColorSpace);
+  return v.set(c.r, c.g, c.b, 0.85);
+}
 
-const vuotoN = segnapostoArray(PIATTO, false), vuotoC = segnapostoArray([188, 188, 188, 255], true);
+const vuotoN = segnapostoArray(PIATTO, false), vuotoC = segnapostoArray(null, true);
 export const uniformiPBR = {
   tPbrN: { value: vuotoN },
   tPbrC: { value: vuotoC },
   tPbrRumore: { value: segnaposto([128, 128, 128, 128]) },
-  // albedo media (rgb) e ruvidita' media (a) di ogni strato: con i segnaposto valgono il colore del segnaposto
-  uPbrMedia: { value: STRATI.map(function () { return new THREE.Vector4(0.503, 0.503, 0.503, 0.85); }) }
+  // albedo media lineare (rgb) e ruvidita' media (a) di ogni strato; con i segnaposto vale la tinta scritta in STRATI
+  uPbrMedia: { value: STRATI.map(function (s) { return mediaDi(s, new THREE.Vector4()); }) }
 };
 
 const stato = { disegnatore: null, anisotropia: 8, bc1: false, lato: 0, tutte: new Set(), inAttesa: [], avviate: false };
 export function statoTexture() { return stato; }
 
-// --- L'operaio ---------------------------------------------------------------------------------------------------
-let operaio = null, rotto = false, contatore = 0;
-const attese = new Map();
+// --- Gli operai ---------------------------------------------------------------------------------------------------
+// Due fili: uno per la biblioteca e i rilievi, uno per le foto aeree (cosi' le foto non fanno aspettare i materiali)
+const operai = [null, null], attese = new Map();
+let rotto = false, contatore = 0;
 
-function avviaOperaio() {
-  if (operaio || rotto) return;
-  if (typeof Worker === "undefined") { rotto = true; return; }
+function operaioPer(tipo) {
+  if (rotto) return null;
+  if (typeof Worker === "undefined") { rotto = true; return null; }
+  const quale = tipo === "foto" ? 1 : 0;
+  if (operai[quale]) return operai[quale];
+  let o;
   try {
-    operaio = new Worker(new URL("./pbr_operaio.js", import.meta.url), { type: "module" });
+    o = new Worker(new URL("./pbr_operaio.js", import.meta.url), { type: "module" });
   } catch (errore) {
     rotto = true;
-    return;
+    return null;
   }
-  operaio.onmessage = function (e) {
+  o.onmessage = function (e) {
     if (e.data.pronto) return;
     const a = attese.get(e.data.id);
     if (!a) return;
     attese.delete(e.data.id);
     if (e.data.errore) a.no(new Error(e.data.errore)); else a.si(e.data.ris);
   };
-  operaio.onerror = function (e) {
+  o.onerror = function (e) {
     // l'operaio non parte (file mancante o bloccato): si rifa' tutto nel filo principale
     console.warn("PBR: operaio non disponibile (" + (e.message || "errore") + "), calcolo nel filo principale");
     rotto = true;
-    operaio = null;
     for (const [id, a] of attese) { attese.delete(id); eseguiQui(a.tipo, a.dati).then(a.si, a.no); }
   };
+  operai[quale] = o;
+  return o;
 }
 async function eseguiQui(tipo, dati) {
   return (await import("./pbr_operaio.js")).lavora(tipo, dati);
 }
 export function chiediLavoro(tipo, dati) {
-  avviaOperaio();
-  if (rotto) return eseguiQui(tipo, dati);
+  const operaio = operaioPer(tipo);
+  if (!operaio) return eseguiQui(tipo, dati);
   return new Promise(function (si, no) {
     const id = ++contatore;
     attese.set(id, { si: si, no: no, tipo: tipo, dati: dati });
@@ -120,6 +129,7 @@ export function preparaBiblioteca(lato) {
   lato = lato || LATO_STRATO;
   if (stato.lato === lato) return;
   stato.lato = lato;
+  const chiesta = Date.now();
   if (!stato.avviate) {
     stato.avviate = true;
     for (const f of stato.inAttesa) f();
@@ -142,8 +152,23 @@ export function preparaBiblioteca(lato) {
     r.medie.forEach(function (m, i) { uniformiPBR.uPbrMedia.value[i].set(m[0], m[1], m[2], m[3]); });
     uniformiPBR.pronta = true;
     stato.foto = r.foto;                       // quanti strati vengono dalle fotografie (gli altri sono calcolati)
+    // tempi (ms): attesa prima di cominciare, lavoro dell'operaio, attesa prima che il gioco ritiri il risultato
+    stato.tempi = [r.inizio - chiesta, r.fine - r.inizio, Date.now() - r.fine];
     stato.msPronta = Math.round(performance.now());
   }).catch(segnala);
+}
+// In Bassa la biblioteca non serve: si libera la memoria (circa 130 MB). Tornando su, l'operaio la rifa' in secondo piano.
+export function liberaBiblioteca() {
+  if (stato.lato === 0) return;
+  stato.lato = 0;
+  for (const [u, vuota] of [[uniformiPBR.tPbrN, vuotoN], [uniformiPBR.tPbrC, vuotoC]]) {
+    if (u.value === vuota) continue;
+    stato.tutte.delete(u.value);
+    u.value.dispose();
+    u.value = vuota;
+  }
+  STRATI.forEach(function (s, i) { mediaDi(s, uniformiPBR.uPbrMedia.value[i]); });
+  uniformiPBR.pronta = false;
 }
 function segnala(errore) { console.warn("PBR: " + errore.message); }
 
@@ -176,8 +201,7 @@ export function rilievoDi(tele, opzioni) {
 export function caricaFotoCompressa(indirizzo, caricatore, pronta, manca) {
   const comePrima = function () { caricatore.load(indirizzo, pronta, undefined, manca); };
   if (!stato.bc1 || typeof OffscreenCanvas === "undefined" || typeof createImageBitmap === "undefined") { comePrima(); return; }
-  avviaOperaio();
-  if (rotto) { comePrima(); return; }     // nel filo principale bloccherebbe la guida
+  if (!operaioPer("foto")) { comePrima(); return; }     // nel filo principale bloccherebbe la guida
   chiediLavoro("foto", { indirizzo: new URL(indirizzo, document.baseURI).href }).then(function (r) {
     if (r.manca) { comePrima(); return; }
     const t = new THREE.CompressedTexture(r.mip, r.largo, r.alto, THREE.RGB_S3TC_DXT1_Format);

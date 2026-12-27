@@ -12,30 +12,31 @@ export const LATO_STRATO = 512;
 
 // Ordine degli strati nella texture ad array (l'indice e' usato dallo shader). metri = quanto copre una ripetizione,
 // alto = altezza vera del rilievo in metri (da qui viene la pendenza delle normali degli strati calcolati).
+// tinta = albedo media (sRGB): si vede finche' la biblioteca non e' pronta.
 // foto: true = c'e' una texture fotografica CC0 in anteprima/grafica/texture/<nome>/ (tools/grafica/scarica_texture.py, fonti
 // in LICENZE.md); la ricetta calcolata qui sotto (o quella di "riserva") resta per quando il file manca.
 // (la foto della roccia copre 2.7 m: qui si allarga a 5, sulle pareti si vede da lontano)
 export const STRATI = [
-  { nome: "asfalto", foto: true, metri: 4.04, alto: 0.0055 },
-  { nome: "asfaltoRovinato", foto: true, metri: 3, alto: 0.013 },
-  { nome: "cemento", foto: true, metri: 2.71, alto: 0.006 },
-  { nome: "intonaco", foto: true, metri: 2, alto: 0.006 },
-  { nome: "erba", foto: true, metri: 2, alto: 0.05 },
-  { nome: "terra", foto: true, metri: 2.3, alto: 0.035 },
-  { nome: "roccia", foto: true, metri: 5, alto: 0.42 },
-  { nome: "ghiaia", foto: true, metri: 2.16, alto: 0.03 },
-  { nome: "granito", metri: 2, alto: 0.004 },
-  { nome: "legno", foto: true, metri: 2, alto: 0.006 },
-  { nome: "corteccia", foto: true, metri: 2.15, alto: 0.04 },
-  { nome: "metallo", metri: 2, alto: 0.0014 },
-  { nome: "fogliame", metri: 2, alto: 0.09 },
-  { nome: "cortecciaPino", foto: true, metri: 2, alto: 0.04, riserva: "corteccia" },
-  { nome: "pietrisco", foto: true, metri: 1.8, alto: 0.03, riserva: "ghiaia" },
-  { nome: "sasso", foto: true, metri: 2.5, alto: 0.05, riserva: "roccia" },
-  { nome: "coppi", foto: true, metri: 2.5, alto: 0.06, riserva: "granito" },
-  { nome: "piode", foto: true, metri: 3, alto: 0.03, riserva: "granito" },
-  { nome: "cubetti", foto: true, metri: 2.5, alto: 0.015, riserva: "granito" },
-  { nome: "selciato", foto: true, metri: 2.4, alto: 0.04, riserva: "ghiaia" }
+  { nome: "asfalto", tinta: [104, 104, 106], foto: true, metri: 4.04, alto: 0.0055 },
+  { nome: "asfaltoRovinato", tinta: [98, 98, 100], foto: true, metri: 3, alto: 0.013 },
+  { nome: "cemento", tinta: [158, 156, 150], foto: true, metri: 2.71, alto: 0.006 },
+  { nome: "intonaco", tinta: [226, 224, 219], foto: true, metri: 2, alto: 0.006 },
+  { nome: "erba", tinta: [96, 108, 62], foto: true, metri: 2, alto: 0.05 },
+  { nome: "terra", tinta: [92, 80, 56], foto: true, metri: 2.3, alto: 0.035 },
+  { nome: "roccia", tinta: [134, 130, 122], foto: true, metri: 5, alto: 0.42 },
+  { nome: "ghiaia", tinta: [134, 131, 126], foto: true, metri: 2.16, alto: 0.03 },
+  { nome: "granito", tinta: [166, 164, 158], metri: 2, alto: 0.004 },
+  { nome: "legno", tinta: [118, 96, 74], foto: true, metri: 2, alto: 0.006 },
+  { nome: "corteccia", tinta: [100, 86, 72], foto: true, metri: 2.15, alto: 0.04 },
+  { nome: "metallo", tinta: [206, 206, 205], metri: 2, alto: 0.0014 },
+  { nome: "fogliame", tinta: [68, 95, 36], metri: 2, alto: 0.09 },
+  { nome: "cortecciaPino", tinta: [104, 82, 66], foto: true, metri: 2, alto: 0.04, riserva: "corteccia" },
+  { nome: "pietrisco", tinta: [122, 118, 112], foto: true, metri: 1.8, alto: 0.03, riserva: "ghiaia" },
+  { nome: "sasso", tinta: [138, 132, 120], foto: true, metri: 2.5, alto: 0.05, riserva: "roccia" },
+  { nome: "coppi", tinta: [158, 96, 72], foto: true, metri: 2.5, alto: 0.06, riserva: "granito" },
+  { nome: "piode", tinta: [104, 101, 97], foto: true, metri: 3, alto: 0.03, riserva: "granito" },
+  { nome: "cubetti", tinta: [118, 108, 104], foto: true, metri: 2.5, alto: 0.015, riserva: "granito" },
+  { nome: "selciato", tinta: [134, 131, 125], foto: true, metri: 2.4, alto: 0.04, riserva: "ghiaia" }
 ];
 export const INDICE_STRATO = {};
 STRATI.forEach(function (s, i) { INDICE_STRATO[s.nome] = i; });
