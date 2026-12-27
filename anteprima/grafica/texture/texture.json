@@ -1,0 +1,87 @@
+{
+ "asfalto": {
+  "id": "asphalt_04",
+  "metri": 4.04,
+  "ruvidita": 0.931
+ },
+ "asfaltoRovinato": {
+  "id": "asphalt_02",
+  "metri": 3.0,
+  "ruvidita": 0.77
+ },
+ "cemento": {
+  "id": "concrete_wall_008",
+  "metri": 2.71,
+  "ruvidita": 0.737
+ },
+ "intonaco": {
+  "id": "painted_plaster_wall",
+  "metri": 2.0,
+  "ruvidita": 0.919
+ },
+ "erba": {
+  "id": "forrest_ground_01",
+  "metri": 2.0,
+  "ruvidita": 0.937
+ },
+ "terra": {
+  "id": "forest_leaves_03",
+  "metri": 2.3,
+  "ruvidita": 0.786
+ },
+ "roccia": {
+  "id": "rock_face_03",
+  "metri": 2.7,
+  "ruvidita": 0.818
+ },
+ "ghiaia": {
+  "id": "ganges_river_pebbles",
+  "metri": 2.16,
+  "ruvidita": 0.808
+ },
+ "legno": {
+  "id": "weathered_planks",
+  "metri": 2.0,
+  "ruvidita": 0.736
+ },
+ "corteccia": {
+  "id": "bark_willow_02",
+  "metri": 2.15,
+  "ruvidita": 0.694
+ },
+ "cortecciaPino": {
+  "id": "pine_bark",
+  "metri": 2.0,
+  "ruvidita": 0.707
+ },
+ "pietrisco": {
+  "id": "gray_rocks",
+  "metri": 1.8,
+  "ruvidita": 0.811
+ },
+ "sasso": {
+  "id": "castle_wall_slates",
+  "metri": 2.5,
+  "ruvidita": 0.522
+ },
+ "coppi": {
+  "id": "clay_roof_tiles_02",
+  "metri": 2.5,
+  "ruvidita": 0.915
+ },
+ "piode": {
+  "id": "roof_slates_02",
+  "metri": 3.0,
+  "ruvidita": 0.845
+ },
+ "cubetti": {
+  "id": "patterned_cobblestone",
+  "metri": 2.5,
+  "ruvidita": 0.844
+ },
+ "selciato": {
+  "id": "cobblestone_floor_001",
+  "metri": 2.4,
+  "ruvidita": 0.674
+ }
+}

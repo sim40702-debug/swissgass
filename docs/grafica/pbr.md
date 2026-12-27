@@ -53,16 +53,22 @@ colature verticali sui muri, asfalto rovinato a chiazze, bordi impolverati.
 
 | | Bassa | Media | Alta | Ultra |
 |---|---|---|---|---|
-| `livello` | 0 | 1 | 2 | 2 |
+| `livello` | 0 | 1 | 2 | 3 |
 | `latoTexture` (lato di uno strato) | - | 256 | 512 | 512 |
-| `anisotropia` (mappe PBR; i disegni di colore restano a 8) | - | 2 | 4 | 8 |
+| `anisotropia` (mappe PBR; i disegni di colore restano a 8) | - | 2 | 2 | 8 |
+| distanza del dettaglio rispetto alla ricetta (`DISTANZE`) | - | 0,45 | 0,6 | 1 |
+| parallasse di ciottoli, coppi, sasso | no | no | fino a 8 m | fino a 22 m, due passi |
+| parallasse / ombra dei vani delle finestre | no | no | 20 m / 32 m | 50 m / 75 m |
+| antiripetizione (seconda lettura spostata) | no | no | no | si' |
+| proiezione su muri, rocce, chiome | un piano | un piano | un piano | tre piani sfumati |
+| colore di asfalto, cemento, intonaco, metallo, foglie | dalla `map` | ricavato dall'altezza | ricavato dall'altezza | mappa dell'albedo |
 
 - **0**: materiali semplici di prima, nessuna mappa in piu', la biblioteca non si calcola nemmeno.
-- **1**: mappe PBR, una lettura per mappa.
-- **2**: in piu' antiripetizione, parallasse (ciottoli, porfido, coppi, piode, sasso, vani delle finestre) e ombra dei vani verso il sole.
+- Oltre la distanza un **ramo** salta le letture (prima sfumano): lontano restano una lettura per le macchie e la `map`.
 
 L'interruttore "Materiali: rilievo, usura e sporco" (`dettaglioMateriali`) porta al livello 0 in ogni qualita'.
-Cambiare livello ricompila i programmi: succede solo dal menu.
+Cambiare livello ricompila i programmi: succede solo dal menu. Le uniform vanno aggiunte **sempre**, anche a livello 0
+(`rendiPBR` lo fa): tornando a un programma gia' pronto three.js tiene quelle dell'ultima compilazione.
 
 Regolazioni utili: `STRATI[].alto` in `pbr_generatori.js` = altezza vera del rilievo in metri; `normale`, `colore`, `ruvido`, `ao`,
 `macchie`, `colature`, `distanza` nella ricetta di ogni superficie (`NOMI` in `superfici.js`, `PRONTI` in `pbr_libreria.js`);
@@ -90,6 +96,20 @@ N = normale, R = ruvidita', H = altezza, AO = dall'altezza, P = parallasse (solo
 | Chiome degli alberi (`aggiungiFogliame`) | `superfici.js` | strato fogliame su tre piani N R H AO |
 | Moto, auto, piloti (`.glb`) | `modelli3d.js` | valori del file + grana N R (tessuto, plastica, gomma, metallo, vernice) |
 | Moto di riserva (senza `.glb`) | `moto_modelli.js` | vernice o plastica: N R |
+| Selciato, sterrato, muri di sasso, cordoli, muri, pile | `strade.js` | rilievo dal disegno + granito (P selciato e sasso); ghiaia; cemento: N R H AO |
+| Guardrail, ringhiere, montanti, paletti, tombini, caditoie | `strade.js` | zincato, ghisa: N R H |
+| Isole e cordoli delle rotonde | `strade.js` | prato, granito: N R H AO |
+| Gallerie, portali, cornici, piloni, paravalanghe, diga | `opere.js` | cemento N R H AO, colature |
+| Tronchi e rami degli alberi | `superfici.js` | corteccia N R H AO (nella stessa forma delle foglie: si riconosce dal colore) |
+| Alberi lontani (sagome) | `alberi.js` | solo colore e meteo: stanno oltre 170-500 m |
+| Erba a ciuffi | `erba.js` | albedo disegnata, macchie, ruvidita', meteo; nessuna normale (piani sottili) |
+| Massi, ghiaioni, tronchi caduti | `istanze_natura.js` | roccia, granito, corteccia N R H AO |
+| Panchine, cestini, pensiline, lampioni, semafori, pali | `arredo.js`, `dettagli.js`, `locarno_disegno.js` | legno, metallo verniciato, acciaio: N R H |
+| Cartelli (fronte e retro) | `segnali.js`, `arredo.js` | albedo disegnata + graffi e sporco N R |
+| Strisce gialle, segni sull'asfalto, sgommate | `dettagli.js`, `segnali.js`, `segni.js` | vernice stradale N R |
+| Rotaie, pietrisco, piloni, vetture, cabine | `trasporti.js` | acciaio, ghiaia, cemento, carrozzeria: N R H (AO) |
+| Stazione: muri, dettagli, vetri, luci, tabelloni, traverse, auto | `stazione_disegno.js` | intonaco, metallo, vetro, plastica, legno, carrozzeria |
+| Citta' lontane | `lontano.js` | variazione dell'albedo (finestre, tetti) calcolata; nessuna normale: oltre 1 km |
 | Fumo, polvere, spruzzi | `particelle.js` | non e' PBR: sbuffi con rumore e luce dall'alto |
 
 `auto.js` ed `edifici.js` non creano materiali: `auto.js` e' fisica, `edifici.js` usa quelli di `facciate.js`.
@@ -117,21 +137,9 @@ Muro di sasso: `rendiPBR(m, { strato: "granito", proiezione: "pareti", disegno: 
 
 Tutte le texture sono **generate dal codice del progetto** (rumore, celle di Voronoi, tratti con seme fisso): nessun file esterno,
 nessuna licenza di terzi. Le foto aeree sono quelle gia' presenti (SWISSIMAGE, swisstopo): qui cambia solo come sono compresse.
-Erba a piani incrociati (`erba.js`): `normaleUnica(m)` di `pbr_shader.js` da' la stessa luce alle due facce (senza, le facce
-posteriori guardano verso terra e con la nuova mappa d'ambiente, che sotto ha il suolo e non il cielo, risultano quasi nere).
+Erba a piani incrociati: `erba.js` usa `normaleUnica(m)` (`pbr_shader.js`), che da' la stessa luce alle due facce.
 
-## Misure (960 x 540, SwiftShader, strumento con costruzione forzata del mondo)
+Non sono PBR di proposito: aloni, macchie di luce e lampade (additive, senza luce), funi e linee aeree (linee), cielo, stelle, luna,
+nuvole, pioggia e neve. Acqua (`onde.js`, `acqua.js`): ha gia' normal map sua ed e' del subagent 3.
 
-Memoria GPU in MB; la memoria dipende anche dalle inquadrature visitate prima nella stessa corsa, quindi valgono solo le coppie
-con lo stesso percorso. La misura conta BC1 mezzo byte per punto (lo strumento di `tools/grafica` ancora no: lo conta 4 byte).
-
-| Qualita', inquadratura | Prima | Dopo | Disegni |
-|---|---|---|---|
-| Alta, piazza_giorno | 713,9 | 706,1 | 1676 = 1676 |
-| Alta, lungolago_tramonto | 733,3 | 733,8 | 2165 = 2165 |
-| Bassa, piazza_giorno | 374,7 | 346,5 | 723 = 723 |
-| Bassa, diga_verzasca | 404,8 | 370,5 | 421 = 421 |
-
-Tempo per fotogramma: in Bassa come prima (dentro il rumore), in Alta **piu' lento** con SwiftShader (da +17% a +86% secondo l'inquadratura,
-con altri processi in corso): le letture di texture sul processore costano molto piu' che su una scheda video. Da misurare su un PC vero.
-Se serve alleggerire l'Alta: `anisotropia: 2`, oppure `livello: 1`.
+@@MISURE@@

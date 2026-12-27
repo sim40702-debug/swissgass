@@ -963,18 +963,15 @@ function creaAtlante(disegna, anisotropia) {
 let _sasso = null;
 export function texturaSasso(anisotropia) {
   if (!_sasso) {
-    const [colore, altezza] = texSasso();
+    const [colore] = texSasso();
     _sasso = struttura(colore, anisotropia || 8, true);
-    // il suo rilievo (2.4 m per ripetizione): chi usa questa texture passa userData.pbr a rendiPBR({ disegno: ... })
-    const m = { metriX: 2.4, metriY: 2.4, alto: 0.3, ruvida: 0.95 };
-    _sasso.userData.pbr = Object.assign({ uniform: rilievoDi({ altezza: altezza }, m), ruvidaMedia: 0.95, distanza: 90, parallasse: 0.05 }, m);
   }
   return _sasso;
 }
 
 // Muro di sasso con il rilievo del suo disegno (per i materiali che usano texturaSasso)
 export function murodiSasso(materiale) {
-  return rendiPBR(materiale, { strato: "granito", proiezione: "pareti", colore: 0.55, normale: 0.9, macchie: 0.3, colature: 0.4, ao: 0.3, distanza: 40, disegno: texturaSasso().userData.pbr });
+  return rendiPBR(materiale, { proiezione: "pareti", macchie: 0.3, colature: 0.4, disegno: { strato: "sasso", media: [0.3, 0.275, 0.228], metriX: 2.4, metriY: 2.4, distanza: 90, parallasse: 0.04 } });
 }
 
 // Grana da vicino di ogni facciata (strati di grafica/pbr_generatori.js)
@@ -999,18 +996,18 @@ export function creaMateriali(notte, anisotropia, ambiente) {
   }
   const liscio = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, side: THREE.DoubleSide });
   rendiPBR(liscio, { strato: "intonaco", proiezione: "pareti", colore: 0.7, normale: 1.1, macchie: 0.24, colature: 0.35, distanza: 60 });
+  // tetti: dalla Media le foto della biblioteca (coppi, piode), che prendono il posto del disegno; una unita' di UV = 2 m di falda
   const tetto = function (disegno, base, ricetta, rilievo) {
     const [colore, altezza] = disegno();
     const m = new THREE.MeshStandardMaterial(Object.assign({ map: struttura(colore, anisotropia, true), vertexColors: true, side: THREE.DoubleSide }, base));
-    if (altezza) ricetta.disegno = Object.assign({ uniform: rilievoDi({ altezza: altezza }, rilievo), distanza: 130, ruvidaMedia: rilievo.ruvida }, rilievo);
+    if (altezza && rilievo) ricetta.disegno = Object.assign({ uniform: rilievoDi({ altezza: altezza }, rilievo), distanza: 130, ruvidaMedia: rilievo.ruvida }, rilievo);
     return rendiPBR(m, Object.assign({ proiezione: "pareti", distanza: 45 }, ricetta));
   };
-  // (una ripetizione del disegno = 2 m di falda)
   const tetti = {
-    tegole: tetto(texTegole, { roughness: 0.85 }, { strato: "granito", colore: 0.4, normale: 0.7, macchie: 0.4, ao: 0.3 }, { metriX: 2, metriY: 2, alto: 0.06, ruvida: 0.85, parallasse: 0.05 }),
+    tegole: tetto(texTegole, { roughness: 0.85 }, { macchie: 0.4, disegno: { strato: "coppi", media: [0.305, 0.092, 0.048], metriX: 2, metriY: 2, distanza: 130, parallasse: 0.05 } }),
     piatto: tetto(texPiatto, { roughness: 0.95 }, { strato: "ghiaia", colore: 0.55, normale: 0.8, macchie: 0.4, ao: 0.6 }),
     lamiera: tetto(texLamiera, { roughness: 0.45, metalness: 0.5 }, { strato: "metallo", colore: 0.7, normale: 1, macchie: 0.25, ao: 0.2 }, { metriX: 2, metriY: 2, alto: 0.035, ruvida: 0.45 }),
-    ardesia: tetto(texArdesia, { roughness: 0.9 }, { strato: "roccia", scala: 0.4, colore: 0.5, normale: 0.35, macchie: 0.36, ao: 0.3 }, { metriX: 2, metriY: 2, alto: 0.05, ruvida: 0.9, parallasse: 0.04 })
+    ardesia: tetto(texArdesia, { roughness: 0.9 }, { macchie: 0.36, disegno: { strato: "piode", media: [0.114, 0.109, 0.105], metriX: 2, metriY: 2, distanza: 130, parallasse: 0.03 } })
   };
   // muro di sasso senza finestre (stessa pietra della facciata "rustico")
   const sasso = new THREE.MeshStandardMaterial({ map: texturaSasso(anisotropia), vertexColors: true, roughness: 0.96, metalness: 0, side: THREE.DoubleSide });

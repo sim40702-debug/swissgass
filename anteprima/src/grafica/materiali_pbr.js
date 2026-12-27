@@ -17,12 +17,12 @@ import { creaMappaAmbiente } from "./pbr_ambiente.js";
 
 // livello: 0 = materiali semplici di prima (nessuna mappa in piu'), 1 = mappe PBR entro poche decine di metri,
 // 2 = piu' lontano, con parallasse e ombra dei vani da vicinissimo, 3 = tutto, con antiripetizione e distanze piene. latoTexture = lato di ogni strato della biblioteca:
-// 512 = 256 punti per metro, 256 = 128 punti per metro.
+// 1024 = circa 250-500 punti per metro secondo la misura vera della foto, 512 = la meta'.
 export const PRESET = {
-  bassa: { dettaglio: false, livello: 0, anisotropia: 2, latoTexture: 256 },
-  media: { dettaglio: true, livello: 1, anisotropia: 2, latoTexture: 256 },
-  alta: { dettaglio: true, livello: 2, anisotropia: 2, latoTexture: 512 },
-  ultra: { dettaglio: true, livello: 3, anisotropia: 8, latoTexture: 512 }
+  bassa: { dettaglio: false, livello: 0, anisotropia: 2, latoTexture: 512 },
+  media: { dettaglio: true, livello: 1, anisotropia: 2, latoTexture: 512 },
+  alta: { dettaglio: true, livello: 2, anisotropia: 2, latoTexture: 1024 },
+  ultra: { dettaglio: true, livello: 3, anisotropia: 8, latoTexture: 1024 }
 };
 
 export function creaMaterialiPBR(ctx) {

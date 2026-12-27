@@ -69,9 +69,9 @@ function mesh(posizioni, colore, offset) {
   g.computeVertexNormals();
   // rotaie d'acciaio (la faccia di sopra e' lucidata dalle ruote) e pietrisco: un materiale solo per tutti i pezzi
   if (!materiali.has(colore)) {
-    materiali.set(colore, creaMaterialePBR(colore === ROTAIE ? "acciaio" : "ghiaia", {
+    materiali.set(colore, creaMaterialePBR(colore === ROTAIE ? "acciaio" : "pietrisco", {
       color: colore, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: offset, polygonOffsetUnits: offset
-    }, colore === ROTAIE ? {} : { scala: 1.7, normale: 1.2 }));
+    }, {}));
   }
   return new THREE.Mesh(g, materiali.get(colore));
 }

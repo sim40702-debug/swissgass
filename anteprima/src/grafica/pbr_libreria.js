@@ -14,10 +14,13 @@ import { rendiPBR } from "./pbr_shader.js";
 export const PRONTI = {
   // natura
   corteccia: { fisico: { roughness: 0.94, metalness: 0 }, mappe: { strato: "corteccia", proiezione: "pareti", scala: 0.6, colore: 0.9, normale: 1.1, macchie: 0.3, ao: 0.8, distanza: 45 } },
+  cortecciaPino: { fisico: { roughness: 0.92, metalness: 0 }, mappe: { strato: "cortecciaPino", proiezione: "pareti", scala: 0.6, colore: 0.9, normale: 1.1, macchie: 0.25, ao: 0.8, distanza: 45 } },
   fogliame: { fisico: { roughness: 0.8, metalness: 0 }, mappe: { strato: "fogliame", proiezione: "pareti", colore: 0.85, normale: 0.9, macchie: 0.3, ao: 0.9, distanza: 130 } },
   terriccio: { fisico: { roughness: 0.97, metalness: 0 }, mappe: { strato: "terra", colore: 0.9, macchie: 0.25, ao: 0.8, distanza: 50 } },
   prato: { fisico: { roughness: 0.9, metalness: 0 }, mappe: { strato: "erba", colore: 0.9, normale: 0.6, macchie: 0.35, ao: 0.8, distanza: 70 } },
   ghiaia: { fisico: { roughness: 0.92, metalness: 0 }, mappe: { strato: "ghiaia", colore: 0.9, macchie: 0.25, ao: 0.8 } },
+  pietrisco: { fisico: { roughness: 0.92, metalness: 0 }, mappe: { strato: "pietrisco", colore: 0.9, normale: 1.1, macchie: 0.25, ao: 0.8 } },
+  muroDiSasso: { fisico: { roughness: 0.9, metalness: 0 }, mappe: { strato: "sasso", proiezione: "pareti", colore: 0.95, normale: 1.1, macchie: 0.3, colature: 0.4, ao: 0.7, distanza: 80 } },
   roccia: { fisico: { roughness: 0.88, metalness: 0 }, mappe: { strato: "roccia", proiezione: "pareti", scala: 0.6, colore: 0.9, macchie: 0.3, ao: 0.8, distanza: 120 } },
   // costruzioni
   pietra: { fisico: { roughness: 0.85, metalness: 0 }, mappe: { strato: "granito", proiezione: "pareti", colore: 0.8, normale: 1.1, macchie: 0.25, colature: 0.35, ao: 0.3 } },
@@ -35,7 +38,7 @@ export const PRONTI = {
   carrozzeria: { fisico: { roughness: 0.28, metalness: 0.2 }, mappe: { strato: "metallo", proiezione: "oggetto", scala: 0.8, colore: 0, normale: 0.35, ruvido: 0.3, macchie: 0.05, ao: 0, distanza: 20 } },
   // il resto
   plastica: { fisico: { roughness: 0.55, metalness: 0 }, mappe: { strato: "intonaco", proiezione: "oggetto", scala: 0.14, colore: 0.12, normale: 0.4, ruvido: 0.6, macchie: 0.04, ao: 0.2, distanza: 14 } },
-  gomma: { fisico: { roughness: 0.88, metalness: 0 }, mappe: { strato: "asfalto", proiezione: "oggetto", scala: 0.3, colore: 0.35, normale: 0.6, ruvido: 0.6, macchie: 0.1, ao: 0.3, distanza: 14 } },
+  gomma: { fisico: { roughness: 0.88, metalness: 0 }, mappe: { strato: "asfalto", proiezione: "oggetto", scala: 0.15, colore: 0.35, normale: 0.6, ruvido: 0.6, macchie: 0.1, ao: 0.3, distanza: 14 } },
   tessuto: { fisico: { roughness: 0.75, metalness: 0 }, mappe: { strato: "intonaco", proiezione: "oggetto", scala: 0.1, colore: 0.25, normale: 0.6, ruvido: 0.6, macchie: 0.08, ao: 0.3, distanza: 12 } },
   // cartelli e insegne: pellicola rifrangente, pulita: solo lucidita' irregolare e un velo di sporco
   cartello: { fisico: { roughness: 0.42, metalness: 0 }, mappe: { strato: "metallo", proiezione: "oggetto", scala: 1, colore: 0.12, normale: 0.35, ruvido: 0.6, macchie: 0.08, ao: 0, distanza: 25 } },

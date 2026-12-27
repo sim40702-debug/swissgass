@@ -11,21 +11,31 @@
 export const LATO_STRATO = 512;
 
 // Ordine degli strati nella texture ad array (l'indice e' usato dallo shader). metri = quanto copre una ripetizione,
-// alto = altezza vera del rilievo in metri (da qui viene la pendenza delle normali).
+// alto = altezza vera del rilievo in metri (da qui viene la pendenza delle normali degli strati calcolati).
+// foto: true = c'e' una texture fotografica CC0 in anteprima/grafica/texture/<nome>/ (tools/grafica/scarica_texture.py, fonti
+// in LICENZE.md); la ricetta calcolata qui sotto (o quella di "riserva") resta per quando il file manca.
+// (la foto della roccia copre 2.7 m: qui si allarga a 5, sulle pareti si vede da lontano)
 export const STRATI = [
-  { nome: "asfalto", metri: 2, alto: 0.0055 },
-  { nome: "asfaltoRovinato", metri: 2, alto: 0.013 },
-  { nome: "cemento", metri: 2, alto: 0.006 },
-  { nome: "intonaco", metri: 2, alto: 0.006 },
-  { nome: "erba", metri: 2, alto: 0.05 },
-  { nome: "terra", metri: 2, alto: 0.035 },
-  { nome: "roccia", metri: 5, alto: 0.42 },
-  { nome: "ghiaia", metri: 2, alto: 0.03 },
+  { nome: "asfalto", foto: true, metri: 4.04, alto: 0.0055 },
+  { nome: "asfaltoRovinato", foto: true, metri: 3, alto: 0.013 },
+  { nome: "cemento", foto: true, metri: 2.71, alto: 0.006 },
+  { nome: "intonaco", foto: true, metri: 2, alto: 0.006 },
+  { nome: "erba", foto: true, metri: 2, alto: 0.05 },
+  { nome: "terra", foto: true, metri: 2.3, alto: 0.035 },
+  { nome: "roccia", foto: true, metri: 5, alto: 0.42 },
+  { nome: "ghiaia", foto: true, metri: 2.16, alto: 0.03 },
   { nome: "granito", metri: 2, alto: 0.004 },
-  { nome: "legno", metri: 2, alto: 0.006 },
-  { nome: "corteccia", metri: 2, alto: 0.04 },
+  { nome: "legno", foto: true, metri: 2, alto: 0.006 },
+  { nome: "corteccia", foto: true, metri: 2.15, alto: 0.04 },
   { nome: "metallo", metri: 2, alto: 0.0014 },
-  { nome: "fogliame", metri: 2, alto: 0.09 }
+  { nome: "fogliame", metri: 2, alto: 0.09 },
+  { nome: "cortecciaPino", foto: true, metri: 2, alto: 0.04, riserva: "corteccia" },
+  { nome: "pietrisco", foto: true, metri: 1.8, alto: 0.03, riserva: "ghiaia" },
+  { nome: "sasso", foto: true, metri: 2.5, alto: 0.05, riserva: "roccia" },
+  { nome: "coppi", foto: true, metri: 2.5, alto: 0.06, riserva: "granito" },
+  { nome: "piode", foto: true, metri: 3, alto: 0.03, riserva: "granito" },
+  { nome: "cubetti", foto: true, metri: 2.5, alto: 0.015, riserva: "granito" },
+  { nome: "selciato", foto: true, metri: 2.4, alto: 0.04, riserva: "ghiaia" }
 ];
 export const INDICE_STRATO = {};
 STRATI.forEach(function (s, i) { INDICE_STRATO[s.nome] = i; });
@@ -353,7 +363,7 @@ export function impacchetta(h, r, largo, altoPx, metriX, metriY, alto) {
 export function creaStrato(indice, L) {
   const s = STRATI[indice], n = L * L;
   const h = new Float32Array(n), r = new Float32Array(n), c = new Float32Array(n * 3);
-  RICETTE[s.nome](L, h, r, c);
+  RICETTE[s.riserva || s.nome](L, h, r, c);
   const col = new Uint8Array(n * 4), media = [0, 0, 0, 0];
   for (let i = 0; i < n; i++) {
     for (let k = 0; k < 3; k++) {
@@ -365,6 +375,32 @@ export function creaStrato(indice, L) {
     media[3] += r[i];
   }
   return { nrh: impacchetta(h, r, L, L, s.metri, s.metri, s.alto), col: col, media: media.map(function (v) { return v / n; }) };
+}
+
+// Strato da una texture fotografica: colore, rilievo (normale + ruvidita') e altezza, tre immagini RGBA L x L con la riga 0 in alto
+export function stratoDaFoto(colore, rilievo, altezza, L) {
+  const nrh = new Uint8Array(L * L * 4), col = new Uint8Array(L * L * 4), media = [0, 0, 0, 0], lin = new Float32Array(256);
+  for (let i = 0; i < 256; i++) lin[i] = Math.pow(i / 255, 2.2);
+  for (let y = 0; y < L; y++) for (let x = 0; x < L; x++) {
+    const a = ((L - 1 - y) * L + x) * 4, i = (y * L + x) * 4;
+    col[i] = colore[a]; col[i + 1] = colore[a + 1]; col[i + 2] = colore[a + 2]; col[i + 3] = 255;
+    nrh[i] = rilievo[a]; nrh[i + 1] = rilievo[a + 1]; nrh[i + 2] = rilievo[a + 2]; nrh[i + 3] = altezza[a];
+    media[0] += lin[colore[a]]; media[1] += lin[colore[a + 1]]; media[2] += lin[colore[a + 2]]; media[3] += rilievo[a + 2] / 255;
+  }
+  return { nrh: nrh, col: col, media: media.map(function (v) { return v / (L * L); }) };
+}
+
+// Strati quasi grigi: il chiaroscuro dell'albedo si scrive nel canale dell'altezza (0.55 = albedo media), cosi' fino all'Alta
+// colore e rilievo si leggono insieme. Lo shader lo riporta a colore moltiplicando per 1 / 0.55.
+export const CHIAROSCURO = ["asfalto", "asfaltoRovinato", "cemento", "intonaco", "metallo", "fogliame"];
+export function conChiaroscuro(s) {
+  const n = s.nrh.length / 4, m = 0.3 * s.media[0] + 0.59 * s.media[1] + 0.11 * s.media[2], lin = new Float32Array(256);
+  for (let i = 0; i < 256; i++) lin[i] = Math.pow(i / 255, 2.2);
+  for (let i = 0; i < n; i++) {
+    const l = (0.3 * lin[s.col[i * 4]] + 0.59 * lin[s.col[i * 4 + 1]] + 0.11 * lin[s.col[i * 4 + 2]]) / m;
+    s.nrh[i * 4 + 3] = Math.round(lim(l * 0.55, 0, 1) * 255 * 0.85 + s.nrh[i * 4 + 3] * 0.15);
+  }
+  return s;
 }
 
 // Rumore di servizio per lo shader (macchie grandi, colature, posizione delle toppe): 4 canali indipendenti

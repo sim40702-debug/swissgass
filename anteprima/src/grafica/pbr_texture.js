@@ -125,7 +125,7 @@ export function preparaBiblioteca(lato) {
     for (const f of stato.inAttesa) f();
     stato.inAttesa.length = 0;
   }
-  chiediLavoro("strati", { lato: lato, bc1: stato.bc1 }).then(function (r) {
+  chiediLavoro("strati", { lato: lato, bc1: stato.bc1, cartella: new URL("grafica/texture/", document.baseURI).href }).then(function (r) {
     if (stato.lato !== lato) return;      // nel frattempo e' cambiata la qualita'
     for (const u of [uniformiPBR.tPbrN, uniformiPBR.tPbrC]) if (u.value !== vuotoN && u.value !== vuotoC) { stato.tutte.delete(u.value); u.value.dispose(); }
     const n = new THREE.DataArrayTexture(r.nrh, r.lato, r.lato, r.n);
@@ -141,6 +141,8 @@ export function preparaBiblioteca(lato) {
     uniformiPBR.tPbrC.value = rifinisci(c, true);
     r.medie.forEach(function (m, i) { uniformiPBR.uPbrMedia.value[i].set(m[0], m[1], m[2], m[3]); });
     uniformiPBR.pronta = true;
+    stato.foto = r.foto;                       // quanti strati vengono dalle fotografie (gli altri sono calcolati)
+    stato.msPronta = Math.round(performance.now());
   }).catch(segnala);
 }
 function segnala(errore) { console.warn("PBR: " + errore.message); }
