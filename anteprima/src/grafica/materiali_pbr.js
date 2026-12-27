@@ -15,14 +15,14 @@ import { collegaDisegnatore, impostaAnisotropia, preparaBiblioteca, preparaRumor
 import { impostaLivello, livelloPBR } from "./pbr_shader.js";
 import { creaMappaAmbiente } from "./pbr_ambiente.js";
 
-// livello: 0 = materiali semplici di prima (nessuna mappa in piu'), 1 = mappe PBR con una lettura, 2 = in piu'
-// antiripetizione, parallasse e ombra dei vani delle finestre. latoTexture = lato di ogni strato della biblioteca:
+// livello: 0 = materiali semplici di prima (nessuna mappa in piu'), 1 = mappe PBR entro poche decine di metri,
+// 2 = piu' lontano, con parallasse e ombra dei vani da vicinissimo, 3 = tutto, con antiripetizione e distanze piene. latoTexture = lato di ogni strato della biblioteca:
 // 512 = 256 punti per metro, 256 = 128 punti per metro.
 export const PRESET = {
   bassa: { dettaglio: false, livello: 0, anisotropia: 2, latoTexture: 256 },
   media: { dettaglio: true, livello: 1, anisotropia: 2, latoTexture: 256 },
   alta: { dettaglio: true, livello: 2, anisotropia: 4, latoTexture: 512 },
-  ultra: { dettaglio: true, livello: 2, anisotropia: 8, latoTexture: 512 }
+  ultra: { dettaglio: true, livello: 3, anisotropia: 8, latoTexture: 512 }
 };
 
 export function creaMaterialiPBR(ctx) {

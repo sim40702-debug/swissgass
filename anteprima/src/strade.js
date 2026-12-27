@@ -1,6 +1,7 @@
 // Strade: legge le strade OpenStreetMap preparate dal passo 7,
 // le disegna come nastri di asfalto e permette di sapere "su che strada sono".
 
+import { creaMaterialePBR } from "./grafica/pbr_libreria.js";
 import { aggiungiDettaglio } from "./superfici.js";
 import { calcolaIncroci, costruisciIncroci, frecceStrada } from "./incroci.js";
 import { creaCampo, preparaOggetti, dissolviNastro, parametri } from "./grafica/istanze_campo.js";
@@ -8,7 +9,7 @@ import * as THREE from "three";
 import { quotaTerreno } from "./terreno.js";
 import { aggiungiMeteo } from "./meteo_shader.js";
 import { liberaDopoCaricamento } from "./memoria.js";
-import { texturaSasso } from "./facciate.js";
+import { texturaSasso, murodiSasso } from "./facciate.js";
 import { correggiQuoteStrade, appoggiaPiazze, terrenoSottoPiazze, registraMarciapiedi, pesoLocarno, inPiazza, pavimentatoLocarno, piazzaSotto, marciapiedeSotto, viaPedonaleSotto } from "./locarno.js";
 
 export const CELLA = 40;   // griglia di ricerca: celle da 40 x 40 m
@@ -1225,7 +1226,7 @@ function aggiungiNastro(p, larghezza, alzata, posizioni, indici, tratteggio) {
   }
 }
 
-const materialiNastri = new Map();
+const materialiNastri = new Map(), FERRO = new Set([0x4b5157, 0xc9ccd0]);
 
 function creaMesh(posizioni, indici, colore, spostamento) {
   const geometria = new THREE.BufferGeometry();
@@ -1236,7 +1237,8 @@ function creaMesh(posizioni, indici, colore, spostamento) {
   const chiave = colore + "," + spostamento;
   let materiale = materialiNastri.get(chiave);
   if (!materiale) {
-    materiale = new THREE.MeshLambertMaterial({
+    // ferro (ringhiere e guardrail) oppure cemento (cordoli, muri, pile)
+    materiale = creaMaterialePBR(FERRO.has(colore) ? "zincato" : "cemento", {
       color: colore,
       side: THREE.DoubleSide,
       polygonOffset: true,
@@ -1902,8 +1904,8 @@ let zonaQuiLocale = function () { return 1; };
 
 // Rotonde: isola centrale erbosa con cordolo (la strada ad anello e' gia' nei dati OSM con junction=roundabout)
 function aggiungiRotonde(strade, scena) {
-  const erba = new THREE.MeshStandardMaterial({ color: 0x5f8f3d, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
-  const cordolo = new THREE.MeshStandardMaterial({ color: 0xd8d5cd, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
+  const erba = creaMaterialePBR("prato", { color: 0x5f8f3d, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
+  const cordolo = creaMaterialePBR("pietra", { color: 0xd8d5cd, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
   let quante = 0;
   const isole = [], anelliCordolo = [];
   // Una rotonda in OpenStreetMap e' spesso spezzata in piu' pezzi (archi): si ricompongono gli anelli unendo i pezzi
@@ -2042,7 +2044,7 @@ function materialeTombino() {
     mappa.colorSpace = THREE.SRGBColorSpace;
     mappa.anisotropy = 4;
   }
-  return new THREE.MeshStandardMaterial({ color: 0xffffff, map: mappa, roughness: 0.6, metalness: 0.15, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
+  return creaMaterialePBR("ghisa", { color: 0xffffff, map: mappa, roughness: 0.6, metalness: 0.15, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
 }
 
 export function aggiungiStrade(strade, scena, terreno, contesto) {
@@ -2079,7 +2081,7 @@ export function aggiungiStrade(strade, scena, terreno, contesto) {
   const cementoMuri = aggiungiDettaglio(new THREE.MeshStandardMaterial({ color: 0xb3aea3, roughness: 0.93, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), { macchie: 0.38, grana: 0.28, rugosita: 0.2, rilievo: 0.05, scalaRilievo: 4.5, nome: "muro" });
   const cementoPonti = aggiungiDettaglio(new THREE.MeshStandardMaterial({ color: 0xaaa79e, roughness: 0.92, metalness: 0, side: THREE.DoubleSide }), { macchie: 0.35, grana: 0.28, rugosita: 0.15, rilievo: 0.03, scalaRilievo: 6, nome: "parapetto" });
   // muratura di sasso: muri di sostegno, muretti e parapetti dei ponti di sasso
-  const sassoMateriale = new THREE.MeshStandardMaterial({ map: texturaSasso(anisotropia), roughness: 0.96, metalness: 0, vertexColors: true, side: THREE.DoubleSide });
+  const sassoMateriale = murodiSasso(new THREE.MeshStandardMaterial({ map: texturaSasso(anisotropia), roughness: 0.96, metalness: 0, vertexColors: true, side: THREE.DoubleSide }));
 
   if (ctx.ambiente) {
     aggiungiMeteo(asfaltoMateriale, ctx.ambiente, { neve: 0.5, bagnato: 1, pozzanghere: true });   // la strada resta leggibile anche con la neve
@@ -2095,6 +2097,8 @@ export function aggiungiStrade(strade, scena, terreno, contesto) {
   aggiungiDettaglio(asfaltoMateriale, { macchie: 0.26, grana: 0.26, rugosita: 0.3, rilievo: 0.02, scalaRilievo: 16, nome: "asfalto" });
   aggiungiDettaglio(galleriaMateriale, { macchie: 0.4, grana: 0.25, rugosita: 0.25, rilievo: 0.015, scalaRilievo: 16, nome: "galleria" });
   aggiungiDettaglio(marciapiedeMateriale, { macchie: 0.22, grana: 0.16, rugosita: 0.2, rilievo: 0.012, scalaRilievo: 12, nome: "marciapiede" });
+  aggiungiDettaglio(selciatoMateriale, { macchie: 0.26, grana: 0.14, rugosita: 0.2, rilievo: 0.03, scalaRilievo: 9, nome: "selciato" });
+  aggiungiDettaglio(sterratoMateriale, { macchie: 0.3, grana: 0.3, rugosita: 0.1, rilievo: 0.03, scalaRilievo: 8, nome: "sterrato" });
 
   // Marciapiedi: serve sapere dove la citta' e' fitta e dove ci sono muri
   let marciapiedi = false;
@@ -2183,9 +2187,9 @@ export function aggiungiStrade(strade, scena, terreno, contesto) {
   const forma_tombino = new THREE.CylinderGeometry(0.33, 0.33, 0.02, 10);
   const forma_caditoia = new THREE.BoxGeometry(0.34, 0.02, 0.6);
   const mat_tombino = materialeTombino();
-  const mat_caditoia = new THREE.MeshStandardMaterial({ color: 0x33363a, roughness: 0.5, metalness: 0.55, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
-  const materialeMontanti = new THREE.MeshStandardMaterial({ color: 0x4b5157, roughness: 0.55, metalness: 0.6 });
-  const materialePaletti = new THREE.MeshStandardMaterial({ color: 0x8d9096, roughness: 0.5, metalness: 0.6 });
+  const mat_caditoia = creaMaterialePBR("ghisa", { color: 0x33363a, roughness: 0.5, metalness: 0.55, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
+  const materialeMontanti = creaMaterialePBR("zincato", { color: 0x4b5157, roughness: 0.55, metalness: 0.6 });
+  const materialePaletti = creaMaterialePBR("zincato", { color: 0x8d9096, roughness: 0.5, metalness: 0.6 });
   const formaMontante = new THREE.BoxGeometry(0.07, 0.9, 0.07);
   formaMontante.translate(0, 0.45, 0);
   const formaPaletto = new THREE.BoxGeometry(0.12, 0.8, 0.12);

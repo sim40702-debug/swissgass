@@ -1,6 +1,7 @@
 // Dettagli delle strade da OpenStreetMap: semafori, stop, precedenze, lampioni,
 // strisce pedonali (gialle, come in Svizzera) e nomi delle localita'.
 
+import { creaMaterialePBR } from "./grafica/pbr_libreria.js";
 import * as THREE from "three";
 import { quotaTerreno } from "./terreno.js";
 import { stradaVicina, stradaSotto, sullAsfalto, distanzaIncrocio } from "./strade.js";
@@ -104,7 +105,7 @@ function formaPrecedenza() {
   return unisci([[palo(2.2), 0x8d9096], [bordo, 0xc8171e], [interno, 0xffffff]]);
 }
 
-const MATERIALE = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.35 });
+const MATERIALE = creaMaterialePBR("acciaio", { vertexColors: true, roughness: 0.55, metalness: 0.35 });
 
 // Mette tante copie di una forma (posizione + rotazione) in un campo di istanze: una chiamata, visibile fino ad "a" metri
 function istanze(forma, oggetti, scena, materiale, ombra, a, nome) {
@@ -270,7 +271,7 @@ export function aggiungiDettagli(dettagli, scena, terreno, strade, contesto) {
     aggiungiArredoUrbano(scena, terreno, strade, contesto, lampioni, dettagli, testaLampione());
     creaSegnali(scena, terreno, strade, contesto, dettagli);
   }
-  istanze(formaSemaforo(), semafori, scena, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.35 }), true, 450, "semafori");
+  istanze(formaSemaforo(), semafori, scena, creaMaterialePBR("metalloVerniciato", { vertexColors: true, roughness: 0.55, metalness: 0.35 }), true, 450, "semafori");
   // STOP e precedenze: li disegna segnali.js (forme e segni giusti per la Svizzera)
   if (!contesto) {
     istanze(formaStop(), stop, scena);
@@ -303,9 +304,14 @@ export function aggiungiDettagli(dettagli, scena, terreno, strade, contesto) {
     const geometria = new THREE.BufferGeometry();
     geometria.setAttribute("position", new THREE.Float32BufferAttribute(posizioni, 3));
     geometria.computeVertexNormals();
-    scena.add(new THREE.Mesh(geometria, new THREE.MeshLambertMaterial({
-      color: 0xf2c200, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6
-    })));
+    const giallo = new THREE.MeshStandardMaterial({
+      color: 0xf2c200, roughness: 0.65, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6
+    });
+    aggiungiDettaglio(giallo, { macchie: 0.08, grana: 0.12, rugosita: 0.1, rilievo: 0, nome: "arresto" });
+    if (contesto && contesto.ambiente) aggiungiMeteo(giallo, contesto.ambiente, { neve: 0, bagnato: 0.2 });
+    const strisce = new THREE.Mesh(geometria, giallo);
+    strisce.receiveShadow = true;
+    scena.add(strisce);
   }
 
   return {

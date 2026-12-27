@@ -8,6 +8,7 @@
 // I cartelli stanno al bordo destro della strada, girati verso chi arriva; le posizioni di stop, precedenze e strisce
 // sono quelle vere di OpenStreetMap (agganciate alla strada piu' vicina).
 
+import { creaMaterialePBR } from "./grafica/pbr_libreria.js";
 import * as THREE from "three";
 import { unisci, aBordoStrada } from "./dettagli.js";
 import { zonaQui, ZONA, dentroEdificio } from "./edifici.js";
@@ -163,12 +164,12 @@ function texPedoni() {
 }
 
 function matSegnale(tex) {
-  return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45, metalness: 0.15, alphaTest: 0.5, side: THREE.FrontSide });
+  return creaMaterialePBR("cartello", { map: tex, roughness: 0.45, metalness: 0.15, alphaTest: 0.5, side: THREE.FrontSide });
 }
 
 // Il retro del cartello: stessa sagoma, grigio lamiera (il disegno si vede solo davanti)
 function matRetro(tex) {
-  return new THREE.MeshStandardMaterial({ map: tex, color: 0x000000, emissive: 0x6f7378, emissiveIntensity: 0.55, roughness: 0.6, metalness: 0.3, alphaTest: 0.5, side: THREE.FrontSide });
+  return creaMaterialePBR("cartello", { map: tex, color: 0x000000, emissive: 0x6f7378, emissiveIntensity: 0.55, roughness: 0.6, metalness: 0.3, alphaTest: 0.5, side: THREE.FrontSide });
 }
 
 // Pannello: la faccia guarda -z (verso chi arriva) e sta DAVANTI al palo; il palo resta dietro.
@@ -203,7 +204,7 @@ function cartelli(nome, oggetti, larg, alt, y, tex, scena) {
 function pali(oggetti, scena) {
   campoFisso(oggetti, {
     nome: "pali dei cartelli", genitore: scena, lato: 80, ombra: true, tinta: 0.08,
-    livelli: [{ forma: palo(1), materiale: new THREE.MeshStandardMaterial({ color: 0x8d9096, roughness: 0.5, metalness: 0.4 }), a: VISTA_CARTELLI }]
+    livelli: [{ forma: palo(1), materiale: creaMaterialePBR("acciaio", { color: 0x8d9096, roughness: 0.5, metalness: 0.4 }), a: VISTA_CARTELLI }]
   });
 }
 
@@ -247,7 +248,7 @@ function segniAsfalto(punti, scena) {
   g.setAttribute("position", new THREE.Float32BufferAttribute(posizioni, 3));
   g.computeVertexNormals();
   g.computeBoundingSphere();
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xf4f4f0, roughness: 0.6, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 }));
+  const m = new THREE.Mesh(g, creaMaterialePBR("verniceStrada", { color: 0xf4f4f0, roughness: 0.6, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 }));
   m.receiveShadow = true;
   m.matrixAutoUpdate = false;
   scena.add(m);

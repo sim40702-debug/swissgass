@@ -822,7 +822,8 @@ function modificaFacciata(materiale, atlante, notte, probabilitaLuce, ambiente, 
       return `
       {
         vec4 nF4 = textureGrad(tRuvido, uvBay, gradX, gradY);
-        float lontanoF = length(vViewPosition), dettF = 1.0 - smoothstep(60.0, 190.0, lontanoF);
+        ruvF = nF4.b;
+        float lontanoF = length(vViewPosition), dettF = 1.0 - smoothstep(${livello >= 3 ? "60.0, 190.0" : "35.0, 95.0"}, lontanoF);
         vetroF = 1.0 - smoothstep(0.16, 0.42, nF4.b);
         pbrH = nF4.a;
         vec2 dxF = dFdx(vBay) * 3.0, dyF = dFdy(vBay) * 3.0;       // metri lungo il muro
@@ -831,7 +832,7 @@ function modificaFacciata(materiale, atlante, notte, probabilitaLuce, ambiente, 
         g += (vec2(h21(bayId * 3.1 + vSeme), h21(bayId * 5.7 + vSeme)) - 0.5) * 0.035 * vetroF;
         pbrDH += vec2(dot(g, dxF), dot(g, dyF));
         // occlusione: quanto il punto sta sotto la media di quello che ha attorno
-        float attornoF = textureLod(tRuvido, uvBay, 4.0).a;
+        float attornoF = dettF > 0.0 ? textureLod(tRuvido, uvBay, 4.0).a : nF4.a;
         pbrAO = 1.0 - clamp((attornoF - nF4.a) * 1.7, 0.0, 0.62) * dettF;
         diffuseColor.rgb *= 1.0 - vetroF * 0.45;                  // il cielo nel vetro adesso e' un riflesso vero
         if (pbrVicino > 0.004) {
@@ -845,9 +846,9 @@ function modificaFacciata(materiale, atlante, notte, probabilitaLuce, ambiente, 
         }
         pbrRuv *= 1.0 - vetroF;
         ${livello >= 2 ? `
-        float ombraVicino = 1.0 - smoothstep(35.0, 75.0, lontanoF);
+        float ombraVicino = 1.0 - smoothstep(${livello >= 3 ? "35.0, 75.0" : "14.0, 32.0"}, lontanoF);
         // il muro pieno (altezza 0.5) prende solo l'ombra di davanzali e persiane: la si cerca solo da molto vicino
-        if (ombraVicino > 0.0 && (nF4.a < 0.48 || lontanoF < 30.0)) {
+        if (ombraVicino > 0.0 && (nF4.a < 0.48 || lontanoF < ${livello >= 3 ? "30.0" : "12.0"})) {
           // ombra del vano: si cammina verso il sole sopra la mappa dell'altezza
           vec3 nG = normalize(vPbrNor) * (gl_FrontFacing ? 1.0 : -1.0);
           float alzo = dot(uSoleF, nG);
@@ -890,7 +891,8 @@ function modificaFacciata(materiale, atlante, notte, probabilitaLuce, ambiente, 
         vec2 gradX;
         vec2 gradY;
         vec2 bayId;
-        float varF = 0.0;`)
+        float varF = 0.0;
+        float ruvF = 0.9;`)
       .replace("#include <map_fragment>", `
         bayId = floor(vBay + 0.0005);
         vec2 fp = fract(vBay + 0.0005);
@@ -903,14 +905,14 @@ function modificaFacciata(materiale, atlante, notte, probabilitaLuce, ambiente, 
         ${livello >= 2 ? `
         // parallasse: il punto visto dentro il vano scorre rispetto al bordo (due passi bastano)
         {
-          float vicF = 1.0 - smoothstep(22.0, 50.0, length(vViewPosition));
+          float vicF = 1.0 - smoothstep(${livello >= 3 ? "22.0, 50.0" : "8.0, 20.0"}, length(vViewPosition));
           if (vicF > 0.0) {
             vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), nG = normalize(cross(sx, sy)), r = normalize(-vViewPosition);
             vec3 rt = (r - nG * dot(r, nG)) / max(0.3, abs(dot(r, nG)));
             vec3 r1 = cross(sy, nG), r2 = cross(nG, sx); float dt = dot(sx, r1);
             vec2 passo = (dot(rt, r1) * dFdx(vBay) + dot(rt, r2) * dFdy(vBay)) / (abs(dt) > 1e-12 ? dt : 1e-12) * ${SPORGE.toFixed(3)} * vicF;
             vec2 base = fp;
-            for (int i = 0; i < 2; i++) {
+            for (int i = 0; i < ${livello >= 3 ? 2 : 1}; i++) {
               float giu = 0.5 - textureGrad(tRuvido, uvBay, gradX, gradY).a;       // 0.5 = piano del muro
               fp = clamp(base + passo * giu, 0.0, 1.0);
               uvBay = vec2((variante + 0.03 + fp.x * 0.94) * 0.25, 0.03 + fp.y * 0.94);
@@ -923,7 +925,7 @@ function modificaFacciata(materiale, atlante, notte, probabilitaLuce, ambiente, 
         diffuseColor.rgb *= 1.0 - pianoTerra * (1.0 - smoothstep(0.0, 0.34, fp.y)) * 0.3;
         diffuseColor.rgb *= 0.93 + 0.14 * h21(bayId * 2.3 + vec2(sInt * 0.11, 3.1));`)
       .replace("#include <roughnessmap_fragment>", `
-        float roughnessFactor = roughness * textureGrad(tRuvido, uvBay, gradX, gradY).${livello > 0 ? "b" : "g"} * (255.0 / 235.0);
+        float roughnessFactor = roughness * ${livello > 0 ? "ruvF" : "textureGrad(tRuvido, uvBay, gradX, gradY).g"} * (255.0 / 235.0);
 `)
       .replace("#include <emissivemap_fragment>", `
         if (uNotte > 0.01) {
@@ -969,6 +971,11 @@ export function texturaSasso(anisotropia) {
   return _sasso;
 }
 
+// Muro di sasso con il rilievo del suo disegno (per i materiali che usano texturaSasso)
+export function murodiSasso(materiale) {
+  return rendiPBR(materiale, { strato: "granito", proiezione: "pareti", colore: 0.55, normale: 0.9, macchie: 0.3, colature: 0.4, ao: 0.3, distanza: 40, disegno: texturaSasso().userData.pbr });
+}
+
 // Grana da vicino di ogni facciata (strati di grafica/pbr_generatori.js)
 const STRATO_FACCIATA = { pietra: "granito", rustico: "granito", uffici: "metallo", capannone: "metallo", moderno: "intonaco" };
 
@@ -1006,7 +1013,7 @@ export function creaMateriali(notte, anisotropia, ambiente) {
   };
   // muro di sasso senza finestre (stessa pietra della facciata "rustico")
   const sasso = new THREE.MeshStandardMaterial({ map: texturaSasso(anisotropia), vertexColors: true, roughness: 0.96, metalness: 0, side: THREE.DoubleSide });
-  rendiPBR(sasso, { strato: "granito", proiezione: "pareti", colore: 0.55, normale: 0.9, macchie: 0.3, colature: 0.4, ao: 0.3, distanza: 40, disegno: sasso.map.userData.pbr });
+  murodiSasso(sasso);
   aggiungiMeteo(sasso, ambiente, { neve: 0, bagnato: 0.7 });
   const dettagli = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.15, side: THREE.DoubleSide });
   rendiPBR(dettagli, { strato: "metallo", proiezione: "pareti", colore: 0.6, normale: 1, ruvido: 0.7, macchie: 0.16, colature: 0.25, ao: 0.2, distanza: 45 });

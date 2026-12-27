@@ -110,6 +110,8 @@ export function preparaRumore() {
     const t = new THREE.DataTexture(r.dati, 256, 256);
     t.generateMipmaps = true;
     uniformiPBR.tPbrRumore.value = rifinisci(t, false);
+    stato.tutte.delete(t);        // macchie morbide: il filtro anisotropico costerebbe senza servire
+    t.anisotropy = 1;
   }).catch(segnala);
 }
 
