@@ -111,7 +111,7 @@ export function materialeChiazza(opzioni) {
         presente += uChFaro.rgb * cF * tF * tF * pow(dF, -uChFaroCono.z) * clamp(-vF.y / dF, 0.0, 1.0);
         float nebbiaC = 1.0 - smoothstep(fogNear, fogFar, vFogDepth);
         vec3 volte = min(lampada / max(presente, vec3(0.004)), vec3(${o.striscia ? "7.0" : "150.0"})) * nebbiaC;      // (le strisce possono incrociarsi agli angoli delle case)
-        gl_FragColor = vec4(mix(volte, diffuseColor.rgb * uChPrima * disegno * nebbiaC, uChAdditiva), 1.0);`);
+        gl_FragColor = vec4(mix(volte, mix(vec3(1.0), diffuseColor.rgb, 0.3) * uChPrima * disegno * nebbiaC, uChAdditiva), 1.0);`);
   };
   // il faro si muove dopo gli aggiornamenti del mondo: la sua posizione si legge all'ultimo momento
   m.onBeforeRender = function () { if (comuni.leggiFaro) comuni.leggiFaro(); };

@@ -22,7 +22,7 @@ export const PRESET = {
 
 // Illuminamento a terra sotto la lampada (unita' della scena) e altezza in metri
 export const LAMPADE = {
-  lampione: { illuminamento: 2.6, alta: 5.9, raggio: 13, sempre: false, bassa: 0.42 },
+  lampione: { illuminamento: 2.6, alta: 5.9, raggio: 13, sempre: false, bassa: 0.34 },
   lampadaGalleria: { illuminamento: 3.4, alta: 4.8, raggio: 13, sempre: true, bassa: 0.12 },
   neonPensilina: { illuminamento: 2.4, alta: 4.4, raggio: 9, sempre: false, bassa: 0.35 },
   vetrina: { illuminamento: 0.9, alta: 1.8, raggio: 3.2, sempre: false, bassa: 0.2 }
