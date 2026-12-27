@@ -1,7 +1,7 @@
 // Prova automatica dei riflessi planari (docs/grafica/riflessi.md). Esce con 1 se qualcosa non va.
 //   node tools/grafica/prova_riflessi.mjs <cartella_uscita> [qualita=alta] [larghezza=640] [altezza=360]
 // Controlla:
-//   1. allineamento: pali rossi piantati nel lago e sulla strada; la cima riflessa deve cadere dove dice la geometria e il
+//   1. allineamento: pali magenta piantati nel lago e sulla strada; la cima riflessa deve cadere dove dice la geometria e il
 //      palo e il suo riflesso devono toccarsi alla linea d'acqua, con telecamera ferma, bassa, alta e in movimento;
 //   2. nessuna ricorsione: mentre si disegna una riflessione nessun materiale legge una riflessione e l'acqua non si disegna;
 //   3. mai piu' riflessioni attive di quelle del preset; nessuna quando l'acqua e' coperta e la strada asciutta, o in galleria;
@@ -69,8 +69,8 @@ const attesi = await pagina.evaluate(async () => {
   // ogni fotogramma, prima delle riflessioni: movimento della prova
   const aggiorna = m.grafica.riflessi.aggiorna;
   m.grafica.riflessi.aggiorna = function (stato) { if (T.muovi) T.muovi(); aggiorna.call(this, stato); };
-  // pali rossi molto luminosi
-  const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(12, 0, 0), fog: false });
+  // pali magenta molto luminosi: un colore che nella scena non c'e' (il rosso della moto riflesso nell'asfalto falsava la misura)
+  const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(12, 0, 12), fog: false });
   T.palo = (x, y, z, h, r) => { const p = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h * 2, 10), mat); p.position.set(x, y, z); p.updateMatrixWorld(); m.grafica.ctx.gruppi.esterno.add(p); return p; };
   T.togli = (p) => p.removeFromParent();
   // acqua liscia: normali piatte, stessa texture come tipo (nessuna ricompilazione)
@@ -79,7 +79,7 @@ const attesi = await pagina.evaluate(async () => {
   T.liscia = (si) => { const w = lago.mesh.material; if (si) { onde = w.normalMap; w.normalMap = piatta; } else w.normalMap = onde; };
   const p3 = new THREE.Vector3();
   const schermo = (x, y, z, w, h) => { p3.set(x, y, z).project(cam); return [(p3.x + 1) / 2 * w, (p3.y + 1) / 2 * h]; };   // y dal basso
-  // legge l'immagine HDR e misura il palo: ultima riga rossa sotto la linea d'acqua, buchi, scarto orizzontale
+  // legge l'immagine HDR e misura il palo: ultima riga magenta sotto la linea d'acqua, buchi, scarto orizzontale
   T.misura = (x, y, z, h, piano, forte = 2.2) => {
     const rt = m.post.bersagli.hdr, w = rt.width, H = rt.height;
     const base = schermo(x, y, z, w, H), n = piano ? piano.normal : { x: 0, y: 1, z: 0 };
@@ -87,10 +87,11 @@ const attesi = await pagina.evaluate(async () => {
     const cima = schermo(x - n.x * q, y + h - n.y * q, z - n.z * q, w, H);
     const X0 = Math.max(0, Math.round(base[0]) - 14), L = Math.min(29, w - X0), buf = new Uint16Array(L * H * 4);
     m.disegnatore.readRenderTargetPixels(rt, X0, 0, L, H, buf);
-    const f = THREE.DataUtils.fromHalfFloat, rosso = (c, r) => { const k = (r * L + c) * 4, a = f(buf[k]), b = f(buf[k + 1]), d = f(buf[k + 2]); return a > 0.1 && a > forte * Math.max(b, d); };
+    const f = THREE.DataUtils.fromHalfFloat, viola = (c, r) => { const k = (r * L + c) * 4, a = Math.min(f(buf[k]), f(buf[k + 2])), g = f(buf[k + 1]); return a > 0.1 && a > forte * g ? a - g : 0; };   // quanto magenta c'e' nel punto
     let ultima = null, buchi = 0, sx = 0, ns = 0;
     for (let r = Math.floor(base[1]); r >= Math.max(0, Math.floor(cima[1]) - 12); r--) {
-      let c = 0; for (let k = 0; k < L; k++) if (rosso(k, r)) { c++; sx += k + X0 + 0.5 - (base[0] + (cima[0] - base[0]) * (base[1] - r) / (base[1] - cima[1])); ns++; }   // il palo in prospettiva pende
+      // media pesata con l'intensita': un alone debole non sposta il centro. Il palo in prospettiva pende
+      let c = 0; for (let k = 0; k < L; k++) { const e = viola(k, r); if (e) { c++; sx += e * (k + X0 + 0.5 - (base[0] + (cima[0] - base[0]) * (base[1] - r) / (base[1] - cima[1]))); ns += e; } }
       if (c) ultima = r; else if (r > cima[1] + 3 && (!piano || r > (base[1] + cima[1]) / 2)) buchi++;   // sulla strada il riflesso si sfuma salendo: conta la meta' vicina al contatto
     }
     return { atteso: cima[1], trovato: ultima, errore: ultima === null ? null : +(ultima + 0.5 - cima[1]).toFixed(1), buchi: buchi, scartoX: ns ? +(sx / ns).toFixed(1) : null, lungo: +(base[1] - cima[1]).toFixed(0) };
@@ -199,10 +200,11 @@ controlla(galleria.attive.length === 0 && galleria.disegni === 0, "in galleria n
 // ---- 5. costo ----
 if (attesi.attivo && process.env.TEMPI !== "0") {
   console.log("5. costo del passaggio (mediana di 20 fotogrammi, grafica software)");
-  for (const [nome, ora, meteo, b] of [["lago", 14, "sereno", 0], ["strada", 16, "pioggia_leggera", 1], ["lago + strada", 16, "pioggia_leggera", 1]]) {
+  for (const [nome, ora, meteo, b] of [["lago", 14, "sereno", 0], ["strada", 16, "pioggia_leggera", 1], ["lago + strada", 16, "pioggia_leggera", 1], ["diga", 10, "sereno", 0]]) {
     const r = await P(async ([i, X, Z, nome, ora, meteo, b]) => {
-      const T = __prova, m = __mrw, mt = m.moto; m.vaiA(i.x, i.z); mt.velocita = 0; T.condizioni(ora, meteo, b);
+      const T = __prova, m = __mrw, mt = m.moto; if (nome === "diga") m.vaiA(4800, -3100); else m.vaiA(i.x, i.z); mt.velocita = 0; T.condizioni(ora, meteo, b);
       if (nome === "lago") T.posa([X - 130, T.quota + 5, Z - 40], [X - 100, T.quota, Z - 100]);
+      else if (nome === "diga") { const a = mt.angolo + Math.PI / 3; T.posa([mt.x + Math.sin(a) * 14, mt.y + 6, mt.z + Math.cos(a) * 14], [mt.x - Math.sin(mt.angolo) * 30, mt.y, mt.z - Math.cos(mt.angolo) * 30]); }      // come diga_verzasca
       else if (nome === "strada") T.posa([mt.x + 7, mt.y + 2.8, mt.z + 2], [mt.x - 10, mt.y, mt.z - 4]);
       else T.posa([mt.x - 9, mt.y + 3.2, mt.z - 7], [mt.x + 40, mt.y - 1.5, mt.z + 6]);
       await T.fotogrammi(14);
@@ -220,6 +222,7 @@ if (attesi.attivo && process.env.TEMPI !== "0") {
       return { attive: T.stato().attive, passaggio: med(t.map((v) => v[0])), resto: med(t.map((v) => v[1])), rapporto: med(t.map((v) => v[0] / v[1])), disegni: T.stato().disegni };
     }, [PARTENZA, X, Z, nome, ora, meteo, b]);
     console.log(`     ${nome}: attive ${r.attive.join(" + ") || "nessuna"}; passaggio ${r.passaggio.toFixed(0)} ms, resto del fotogramma ${r.resto.toFixed(0)} ms: +${(r.rapporto * 100).toFixed(0)}%; ` + r.attive.map((a) => `${a}: ${r.disegni[a].chiamate} disegni, ${Math.round(r.disegni[a].triangoli / 1000)}k triangoli`).join("; "));
+    if (qualita === "alta") controlla(r.rapporto <= 0.12, `${nome}: passaggio entro il 10% del fotogramma (12% con il rumore della misura)`);
     await foto("costo_" + nome.replace(/ \+ /, "_"));
   }
 }
