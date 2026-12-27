@@ -42,7 +42,7 @@ export function concatena(materiale, chiave, modifica) {
 // Quanto vicino bisogna essere per avere il dettaglio, rispetto alla distanza scritta nella ricetta
 export const DISTANZE = [0, 0.45, 0.6, 1];
 // Strati in cui il colore segue l'altezza: fino all'Alta il chiaroscuro si ricava dalla mappa del rilievo (una lettura in meno)
-const COLORE_DA_ALTEZZA = { asfalto: 0.55, asfaltoRovinato: 0.8, cemento: 0.7, intonaco: 0.22, metallo: 0.3, fogliame: 1.3 };
+const COLORE_DA_ALTEZZA = { asfalto: 0.55, asfaltoRovinato: 0.8, cemento: 0.7, intonaco: 0.22, metallo: 0.3, fogliame: 1.8 };
 
 const n3 = function (v) { return Number(v).toFixed(4); };
 

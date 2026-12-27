@@ -68,7 +68,9 @@ function codiceTerreno(livello) {
         float lonR = smoothstep(250.0, 1300.0, distT);
         roccia *= 1.0 - 0.75 * lonR;
         if (roccia < 0.99 && pbrVicino > 0.004) {
-          int sP = verde > 0.42 + medioT * 0.5 ? (lumT < 0.045 + medioT * 0.03 ? ${S.terra} : ${S.erba}) : (lumT > 0.17 + medioT * 0.1 ? ${S.ghiaia} : ${S.terra});
+          // al confine tra due fondi i granelli si mescolano (quadretti da 8 cm): nessuna linea netta
+          float orlo = (fract(sin(dot(floor(vPbrPos.xz * 12.0), vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.35 + medioT;
+          int sP = verde > 0.42 + orlo * 0.5 ? (lumT < 0.045 + orlo * 0.03 ? ${S.terra} : ${S.erba}) : (lumT > 0.23 + orlo * 0.14 ? ${S.ghiaia} : ${S.terra});
           vec4 nP; vec3 cP;
           ${livello >= 3 ? "pbrLeggi" : "pbrLeggiUna"}(sP, vPbrPos.xz * 0.5, nP, cP);
           float kP = pbrVicino * (1.0 - roccia);

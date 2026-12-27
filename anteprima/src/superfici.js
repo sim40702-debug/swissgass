@@ -153,14 +153,14 @@ export function aggiungiFogliame(materiale) {
   rendiPBR(materiale, {
     // tronco e rami stanno nella stessa forma: si riconoscono dal colore (piu' rosso che verde) e prendono la corteccia
     strato: "fogliame", alternativa: { strato: "corteccia", se: "vColor.r > vColor.g * 1.03" },
-    proiezione: "pareti", colore: 0.85, normale: 0.9, ruvido: 0.8, macchie: 0.3, ao: 0.9, distanza: 75,
+    proiezione: "pareti", colore: 0.85, normale: 0.9, ruvido: 0.8, macchie: 0.3, ao: 0.9, scala: 1.5, distanza: 105,
     extra: `
       if (pbrVicino > 0.0 && vColor.g >= vColor.r) {
         // luce che attraversa le foglie: le cime dei ciuffi tendono al giallo-verde
         diffuseColor.rgb *= mix(vec3(1.0), vec3(1.16, 1.08, 0.74), clamp(pbrH - 0.45, 0.0, 1.0) * pbrVicino);
         // sagoma frastagliata: dove la chioma gira di lato restano solo le foglie piu' sporgenti (niente triangoli in piu')
         float taglioF = abs(dot(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), normalize(vViewPosition)));
-        if (pbrH < (0.62 - taglioF * 1.5) * pbrVicino) discard;
+        if (pbrH < (0.5 - taglioF * 2.0) * pbrVicino) discard;
       }`
   });
   return concatena(materiale, function () { return livelloPBR.valore > 0 ? "" : "|fogliame"; }, function (shader) {
