@@ -11,8 +11,8 @@ function chiave(ix, iz) { return ix * 20011 + iz; }
 function aggiungiSegmento(g, ax, az, bx, bz, mezza) {
   const n = g.seg.length;
   g.seg.push(ax, az, bx, bz, mezza);
-  const x0 = Math.floor(Math.min(ax, bx) / CELLA), x1 = Math.floor(Math.max(ax, bx) / CELLA);
-  const z0 = Math.floor(Math.min(az, bz) / CELLA), z1 = Math.floor(Math.max(az, bz) / CELLA);
+  const x0 = Math.floor((Math.min(ax, bx) - mezza) / CELLA), x1 = Math.floor((Math.max(ax, bx) + mezza) / CELLA);
+  const z0 = Math.floor((Math.min(az, bz) - mezza) / CELLA), z1 = Math.floor((Math.max(az, bz) + mezza) / CELLA);
   for (let ix = x0; ix <= x1; ix++) for (let iz = z0; iz <= z1; iz++) {
     const k = chiave(ix, iz);
     let l = g.celle.get(k);
