@@ -1,15 +1,14 @@
 // CARTELLI STRADALI: pellicola retroriflettente. Con il faro addosso il cartello rimanda la luce verso chi guida e il disegno
 // si legge da lontano, senza diventare una lampada (resta sotto la soglia del bagliore). Proprietario: subagent 4.
 
+import { concatena } from "./pbr_shader.js";
 import { comuni } from "./emissive_chiazze.js";
 
 const MASSIMO = 0.5;      // luminanza massima del bianco (scena): a schermo 1.3 di notte
 
 // grigio: per il retro del cartello (lamiera): il colore del disegno si butta, resta la sagoma. Non riflette il faro.
 export function pellicola(materiale, grigio) {
-  const prima = materiale.onBeforeCompile;
-  materiale.onBeforeCompile = function (shader, d) {
-    if (prima) prima(shader, d);
+  concatena(materiale, function () { return "|pellicola" + (grigio !== undefined ? "Retro" : ""); }, function (shader) {
     if (grigio !== undefined) {
       shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", `
         #ifdef USE_MAP
@@ -37,9 +36,7 @@ export function pellicola(materiale, grigio) {
           vec3 eP = uChFaro.rgb * cP * pow(dP, -uChFaroCono.z) * 0.6;
           totalEmissiveRadiance += diffuseColor.rgb * eP / (1.0 + eP / ${MASSIMO.toFixed(2)});
         }`);
-  };
-  const chiave = "|pellicola" + (grigio !== undefined ? "Retro" : "");
-  materiale.customProgramCacheKey = function () { return chiave; };
+  });
   if (grigio !== undefined) materiale.color.set(grigio);
   return materiale;
 }

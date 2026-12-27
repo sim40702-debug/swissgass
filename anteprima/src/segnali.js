@@ -14,6 +14,7 @@ import { unisci, aBordoStrada } from "./dettagli.js";
 import { zonaQui, ZONA, dentroEdificio } from "./edifici.js";
 import { sullAsfalto } from "./strade.js";
 import { campoFisso } from "./grafica/istanze_campo.js";
+import { pellicola } from "./grafica/emissive_cartelli.js";
 
 function tela(w, h) {
   const c = document.createElement("canvas");
@@ -164,12 +165,13 @@ function texPedoni() {
 }
 
 function matSegnale(tex) {
-  return creaMaterialePBR("cartello", { map: tex, roughness: 0.45, metalness: 0.15, alphaTest: 0.5, side: THREE.FrontSide });
+  return pellicola(creaMaterialePBR("cartello", { map: tex, roughness: 0.45, metalness: 0.15, alphaTest: 0.5, side: THREE.FrontSide }));
 }
 
 // Il retro del cartello: stessa sagoma, grigio lamiera (il disegno si vede solo davanti)
 function matRetro(tex) {
-  return creaMaterialePBR("cartello", { map: tex, color: 0x000000, emissive: 0x6f7378, emissiveIntensity: 0.55, roughness: 0.6, metalness: 0.3, alphaTest: 0.5, side: THREE.FrontSide });
+  // (prima il grigio era una luce propria: di notte il retro dei cartelli brillava al buio)
+  return pellicola(creaMaterialePBR("cartello", { map: tex, roughness: 0.6, metalness: 0.3, alphaTest: 0.5, side: THREE.FrontSide }), 0x8a8e93);
 }
 
 // Pannello: la faccia guarda -z (verso chi arriva) e sta DAVANTI al palo; il palo resta dietro.

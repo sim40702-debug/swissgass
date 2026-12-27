@@ -15,6 +15,8 @@
 import { correggiEdifici, stringiStrade, sottoPortico, PORTICO, TINTE_PIAZZA } from "./locarno.js";
 import { disegnaPortico } from "./locarno_disegno.js";
 import * as THREE from "three";
+import { statoScala } from "./grafica/emissive_scala.js";
+import { materialeVetrine, luceLampade, SOPRA_VETRINA } from "./grafica/emissive.js";
 import { creaMateriali } from "./facciate.js";
 import { profiloQui, scegliPesato, coloreVariato } from "./luoghi.js";
 import { stradaVicina, larghezzaIn } from "./strade.js";
@@ -246,6 +248,21 @@ function triangolo(g, colore, a, b, c, seme) {
   aggiungiVertice(g, c[0], c[1], c[2], colore, c[0] / 2, c[2] / 2, seme);
 }
 
+// Luce della vetrina sul marciapiede: una striscia stesa davanti al muro (grafica/emissive_chiazze.js), profonda "fino" metri.
+// La forza segue quante vetrine di quel muro sono accese (stessa regola dello shader di facciate.js).
+const _colLuce = new THREE.Color();
+function luceVetrina(g, terreno, ax, az, bx, bz, nx, nz, base, fino, seme) {
+  const suolo = function (x, z) { return terreno ? quotaTerreno(terreno, x, z) : base; };
+  // vetrina mezza sepolta o sospesa rispetto al terreno: niente striscia (resterebbe per aria)
+  if (Math.abs(suolo((ax + bx) / 2 + nx, (az + bz) / 2 + nz) - base) > 1.2) return;
+  const accese = Math.min(1, 1.2 * (0.5 + 0.9 * ((Math.floor(seme * 10 + 0.5) * 0.0371) % 1)));
+  _colLuce.r = accese; _colLuce.g = nx / fino; _colLuce.b = nz / fino;      // non e' un colore: lo legge lo shader della striscia
+  // al posto del seme: la luce che i lampioni fanno gia' li' (senza, le due luci si moltiplicherebbero)
+  const V = function (x, z, d, u, v) { x += nx * d; z += nz * d; const y = suolo(x, z) + SOPRA_VETRINA; aggiungiVertice(g, x, y, z, _colLuce, u, v, luceLampade(x, y, z)); };
+  V(ax, az, 0, -1, 0); V(bx, bz, 0, 1, 0); V(bx, bz, fino, 1, 1);
+  V(ax, az, 0, -1, 0); V(bx, bz, fino, 1, 1); V(ax, az, fino, -1, 1);
+}
+
 // Falda inclinata: UV lungo la pendenza (le tegole seguono la falda)
 function falda(g, colore, a, b, c, d, seme) {
   const lungo = Math.hypot(b[0] - a[0], b[2] - a[2]);
@@ -312,7 +329,7 @@ function pezzoDi(mappa, chiave, crea) {
 
 function nuovoPezzo() {
   const p = {};
-  for (const nome of FACCIATE.concat(["rustico", "sasso", "uffici", "capannone", "negozio", "liscio", "tegole", "piatto", "lamiera", "ardesia"])) p[nome] = nuovoGruppo();
+  for (const nome of FACCIATE.concat(["rustico", "sasso", "uffici", "capannone", "negozio", "liscio", "tegole", "piatto", "lamiera", "ardesia", "vetrine"])) p[nome] = nuovoGruppo();
   return p;
 }
 
@@ -411,7 +428,7 @@ function costruisciEdificio(i, e, ctx) {
     if (lungo < 0.4) continue;
     // normale verso l'esterno
     const nx = verso * (bz - az) / lungo, nz = -verso * (bx - ax) / lungo;
-    let negozio = false;
+    let negozio = false, finoNegozio = 0;
     const portico = e.portici && e.portici.find(function (q) { return q.lato === k; });
     if (portico) {
       disegnaPortico(portico, gruppi, _colMuro, ax, az, bx, bz, nx, nz, aggiungiVertice, muro, seme + k);
@@ -435,10 +452,15 @@ function costruisciEdificio(i, e, ctx) {
       const mx = (ax + bx) / 2 + nx * 6, mz = (az + bz) / 2 + nz * 6;
       const strada = stradaVicina(ctx.strade, mx, mz, 9);
       negozio = strada !== null && !strada.galleria && r[(k + 2) % 6] < 0.8;
+      if (negozio) {
+        // la luce arriva al massimo a meta' strada: le vetrine di fronte non si sovrappongono
+        finoNegozio = Math.min(3.4, Math.max(1.4, Math.abs((strada.x - (ax + bx) / 2) * nx + (strada.z - (az + bz) / 2) * nz)));
+      }
     }
     if (negozio) {
       _colNegozio.copy(_colMuro).lerp(BIANCO, 0.55);
       muro(gruppi.negozio, _colNegozio, ax, az, bx, bz, e.b, e.b + altezzaNegozio, seme + k, 1);
+      luceVetrina(gruppi.vetrine, ctx.terreno, ax, az, bx, bz, nx, nz, e.b, finoNegozio, seme + k);
       muro(gruppoMuro, _colMuro, ax, az, bx, bz, e.b + altezzaNegozio, muroTop, seme + k, Math.max(1, piani - 1));
     } else {
       muro(gruppoMuro, _colMuro, ax, az, bx, bz, e.b, muroTop, seme + k, piani);
@@ -907,6 +929,7 @@ export function aggiungiEdifici(edifici, scena, contesto) {
   for (const nome of Object.keys(materiali.facciate)) mappaMateriali[nome] = materiali.facciate[nome];
   mappaMateriali.liscio = materiali.liscio;
   mappaMateriali.sasso = materiali.sasso;
+  mappaMateriali.vetrine = materialeVetrine();
   for (const nome of Object.keys(materiali.tetti)) mappaMateriali[nome] = materiali.tetti[nome];
 
   // quali edifici stanno in ogni pezzo da 500 m (solo i numeri: costa pochissimo)
@@ -963,7 +986,7 @@ function costruisciPezzoEdifici(s, pezzo, scadenza) {
       liberaDopoCaricamento(geometria);
       const mesh = new THREE.Mesh(geometria, s.mappaMateriali[nome]);
       mesh.name = nome;
-      mesh.castShadow = true;
+      mesh.castShadow = nome !== "vetrine";
       mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;
       sistema.add(mesh);
@@ -1069,6 +1092,7 @@ export function aggiornaEdifici(edifici, x, z, dt) {
     if (!g.visible) continue;
     const ombra = s.ombre && d < raggioOmbra;
     for (const m of g.children) {
+      if (m.name === "vetrine") { m.visible = d < 350 + PEZZO / 2 && statoScala.notte > 0.02; continue; }   // solo di notte
       m.castShadow = ombra;
       if (m.name === "liscio" || m.name === "negozio") m.visible = d < 1400 + PEZZO / 2;
     }

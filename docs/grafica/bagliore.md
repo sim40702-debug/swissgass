@@ -57,13 +57,13 @@ Luminanza HDR del punto più chiaro, in unità della scena. A schermo: x 2,6 di 
 | `spia` | 0,5 | 0,3 | | `neonPensilina` | 0,25 | 3 |
 | `schermo` (tabelloni, orologi) | 0,45 | 0,4 | | `lampadaGalleria` | 4 | 4 |
 | `vetroStazione` | 0 | 0,55 | | `lampione` | 0 | 5 |
-| `sagomaLontana` | 0 | 0,55 | | `semaforo` | 3,4 | 2,8 |
+| `sagomaLontana` | 0 | 0,55 | | `semaforo` | 2,6 | 1,5 |
 | `finestra` | 0 | 0,75 | | `freccia` (pronta, nessun modello la ha) | 6 | 6 |
 | `finestrinoTreno` | 0,1 | 0,8 | | `fanalino` / `stop` | 1,6 / 6,5 | 3,2 / 7,5 |
 | `insegna` | 0,6 | 1 | | `fiamma` (scarico) | 3 | 4 |
 | `vetrina` | 0,25 | 1,15 | | `faro` | 6 | 14 |
 
-I semafori stanno sotto i lampioni di proposito: una luce colorata oltre 3 diventa bianca nel tone mapping e il verde non si
+I semafori stanno sotto i lampioni di proposito: una luce colorata oltre 2,5 circa diventa bianca nel tone mapping e il verde non si
 distingue più dal rosso.
 
 **Regola per i testi**: ciò che si deve leggere sta sotto 0,75 di notte (sotto la soglia), così l'alone non copre le lettere.
@@ -78,7 +78,8 @@ colore: `1 + lampada / luce già presente`. Righe, tombini e crepe restano leggi
 "Luce già presente" = cielo, luna, faro della moto, riserva di luci e lampade vicine (tabella con le 4 più vicine):
 così le chiazze sovrapposte si sommano e non si moltiplicano tra loro.
 In Bassa (schermo a 8 bit) restano additive. In galleria sono create da `aggiungiOpere`, quindi si vedono anche in profondità.
-Le vetrine hanno una striscia davanti al muro, al massimo fino a metà strada.
+Le vetrine hanno una striscia davanti al muro, al massimo fino a metà strada. Sta 42 cm sopra il terreno (`SOPRA_VETRINA`, i
+marciapiedi non seguono il terreno): lo shader cerca il punto di terra che si vede sotto, così non schiarisce il piede della vetrina.
 
 `LAMPADE` in `emissive.js`: `illuminamento` sotto la lampada, `alta` (forma della chiazza), `raggio`.
 Se si cambia `lampadaGalleria.illuminamento` va cambiato anche `SOTTO` in `emissive_gallerie.js`.
@@ -89,13 +90,17 @@ SpotLight senza ombre, in numero fisso, sempre in scena. Prendono le lampade pi�
 solo dalle distanze e vale 0 nel momento in cui un'altra la supera: niente scatti. La chiazza della stessa lampada cala della
 stessa quota. Servono a moto, pilota e muri.
 
-## Costi misurati (grafica software, 800 x 450, Alta)
+## Costi misurati (grafica software)
 
-| Cosa | Costo |
-|---|---|
-| Bagliore a 5 gradini | 6,9 ms contro 3,0 di quello a 2 livelli (un fotogramma: 1100–1900 ms all'aperto, 125 in galleria) |
-| Una luce vera della riserva | 1–2% del fotogramma, dentro il rumore; 4 luci: circa +4% |
-| Chiazze di luce | 1 disegno per tipo in vista; tempo dentro il rumore |
+Prima = `851e847` (senza questo lavoro nei file dei materiali), dopo = con. Millisecondi di un disegno completo a 640 x 360, il
+migliore di 80 (due serie da 40, macchina condivisa: sotto il 10% non e' dimostrato niente).
+
+| | Stazione, notte | Lampioni, notte | Piazza, giorno | Galleria |
+|---|---|---|---|---|
+| Alta, prima / dopo | 1146 / 1079 | 949 / 949 | 753 / 753 | 88 / 93 |
+| Bassa, prima / dopo | 411 / 402 | 315 / 313 | 275 / 267 | 30,2 / 29,2 |
+
+Il bagliore a 5 gradini da solo: 6,9 ms contro 3,0 di quello vecchio a 2 livelli (800 x 450). Una luce vera della riserva: 1-2% del fotogramma.
 
 ## Prova
 
