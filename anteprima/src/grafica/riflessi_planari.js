@@ -15,6 +15,7 @@
 
 import * as THREE from "three";
 import { creaRiva, agganciaRiva } from "./riflessi_riva.js";
+import { dissolvi } from "./istanze_campo.js";
 import { formaTerreno } from "./riflessi_terreno.js";
 import { effettoAttivo, livello } from "./effetti.js";
 import { canali, impostaRiflessiNegliShader } from "./riflessi_glsl.js";
@@ -146,7 +147,10 @@ export function creaRiflessiPlanari(ctx) {
     if (o.isLight || o.type === "Group" || o.type === "Object3D") t.tipo = 1;
     else if (o === ctx.ambiente.cielo || o === ctx.ambiente.stelle || o === ctx.ambiente.luna || o === ctx.ambiente.nuvole) t.tipo = 1;
     else if (!mat || o.isPoints || o.isSprite || (mat.userData && mat.userData.acqua)) t.tipo = 0;
-    else if (o.userData.campo) t.tipo = !CAMPI_SI.test(o.name) ? 0 : (o.name.startsWith("campo-alberi") ? 4 : 1);
+    else if (o.userData.campo) {
+      t.tipo = !CAMPI_SI.test(o.name) ? 0 : (o.name.startsWith("campo-alberi") ? 4 : 1);
+      if (t.tipo === 4) t.lod = dissolvi(mat);      // distanze del livello di dettaglio (materiale gia' registrato: ritorna le sue)
+    }
     else if (o.isInstancedMesh) {
       if (o.boundingSphere === null) o.computeBoundingSphere();
       t.sfera = o.boundingSphere;
@@ -171,7 +175,8 @@ export function creaRiflessiPlanari(ctx) {
     let t = tipi.get(o);
     if (t === undefined) { t = classifica(o); tipi.set(o, t); }
     if (t.tipo < 2) return t.tipo === 1;
-    if (t.tipo === 4) return !dallAlto;
+    // per la strada solo i livelli di dettaglio che cominciano entro "alberi" metri: quelli lontani sono sfocati e costavano meta' del passaggio
+    if (t.tipo === 4) return conMoto ? t.lod.value.x < regola.alberi * 0.7 : !dallAlto;
     const raggio = t.sfera.radius * o.matrixWorld.getMaxScaleOnAxis();
     const d = centro.copy(t.sfera.center).applyMatrix4(o.matrixWorld).distanceTo(occhio) - raggio;
     if (t.tipo === 3) return d < regola.alberi;
