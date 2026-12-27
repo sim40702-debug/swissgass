@@ -60,9 +60,9 @@ export function cuociImpostor(disegnatore) {
     // colore in radice quadrata (otto bit bastano) con dentro l'occlusione; normale nello spazio dell'albero, occlusione nel quarto canale
     fragmentShader: `precision highp sampler2DArray; uniform sampler2DArray tNatura; uniform float uCosa; in vec2 vUv; in vec3 vN; in float vL; flat in float vS; out vec4 esce;
       void main() {
-        vec4 c = texture(tNatura, vec3(vUv, vS));
-        if (vS < ${PRIMA_CORTECCIA - 0.5} && c.a < 0.42) discard;
-        esce = uCosa < 0.5 ? vec4(sqrt(c.rgb * (0.72 + 0.28 * vL) * (0.68 + 0.32 * vL)), 1.0) : vec4(normalize(vN) * 0.5 + 0.5, 1.0);
+        vec4 c = texture(tNatura, vec3(vUv, vS), -1.5);      // foglie piene come da vicino
+        if (vS < ${PRIMA_CORTECCIA - 0.5} && c.a < 0.36) discard;
+        esce = uCosa < 0.5 ? vec4(sqrt(c.rgb * (0.72 + 0.28 * vL) * (0.55 + 0.45 * vL)), 1.0) : vec4(normalize(vN) * 0.5 + 0.5, 1.0);
       }`
   });
   const copia = new THREE.ShaderMaterial({
@@ -198,7 +198,7 @@ export function cartelloni(materiale, codici) {
         float faceDirection = 1.0;
         vec3 nAlbero = normalize(normaleI.xyz * 2.0 - 1.0);
         vec3 normal = normalize((viewMatrix * vec4(nAlbero.x * vGiro.x + nAlbero.z * vGiro.y, nAlbero.y, -nAlbero.x * vGiro.y + nAlbero.z * vGiro.x, 0.0)).xyz);
-        normal = normalize(normal + 0.45 * normalize(vViewPosition));   // meno contrasto fra cima e pancia: nel fitto la luce rimbalza
+        normal = normalize(normal + 0.35 * normalize(vViewPosition));   // meno contrasto fra cima e pancia: nel fitto la luce rimbalza
         vec3 nonPerturbedNormal = normal;`)
       .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>" + TRASLUCE);
   };
