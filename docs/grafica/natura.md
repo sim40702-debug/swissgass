@@ -48,7 +48,7 @@ disegna sullo schermo e altrimenti si vedrebbe la pagina dietro.
 | nocciolo | sottobosco | 1100 | - | 340 | - |
 | alloro | siepi e giardini | 1180 | - | 354 | - |
 
-(triangoli; l'ombra di "ricco" usa la forma "vicino", quella di "vicino" la forma "medio")
+(triangoli; le ombre usano sempre la forma "medio")
 
 La specie si ricava dalla lista scelta da `alberi.js`, dalla quota e dalla tinta: posizioni, scala e numeri casuali sono quelli di prima.
 
@@ -57,7 +57,7 @@ La specie si ricava dalla lista scelta da `alberi.js`, dalla quota e dalla tinta
 | | Bassa | Media | Alta | Ultra |
 |---|---|---|---|---|
 | `ricco` | 0 | 16 | 25 | 45 |
-| `vicino` | 14 | 45 | 65 | 110 |
+| `vicino` | 24 | 45 | 65 | 110 |
 | `medio` (poi cartellone) | 90 | 120 | 170 | 260 |
 | `cespugli` | 80 | 130 | 170 | 260 |
 

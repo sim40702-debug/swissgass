@@ -8,7 +8,7 @@
 
 import * as THREE from "three";
 import { uniformiNatura, PRIMA_CORTECCIA } from "./natura_texture.js";
-import { concatena } from "./pbr_shader.js";
+import { concatena, livelloPBR, alCambioLivello } from "./pbr_shader.js";
 import { vista } from "./istanze_campo.js";
 
 // Dove si guarda: serve al passaggio delle ombre, che ha una telecamera sua (quella del sole)
@@ -65,7 +65,9 @@ export function materialeNatura(tempo, opzioni) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.78, metalness: 0, side: THREE.DoubleSide });
   bordiMorbidi(m);
   m.name = "natura" + o.nome;
-  concatena(m, function () { return "|natura" + o.nome; }, function (shader) {
+  const piena = function () { return livelloPBR.valore > 0; };        // in Bassa niente normali delle foglie: una lettura in meno
+  alCambioLivello(function () { m.needsUpdate = true; });
+  concatena(m, function () { return "|natura" + o.nome + (piena() ? "" : "-"); }, function (shader) {
     Object.assign(shader.uniforms, { uTempoVento: tempo, tNatura: uniformiNatura.tNatura, tNaturaN: uniformiNatura.tNaturaN }, o.uniformi);
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", `#include <common>
@@ -117,7 +119,7 @@ export function materialeNatura(tempo, opzioni) {
       .replace("#include <normal_fragment_begin>", `#include <normal_fragment_begin>
         normal = normalize(vNormal);
         nonPerturbedNormal = normal;`)
-      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+      .replace("#include <normal_fragment_maps>", !piena() ? "" : `#include <normal_fragment_maps>
         {
           vec2 pN = texture(tNaturaN, vec3(vUvN, vStrato)).rg * 2.0 - 1.0;
           vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
@@ -158,7 +160,7 @@ export function ombraNatura(tempo, uLod) {
         #endif`);
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\nuniform highp sampler2DArray tNatura;\nvarying vec2 vUvN;\nflat varying float vStrato;")
-      .replace("#include <alphatest_fragment>", `if (vStrato < ${PRIMA_CORTECCIA - 0.5} && texture(tNatura, vec3(vUvN, vStrato)).a < 0.4) discard;`);
+      .replace("#include <alphatest_fragment>", `if (vStrato < ${PRIMA_CORTECCIA - 0.5} && textureLod(tNatura, vec3(vUvN, vStrato), 2.0).a < 0.4) discard;`);
   });
   return m;
 }

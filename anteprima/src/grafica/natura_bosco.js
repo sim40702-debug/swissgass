@@ -48,7 +48,7 @@ export function smista(liste) {
 // Attorno alla telecamera un campo tiene anche gli alberi fuori dall'inquadratura, perche' la loro ombra puo' entrarci. Qui dopo ogni
 // scelta le istanze si mettono in ordine: prima quelle inquadrate, poi quelle che servono solo per l'ombra. La vista ne
 // disegna solo la prima parte; il passaggio delle ombre le disegna tutte, con la forma leggera in coda alla geometria.
-const OMBRA_MAX = 80;            // metri: oltre, un albero fuori dall'inquadratura non puo' fare ombra nel quadro (area delle ombre: 55 m)
+const OMBRA_MAX = 70;            // metri: oltre, un albero fuori dall'inquadratura non puo' fare ombra nel quadro (area delle ombre: 55 m)
 const RAGGIO = 10, MARGINE = 6, GIRO = 0.147;      // come in istanze_campo.js: passo e giro prima della prossima scelta
 
 function scambia(v, passo, i, j) {
@@ -93,7 +93,7 @@ export function campiAlberi(scena, tempo, vesti) {
   const mat = [0, 1, 2, 3, 4].map(function () { return vesti(materialeNatura(tempo)); }), ombre = [];
   return CODICI.map(function (nome, k) {
     const basso = E_CESPUGLIO[k], m0 = basso ? 3 : 0, ricco = formaNatura(nome, "ricco"), vicino = formaNatura(nome, "vicino"), medio = formaNatura(nome, "medio");
-    const forme = basso ? [conOmbra(ricco, medio), vicino] : [conOmbra(ricco, vicino), conOmbra(vicino, medio), medio];
+    const forme = basso ? [conOmbra(ricco, medio), vicino] : [conOmbra(ricco, medio), conOmbra(vicino, medio), medio];
     const campo = ombreLeggere(creaCampo({
       nome: "alberi-" + nome, genitore: scena, ricevi: false, scalaDistanza: false,
       livelli: forme.map(function (f, i) { return { forma: f, materiale: mat[m0 + i], da: i * 100, a: i * 100 + 100, ombra: i < forme.length - 1 }; })
