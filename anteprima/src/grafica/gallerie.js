@@ -426,6 +426,7 @@ export function creaGallerie(ctx) {
 
   // --- Il cantiere del mondo ----------------------------------------------------------------------------------------
   const cantiere = { sospeso: false, x: 0, z: 0, uscita: null };
+  let motoX = 1e9, motoZ = 1e9, uscitaPrima = null;
   g.cantiere = function (moto, x, z) {
     cantiere.sospeso = false;
     cantiere.x = x;
@@ -433,6 +434,10 @@ export function creaGallerie(ctx) {
     cantiere.uscita = null;
     g.stato.sospeso = false;
     g.stato.uscita = -1;
+    const salto = Math.hypot(moto.x - motoX, moto.z - motoZ) > 60, prima = uscitaPrima;
+    motoX = moto.x;
+    motoZ = moto.z;
+    uscitaPrima = null;
     if (!g.attivo || !trova(moto.x, moto.y + 1, moto.z, 0.3, 1.5, 0.3, true)) return cantiere;
     // verso quale capo si va: segno dello spostamento lungo il tratto (fermi o quasi = nessun verso)
     const r = qui.r, i = qui.i, t = qui.t, p = r.p, v = Math.abs(moto.velocita || 0);
@@ -454,7 +459,14 @@ export function creaGallerie(ctx) {
     if (meglio && dm < anticipo) {
       cantiere.x = meglio.x;
       cantiere.z = meglio.z;
-      cantiere.uscita = meglio;
+      cantiere.uscita = uscitaPrima = meglio;
+      // il centro passa di colpo all'uscita: per alberi.js sarebbe un teletrasporto (tutti gli alberi attorno subito, uno
+      // scatto). Qui c'e' tempo: si finge di essere gia' li' e si costruisce a rate
+      const alberi = mondo.alberi;
+      if (meglio !== prima && !salto && alberi && alberi.ultimoX < 1e8) {
+        alberi.ultimoX = meglio.x;
+        alberi.ultimoZ = meglio.z;
+      }
       g.stato.uscita = meglio.indice;
     } else {
       cantiere.sospeso = true;
