@@ -20,9 +20,9 @@ import { creaMappaAmbiente } from "./pbr_ambiente.js";
 // 512 = 256 punti per metro, 256 = 128 punti per metro.
 export const PRESET = {
   bassa: { dettaglio: false, livello: 0, anisotropia: 2, latoTexture: 256 },
-  media: { dettaglio: true, livello: 1, anisotropia: 4, latoTexture: 256 },
-  alta: { dettaglio: true, livello: 2, anisotropia: 8, latoTexture: 512 },
-  ultra: { dettaglio: true, livello: 2, anisotropia: 16, latoTexture: 512 }
+  media: { dettaglio: true, livello: 1, anisotropia: 2, latoTexture: 256 },
+  alta: { dettaglio: true, livello: 2, anisotropia: 4, latoTexture: 512 },
+  ultra: { dettaglio: true, livello: 2, anisotropia: 8, latoTexture: 512 }
 };
 
 export function creaMaterialiPBR(ctx) {

@@ -22,7 +22,7 @@ export function creaMappaAmbiente(disegnatore) {
     .replace("gl_FragColor = vec4( retColor, 1.0 );", `
       retColor = min(retColor, vec3(4.0));
       // coltre di nuvole: piu' chiara verso l'alto, colore della foschia
-      retColor = mix(retColor, uNebbiaA * (0.75 + 0.55 * max(0.0, direction.y)), uNuvoleA);
+      retColor = mix(retColor, uNebbiaA * (0.95 + 0.6 * max(0.0, direction.y)), uNuvoleA);
       retColor += uNebbiaA * 0.35 * uNotteA;
       // montagne attorno (profilo irregolare fino a 9 gradi) e suolo
       float profilo = 0.075 + 0.035 * sin(phi * 3.0 + 1.0) + 0.028 * sin(phi * 7.0) + 0.012 * sin(phi * 17.0 + 2.0);

@@ -836,7 +836,7 @@ function modificaFacciata(materiale, atlante, notte, probabilitaLuce, ambiente, 
         diffuseColor.rgb *= 1.0 - vetroF * 0.45;                  // il cielo nel vetro adesso e' un riflesso vero
         if (pbrVicino > 0.004) {
           vec4 nP; vec3 cP;
-          pbrLeggiUna(${s}, vBay * 1.5, dxF * 0.5, dyF * 0.5, nP, cP);
+          pbrLeggiUna(${s}, vBay * 1.5, nP, cP);
           float muroF = (1.0 - vetroF) * pbrVicino;
           vec2 q = pbrPend(nP) * muroF * 1.15;
           pbrDH += vec2(dot(q, dxF), dot(q, dyF));
@@ -845,8 +845,9 @@ function modificaFacciata(materiale, atlante, notte, probabilitaLuce, ambiente, 
         }
         pbrRuv *= 1.0 - vetroF;
         ${livello >= 2 ? `
-        float ombraVicino = 1.0 - smoothstep(45.0, 110.0, lontanoF);
-        if (ombraVicino > 0.0) {
+        float ombraVicino = 1.0 - smoothstep(35.0, 75.0, lontanoF);
+        // il muro pieno (altezza 0.5) prende solo l'ombra di davanzali e persiane: la si cerca solo da molto vicino
+        if (ombraVicino > 0.0 && (nF4.a < 0.48 || lontanoF < 30.0)) {
           // ombra del vano: si cammina verso il sole sopra la mappa dell'altezza
           vec3 nG = normalize(vPbrNor) * (gl_FrontFacing ? 1.0 : -1.0);
           float alzo = dot(uSoleF, nG);
@@ -855,8 +856,8 @@ function modificaFacciata(materiale, atlante, notte, probabilitaLuce, ambiente, 
             lato = normalize(lato) * sign(dxF.x * dyF.y - dyF.x * dxF.y);
             vec2 verso = vec2(dot(uSoleF, lato), uSoleF.y) / max(alzo, 0.12) * ${SPORGE.toFixed(3)} / 3.0;
             float buio = 0.0;
-            for (int i = 1; i <= 4; i++) {
-              float su = float(i) * 0.12;
+            for (int i = 1; i <= 3; i++) {
+              float su = float(i) * 0.15;
               float hq = textureLod(tRuvido, pianoF(vBay + verso * su), 0.7).a;
               buio = max(buio, smoothstep(0.0, 0.07, hq - (nF4.a + su)));
             }

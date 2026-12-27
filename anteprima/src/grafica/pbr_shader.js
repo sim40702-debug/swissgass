@@ -57,23 +57,33 @@ const INTESTAZIONE = `
   vec3 pbrVar(vec3 c, int s) { return clamp(c / uPbrMedia[s].rgb, 0.25, 2.4); }
   // pendenza del rilievo (dh/du, dh/dv) dalla normale scritta nella mappa
   vec2 pbrPend(vec4 t) { vec2 n = t.xy * 2.0 - 1.0; return -n / sqrt(max(0.06, 1.0 - dot(n, n))); }
-  // una fetta della biblioteca. Con PBR_DOPPIO due letture spostate a caso si alternano a chiazze: la ripetizione sparisce
-  void pbrLeggi(int s, vec2 uv, vec2 gx, vec2 gy, out vec4 n, out vec3 c) {
+  // Una fetta della biblioteca. Con PBR_DOPPIO la mappa si legge con uno spostamento a caso che cambia a chiazze: la ripetizione
+  // sparisce. Due serie (pari e dispari) si alternano; ognuna cambia spostamento solo quando il suo peso e' zero, quindi le
+  // derivate automatiche restano giuste e bastano letture semplici (textureGrad costa molto di piu'). La seconda lettura si fa
+  // solo nella striscia dove una chiazza sfuma nell'altra.
+  void pbrLeggi(int s, vec2 uv, out vec4 n, out vec3 c) {
     #ifdef PBR_DOPPIO
       float k = textureLod(tPbrRumore, uv * 0.083 + float(s) * 0.37, 0.0).r * 7.0;
-      float i = floor(k), f = smoothstep(0.3, 0.7, k - i);
-      vec3 a = vec3(uv + sin(vec2(3.0, 7.0) * i) * 0.5, float(s)), b = vec3(uv + sin(vec2(3.0, 7.0) * (i + 1.0)) * 0.5, float(s));
-      n = mix(textureGrad(tPbrN, a, gx, gy), textureGrad(tPbrN, b, gx, gy), f);
-      c = mix(textureGrad(tPbrC, a, gx, gy).rgb, textureGrad(tPbrC, b, gx, gy).rgb, f);
+      float i = floor(k), f = smoothstep(0.38, 0.62, k - i), dispari = mod(i, 2.0);
+      float peso = mix(f, 1.0 - f, dispari);                                        // peso della serie dispari
+      n = vec4(0.0); c = vec3(0.0);
+      if (peso < 0.99) {
+        vec3 a = vec3(uv + sin(vec2(3.0, 7.0) * (i + dispari)) * 0.5, float(s));
+        n += texture(tPbrN, a) * (1.0 - peso); c += texture(tPbrC, a).rgb * (1.0 - peso);
+      }
+      if (peso > 0.01) {
+        vec3 b = vec3(uv + sin(vec2(3.0, 7.0) * (i + 1.0 - dispari)) * 0.5, float(s));
+        n += texture(tPbrN, b) * peso; c += texture(tPbrC, b).rgb * peso;
+      }
+      if (peso >= 0.99) { n /= peso; c /= peso; } else if (peso <= 0.01) { n /= 1.0 - peso; c /= 1.0 - peso; }
     #else
-      vec3 a = vec3(uv, float(s));
-      n = textureGrad(tPbrN, a, gx, gy);
-      c = textureGrad(tPbrC, a, gx, gy).rgb;
+      n = texture(tPbrN, vec3(uv, float(s)));
+      c = texture(tPbrC, vec3(uv, float(s))).rgb;
     #endif
   }
-  void pbrLeggiUna(int s, vec2 uv, vec2 gx, vec2 gy, out vec4 n, out vec3 c) {
-    n = textureGrad(tPbrN, vec3(uv, float(s)), gx, gy);
-    c = textureGrad(tPbrC, vec3(uv, float(s)), gx, gy).rgb;
+  void pbrLeggiUna(int s, vec2 uv, out vec4 n, out vec3 c) {
+    n = texture(tPbrN, vec3(uv, float(s)));
+    c = texture(tPbrC, vec3(uv, float(s))).rgb;
   }`;
 
 const VERTICE = function (oggetto) {
@@ -108,7 +118,7 @@ function codiceStrato(o, livello) {
       int sP = ${i1};
       ${i2 >= 0 ? `if (macB.b > ${n3(o.sogliaUsura)}) sP = ${i2};` : ""}
       vec4 nP; vec3 cP;
-      ${livello >= 2 ? "pbrLeggi" : "pbrLeggiUna"}(sP, vPbrPos.xz * ${n3(k)}, pbrDx.xz * ${n3(k)}, pbrDy.xz * ${n3(k)}, nP, cP);
+      ${livello >= 2 ? "pbrLeggi" : "pbrLeggiUna"}(sP, vPbrPos.xz * ${n3(k)}, nP, cP);
       vec2 g = pbrPend(nP) * ${n3(o.normale)} * pbrVicino;
       pbrDH += vec2(dot(g, pbrDx.xz), dot(g, pbrDy.xz));${usa}
     }`;
@@ -118,18 +128,18 @@ function codiceStrato(o, livello) {
     if (pbrVicino > 0.004) {
       const int sP = ${i1};
       vec3 aP = abs(normalize(vPbrNor));
-      vec3 wP = max(aP - 0.28, 0.0); wP *= wP; wP /= (wP.x + wP.y + wP.z);
+      vec3 wP = max(aP - 0.4, 0.0); wP *= wP; wP /= (wP.x + wP.y + wP.z);
       vec4 nP = vec4(0.0); vec3 cP = vec3(0.0); vec4 nq; vec3 cq; vec2 g;
       if (wP.y > 0.01) {
-        pbrLeggiUna(sP, vPbrPos.xz * ${n3(k)}, pbrDx.xz * ${n3(k)}, pbrDy.xz * ${n3(k)}, nq, cq);
+        pbrLeggiUna(sP, vPbrPos.xz * ${n3(k)}, nq, cq);
         g = pbrPend(nq) * wP.y; pbrDH += vec2(dot(g, pbrDx.xz), dot(g, pbrDy.xz)) * ${n3(o.normale)} * pbrVicino; nP += nq * wP.y; cP += cq * wP.y;
       }
       if (wP.x > 0.01) {
-        pbrLeggiUna(sP, vPbrPos.zy * ${n3(k)}, pbrDx.zy * ${n3(k)}, pbrDy.zy * ${n3(k)}, nq, cq);
+        pbrLeggiUna(sP, vPbrPos.zy * ${n3(k)}, nq, cq);
         g = pbrPend(nq) * wP.x; pbrDH += vec2(dot(g, pbrDx.zy), dot(g, pbrDy.zy)) * ${n3(o.normale)} * pbrVicino; nP += nq * wP.x; cP += cq * wP.x;
       }
       if (wP.z > 0.01) {
-        pbrLeggiUna(sP, vPbrPos.xy * ${n3(k)}, pbrDx.xy * ${n3(k)}, pbrDy.xy * ${n3(k)}, nq, cq);
+        pbrLeggiUna(sP, vPbrPos.xy * ${n3(k)}, nq, cq);
         g = pbrPend(nq) * wP.z; pbrDH += vec2(dot(g, pbrDx.xy), dot(g, pbrDy.xy)) * ${n3(o.normale)} * pbrVicino; nP += nq * wP.z; cP += cq * wP.z;
       }${usa}
     }`;
@@ -153,16 +163,16 @@ function codiceDisegno(d, livello) {
         vec3 rt = (r - nG * dot(r, nG)) / giu;
         vec3 r1 = cross(sy, nG), r2 = cross(nG, sx); float dt = dot(sx, r1);
         vec2 passo = (dot(rt, r1) * pbrUvX + dot(rt, r2) * pbrUvY) / (abs(dt) > 1e-12 ? dt : 1e-12) * ${n3(d.parallasse)} * pbrVicinoP;
-        float hP = textureGrad(tPbrD, pbrUv, pbrUvX, pbrUvY).a;
-        hP = mix(hP, textureGrad(tPbrD, vMapUv + passo * (1.0 - hP), pbrUvX, pbrUvY).a, 0.6);
+        float hP = texture2D(tPbrD, pbrUv).a;
+        hP = mix(hP, texture2D(tPbrD, vMapUv + passo * (1.0 - hP)).a, 0.6);
         pbrUv = vMapUv + passo * (1.0 - hP);
       }` : ""}
-      diffuseColor *= textureGrad(map, pbrUv, pbrUvX, pbrUvY);
+      diffuseColor *= texture2D(map, pbrUv);
     #endif`,
     colore: `
     #ifdef USE_MAP
       if (pbrVicinoD > 0.004) {
-        vec4 nD4 = textureGrad(tPbrD, pbrUv, pbrUvX, pbrUvY);
+        vec4 nD4 = texture2D(tPbrD, pbrUv);
         vec2 g = pbrPend(nD4) * vec2(${n3(d.metriX)}, ${n3(d.metriY)}) * ${n3(d.normale === undefined ? 1 : d.normale)} * pbrVicinoD;
         pbrDH += vec2(dot(g, pbrUvX), dot(g, pbrUvY));
         pbrH = nD4.a;
@@ -224,7 +234,7 @@ export function rendiPBR(materiale, opzioni) {
       {
         // sporco che cola: strisce strette in orizzontale e lunghe in verticale, solo sulle superfici in piedi
         float verticale = 1.0 - smoothstep(0.25, 0.6, abs(normalize(vPbrNor).y));
-        float cola = texture2D(tPbrRumore, vec2(pianoP.x * 0.29, pianoP.y * 0.017)).b * 0.7 + texture2D(tPbrRumore, vec2(pianoP.x * 0.77, pianoP.y * 0.05)).g * 0.3;
+        float cola = texture2D(tPbrRumore, vec2(pianoP.x * 0.29, pianoP.y * 0.017)).b * 0.8 + macB.g * 0.2;
         cola = smoothstep(0.5, 0.82, cola) * verticale * ${n3(o.colature)};
         diffuseColor.rgb *= mix(vec3(1.0), vec3(0.56, 0.55, 0.5), cola);
         pbrRuv += cola * 0.06;

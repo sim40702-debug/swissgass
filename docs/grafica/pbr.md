@@ -55,7 +55,7 @@ colature verticali sui muri, asfalto rovinato a chiazze, bordi impolverati.
 |---|---|---|---|---|
 | `livello` | 0 | 1 | 2 | 2 |
 | `latoTexture` (lato di uno strato) | - | 256 | 512 | 512 |
-| `anisotropia` | - | 4 | 8 | 16 |
+| `anisotropia` (mappe PBR; i disegni di colore restano a 8) | - | 2 | 4 | 8 |
 
 - **0**: materiali semplici di prima, nessuna mappa in piu', la biblioteca non si calcola nemmeno.
 - **1**: mappe PBR, una lettura per mappa.

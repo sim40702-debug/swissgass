@@ -29,16 +29,16 @@ function codiceTerreno(livello) {
   const parete = function (uv, dx, dy, peso, grande) {
     // un piano verticale: roccia da vicino (5 m) e bancate grandi (31 m), queste visibili anche lontano
     return `
-          if (${peso} > 0.02) {
+          if (${peso} > 0.05) {
             vec2 uvR = ${uv}, gxR = ${dx}, gyR = ${dy};
-            vec4 nG = textureGrad(tPbrN, vec3(uvR.yx * 0.032 + 0.37, ${S.roccia}.0), gxR.yx * 0.032, gyR.yx * 0.032);
-            vec3 cG = textureGrad(tPbrC, vec3(uvR.yx * 0.032 + 0.37, ${S.roccia}.0), gxR.yx * 0.032, gyR.yx * 0.032).rgb;
+            vec4 nG = texture(tPbrN, vec3(uvR.yx * 0.032 + 0.37, ${S.roccia}.0));
+            vec3 cG = texture(tPbrC, vec3(uvR.yx * 0.032 + 0.37, ${S.roccia}.0)).rgb;
             vec2 gG = pbrPend(nG) * ${grande};
             pbrDH += (vec2(dot(gG, gxR.yx), dot(gG, gyR.yx))) * ${peso} * roccia;
             cRoc += cG * ${peso}; hRoc += nG.a * ${peso};
             if (vicR > 0.004) {
               vec4 nq; vec3 cq;
-              pbrLeggiUna(${S.roccia}, uvR * 0.2, gxR * 0.2, gyR * 0.2, nq, cq);
+              pbrLeggiUna(${S.roccia}, uvR * 0.2, nq, cq);
               vec2 g = pbrPend(nq) * ${peso} * roccia * vicR;
               pbrDH += vec2(dot(g, gxR), dot(g, gyR));
               cVic += pbrVar(cq, ${S.roccia}) * ${peso}; hVic += nq.a * ${peso};
@@ -52,15 +52,21 @@ function codiceTerreno(livello) {
         float lumT = dot(foto, vec3(0.3, 0.59, 0.11));
         float verde = smoothstep(0.02, 0.2, (foto.g - max(foto.r, foto.b)) / (foto.g + 0.01));
         float distT = length(vViewPosition);
+        // la foschia nelle foto aeree rende i prati grigio-azzurri: si toglie il velo blu dal verde (vicino e lontano)
+        vec3 tolto = mix(vec3(1.0), vec3(1.04, 1.03, 0.62), verde);
+        diffuseColor.rgb *= tolto;
         // piu' vario a media scala: ciuffi e chiazze di qualche metro (dove la foto a 2 m per punto e' liscia)
-        float medioT = texture2D(tPbrRumore, vPbrPos.xz * 0.11).r * 0.6 + texture2D(tPbrRumore, vPbrPos.zx * 0.37).g * 0.4 - 0.5;
+        float medioT = dot(texture2D(tPbrRumore, vPbrPos.xz * 0.17).rg, vec2(0.6, 0.4)) - 0.5;
         diffuseColor.rgb *= 1.0 + medioT * 0.5 * (1.0 - smoothstep(90.0, 420.0, distT)) * (1.0 - hdPeso * 0.7);
         // roccia: dove il versante e' ripido; il verde (cespugli, prati ripidi) la copre finche' non diventa parete
         float roccia = smoothstep(0.24, 0.44, 1.0 - nT.y + macchiaP * 0.22 + medioT * 0.1 - verde * 0.09);
+        // da lontano la foto basta (e il disegno della roccia si vedrebbe ripetuto)
+        float lonR = smoothstep(250.0, 1300.0, distT);
+        roccia *= 1.0 - 0.75 * lonR;
         if (roccia < 0.99 && pbrVicino > 0.004) {
           int sP = verde > 0.42 + medioT * 0.5 ? (lumT < 0.045 + medioT * 0.03 ? ${S.terra} : ${S.erba}) : (lumT > 0.17 + medioT * 0.1 ? ${S.ghiaia} : ${S.terra});
           vec4 nP; vec3 cP;
-          ${livello >= 2 ? "pbrLeggi" : "pbrLeggiUna"}(sP, vPbrPos.xz * 0.5, pbrDx.xz * 0.5, pbrDy.xz * 0.5, nP, cP);
+          ${livello >= 2 ? "pbrLeggi" : "pbrLeggiUna"}(sP, vPbrPos.xz * 0.5, nP, cP);
           float kP = pbrVicino * (1.0 - roccia);
           vec2 g = pbrPend(nP) * kP * (sP == ${S.erba} ? 0.55 : 0.85);
           pbrDH += vec2(dot(g, pbrDx.xz), dot(g, pbrDy.xz));
@@ -69,16 +75,17 @@ function codiceTerreno(livello) {
           pbrAO = mix(1.0, smoothstep(-0.3, 0.5, nP.a), kP * 0.7);
           // la foto a 2 m per punto da vicino e' solo chiazze sfocate: si usa la sua media e il disegno lo mettono gli strati
           #ifdef USE_MAP
-            diffuseColor.rgb = mix(diffuseColor.rgb, textureLod(map, vMapUv, 3.0).rgb * (1.0 + medioT * 0.35), 0.7 * kP * (1.0 - hdPeso));
+            diffuseColor.rgb = mix(diffuseColor.rgb, textureLod(map, vMapUv, 3.0).rgb * tolto * (1.0 + medioT * 0.35), 0.7 * kP * (1.0 - hdPeso));
           #endif
-          // tinta: meta' dello strato, meta' solo chiaro e scuro (la foto comanda)
-          vec3 vP = pbrVar(cP, sP);
-          diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(dot(vP, vec3(0.3, 0.59, 0.11))), vP, 0.5), 0.85 * kP);
+          // la foto da' la luminosita', la tinta e' a meta' tra la foto e lo strato (erba, foglie secche, sassi)
+          float lumQ = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), lumS = dot(uPbrMedia[sP].rgb, vec3(0.3, 0.59, 0.11));
+          vec3 cF = diffuseColor.rgb * pbrVar(cP, sP), cS = cP * clamp(lumQ / lumS, 0.6, 1.6);
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(cF, cS, 0.55), 0.9 * kP);
         }
         if (roccia > 0.01) {
           // i piani si scelgono con la normale vera della faccia: quella sfumata tra i vertici stirava il disegno sui cigli
           vec3 wR = abs(normalize(cross(pbrDx, pbrDy)));
-          wR = max(wR - vec3(0.2, 0.35, 0.2), 0.0); wR *= wR; wR /= (wR.x + wR.y + wR.z + 1e-5);
+          wR = max(wR - vec3(0.35, 0.45, 0.35), 0.0); wR *= wR; wR /= (wR.x + wR.y + wR.z + 1e-5);
           float vicR = 1.0 - smoothstep(60.0, 170.0, distT), hRoc = 0.0, hVic = 0.0;
           vec3 cRoc = vec3(0.0), cVic = vec3(0.0);
           ${parete("vPbrPos.zy", "pbrDx.zy", "pbrDy.zy", "wR.x", "0.75")}
@@ -91,11 +98,12 @@ function codiceTerreno(livello) {
             vec3 larga = foto;
           #endif
           float lumL = dot(larga, vec3(0.3, 0.59, 0.11));
-          vec3 cR = cRoc * mix(1.0, clamp(lumL / 0.14, 0.45, 1.08), 0.7) * 0.92 * mix(vec3(1.0), larga / (lumL + 0.004), 0.3);
+          vec3 cR = cRoc * mix(1.0, clamp(lumL / 0.14, 0.45, 1.08), 0.7) * 0.92 * mix(vec3(1.0), larga * tolto / (lumL + 0.004), 0.2);
+          cR = mix(cR, uPbrMedia[${S.roccia}].rgb * (lumL / 0.14), lonR * 0.8);
           cR *= mix(vec3(1.0), cVic, vicR * 0.85);
           // muschio e arbusti nelle cenge: dove la foto e' verde e la roccia fa gradino
           float cengia = smoothstep(0.42, 0.72, hRoc + medioT * 0.5) * smoothstep(0.1, 0.45, (larga.g - max(larga.r, larga.b)) / (larga.g + 0.01) + 0.12) * smoothstep(0.35, 0.6, nT.y);
-          cR = mix(cR, larga * (0.75 + 0.5 * hRoc), cengia * 0.8);
+          cR = mix(cR, larga * tolto * (0.75 + 0.5 * hRoc), cengia * 0.8);
           diffuseColor.rgb = mix(diffuseColor.rgb, cR, roccia);
           pbrAO *= mix(1.0, smoothstep(-0.25, 0.5, mix(hRoc, hRoc * 0.4 + hVic * 0.6, vicR)), roccia * 0.85);
           pbrH = mix(pbrH, 0.5, roccia);
