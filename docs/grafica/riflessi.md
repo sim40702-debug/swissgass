@@ -105,5 +105,7 @@ piu' tondo), soglia 0,735-0,765 in `onde.js` (dove comincia l'acqua), `ghiaiaR` 
 | Bassa, a13_pioggia | 381 -> 389 | 2043k -> 1361k | 373 -> 360 | 144 -> 105 |
 | Bassa, diga_verzasca | 322 -> 329 | 1981k -> 1313k | 398 -> 385 | 258 -> 276 |
 
-I triangoli non salgono perche' l'acqua non si disegna piu' due volte per tutta la regione. Solo il passaggio di riflessione, in
-Alta: lago 145-280 disegni e 470-760 mila triangoli, strada 85-150 disegni e 280-630 mila; dura il 7-10% del resto dello stesso fotogramma.
+I triangoli non salgono perche' l'acqua non si disegna piu' due volte per tutta la regione. La tabella e' della prima versione; poi il
+passaggio e' stato alleggerito (dall'alto niente alberi vicini, chiome medie, terreno a passo 3). Durata del passaggio rispetto al
+resto dello stesso fotogramma, in Alta (`prova_riflessi.mjs`, punto 5): lago +9%, strada +7%, lago e strada +8%, diga +5% (prima
++10%), A13 con la pioggia +8% (prima +12%).

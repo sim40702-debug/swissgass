@@ -201,11 +201,12 @@ controlla(galleria.attive.length === 0 && galleria.disegni === 0, "in galleria n
 // ---- 5. costo ----
 if (attesi.attivo && process.env.TEMPI !== "0") {
   console.log("5. costo del passaggio (mediana di 20 fotogrammi, grafica software)");
-  for (const [nome, ora, meteo, b] of [["lago", 14, "sereno", 0], ["strada", 16, "pioggia_leggera", 1], ["lago + strada", 16, "pioggia_leggera", 1], ["diga", 10, "sereno", 0]]) {
+  for (const [nome, ora, meteo, b] of [["lago", 14, "sereno", 0], ["strada", 16, "pioggia_leggera", 1], ["lago + strada", 16, "pioggia_leggera", 1], ["diga", 10, "sereno", 0], ["autostrada nel bosco", 16, "pioggia_intensa", 1]]) {
     const r = await P(async ([i, X, Z, nome, ora, meteo, b]) => {
-      const T = __prova, m = __mrw, mt = m.moto; if (nome === "diga") m.vaiA(4800, -3100); else m.vaiA(i.x, i.z); mt.velocita = 0; T.condizioni(ora, meteo, b);
+      const T = __prova, m = __mrw, mt = m.moto; if (nome === "diga") m.vaiA(4800, -3100); else if (nome === "autostrada nel bosco") m.vaiA(5756, -381); else m.vaiA(i.x, i.z); mt.velocita = 0; T.condizioni(ora, meteo, b);
       if (nome === "lago") T.posa([X - 130, T.quota + 5, Z - 40], [X - 100, T.quota, Z - 100]);
       else if (nome === "diga") { const a = mt.angolo + Math.PI / 3; T.posa([mt.x + Math.sin(a) * 14, mt.y + 6, mt.z + Math.cos(a) * 14], [mt.x - Math.sin(mt.angolo) * 30, mt.y, mt.z - Math.cos(mt.angolo) * 30]); }      // come diga_verzasca
+      else if (nome === "autostrada nel bosco") { const a = mt.angolo + Math.PI / 15; T.posa([mt.x + Math.sin(a) * 9, mt.y + 2.6, mt.z + Math.cos(a) * 9], [mt.x - Math.sin(mt.angolo) * 25, mt.y + 1.2, mt.z - Math.cos(mt.angolo) * 25]); }      // come a13_pioggia
       else if (nome === "strada") T.posa([mt.x + 7, mt.y + 2.8, mt.z + 2], [mt.x - 10, mt.y, mt.z - 4]);
       else T.posa([mt.x - 9, mt.y + 3.2, mt.z - 7], [mt.x + 40, mt.y - 1.5, mt.z + 6]);
       await T.fotogrammi(14);
@@ -224,7 +225,7 @@ if (attesi.attivo && process.env.TEMPI !== "0") {
     }, [PARTENZA, X, Z, nome, ora, meteo, b]);
     console.log(`     ${nome}: attive ${r.attive.join(" + ") || "nessuna"}; passaggio ${r.passaggio.toFixed(0)} ms, resto del fotogramma ${r.resto.toFixed(0)} ms: +${(r.rapporto * 100).toFixed(0)}%; ` + r.attive.map((a) => `${a}: ${r.disegni[a].chiamate} disegni, ${Math.round(r.disegni[a].triangoli / 1000)}k triangoli`).join("; "));
     if (qualita === "alta") controlla(r.rapporto <= 0.12, `${nome}: passaggio entro il 10% del fotogramma (12% con il rumore della misura)`);
-    await foto("costo_" + nome.replace(/ \+ /, "_"));
+    await foto("costo_" + nome.replace(/[ +]+/g, "_"));
   }
 }
 controlla(errori.length === 0, "console pulita" + (errori.length ? ": " + JSON.stringify([...new Set(errori)].slice(0, 5)) : ""));
