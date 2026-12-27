@@ -1,7 +1,9 @@
 // Acqua: materiale con onde (mappa delle normali disegnata dal codice, che scorre) e riflessi del cielo.
 // Lo stesso materiale serve per il lago, i fiumi e gli stagni.
+// Dalla qualita' Media le superfici piane (lago, bacini) riflettono anche la scena: grafica/riflessi_*.js.
 
 import * as THREE from "three";
+import { agganciaRiflesso } from "./grafica/riflessi_glsl.js";
 
 // Mappa delle normali che si ripete senza giunture: somma di onde con frequenze intere
 function texturaOnde(lato) {
@@ -44,6 +46,27 @@ function texturaOnde(lato) {
 
 let NORMALI = null;
 
+// Riflesso planare dell'acqua (grafica/riflessi_glsl.js). Fresnel e' quello di three.js (F0 = 0,04, quasi quello dell'acqua).
+//  - larghezza: vicino il riflesso e' nitido e lo muovono le onde; lontano le onde sono piu' piccole di un punto dello
+//    schermo e al loro posto il riflesso si allarga (soprattutto in verticale, come sull'acqua vera)
+//  - dopo: dove riflette tanto l'acqua non e' piu' trasparente (di striscio non si vede il fondo)
+//  - prima: acqua calma. Con uno specchio vero le onde di prima (alte e tutte uguali) spezzavano l'immagine: qui sono piu'
+//    basse, con chiazze di vento e chiazze quasi ferme (centinaia di metri) e un'increspatura fine vicino. Il colore proprio
+//    dell'acqua e' piu' scuro, perche' la luce che si vede sull'acqua e' soprattutto riflessa
+const RIFLESSO = {
+  prima: `
+  {
+    float vento = smoothstep(0.3, 0.75, texture2D(normalMap, vMondoXZ * 0.0019 + 0.31).x * 0.6 + texture2D(normalMap, vMondoXZ * 0.0083).y * 0.4);
+    vec2 fine = (texture2D(normalMap, vMondoXZ * uScalaOnde * 6.7 + uTempoOnde * uVelocita * vec2(-1.9, 1.3)).xy * 2.0 - 1.0) * (1.0 - smoothstep(12.0, 70.0, length(vViewPosition)));
+    normal = normalize(mix(nonPerturbedNormal, normal, mix(0.13, 0.4, vento)) + (viewMatrix * vec4(fine.x, 0.0, fine.y, 0.0)).xyz * mix(0.012, 0.05, vento));
+    diffuseColor.rgb *= vec3(0.34, 0.42, 0.42);
+  }`,
+  larghezza: "mix(0.006, 0.05, smoothstep(15.0, 500.0, length(vViewPosition)))",
+  dopo: `
+          float fresnelR = pow(1.0 - saturate(dot(geometryNormal, geometryViewDir)), 5.0);
+          diffuseColor.a = mix(diffuseColor.a, 1.0, fresnelR);`
+};
+
 // opzioni: colore, opacita', scala (metri per ripetizione della mappa), velocita'
 export function creaMaterialeAcqua(ambiente, opzioni) {
   const o = Object.assign({ colore: 0x2a6489, opacita: 1, scala: 18, velocita: 0.02 }, opzioni || {});
@@ -76,5 +99,8 @@ export function creaMaterialeAcqua(ambiente, opzioni) {
         }`);
   };
   m.customProgramCacheKey = function () { return "acqua-onde"; };
-  return m;
+  // un disegno solo: con DoubleSide + trasparenza three.js disegna tutto due volte (e l'acqua e' un foglio, non un volume)
+  m.forceSinglePass = true;
+  m.userData.acqua = true;
+  return agganciaRiflesso(m, "acqua", RIFLESSO);
 }
