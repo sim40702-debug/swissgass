@@ -88,7 +88,8 @@ N = normale, R = ruvidita', H = altezza, AO = dall'altezza, P = parallasse (solo
 | Ciottoli, porfido, lastre, legno, ghiaia, massicciata, asfalto di Locarno | `superfici.js` | rilievo ricavato dal disegno N R H AO (P ciottoli e porfido) + granito, ghiaia o asfalto |
 | Terreno | `terreno.js` | foto aerea + erba / sottobosco / ghiaia N R H AO; versanti: roccia su tre piani a due scale N R H AO |
 | 9 facciate | `facciate.js` | albedo, luce, N R H, AO, P, ombra dei vani + intonaco / granito / metallo |
-| Coppi, piode, lamiera | `facciate.js` | altezza dipinta N R H AO (P coppi e piode) + granito, roccia, metallo |
+| Coppi, piode | `facciate.js` | foto: albedo N R H AO P |
+| Lamiera | `facciate.js` | altezza dipinta N R H + metallo |
 | Tetto piatto | `facciate.js` | ghiaia N R H AO |
 | Muratura di sasso | `facciate.js` | altezza dipinta N R H AO P + granito |
 | Zoccoli e timpani ("liscio"), balconi e comignoli ("dettagli") | `facciate.js` | intonaco; metallo: N R H AO |
@@ -132,15 +133,6 @@ Nomi: corteccia, cortecciaPino, fogliame, pietrisco, muroDiSasso, terriccio, pra
 acciaio, zincato, ghisa, carrozzeria, plastica, gomma, tessuto, cartello, vetro, verniceStrada.
 Solo `MeshStandardMaterial` e `MeshPhysicalMaterial` (i Lambert vanno prima convertiti). `aggiungiMeteo` si puo' chiamare prima o dopo.
 Muro di sasso: `murodiSasso(m)` (`facciate.js`, con le UV del disegno) oppure `vestiPBR(m, "muroDiSasso")`.
-
-## Fonti e licenze
-
-Tutte le texture sono **generate dal codice del progetto** (rumore, celle di Voronoi, tratti con seme fisso): nessun file esterno,
-nessuna licenza di terzi. Le foto aeree sono quelle gia' presenti (SWISSIMAGE, swisstopo): qui cambia solo come sono compresse.
-Erba a piani incrociati: `erba.js` usa `normaleUnica(m)` (`pbr_shader.js`), che da' la stessa luce alle due facce.
-
-Non sono PBR di proposito: aloni, macchie di luce e lampade (additive, senza luce), funi e linee aeree (linee), cielo, stelle, luna,
-nuvole, pioggia e neve. Acqua (`onde.js`, `acqua.js`): ha gia' normal map sua ed e' del subagent 3.
 
 ## Texture fotografiche
 
