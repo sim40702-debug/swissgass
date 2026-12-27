@@ -156,6 +156,39 @@
         "guardaAvanti": 4,
         "guardaAlt": 1.2
       }
+    },
+    {
+      "id": "riva_giorno",
+      "nome": "Lago Maggiore dalla riva di Locarno, case riflesse (sera, sole basso)",
+      "x": 1247,
+      "z": 70,
+      "ora": 17.2,
+      "meteo": "sereno",
+      "cam": {
+        "assoluto": true,
+        "dx": 30,
+        "dy": 4,
+        "dz": 20,
+        "gx": 60,
+        "gy": -4,
+        "gz": -40
+      }
+    },
+    {
+      "id": "strada_bagnata_notte",
+      "nome": "Stazione di Locarno di notte con la pioggia (pozzanghere e finestre accese)",
+      "x": 1188,
+      "z": -353,
+      "ora": 22.5,
+      "meteo": "pioggia_leggera",
+      "attesa": 25,
+      "cam": {
+        "dist": 11,
+        "alt": 3.5,
+        "ang": -25,
+        "guardaAvanti": 12,
+        "guardaAlt": 2.0
+      }
     }
   ]
 }
