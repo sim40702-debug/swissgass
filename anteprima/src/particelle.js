@@ -4,6 +4,7 @@
 // Non tocca la fisica: legge solo la posizione e lo stato della moto.
 
 import * as THREE from "three";
+import { uniformiPBR } from "./grafica/pbr_texture.js";
 
 const MAX = 360;
 
@@ -28,16 +29,19 @@ const FRAMMENTO = `
   uniform vec3 uNebbia;
   varying float vVita;
   varying vec3 vColore;
-  float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  uniform sampler2D tRumore;
   void main() {
     vec2 q = gl_PointCoord * 2.0 - 1.0;
     float r = length(q);
     if (r > 1.0) discard;
-    // bordo morbido con un po' di grana: sembra fumo, non un cerchio
-    float grana = h(floor(gl_PointCoord * 9.0) + floor(vVita * 5.0)) * 0.25;
-    float forma = smoothstep(1.0, 0.25, r + grana * r);
-    float alfa = forma * (1.0 - vVita) * (1.0 - vVita) * 0.55;
-    gl_FragColor = vec4(vColore * uLuce, alfa);
+    // sbuffo: bordo e densita' seguono un rumore che gira e si allarga con l'eta' (sembra fumo, non un cerchio)
+    float a = vVita * 1.6 + vColore.b * 9.0, ca = cos(a), sa = sin(a);
+    vec2 g = vec2(q.x * ca - q.y * sa, q.x * sa + q.y * ca) * (0.17 - vVita * 0.06) + vec2(a * 0.31, vColore.r);
+    float n = texture2D(tRumore, g).r * 0.65 + texture2D(tRumore, g * 2.7).g * 0.35;
+    float forma = smoothstep(1.0, 0.2, r + (n - 0.35) * 0.75 * r) * (0.45 + n * 1.1);
+    float alfa = min(1.0, forma) * (1.0 - vVita) * (1.0 - vVita) * 0.55;
+    // volume: la meta' alta prende piu' luce
+    gl_FragColor = vec4(vColore * uLuce * (0.92 - q.y * 0.2 + (n - 0.5) * 0.3), alfa);
     #include <colorspace_fragment>
   }`;
 
@@ -51,7 +55,7 @@ export function creaParticelle(scena) {
   geo.setAttribute("aDimensione", new THREE.BufferAttribute(dim, 1).setUsage(THREE.DynamicDrawUsage));
   geo.setAttribute("aVita", new THREE.BufferAttribute(vita, 1).setUsage(THREE.DynamicDrawUsage));
   geo.setAttribute("aColore", new THREE.BufferAttribute(col, 3).setUsage(THREE.DynamicDrawUsage));
-  const uniformi = { uScala: { value: 600 }, uLuce: { value: new THREE.Color(1, 1, 1) }, uNebbia: { value: new THREE.Color() } };
+  const uniformi = { uScala: { value: 600 }, uLuce: { value: new THREE.Color(1, 1, 1) }, uNebbia: { value: new THREE.Color() }, tRumore: uniformiPBR.tPbrRumore };
   const mat = new THREE.ShaderMaterial({
     uniforms: uniformi, vertexShader: VERTICE, fragmentShader: FRAMMENTO,
     transparent: true, depthWrite: false, fog: false

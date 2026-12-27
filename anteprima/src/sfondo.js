@@ -6,6 +6,8 @@
 // gia' da lontano. E' solo paesaggio: niente strade ne' case, e non ci si guida sopra (si cambia regione prima).
 
 import * as THREE from "three";
+import { rendiPBR, livelloPBR, alCambioLivello } from "./grafica/pbr_shader.js";
+import { INDICE_STRATO } from "./grafica/pbr_generatori.js";
 
 const SALTO = 4;               // un punto ogni 4 del rilievo (63 m x 4 = 252 m)
 const ATTORNO_M = 22000;       // quanto rilievo disegnare attorno alla regione
@@ -87,7 +89,25 @@ export async function aggiungiSfondo(scena, terreno, regioni) {
   geometria.setAttribute("color", new THREE.BufferAttribute(colori, 3));
   geometria.setIndex(indici);
   geometria.computeVertexNormals();
-  const mesh = new THREE.Mesh(geometria, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  // Bassa: materiale semplice. Dalla Media: PBR, con bancate di roccia grandi sulle pareti e macchie di bosco sui versanti
+  // (un punto ogni 252 m da solo da' chiazze sfumate).
+  const semplice = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const fisico = rendiPBR(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 }), {
+    nome: "sfondo", macchie: 0.35, codice: function () {
+      const s = INDICE_STRATO.roccia;
+      return `
+      {
+        vec3 nS = normalize(vPbrNor);
+        float ripS = smoothstep(0.2, 0.45, 1.0 - nS.y + macchiaP * 0.2);
+        vec2 uvS = vec2(vPbrPos.x + vPbrPos.z, vPbrPos.y) * 0.0031;
+        vec3 cS = texture(tPbrC, vec3(uvS.yx, ${s}.0)).rgb;
+        float bosco = texture2D(tPbrRumore, vPbrPos.xz * 0.0011).b * 0.6 + macB.r * 0.4;
+        diffuseColor.rgb *= mix(vec3(0.72 + bosco * 0.56), pbrVar(cS, ${s}), ripS);
+      }`;
+    }
+  });
+  const mesh = new THREE.Mesh(geometria, livelloPBR.valore > 0 ? fisico : semplice);
+  alCambioLivello(function (v) { mesh.material = v > 0 ? fisico : semplice; });
   mesh.frustumCulled = false;
   mesh.matrixAutoUpdate = false;
   scena.add(mesh);

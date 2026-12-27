@@ -27,7 +27,7 @@ export function creaMappaAmbiente(disegnatore) {
       // montagne attorno (profilo irregolare fino a 9 gradi) e suolo
       float profilo = 0.075 + 0.035 * sin(phi * 3.0 + 1.0) + 0.028 * sin(phi * 7.0) + 0.012 * sin(phi * 17.0 + 2.0);
       float monte = 1.0 - smoothstep(profilo - 0.012, profilo + 0.012, direction.y);
-      vec3 terraA = mix(uNebbiaA * 0.55 + uSuoloA * 0.5, uSuoloA, smoothstep(0.03, -0.25, direction.y));
+      vec3 terraA = mix(uNebbiaA * 0.55 + uSuoloA * 0.5, uSuoloA, 1.0 - smoothstep(-0.25, 0.03, direction.y));
       retColor = mix(retColor, terraA, monte);
       gl_FragColor = vec4( retColor, 1.0 );`);
   scenetta.add(cupola);
@@ -53,12 +53,12 @@ export function creaMappaAmbiente(disegnatore) {
     u.uNebbiaA.value.copy(amb.colore.nebbia);
     u.uNuvoleA.value = Math.min(0.9, s.grigio * 0.9);
     u.uNotteA.value = s.notte;
-    // suolo: albedo media (prati, bosco, asfalto) per la luce che riceve, divisa per pi greco
+    // suolo: albedo (prati, asfalto, muri vicini; alzata perche' la luce rimbalza piu' volte) per la luce che riceve, diviso pi greco
     const alto = Math.max(0, amb.direzioneLuce.y) * amb.sole.intensity, h = amb.hemi, c = amb.sole.color;
     u.uSuoloA.value.setRGB(
-      0.15 * (c.r * alto + h.color.r * h.intensity) / Math.PI,
-      0.17 * (c.g * alto + h.color.g * h.intensity) / Math.PI,
-      0.10 * (c.b * alto + h.color.b * h.intensity) / Math.PI);
+      0.29 * (c.r * alto + h.color.r * h.intensity) / Math.PI,
+      0.31 * (c.g * alto + h.color.g * h.intensity) / Math.PI,
+      0.22 * (c.b * alto + h.color.b * h.intensity) / Math.PI);
     const vecchio = s.bersaglio;
     s.bersaglio = generatore.fromScene(scenetta, 0.015, 1, 5000);
     s.texture = s.bersaglio.texture;

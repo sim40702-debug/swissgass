@@ -11,7 +11,7 @@
 // dei materiali che gli altri file importano.
 
 import { effettoAttivo, livello } from "./effetti.js";
-import { collegaDisegnatore, impostaAnisotropia, preparaBiblioteca, statoTexture } from "./pbr_texture.js";
+import { collegaDisegnatore, impostaAnisotropia, preparaBiblioteca, preparaRumore, statoTexture } from "./pbr_texture.js";
 import { impostaLivello, livelloPBR } from "./pbr_shader.js";
 import { creaMappaAmbiente } from "./pbr_ambiente.js";
 
@@ -31,6 +31,7 @@ export function creaMaterialiPBR(ctx) {
   m.imposta = function (chiave) {
     m.preset = livello(PRESET, chiave);
     m.dettaglio = m.preset.dettaglio && effettoAttivo("dettaglioMateriali");
+    preparaRumore();
     if (m.dettaglio) {
       impostaAnisotropia(m.preset.anisotropia);
       preparaBiblioteca(m.preset.latoTexture);

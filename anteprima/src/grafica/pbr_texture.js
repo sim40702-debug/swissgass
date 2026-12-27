@@ -101,6 +101,18 @@ export function impostaAnisotropia(v) {
   for (const t of stato.tutte) { t.anisotropy = v; t.needsUpdate = true; }
 }
 
+// Il rumore di servizio (0.3 MB) serve in tutte le qualita': lo usa anche il fumo di particelle.js
+let rumoreChiesto = false;
+export function preparaRumore() {
+  if (rumoreChiesto) return;
+  rumoreChiesto = true;
+  chiediLavoro("rumore", { lato: 256 }).then(function (r) {
+    const t = new THREE.DataTexture(r.dati, 256, 256);
+    t.generateMipmaps = true;
+    uniformiPBR.tPbrRumore.value = rifinisci(t, false);
+  }).catch(segnala);
+}
+
 // Avvia (una volta per lato) il calcolo della biblioteca
 export function preparaBiblioteca(lato) {
   lato = lato || LATO_STRATO;
@@ -108,11 +120,6 @@ export function preparaBiblioteca(lato) {
   stato.lato = lato;
   if (!stato.avviate) {
     stato.avviate = true;
-    chiediLavoro("rumore", { lato: 256 }).then(function (r) {
-      const t = new THREE.DataTexture(r.dati, 256, 256);
-      t.generateMipmaps = true;
-      uniformiPBR.tPbrRumore.value = rifinisci(t, false);
-    }).catch(segnala);
     for (const f of stato.inAttesa) f();
     stato.inAttesa.length = 0;
   }

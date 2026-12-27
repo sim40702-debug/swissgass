@@ -161,9 +161,9 @@ const RICETTE = {
   cemento: function (L, h, r, c) {
     const m = fbm(L, 3, 5, 31, 0.55), f = fbm(L, 48, 4, 32, 0.7), p = celle(L, 52, 33, 1), col = fbm(L, 9, 4, 34, 0.55, 1.6, 0.2);
     for (let i = 0; i < h.length; i++) {
-      const poro = p.id[i] < 0.16 ? 1 - liscio(0.04, 0.2 + p.id[i], p.f1[i]) : 0;
-      h[i] = lim(0.62 + (m[i] - 0.5) * 0.36 + (f[i] - 0.5) * 0.34 - poro * 0.6, 0, 1);
-      const v = 158 + (m[i] - 0.5) * 46 + (f[i] - 0.5) * 26 - poro * 42 - liscio(0.52, 0.78, col[i]) * 24;
+      const poro = p.id[i] < 0.07 ? 1 - liscio(0.03, 0.14 + p.id[i] * 3, p.f1[i]) : 0;
+      h[i] = lim(0.62 + (m[i] - 0.5) * 0.36 + (f[i] - 0.5) * 0.34 - poro * 0.45, 0, 1);
+      const v = 158 + (m[i] - 0.5) * 46 + (f[i] - 0.5) * 26 - poro * 26 - liscio(0.52, 0.78, col[i]) * 24;
       c[i * 3] = v + 3; c[i * 3 + 1] = v + 1; c[i * 3 + 2] = v - 6;
       r[i] = 0.86 + (f[i] - 0.5) * 0.16 + poro * 0.08 - (m[i] - 0.5) * 0.12;
     }

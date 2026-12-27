@@ -67,16 +67,23 @@ function codiceTerreno(livello) {
           pbrH = mix(0.6, nP.a, kP);
           pbrRuv += (nP.b - 0.96) * kP * 0.6;
           pbrAO = mix(1.0, smoothstep(-0.3, 0.5, nP.a), kP * 0.7);
+          // la foto a 2 m per punto da vicino e' solo chiazze sfocate: si usa la sua media e il disegno lo mettono gli strati
+          #ifdef USE_MAP
+            diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(map, vMapUv, 3.0).rgb * (1.0 + medioT * 0.35), 0.7 * kP * (1.0 - hdPeso));
+          #endif
           // tinta: meta' dello strato, meta' solo chiaro e scuro (la foto comanda)
           vec3 vP = pbrVar(cP, sP);
           diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(dot(vP, vec3(0.3, 0.59, 0.11))), vP, 0.5), 0.85 * kP);
         }
         if (roccia > 0.01) {
-          vec2 wR = max(abs(nT.xz) - 0.15 * max(abs(nT.x), abs(nT.z)), 0.0); wR *= wR; wR /= (wR.x + wR.y + 1e-5);
+          // i piani si scelgono con la normale vera della faccia: quella sfumata tra i vertici stirava il disegno sui cigli
+          vec3 wR = abs(normalize(cross(pbrDx, pbrDy)));
+          wR = max(wR - vec3(0.2, 0.35, 0.2), 0.0); wR *= wR; wR /= (wR.x + wR.y + wR.z + 1e-5);
           float vicR = 1.0 - smoothstep(60.0, 170.0, distT), hRoc = 0.0, hVic = 0.0;
           vec3 cRoc = vec3(0.0), cVic = vec3(0.0);
           ${parete("vPbrPos.zy", "pbrDx.zy", "pbrDy.zy", "wR.x", "0.75")}
-          ${parete("vPbrPos.xy", "pbrDx.xy", "pbrDy.xy", "wR.y", "0.75")}
+          ${parete("vPbrPos.xy", "pbrDx.xy", "pbrDy.xy", "wR.z", "0.75")}
+          ${parete("vPbrPos.xz", "pbrDx.xz", "pbrDy.xz", "wR.y", "0.75")}
           // tinta e luminosita' dalla foto molto sfocata: le strisce della foto stirata spariscono
           #ifdef USE_MAP
             vec3 larga = texture2D(map, vMapUv, 4.5).rgb;
@@ -84,7 +91,7 @@ function codiceTerreno(livello) {
             vec3 larga = foto;
           #endif
           float lumL = dot(larga, vec3(0.3, 0.59, 0.11));
-          vec3 cR = cRoc * mix(1.0, clamp(lumL / 0.12, 0.45, 1.5), 0.6) * mix(vec3(1.0), larga / (lumL + 0.004), 0.3);
+          vec3 cR = cRoc * mix(1.0, clamp(lumL / 0.14, 0.45, 1.08), 0.7) * 0.92 * mix(vec3(1.0), larga / (lumL + 0.004), 0.3);
           cR *= mix(vec3(1.0), cVic, vicR * 0.85);
           // muschio e arbusti nelle cenge: dove la foto e' verde e la roccia fa gradino
           float cengia = smoothstep(0.42, 0.72, hRoc + medioT * 0.5) * smoothstep(0.1, 0.45, (larga.g - max(larga.r, larga.b)) / (larga.g + 0.01) + 0.12) * smoothstep(0.35, 0.6, nT.y);

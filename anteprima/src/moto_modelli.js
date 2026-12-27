@@ -1,6 +1,7 @@
 // Garage: moto ORIGINALI di Swissgass (nomi e forme inventati),
 // con prestazioni realistiche per la loro categoria.
 
+import { vestiPBR } from "./grafica/pbr_libreria.js";
 import * as THREE from "three";
 import { modelloPronto, costruisciModello3D, registraMaterialeMoto } from "./modelli3d.js";
 
@@ -101,7 +102,7 @@ function materiale(colore, lucido) {
     ? new THREE.MeshPhysicalMaterial({ color: colore, roughness: 0.32, metalness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.12 })
     : new THREE.MeshStandardMaterial({ color: colore, roughness: 0.8, metalness: 0 });
   registraMaterialeMoto(m);
-  return m;
+  return vestiPBR(m, lucido ? "carrozzeria" : "plastica", { distanza: 12 });
 }
 
 function vetroMoto(opacita) {
