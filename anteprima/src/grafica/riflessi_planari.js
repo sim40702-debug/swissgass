@@ -78,6 +78,7 @@ export function creaRiflessiPlanari(ctx) {
     agganciaStrade(ctx.gruppi.esterno, false);
     figliStrade = ctx.gruppi.strade.children.length;
     registraLago(m);
+    trovaAlberi();
     if (lago !== null && lago.forma !== null) for (const p of m.terrenoMesh.pezzi) agganciaRiva(p.materiale);
   };
 
@@ -204,19 +205,34 @@ export function creaRiflessiPlanari(ctx) {
   // Il terreno vicino ha mezzo milione di triangoli per pezzo e anche la versione lontana ne ha 32 000 per ognuno dei 144 pezzi.
   // Nella riflessione: versione lontana per i pezzi accanto, e oltre gli stessi vertici presi uno ogni tre o ogni sei (riflessi_terreno.js).
   const scambiati = [];
-  function terrenoLeggero(si) {
+  // Anche gli alberi: la chioma "media" (quella che si vede oltre i 100 m) al posto delle forme vicine, con le stesse copie
+  const alberi = [];               // { mesh, sua, leggera }
+  function trovaAlberi() {
+    const campi = new Map();
+    for (const o of ctx.gruppi.esterno.children) if (o.userData.campo && o.name.startsWith("campo-alberi")) { if (!campi.has(o.name)) campi.set(o.name, []); campi.get(o.name).push(o); }
+    for (const livelli of campi.values()) {
+      const lontano = livelli.reduce(function (a, b) { return dissolvi(b.material).value.x > dissolvi(a.material).value.x ? b : a; });
+      for (const o of livelli) {
+        // solo se la forma media ha tutti i dati che servono alla vicina
+        if (o !== lontano && Object.keys(o.geometry.attributes).every(function (n) { return n in lontano.geometry.attributes; })) alberi.push({ mesh: o, sua: o.geometry, leggera: lontano.geometry });
+      }
+    }
+  }
+  function mondoLeggero(si) {
     if (!si) {
+      for (const a of alberi) a.mesh.geometry = a.sua;
       for (const v of scambiati) { v.p.lontano.geometry = v.forma; v.p.lontano.visible = v.lontano; if (v.p.vicino) v.p.vicino.visible = v.vicino; }
       scambiati.length = 0;
       return;
     }
+    for (const a of alberi) { a.mesh.geometry = a.leggera; }
     const mezzo = mondo.terrenoMesh.latoPezzo * 0.71, oltre = ctx.scena.fog.far;
     for (const p of mondo.terrenoMesh.pezzi) {
       const d = Math.hypot(p.centroX - occhio.x, p.centroZ - occhio.z) - mezzo;
       scambiati.push({ p: p, forma: p.lontano.geometry, lontano: p.lontano.visible, vicino: p.vicino ? p.vicino.visible : false });
       if (p.vicino) p.vicino.visible = false;
       p.lontano.visible = d < oltre;
-      p.lontano.geometry = formaTerreno(p.lontano.geometry, d < 100 ? 1 : (d < 2500 ? 3 : 6));
+      p.lontano.geometry = formaTerreno(p.lontano.geometry, d < 100 && !conMoto ? 1 : (d < 2500 ? 3 : 6));
     }
   }
 
@@ -233,12 +249,12 @@ export function creaRiflessiPlanari(ctx) {
     // dall'alto (strada della diga, colline) gli alberi attorno alla telecamera stanno sulla sua stessa sponda, molto sopra
     // l'acqua: non arrivano nel riflesso che si vede, ma erano due terzi dei triangoli
     dallAlto = acqua && piano.distanceToPoint(occhio) > ALTO;
-    terrenoLeggero(true);
+    mondoLeggero(true);
     let ok = false;
     try {
       ok = specchio.disegna(nome, ctx.scena, telecamera, piano, acqua ? 0.04 : 0.03, acqua ? sceglieAcqua : sceglieStrada);
     } finally {
-      terrenoLeggero(false);
+      mondoLeggero(false);
       if (nascosto) pilota.visible = false;
     }
     r.stato.disegni[nome] = { chiamate: specchio.chiamate, triangoli: specchio.triangoli, nascosti: specchio.nascosti, ms: +specchio.ms.toFixed(1), pixel: [specchio.larghezza, specchio.altezza] };
