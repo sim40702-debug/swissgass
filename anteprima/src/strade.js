@@ -5,6 +5,7 @@ import { creaMaterialePBR } from "./grafica/pbr_libreria.js";
 import { aggiungiDettaglio } from "./superfici.js";
 import { calcolaIncroci, costruisciIncroci, frecceStrada } from "./incroci.js";
 import { creaCampo, preparaOggetti, dissolviNastro, parametri } from "./grafica/istanze_campo.js";
+import { nuoveBarriere, tendi, vestiGuardrail, mettiBarriere, togliBarriere, preparaBarriere } from "./grafica/arredo_barriere.js";
 import * as THREE from "three";
 import { quotaTerreno } from "./terreno.js";
 import { aggiungiMeteo } from "./meteo_shader.js";
@@ -1321,6 +1322,13 @@ function aggiungiParapetti(strada, opere) {
         prossimo = q.d + 2;
         opere.montanti.push(q.x + q.nx * 0.17, q.y + 0.2, q.z + q.nz * 0.17);
       }
+      // da vicino: mancorrente tondo e bacchette sopra le stesse fasce (grafica/arredo_barriere.js)
+      for (let k = 0; k + 1 < fila.length; k++) {
+        const a = fila[k], b = fila[k + 1], l = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.round(l / 2));
+        if (l < 0.3) continue;
+        const P = function (t) { return [a.x + a.nx * 0.17 + (b.x + b.nx * 0.17 - a.x - a.nx * 0.17) * t, a.y + (b.y - a.y) * t, a.z + a.nz * 0.17 + (b.z + b.nz * 0.17 - a.z - a.nz * 0.17) * t]; };
+        for (let j = 0; j < n; j++) tendi(opere.barriere, "ringhieraPonte", ...P(j / n), ...P((j + 1) / n), a.nx, a.nz);
+      }
     }
   }
 }
@@ -1375,6 +1383,14 @@ function aggiungiBarriere(barriere, scena) {
   const mesh = creaMesh(pos, ind, 0xb9b7b0, 0);
   mesh.castShadow = true;
   scena.add(mesh);
+  // da vicino: elementi veri da circa 6 m con il piede e i giunti
+  const ricche = nuoveBarriere();
+  for (const linea of barriere) for (let i = 0; i + 5 < linea.length; i += 3) {
+    const ax = linea[i], ay = linea[i + 1], az = linea[i + 2], bx = linea[i + 3], by = linea[i + 4], bz = linea[i + 5], l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(l / 6));
+    if (l < 0.3) continue;
+    for (let k = 0; k < n; k++) tendi(ricche, "jersey", ax + (bx - ax) * k / n, ay + (by - ay) * k / n - 0.05, az + (bz - az) * k / n, ax + (bx - ax) * (k + 1) / n, ay + (by - ay) * (k + 1) / n - 0.05, az + (bz - az) * (k + 1) / n, -(bz - az) / l, (bx - ax) / l);
+  }
+  mettiBarriere(scena, "jersey", ricche);
 }
 
 // Muri di sostegno: dove il terreno a lato sta piu' in basso dell'asfalto (tornanti, strade a mezza costa) un muro
@@ -1444,11 +1460,13 @@ function aggiungiMuri(strada, terreno, muri, strade, colore) {
 const TIPI_CON_GUARDRAIL = ["motorway", "trunk", "primary", "secondary", "tertiary", "unclassified",
   "motorway_link", "trunk_link", "primary_link", "secondary_link", "tertiary_link"];
 
-function aggiungiGuardrail(strada, terreno, nastro, paletti) {
+function aggiungiGuardrail(strada, terreno, nastro, paletti, barriere) {
   const p = strada.p;
   const punti = p.length / 3;
   for (const lato of [-1, 1]) {
     let prima = null;   // ultimo punto con guardrail
+    let fila = [], fuori = [];   // il tratto in corso, per il nastro a doppia onda che si vede da vicino
+    const chiudi = function () { if (fila.length > 1) vestiGuardrail(barriere, fila, fuori); fila = []; fuori = []; };
     for (let i = 0; i < punti; i++) {
       const a = Math.max(i - 1, 0) * 3;
       const b = Math.min(i + 1, punti - 1) * 3;
@@ -1470,10 +1488,13 @@ function aggiungiGuardrail(strada, terreno, nastro, paletti) {
         }
         paletti.push(x, y, z);
         prima = { x: x, y: y, z: z };
+        fila.push(prima); fuori.push([-dz * lato, dx * lato]);
       } else {
         prima = null;
+        chiudi();
       }
     }
+    chiudi();
   }
 }
 
@@ -2207,6 +2228,7 @@ export function aggiungiStrade(strade, scena, terreno, contesto) {
     caditoie: campoStrada("caditoie", forma_caditoia, mat_caditoia, 130)
   };
   strade.campi = campi;
+  preparaBarriere(scena, ["nastro", "paloC", "terminale", "ringhieraPonte"]);
   // lista = [x, y, z, x, y, z, ...] (passo 3) oppure [x, y, z, angolo, ...] (passo 4)
   const metti = function (campo, chiave, lista, passo) {
     if (lista.length === 0) return;
@@ -2232,7 +2254,8 @@ export function aggiungiStrade(strade, scena, terreno, contesto) {
         // opere di sasso e dei ponti: muri di sostegno, muretti, parapetti, cordoli, ringhiere
         opere: {
           sasso: nuovoNastro(), cemento: { posizioni: [], indici: [] }, ringhiere: { posizioni: [], indici: [] }, montanti: [],
-          grigio: new THREE.Color(0.9, 0.89, 0.87), strade: strade, indice: -1
+          grigio: new THREE.Color(0.9, 0.89, 0.87), strade: strade, indice: -1,
+          barriere: nuoveBarriere()                // moduli ricchi di guardrail e ringhiere (campi di istanze, solo da vicino)
         },
         tombini: [], caditoie: [],
         gruppo: pezzo.pre || nuovoGruppo()
@@ -2282,7 +2305,7 @@ export function aggiungiStrade(strade, scena, terreno, contesto) {
       } else if (!strada.g && terreno && stradina) {
         aggiungiMuretti(strada, terreno, opere);
       } else if (!strada.g && terreno && TIPI_CON_GUARDRAIL.includes(strada.t)) {
-        aggiungiGuardrail(strada, terreno, guardrail, paletti);
+        aggiungiGuardrail(strada, terreno, guardrail, paletti, opere.barriere);
       }
       if (!strada.g && !strada.b && terreno) {
         if (stradaVeloce(strada)) aggiungiMuri(strada, terreno, muri, strade);
@@ -2326,6 +2349,7 @@ export function aggiungiStrade(strade, scena, terreno, contesto) {
     // montanti, paletti, tombini di ghisa e caditoie: nei campi della regione (vedi sopra)
     metti(campi.montanti, pezzo.chiave, opere.montanti, 3);
     metti(campi.paletti, pezzo.chiave, paletti, 3);
+    mettiBarriere(scena, pezzo.chiave, opere.barriere);
     metti(campi.tombini, pezzo.chiave, tombini, 3);
     metti(campi.caditoie, pezzo.chiave, caditoie, 4);
     for (const [dati, materiale, ricevi] of [[gruppo.asfalto, asfaltoMateriale, true], [gruppo.selciato, selciatoMateriale, true], [gruppo.sterrato, sterratoMateriale, true], [gruppo.gallerie, galleriaMateriale, true], [gruppo.marciapiedi, marciapiedeMateriale, true], [gruppo.banchine, banchinaMateriale, true], [gruppo.righe, righeMateriale, true]]) {
@@ -2371,6 +2395,7 @@ function costruisciStradeVicine(d, x, z, raggio, millisecondi) {
       d.scena.remove(pezzo.gruppo);
       for (const m of pezzo.gruppo.children) m.geometry.dispose();
       for (const c of Object.values(d.campi)) c.togli(pezzo.chiave);
+      togliBarriere(pezzo.chiave);
       pezzo.gruppo = null;
     }
     // parti sottili di un pezzo lontano: non si disegnano (margine: qui si passa quattro volte al secondo)

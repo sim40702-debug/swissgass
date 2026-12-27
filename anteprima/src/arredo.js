@@ -15,6 +15,8 @@ import { campoFisso } from "./grafica/istanze_campo.js";
 import { collegaEmissivo, statoScala } from "./grafica/emissive_scala.js";
 import { aggiungiLampade } from "./grafica/emissive.js";
 import { pellicola } from "./grafica/emissive_cartelli.js";
+import { registraRicco } from "./grafica/arredo_lod.js";
+import { panchinaRicca, cestinoRicco, pensilinaRicca } from "./grafica/arredo_forme.js";
 
 function casuale(seme) {
   let s = seme >>> 0;
@@ -162,11 +164,15 @@ function formaPalo(altezza) {
 const VISTA = { testa: 1500, panchina: 230, cestino: 200, pensilina: 480, cartello: 320, paese: 420, arredo: 300 };
 
 // Copie di una forma: oggetti = [{ x, y, z, angolo, s }]. Ritorna il campo (o null se non ce ne sono)
+// opzioni.ricca = [forma, materiale, fattore]: la forma dettagliata che si vede da vicino (grafica/arredo_lod.js; mai in Bassa)
 export function matrici(oggetti, forma, materiale, scena, ombra, opzioni) {
-  return campoFisso(oggetti, Object.assign({
+  const a = (opzioni && opzioni.a) || VISTA.arredo, ricca = opzioni && opzioni.ricca;
+  const semplice = { forma: forma, materiale: materiale, da: 0, a: a };
+  const campo = campoFisso(oggetti, Object.assign({
     nome: "arredo", genitore: scena, ombra: ombra !== false, lato: 80, tinta: 0.07,
-    livelli: [{ forma: forma, materiale: materiale, da: 0, a: (opzioni && opzioni.a) || VISTA.arredo }]
+    livelli: ricca ? [{ forma: ricca[0], materiale: ricca[1], a: -1000 }, semplice] : [semplice]
   }, opzioni || {}));
+  return ricca ? registraRicco(campo, a, ricca[2]) : campo;
 }
 
 // Direzione della strada nel punto agganciato, con la pendenza vera
@@ -254,9 +260,9 @@ export function aggiungiArredoUrbano(scena, terreno, strade, ctx, lampioni, dett
       }
     }
   }
-  matrici(panchine, formaPanchina(), creaMaterialePBR("legnoMobile", { vertexColors: true, roughness: 0.7, metalness: 0.1 }), scena, true, { nome: "panchine", a: VISTA.panchina });
-  matrici(cestini, formaCestino(), creaMaterialePBR("metalloVerniciato", { vertexColors: true, roughness: 0.6, metalness: 0.2 }), scena, true, { nome: "cestini", a: VISTA.cestino });
-  matrici(pensiline, formaPensilina(), creaMaterialePBR("metalloVerniciato", { vertexColors: true, roughness: 0.4, metalness: 0.3 }), scena, true, { nome: "pensiline", a: VISTA.pensilina, raggioForma: 4 });
+  matrici(panchine, formaPanchina(), creaMaterialePBR("legnoMobile", { vertexColors: true, roughness: 0.7, metalness: 0.1 }), scena, true, { nome: "panchine", a: VISTA.panchina, ricca: [panchinaRicca(), creaMaterialePBR("legnoMobile", { vertexColors: true, roughness: 0.62, metalness: 0.1 })] });
+  matrici(cestini, formaCestino(), creaMaterialePBR("metalloVerniciato", { vertexColors: true, roughness: 0.6, metalness: 0.2 }), scena, true, { nome: "cestini", a: VISTA.cestino, ricca: [cestinoRicco(), creaMaterialePBR("metalloVerniciato", { vertexColors: true, roughness: 0.5, metalness: 0.2 })] });
+  matrici(pensiline, formaPensilina(), creaMaterialePBR("metalloVerniciato", { vertexColors: true, roughness: 0.4, metalness: 0.3 }), scena, true, { nome: "pensiline", a: VISTA.pensilina, raggioForma: 4, ricca: [pensilinaRicca(), creaMaterialePBR("metalloVerniciato", { vertexColors: true, roughness: 0.4, metalness: 0.3 }), 1.4] });
   risultato.panchine = panchine.length;
   risultato.cestini = cestini.length;
   risultato.pensiline = pensiline.length;

@@ -15,6 +15,8 @@ import { zonaQui, ZONA, dentroEdificio } from "./edifici.js";
 import { sullAsfalto } from "./strade.js";
 import { campoFisso } from "./grafica/istanze_campo.js";
 import { pellicola } from "./grafica/emissive_cartelli.js";
+import { registraRicco } from "./grafica/arredo_lod.js";
+import { paloRicco } from "./grafica/arredo_forme.js";
 
 function tela(w, h) {
   const c = document.createElement("canvas");
@@ -204,10 +206,10 @@ function cartelli(nome, oggetti, larg, alt, y, tex, scena) {
   });
 }
 function pali(oggetti, scena) {
-  campoFisso(oggetti, {
+  registraRicco(campoFisso(oggetti, {
     nome: "pali dei cartelli", genitore: scena, lato: 80, ombra: true, tinta: 0.08,
-    livelli: [{ forma: palo(1), materiale: creaMaterialePBR("acciaio", { color: 0x8d9096, roughness: 0.5, metalness: 0.4 }), a: VISTA_CARTELLI }]
-  });
+    livelli: [{ forma: paloRicco(0.035, 1), materiale: creaMaterialePBR("acciaio", { vertexColors: true, roughness: 0.45, metalness: 0.5 }), a: -1000 }, { forma: palo(1), materiale: creaMaterialePBR("acciaio", { color: 0x8d9096, roughness: 0.5, metalness: 0.4 }), a: VISTA_CARTELLI }]
+  }), VISTA_CARTELLI, 0.7);
 }
 
 // Segni sull'asfalto: linea di arresto (STOP) e denti di squalo (precedenza)

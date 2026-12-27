@@ -8,6 +8,8 @@ import { aggiungiDettaglio } from "./superfici.js";
 import { liberaDopoCaricamento } from "./memoria.js";
 import { matrici, formaPanchina, formaCestino } from "./arredo.js";
 import { unisci } from "./dettagli.js";
+import { panchinaRicca, cestinoRicco, dissuasoreRicco, fontanaRicca } from "./grafica/arredo_forme.js";
+import { nuoveBarriere, tendi, mettiBarriere } from "./grafica/arredo_barriere.js";
 import { quotaTerreno } from "./terreno.js";
 import { stradaVicina, sullAsfalto } from "./strade.js";
 import { texturaSasso, murodiSasso } from "./facciate.js";
@@ -272,28 +274,28 @@ export function aggiungiLocarno(scena, terreno, strade, ambiente) {
 
   // ---- arredo ----
   const ferro = creaMaterialePBR("metalloVerniciato", { vertexColors: true, roughness: 0.7, metalness: 0.1 });
-  const posa = function (nome, lista, forma, giro) {
+  const posa = function (nome, lista, forma, ricca, giro) {
     const oggetti = [];
     for (const [x, z, dato] of lista) {
       const y = appoggio(loc, strade, terreno, x, z);
       if (y !== null) oggetti.push({ x: x, y: y, z: z, angolo: giro ? giro(dato) : 0 });
     }
-    matrici(oggetti, forma, ferro, fini, true, { nome: nome + " di Locarno", lato: 50 });
+    matrici(oggetti, forma, ferro, fini, true, { nome: nome + " di Locarno", lato: 50, ricca: [ricca, creaMaterialePBR("metalloVerniciato", { vertexColors: true, roughness: 0.65, metalness: 0.1 })] });
     return oggetti.length;
   };
   // lo schienale della panchina e' verso +z: chi siede guarda verso -z
   const conti = {
-    panchine: posa("panchine", loc.panchine, formaPanchina(), function (gradi) { return gradi * Math.PI / 180 + Math.PI; }),
-    cestini: posa("cestini", loc.cestini, formaCestino()),
-    dissuasori: posa("dissuasori", loc.dissuasori, formaDissuasore()),
-    fontane: posa("fontane", loc.fontane, formaFontana())
+    panchine: posa("panchine", loc.panchine, formaPanchina(), panchinaRicca(), function (gradi) { return gradi * Math.PI / 180 + Math.PI; }),
+    cestini: posa("cestini", loc.cestini, formaCestino(), cestinoRicco()),
+    dissuasori: posa("dissuasori", loc.dissuasori, formaDissuasore(), dissuasoreRicco()),
+    fontane: posa("fontane", loc.fontane, formaFontana(), fontanaRicca())
   };
   const formaPalo = new THREE.CylinderGeometry(0.11, 0.11, 3.4, 6);
   formaPalo.translate(0, 1.7, 0);
   matrici(pali, unisci([[formaPalo, 0x5b5145]]), ferro, fini, true, { nome: "pali dei moli", lato: 50 });
 
   // ---- barriere ----
-  const barriere = Object.assign(nuovo(), { colori: [] });
+  const barriere = Object.assign(nuovo(), { colori: [] }), ricche = nuoveBarriere();
   for (const b of loc.barriere) {
     const colore = COLORI_BARRIERE[b.tipo];
     for (let i = 0; i + 3 < b.p.length; i += 2) {
@@ -308,6 +310,10 @@ export function aggiungiLocarno(scena, terreno, strade, ambiente) {
         else if (b.tipo === 3) scatola(barriere, ...q, -0.5, b.alto, 0.35, colore);
         else if (b.tipo === 2) scatola(barriere, ...q, b.alto - 0.32, b.alto, 0.06, colore);
         else for (const a of [0.15, b.alto * 0.55, b.alto - 0.05]) scatola(barriere, ...q, a, a + 0.05, 0.05, colore);
+        // da vicino: ringhiera con mancorrente e bacchette, nastro a doppia onda (grafica/arredo_barriere.js)
+        const lq = Math.hypot(q[3] - q[0], q[5] - q[2]);
+        if (b.tipo === 1 && lq > 0.2) tendi(ricche, "ringhieraLago", ...q, -(q[5] - q[2]) / lq, (q[3] - q[0]) / lq, b.alto);
+        else if (b.tipo === 2 && lq > 0.2) { const su = b.alto - 0.81; tendi(ricche, "nastroDoppio", q[0], q[1] + su, q[2], q[3], q[4] + su, q[5], -(q[5] - q[2]) / lq, (q[3] - q[0]) / lq); }
         if (b.tipo === 1 || b.tipo === 2) {      // montante
           const ux = (q[3] - q[0]) / Math.hypot(q[3] - q[0], q[5] - q[2]) * 0.06, uz = (q[5] - q[2]) / Math.hypot(q[3] - q[0], q[5] - q[2]) * 0.06;
           scatola(barriere, q[0], y0, q[2], q[0] + ux, y0, q[2] + uz, -0.2, b.alto, 0.06, colore);
@@ -317,6 +323,7 @@ export function aggiungiLocarno(scena, terreno, strade, ambiente) {
   }
   if (barriere.indici.length > 0) fini.add(mesh(barriere, creaMaterialePBR("pietra", { vertexColors: true, roughness: 0.85, metalness: 0.05, side: THREE.DoubleSide }), true));
 
+  mettiBarriere(fini, "locarno", ricche);
   scena.add(suoli, fini);
   aggiungiStazione(scena, loc, terreno, ambiente);
   const r = loc.rettangolo;
