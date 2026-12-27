@@ -19,7 +19,7 @@ uso libero anche commerciale, attribuzione non obbligatoria. Scaricate il 2026-1
 | `pietrisco` | Gray Rocks | `gray_rocks` | Dimitrios Savva | https://polyhaven.com/a/gray_rocks | 1.8 m | ridotta a 1024, normale/ruvidita' e altezza x AO impacchettate, tinta e saturazione corrette |
 | `sasso` | Castle Wall Slates | `castle_wall_slates` | Rob Tuytel | https://polyhaven.com/a/castle_wall_slates | 2.5 m | ridotta a 1024, normale/ruvidita' e altezza x AO impacchettate, tinta e saturazione corrette |
 | `coppi` | Clay Roof Tiles 02 | `clay_roof_tiles_02` | Amal Kumar | https://polyhaven.com/a/clay_roof_tiles_02 | 2.5 m | ridotta a 1024, normale/ruvidita' e altezza x AO impacchettate, tinta e saturazione corrette |
-| `piode` | Roof Slates 02 | `roof_slates_02` | Rob Tuytel | https://polyhaven.com/a/roof_slates_02 | 3.0 m | ridotta a 1024, normale/ruvidita' e altezza x AO impacchettate, tinta e saturazione corrette |
+| `piode` | Roof Slates 03 | `roof_slates_03` | Rob Tuytel | https://polyhaven.com/a/roof_slates_03 | 3.0 m | ridotta a 1024, normale/ruvidita' e altezza x AO impacchettate, tinta e saturazione corrette |
 | `cubetti` | Patterned Cobblestone | `patterned_cobblestone` | Rob Tuytel | https://polyhaven.com/a/patterned_cobblestone | 2.5 m | ridotta a 1024, normale/ruvidita' e altezza x AO impacchettate, tinta e saturazione corrette |
 | `selciato` | Cobblestone Floor 001 | `cobblestone_floor_001` | Rob Tuytel | https://polyhaven.com/a/cobblestone_floor_001 | 2.4 m | ridotta a 1024, normale/ruvidita' e altezza x AO impacchettate, tinta e saturazione corrette |
 

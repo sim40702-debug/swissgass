@@ -36,7 +36,7 @@ SET = {
     "pietrisco": ("gray_rocks", (122, 118, 112), 0.8),
     "sasso": ("castle_wall_slates", (138, 132, 120), 0.75),
     "coppi": ("clay_roof_tiles_02", (158, 96, 72), 0.6),
-    "piode": ("roof_slates_02", (104, 101, 97), 0.4),
+    "piode": ("roof_slates_03", (104, 101, 97), 0.4),
     "cubetti": ("patterned_cobblestone", (118, 108, 104), 1.0),
     "selciato": ("cobblestone_floor_001", (134, 131, 125), 0.8),
 }
