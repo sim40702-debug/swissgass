@@ -203,6 +203,51 @@
         "guardaAvanti": 6,
         "guardaAlt": 1.2
       }
+    },
+    {
+      "id": "semaforo_crepuscolo",
+      "nome": "Semafori e lampioni vicino alla stazione, al crepuscolo",
+      "x": 1200,
+      "z": -131,
+      "ora": 18.9,
+      "meteo": "sereno",
+      "cam": {
+        "dist": 9,
+        "alt": 3,
+        "ang": 15,
+        "guardaAvanti": 14,
+        "guardaAlt": 1.8
+      }
+    },
+    {
+      "id": "lampioni_notte",
+      "nome": "Via con lampioni a Solduno (notte)",
+      "x": 437,
+      "z": 253,
+      "ora": 22.5,
+      "meteo": "sereno",
+      "cam": {
+        "dist": 9,
+        "alt": 3,
+        "ang": 15,
+        "guardaAvanti": 14,
+        "guardaAlt": 1.8
+      }
+    },
+    {
+      "id": "vetrine_notte",
+      "nome": "Via del centro con vetrine e insegne (notte)",
+      "x": 652,
+      "z": 90,
+      "ora": 22.5,
+      "meteo": "sereno",
+      "cam": {
+        "dist": 9,
+        "alt": 3,
+        "ang": 15,
+        "guardaAvanti": 14,
+        "guardaAlt": 1.8
+      }
     }
   ]
 }

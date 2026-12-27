@@ -32,7 +32,7 @@ function codiceTerreno(livello) {
           if (${peso} > 0.05) {
             vec2 uvR = ${uv}, gxR = ${dx}, gyR = ${dy};
             vec4 nG = texture(tPbrN, vec3(uvR.yx * 0.032 + 0.37, ${S.roccia}.0));
-            vec3 cG = texture(tPbrC, vec3(uvR.yx * 0.032 + 0.37, ${S.roccia}.0)).rgb;
+            ${livello >= 3 ? `vec3 cG = texture(tPbrC, vec3(uvR.yx * 0.032 + 0.37, ${S.roccia}.0)).rgb;` : `vec3 cG = uPbrMedia[${S.roccia}].rgb * (0.45 + nG.a * 1.15);`}
             vec2 gG = pbrPend(nG) * ${grande};
             pbrDH += (vec2(dot(gG, gxR.yx), dot(gG, gyR.yx))) * ${peso} * roccia;
             cRoc += cG * ${peso}; hRoc += nG.a * ${peso};
@@ -60,17 +60,19 @@ function codiceTerreno(livello) {
         #endif
         diffuseColor.rgb *= tolto;
         // piu' vario a media scala: ciuffi e chiazze di qualche metro (dove la foto a 2 m per punto e' liscia)
-        float medioT = dot(texture2D(tPbrRumore, vPbrPos.xz * 0.17).rg, vec2(0.6, 0.4)) - 0.5;
-        diffuseColor.rgb *= 1.0 + medioT * 0.5 * (1.0 - smoothstep(90.0, 420.0, distT)) * (1.0 - hdPeso * 0.7);
+        float medioT = (dot(macB.rg, vec2(0.6, 0.4)) - 0.5) * mezzoP;
+        diffuseColor.rgb *= 1.0 + medioT * 0.5 * (1.0 - smoothstep(40.0, ${livello >= 3 ? "160.0" : "90.0"}, distT)) * (1.0 - hdPeso * 0.7);
         // roccia: dove il versante e' ripido; il verde (cespugli, prati ripidi) la copre finche' non diventa parete
         float roccia = smoothstep(0.24, 0.44, 1.0 - nT.y + macchiaP * 0.22 + medioT * 0.1 - verde * 0.09);
         // da lontano la foto basta (e il disegno della roccia si vedrebbe ripetuto)
         float lonR = smoothstep(250.0, 1300.0, distT);
         roccia *= 1.0 - 0.75 * lonR;
         if (roccia < 0.99 && pbrVicino > 0.004) {
-          int sP = verde > 0.42 + medioT * 0.5 ? (lumT < 0.045 + medioT * 0.03 ? ${S.terra} : ${S.erba}) : (lumT > 0.17 + medioT * 0.1 ? ${S.ghiaia} : ${S.terra});
+          // al confine tra due fondi i granelli si mescolano (quadretti da 8 cm): nessuna linea netta
+          float orlo = (fract(sin(dot(floor(vPbrPos.xz * 12.0), vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.35 + medioT;
+          int sP = verde > 0.42 + orlo * 0.5 ? (lumT < 0.045 + orlo * 0.03 ? ${S.terra} : ${S.erba}) : (lumT > 0.23 + orlo * 0.14 ? ${S.ghiaia} : ${S.terra});
           vec4 nP; vec3 cP;
-          ${livello >= 2 ? "pbrLeggi" : "pbrLeggiUna"}(sP, vPbrPos.xz * 0.5, nP, cP);
+          ${livello >= 3 ? "pbrLeggi" : "pbrLeggiUna"}(sP, vPbrPos.xz * 0.5, nP, cP);
           float kP = pbrVicino * (1.0 - roccia);
           vec2 g = pbrPend(nP) * kP * (sP == ${S.erba} ? 0.55 : 0.85);
           pbrDH += vec2(dot(g, pbrDx.xz), dot(g, pbrDy.xz));
@@ -89,8 +91,8 @@ function codiceTerreno(livello) {
         if (roccia > 0.01) {
           // i piani si scelgono con la normale vera della faccia: quella sfumata tra i vertici stirava il disegno sui cigli
           vec3 wR = abs(normalize(cross(pbrDx, pbrDy)));
-          wR = max(wR - vec3(0.35, 0.45, 0.35), 0.0); wR *= wR; wR /= (wR.x + wR.y + wR.z + 1e-5);
-          float vicR = 1.0 - smoothstep(60.0, 170.0, distT), hRoc = 0.0, hVic = 0.0;
+          ${livello >= 3 ? "wR = max(wR - vec3(0.35, 0.45, 0.35), 0.0); wR *= wR;" : "wR.y *= 0.8; wR = max(wR / max(wR.x, max(wR.y, wR.z)) - 0.86, 0.0);"} wR /= (wR.x + wR.y + wR.z + 1e-5);
+          float vicR = 1.0 - smoothstep(DISTP * ${livello >= 3 ? "0.35" : "0.25"}, DISTP * ${livello >= 3 ? "1.0" : "0.65"}, distT), hRoc = 0.0, hVic = 0.0;
           vec3 cRoc = vec3(0.0), cVic = vec3(0.0);
           ${parete("vPbrPos.zy", "pbrDx.zy", "pbrDy.zy", "wR.x", "0.75")}
           ${parete("vPbrPos.xy", "pbrDx.xy", "pbrDy.xy", "wR.z", "0.75")}
@@ -148,7 +150,7 @@ function materialeTerreno(ambiente) {
         }`);
   });
   aggiungiDettaglio(m, { macchie: 0, grana: 0, rugosita: 0.12, rilievo: 0.09, scalaRilievo: 2.2, nome: "terreno",
-    pbr: { nome: "terreno", codice: codiceTerreno, macchie: 0.22, distanza: 170 } });
+    pbr: { nome: "terreno", codice: codiceTerreno, macchie: 0.22, distanza: 170, scalaMedia: "0.17" } });
   aggiungiFotoHD(m);
   return aggiungiMeteo(m, ambiente, { neve: 1, bagnato: 0.8 });
 }

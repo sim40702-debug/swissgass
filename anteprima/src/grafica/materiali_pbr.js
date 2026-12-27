@@ -11,23 +11,30 @@
 // dei materiali che gli altri file importano.
 
 import { effettoAttivo, livello } from "./effetti.js";
-import { collegaDisegnatore, impostaAnisotropia, preparaBiblioteca, preparaRumore, statoTexture } from "./pbr_texture.js";
+import { collegaDisegnatore, impostaAnisotropia, preparaBiblioteca, liberaBiblioteca, preparaRumore, statoTexture } from "./pbr_texture.js";
 import { impostaLivello, livelloPBR } from "./pbr_shader.js";
 import { creaMappaAmbiente } from "./pbr_ambiente.js";
 
-// livello: 0 = materiali semplici di prima (nessuna mappa in piu'), 1 = mappe PBR con una lettura, 2 = in piu'
-// antiripetizione, parallasse e ombra dei vani delle finestre. latoTexture = lato di ogni strato della biblioteca:
-// 512 = 256 punti per metro, 256 = 128 punti per metro.
+// livello: 0 = materiali semplici di prima (nessuna mappa in piu'), 1 = mappe PBR entro poche decine di metri,
+// 2 = piu' lontano, con parallasse e ombra dei vani da vicinissimo, 3 = tutto, con antiripetizione e distanze piene. latoTexture = lato di ogni strato della biblioteca:
+// 1024 = circa 250-500 punti per metro secondo la misura vera della foto, 512 = la meta'.
 export const PRESET = {
-  bassa: { dettaglio: false, livello: 0, anisotropia: 2, latoTexture: 256 },
-  media: { dettaglio: true, livello: 1, anisotropia: 2, latoTexture: 256 },
-  alta: { dettaglio: true, livello: 2, anisotropia: 4, latoTexture: 512 },
-  ultra: { dettaglio: true, livello: 2, anisotropia: 8, latoTexture: 512 }
+  bassa: { dettaglio: false, livello: 0, anisotropia: 2, latoTexture: 512 },
+  media: { dettaglio: true, livello: 1, anisotropia: 2, latoTexture: 512 },
+  alta: { dettaglio: true, livello: 2, anisotropia: 2, latoTexture: 1024 },
+  ultra: { dettaglio: true, livello: 3, anisotropia: 8, latoTexture: 1024 }
 };
 
 export function creaMaterialiPBR(ctx) {
   const m = { dettaglio: true, preset: PRESET.media, livello: livelloPBR, texture: statoTexture() };
   collegaDisegnatore(ctx.disegnatore);
+  // la biblioteca parte subito, mentre il gioco carica la mappa: con la qualita' dell'ultima volta (impostazioni.js)
+  try {
+    const p = livello(PRESET, localStorage.getItem("mrw-qualita") || "media");
+    if (p.dettaglio && effettoAttivo("dettaglioMateriali")) { impostaAnisotropia(p.anisotropia); preparaBiblioteca(p.latoTexture); }
+  } catch (errore) {
+    // memoria del browser non disponibile: si comincia in m.imposta
+  }
   m.imposta = function (chiave) {
     m.preset = livello(PRESET, chiave);
     m.dettaglio = m.preset.dettaglio && effettoAttivo("dettaglioMateriali");
@@ -37,6 +44,7 @@ export function creaMaterialiPBR(ctx) {
       preparaBiblioteca(m.preset.latoTexture);
     }
     impostaLivello(m.dettaglio ? m.preset.livello : 0);
+    if (!m.dettaglio) liberaBiblioteca();
   };
   m.prepara = function () {};
   // Mappa d'ambiente. gioco.js ne crea ancora una sua (aggiornaRiflessi): quando la cambia, qui si rimette la nostra e la sua

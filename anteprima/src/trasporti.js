@@ -1,6 +1,7 @@
 // Trasporti da OpenStreetMap: ferrovie (binari), funicolari e teleferiche/seggiovie
 // con le cabine che si muovono davvero.
 
+import { creaMaterialePBR } from "./grafica/pbr_libreria.js";
 import * as THREE from "three";
 import { binarioDellaStazione } from "./stazione.js";
 import { campoFisso, vista } from "./grafica/istanze_campo.js";
@@ -61,13 +62,18 @@ function nastro(posizioni, punti, larghezza, spostamento, alzata) {
   }
 }
 
+const ROTAIE = 0x3c3c3c, materiali = new Map();
 function mesh(posizioni, colore, offset) {
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(posizioni, 3));
   g.computeVertexNormals();
-  return new THREE.Mesh(g, new THREE.MeshLambertMaterial({
-    color: colore, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: offset, polygonOffsetUnits: offset
-  }));
+  // rotaie d'acciaio (la faccia di sopra e' lucidata dalle ruote) e pietrisco: un materiale solo per tutti i pezzi
+  if (!materiali.has(colore)) {
+    materiali.set(colore, creaMaterialePBR(colore === ROTAIE ? "acciaio" : "pietrisco", {
+      color: colore, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: offset, polygonOffsetUnits: offset
+    }, {}));
+  }
+  return new THREE.Mesh(g, materiali.get(colore));
 }
 
 function vettoriDa(p, passo) {
@@ -157,7 +163,7 @@ function aggiungiFerrovie(ferrovie, scena, mobili, locarno) {
     if (percorso.totale < 50) continue;
     for (let k = 0; k < 2; k++) {
       const vettura = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.6, 9),
-        new THREE.MeshLambertMaterial({ color: k === 0 ? 0xc8232c : 0xf0f0f0 }));
+        creaMaterialePBR("carrozzeria", { color: k === 0 ? 0xc8232c : 0xf0f0f0 }));
       scena.add(vettura);
       mobili.push({ tipo: "funicolare", oggetto: vettura, percorso: percorso, fase: k * 0.5, velocita: 4 });
     }
@@ -178,7 +184,7 @@ function aggiungiFerrovie(ferrovie, scena, mobili, locarno) {
     if (punti.length > 1) nastro(massicciata, punti, 3.6, 0, 0.02);
   }
   if (massicciata.length > 0) pezziMesh(massicciata, 0x7a7065, -3, 2000, 5000, scena);
-  if (rotaie.length > 0) pezziMesh(rotaie, 0x3c3c3c, -5, 1000, 900, scena);
+  if (rotaie.length > 0) pezziMesh(rotaie, ROTAIE, -5, 1000, 900, scena);
 }
 
 // --- Teleferiche e seggiovie -----------------------------------------------------
@@ -252,7 +258,7 @@ function aggiungiFunivie(funivie, scena, mobili) {
     if (f.t === "cable_car") {
       // funivia "a va e vieni": due cabine grandi, una sale mentre l'altra scende
       for (let k = 0; k < 2; k++) {
-        const cabina = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 4.5), new THREE.MeshLambertMaterial({ color: 0xd8232a }));
+        const cabina = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 4.5), creaMaterialePBR("carrozzeria", { color: 0xd8232a }));
         scena.add(cabina);
         mobili.push({ tipo: "va_e_vieni", zona: zona, oggetto: cabina, funi: funi, lato: k, velocita: 8, fase: 0 });
       }
@@ -262,7 +268,7 @@ function aggiungiFunivie(funivie, scena, mobili) {
       const distanza = seggiovia ? 22 : 70;
       const quante = Math.max(2, Math.floor((funi[0].totale * 2) / distanza));
       const forma = seggiovia ? new THREE.BoxGeometry(2.2, 0.5, 0.8) : new THREE.BoxGeometry(2, 2.2, 2);
-      const cabine = new THREE.InstancedMesh(forma, new THREE.MeshLambertMaterial({ color: seggiovia ? 0x30343a : 0xf2c200 }), quante);
+      const cabine = new THREE.InstancedMesh(forma, creaMaterialePBR(seggiovia ? "metalloVerniciato" : "carrozzeria", { color: seggiovia ? 0x30343a : 0xf2c200 }), quante);
       cabine.boundingSphere = new THREE.Sphere(zona.center.clone(), zona.radius + 5);   // le cabine girano sempre lungo la loro linea
       scena.add(cabine);
       mobili.push({ tipo: "anello", zona: zona, oggetto: cabine, funi: funi, quante: quante, velocita: seggiovia ? 2.5 : 5 });
@@ -270,7 +276,7 @@ function aggiungiFunivie(funivie, scena, mobili) {
   }
   campoFisso(blocchi, {
     nome: "piloni e stazioni", genitore: scena, lato: 400, raggioForma: 30, scalaDistanza: false,
-    livelli: [{ forma: new THREE.BoxGeometry(1, 1, 1), materiale: new THREE.MeshLambertMaterial({ color: 0xffffff }), a: VISTA_PILONI }]
+    livelli: [{ forma: new THREE.BoxGeometry(1, 1, 1), materiale: creaMaterialePBR("cemento", { color: 0xffffff }, { colore: 0.6 }), a: VISTA_PILONI }]
   });
 }
 

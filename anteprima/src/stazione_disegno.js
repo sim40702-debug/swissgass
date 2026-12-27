@@ -5,6 +5,8 @@
 // balaustra, tettoie d'acciaio, galleria sulla piazza, ingresso FART, linea aerea, treni, bus, magazzino merci.
 // Tutto finisce in poche mesh (una per materiale): "grandi" si vede da lontano, "fini" solo da vicino.
 
+import { vestiPBR, creaMaterialePBR } from "./grafica/pbr_libreria.js";
+import { aggiungiDettaglio } from "./superfici.js";
 import * as THREE from "three";
 import { aggiungiMeteo } from "./meteo_shader.js";
 import { liberaDopoCaricamento } from "./memoria.js";
@@ -916,15 +918,17 @@ export function aggiungiStazione(scena, loc, terreno, ambiente) {
 
   const opaco = function (nome, ruvido, extra) {
     const m = new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true, roughness: ruvido, metalness: 0, side: THREE.DoubleSide }, extra || {}));
+    if (nome === "segni") aggiungiDettaglio(m, { macchie: 0.08, grana: 0.1, rugosita: 0.1, rilievo: 0, nome: "arresto" });
+    else vestiPBR(m, nome === "muri" ? "intonaco" : "metalloVerniciato", nome === "muri" ? {} : { proiezione: "pareti" });
     if (ambiente) aggiungiMeteo(m, ambiente, { neve: nome === "muri" ? 0.8 : 0, bagnato: 0.7 });
     return m;
   };
   // i vetri di notte si accendono: "notte" di ambiente.js cambia solo l'intensita'
-  const vetro = new THREE.MeshStandardMaterial({ color: 0x2b3942, roughness: 0.12, metalness: 0.35, side: THREE.DoubleSide, emissive: 0xffd9a0, emissiveIntensity: 0 });
-  const luce = new THREE.MeshStandardMaterial({ color: 0xe9ebea, roughness: 0.6, side: THREE.DoubleSide, emissive: 0xfff2dc, emissiveIntensity: 0.15 });
-  const tavola = new THREE.MeshStandardMaterial({ map: mappa, roughness: 0.5, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: mappa, emissiveIntensity: 0.08 });
+  const vetro = creaMaterialePBR("vetro", { color: 0x2b3942, roughness: 0.12, metalness: 0.35, side: THREE.DoubleSide, emissive: 0xffd9a0, emissiveIntensity: 0 });
+  const luce = creaMaterialePBR("plastica", { color: 0xe9ebea, roughness: 0.6, side: THREE.DoubleSide, emissive: 0xfff2dc, emissiveIntensity: 0.15 });
+  const tavola = creaMaterialePBR("cartello", { map: mappa, roughness: 0.5, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: mappa, emissiveIntensity: 0.08 });
   grandi.add(muri.mesh(opaco("muri", 0.85), true), vetri.mesh(vetro), scritte.mesh(tavola), st.luci.mesh(luce));
-  fini.add(dettagli.mesh(opaco("dettagli", 0.75), true), lucide.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.8, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 })), segni.mesh(opaco("segni", 0.8, { polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })));
+  fini.add(dettagli.mesh(opaco("dettagli", 0.75), true), lucide.mesh(creaMaterialePBR("acciaio", { vertexColors: true, roughness: 0.28, metalness: 0.8, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 })), segni.mesh(opaco("segni", 0.8, { polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })));
 
   const linee = new THREE.BufferGeometry();
   linee.setAttribute("position", new THREE.Float32BufferAttribute(fili, 3));
@@ -948,16 +952,16 @@ export function aggiungiStazione(scena, loc, terreno, ambiente) {
   const traversa = new THREE.BoxGeometry(0.25, 0.2, 2.6);
   traversa.translate(0, 0.05, 0);
   // (il pietrisco e' disegnato con polygonOffset: senza lo stesso scarto da lontano coprirebbe traverse e rotaie)
-  copie(traversa, new THREE.MeshStandardMaterial({ roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }), traverse, function (o, i) { return o.cemento ? col.setHex(0x97938a).multiplyScalar(0.9 + (i * 7 % 10) / 60) : col.setHex(0x5b4a3b).multiplyScalar(0.8 + (i * 13 % 17) / 34); });
+  copie(traversa, creaMaterialePBR("legnoMobile", { roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }), traverse, function (o, i) { return o.cemento ? col.setHex(0x97938a).multiplyScalar(0.9 + (i * 7 % 10) / 60) : col.setHex(0x5b4a3b).multiplyScalar(0.8 + (i * 13 % 17) / 34); });
   const COLORI = [0xd9dadb, 0x1b1d20, 0x8d9195, 0xa81c20, 0x24406e, 0x4d5257, 0xe9e9e6];
   const auto = [];
   for (const a of st.arredo.auto) { const s = sopra(st, a.x, a.z, 204.5); if (s) auto.push({ x: a.x, y: s.y + 0.02, z: a.z, angolo: Math.atan2(-a.uz, a.ux), s: a.s, colore: a.colore }); }
   const forma = formaAuto().mesh(new THREE.MeshBasicMaterial()).geometry;
-  copie(forma, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.25, side: THREE.DoubleSide }), auto, function (o) { return col.setHex(COLORI[o.colore]); }).castShadow = true;
+  copie(forma, creaMaterialePBR("carrozzeria", { vertexColors: true, roughness: 0.35, metalness: 0.25, side: THREE.DoubleSide }), auto, function (o) { return col.setHex(COLORI[o.colore]); }).castShadow = true;
 
   // lancette
   st.lancette = [];
-  const nero = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.6, side: THREE.DoubleSide });
+  const nero = creaMaterialePBR("metalloVerniciato", { color: 0x111111, roughness: 0.6, side: THREE.DoubleSide });
   for (const o of orologi) for (const v of o.due ? [1, -1] : [1]) for (const [lungo, largo, tipo] of [[0.55, 0.13, "ore"], [0.85, 0.09, "minuti"]]) {
     const g = new THREE.PlaneGeometry(largo * o.r, (lungo + 0.18) * o.r);
     g.translate(0, (lungo - 0.18) / 2 * o.r, 0);

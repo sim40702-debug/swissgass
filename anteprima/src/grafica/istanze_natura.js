@@ -87,13 +87,13 @@ const GRIGI = [0x77746e, 0x827e76, 0x6a6a69, 0x7a7062, 0x706e66];   // gneiss e 
 const MUSCHIO = new THREE.Color(0x5f6f3e), LEGNO = new THREE.Color(0x6b5640);
 
 export function creaNatura(ctx, mondo) {
-  const roccia = function () {
+  const roccia = function (nome) {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, metalness: 0 });
-    aggiungiDettaglio(m, { macchie: 0.3, grana: 0.45, rugosita: 0.15, rilievo: 0.03, scalaRilievo: 6, nome: "sasso" });
+    aggiungiDettaglio(m, { macchie: 0.3, grana: 0.45, rugosita: 0.15, rilievo: 0.03, scalaRilievo: 6, nome: nome });
     if (ctx.ambiente) aggiungiMeteo(m, ctx.ambiente, { neve: 0.95, bagnato: 0.9 });
     return m;
   };
-  const vicino = roccia(), lontano = roccia(), minuti = roccia(), legno = roccia();
+  const vicino = roccia("sasso"), lontano = roccia("sasso"), minuti = roccia("ghiaione"), legno = roccia("tronco");
   const masso = function (nome, seme, sx, sy, sz) {
     return creaCampo({
       nome: nome, genitore: ctx.scena, scalaDistanza: false, posti: 64,

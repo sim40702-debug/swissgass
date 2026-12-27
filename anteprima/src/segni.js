@@ -1,6 +1,7 @@
 // Segni neri delle gomme sull'asfalto (derapate e frenate forti).
 // Tanti rettangolini scuri in una sola InstancedMesh: quando sono finiti si riusano i piu' vecchi.
 
+import { creaMaterialePBR } from "./grafica/pbr_libreria.js";
 import * as THREE from "three";
 
 const QUANTI = 3000;
@@ -8,8 +9,8 @@ const QUANTI = 3000;
 export function creaSegni(scena) {
   const forma = new THREE.PlaneGeometry(0.16, 0.36);
   forma.rotateX(-Math.PI / 2);
-  const materiale = new THREE.MeshLambertMaterial({
-    color: 0x111111, transparent: true, opacity: 0.55, depthWrite: false,
+  const materiale = creaMaterialePBR("verniceStrada", {
+    color: 0x111111, roughness: 0.7, transparent: true, opacity: 0.55, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -2
   });
   const istanze = new THREE.InstancedMesh(forma, materiale, QUANTI);
