@@ -101,7 +101,8 @@ const attesi = await pagina.evaluate(async () => {
   return { lago: lago ? lago.quota : null, attivo: m.grafica.riflessi.attivo, massimo: m.grafica.riflessi.preset.massimo, k: m.post.altezza ? Math.max(1, m.post.altezza / 360) : 1, scala: m.grafica.riflessi.preset.scala || 1 };
 });
 // tolleranze per un'immagine alta 360 punti (Ultra disegna a piu' punti dello schermo); un punto della riflessione vale 1/scala punti
-const TOL = 3 * attesi.k, BUCHI = Math.ceil(attesi.k / attesi.scala) + 1;
+// quindi l'errore ammesso e' 2 punti piu' mezzo punto della riflessione (3 in Alta, 3,5 in Media)
+const TOL = (2 + 0.5 / attesi.scala) * attesi.k, BUCHI = Math.ceil(attesi.k / attesi.scala) + 1;
 console.log("qualita' " + qualita + ": lago a " + attesi.lago + " m, riflessi " + (attesi.attivo ? "accesi" : "spenti") + ", massimo " + attesi.massimo);
 const P = (f, a) => pagina.evaluate(f, a);
 
@@ -152,8 +153,8 @@ if (attesi.attivo) {
     T.muovi = null; T.palStrada = palo;
     return { ris, stato: T.stato() };
   });
-  // (la strada vera pende un po' diversamente dal piano: il riflesso giusto e' quello della strada, quindi tolleranza piu' larga)
-  controlla(s.ris.every((v) => v.trovato !== null && Math.abs(v.scartoX) <= TOL * 0.8 + 0.05 * v.lungo && v.buchi <= BUCHI), "strada bagnata, telecamera in movimento [scarto x, buchi]: " + JSON.stringify(s.ris.map((v) => [v.scartoX, v.buchi])) + " attive " + s.stato.attive);
+  // (la strada vera pende un po' diversamente dal piano: il riflesso giusto e' quello della strada, quindi vale la tolleranza verticale)
+  controlla(s.ris.every((v) => v.trovato !== null && Math.abs(v.scartoX) <= TOL && v.buchi <= BUCHI), "strada bagnata, telecamera in movimento [scarto x, buchi]: " + JSON.stringify(s.ris.map((v) => [v.scartoX, v.buchi])) + " attive " + s.stato.attive);
   await foto("strada_palo");
   await P(() => __prova.togli(__prova.palStrada));
 }

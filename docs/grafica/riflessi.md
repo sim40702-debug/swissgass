@@ -10,6 +10,7 @@
 | `src/grafica/riflessi_acqua.js` | elenco degli specchi d'acqua, quanta parte dello schermo occupano, se sono coperti |
 | `src/grafica/riflessi_strada.js` | piano locale della strada, shader del bagnato e delle pozzanghere |
 | `src/grafica/riflessi_terreno.js` | terreno con pochi triangoli per la riflessione |
+| `src/grafica/riflessi_riva.js` | riva del lago: maschera morbida, ghiaia bagnata sul terreno |
 | `src/onde.js`, `src/acqua.js` | materiale dell'acqua; fiumi a quadrati, bacini piani separati |
 | `tools/grafica/prova_riflessi.mjs` | prova automatica (allineamento, ricorsione, massimo, programmi, costo) |
 
@@ -62,6 +63,7 @@ meno di 45 m. In profondita' in galleria niente. Accensioni in 0,35 s: cambiano 
 | `alberi` | - | 200 / 70 | 350 / 110 | 600 / 170 m | sagome dei boschi |
 
 Bassa, o interruttore "Riflessi su acqua e asfalto bagnato" spento: il codice non entra negli shader e il lago torna al livello di prima.
+`ALTO` (25 m): da piu' in alto di cosi' sull'acqua gli alberi singoli attorno alla telecamera non si riflettono.
 Per alleggerire: prima `scala`, poi `minimo`, poi `vista`.
 
 Altri valori: acqua calma e vento in `RIFLESSO.prima` (`onde.js`: 0,13 = fermo, 0,4 = mosso), colore proprio dell'acqua sulla
@@ -73,6 +75,15 @@ riga dopo; quantita' di pozze = soglia 0,56-0,615 in `riflessi_strada.js` (piu' 
 Nei dati il pelo del Lago Maggiore e' gia' nel terreno (piatto a 193,4 m) e il foglio d'acqua di `terreno.js` sta a 193,3 m: era
 sotto terra, e si vedeva la foto aerea (nera al tramonto). Con i riflessi accesi il modulo alza il foglio a 193,46 m e lo
 sostituisce con quadrati da 250 m solo dove c'e' il lago. Fisica e mappa non cambiano (usano `livello_lago`).
+
+## Riva
+
+Il terreno ha un punto ogni 4 m: il contorno del lago era una scala. Una maschera di 2 km attorno alla telecamera (lago = 1) si
+sfoca sulla scheda video e la leggono due materiali: l'acqua, che si ferma lungo il contorno morbido (acqua bassa trasparente,
+filo di schiuma), e il terreno, che lungo la stessa maschera diventa ghiaia asciutta e poi bagnata e copre lo scalino. L'aggancio
+al terreno si fa da `prepara()`, senza modifiche a `terreno.js`. L'acqua arretra di circa 4 m rispetto ai dati: solo nel disegno.
+La maschera si rifa' ogni 250 m, 64 righe per fotogramma; oltre 740 m sfuma nel contorno dei dati. Parametri: `SFOCA` (contorno
+piu' tondo), soglia 0,735-0,765 in `onde.js` (dove comincia l'acqua), `ghiaiaR` in `riflessi_riva.js` (larghezza della ghiaia).
 
 ## Per chi modifica gli altri file
 
