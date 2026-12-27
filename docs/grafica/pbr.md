@@ -12,7 +12,7 @@
 | `src/grafica/pbr_ambiente.js` | mappa d'ambiente: cielo, nuvole, montagne, suolo |
 | `src/grafica/materiali_pbr.js` | modulo del contratto, tabella `PRESET` |
 
-Tutti i materiali leggono **una sola biblioteca** di 13 strati in due texture ad array, piu' un rumore di servizio 256 x 256.
+Tutti i materiali leggono **una sola biblioteca** di 20 strati (17 fotografici, 3 calcolati) in due texture ad array, piu' un rumore di servizio 256 x 256.
 Le mappe:
 
 | Mappa | Dove sta | Spazio colore |
@@ -31,11 +31,11 @@ aerea o del colore dei vertici.
 `pbrDH` e piega la normale con una formula sola, quindi e' giusto anche con UV specchiate, ruotate e facce viste da dietro.
 Provato con una cupola illuminata da sinistra e dall'alto in 5 casi (dritta, ruotata, u e v specchiate, da dietro): 10 su 10.
 
-**Densita' dei texel**: 256 punti per metro in Alta e Ultra (512 punti ogni 2 m), 128 in Media. Eccezioni: roccia 102 punti/m
-(5 m per ripetizione, su cui si somma lo stesso strato a 31 m), ciottoli e porfido di Locarno 170, tetti 128, sasso 107,
-facciate 80 (piu' l'intonaco a 256 sopra). `scala` nella ricetta cambia la densita' (2 = meta' densita').
+**Densita' dei texel**: strati a 1024 punti in Alta e Ultra, 512 in Media. Con la misura vera di ogni foto (`metri` in `STRATI`)
+fanno 250-570 punti per metro (asfalto 253, prato 512, ghiaia 474, sasso 410); roccia 205 (foto da 2,7 m allargata a 5). Facciate
+disegnate 80, piu' l'intonaco a 512 sopra; ciottoli e lastre di Locarno 170.
 
-**Ripetizione**: due letture della stessa mappa spostate a caso e alternate a chiazze (Alta, Ultra), macchie grandi (32 m e 213 m),
+**Ripetizione**: due letture della stessa mappa spostate a caso e alternate a chiazze (solo Ultra), macchie grandi (32 m e 213 m, sul terreno 6 m),
 colature verticali sui muri, asfalto rovinato a chiazze, bordi impolverati.
 
 **Bagnato** (`meteo_shader.js`): le pozzanghere riempiono prima i punti bassi del rilievo e l'acqua ferma spiana la normale.
@@ -46,7 +46,7 @@ colature verticali sui muri, asfalto rovinato a chiazze, bordi impolverati.
   nostro operaio al caricamento (0,7 MB invece di 5,3 per una foto da 1000 x 1000). Se la scheda non ha
   `WEBGL_compressed_texture_s3tc` (+ `_srgb`) o l'operaio non parte, si carica come prima, senza compressione.
 - Mappe normale/ruvidita'/altezza: **non compresse** (RGBA8). BC1/BC3 rovinano le normali; si risparmia impacchettando 4 mappe in una.
-- **Niente KTX2/Basis**: le texture nascono nel gioco, non ci sono file da convertire.
+- **Niente KTX2/Basis**: le foto nel pacchetto sono JPG; la compressione per la scheda video si fa al caricamento.
 - Atlanti delle facciate, tetti e disegni su canvas (albedo): non compressi.
 
 ## Preset (`PRESET` in `materiali_pbr.js`)
@@ -54,14 +54,14 @@ colature verticali sui muri, asfalto rovinato a chiazze, bordi impolverati.
 | | Bassa | Media | Alta | Ultra |
 |---|---|---|---|---|
 | `livello` | 0 | 1 | 2 | 3 |
-| `latoTexture` (lato di uno strato) | - | 256 | 512 | 512 |
+| `latoTexture` (lato di uno strato) | - | 512 | 1024 | 1024 |
 | `anisotropia` (mappe PBR; i disegni di colore restano a 8) | - | 2 | 2 | 8 |
 | distanza del dettaglio rispetto alla ricetta (`DISTANZE`) | - | 0,45 | 0,6 | 1 |
 | parallasse di ciottoli, coppi, sasso | no | no | fino a 8 m | fino a 22 m, due passi |
 | parallasse / ombra dei vani delle finestre | no | no | 20 m / 32 m | 50 m / 75 m |
 | antiripetizione (seconda lettura spostata) | no | no | no | si' |
 | proiezione su muri, rocce, chiome | un piano | un piano | un piano | tre piani sfumati |
-| colore di asfalto, cemento, intonaco, metallo, foglie | dalla `map` | ricavato dall'altezza | ricavato dall'altezza | mappa dell'albedo |
+| colore di asfalto, cemento, intonaco, metallo, foglie | dalla `map` | chiaroscuro nel canale altezza | chiaroscuro nel canale altezza | mappa dell'albedo |
 
 - **0**: materiali semplici di prima, nessuna mappa in piu', la biblioteca non si calcola nemmeno.
 - Oltre la distanza un **ramo** salta le letture (prima sfumano): lontano restano una lettura per le macchie e la `map`.
@@ -128,10 +128,10 @@ const palo = creaMaterialePBR("zincato", { color: 0x8d9096 }); // crea il materi
 vestiPBR(materiale, "legno", { scala: 0.5, base: true });      // correzioni; base = usa anche ruvidita' e metallo della ricetta
 ```
 
-Nomi: corteccia, fogliame, terriccio, prato, ghiaia, roccia, pietra, cemento, intonaco, asfalto, legno, legnoMobile, metalloVerniciato,
+Nomi: corteccia, cortecciaPino, fogliame, pietrisco, muroDiSasso, terriccio, prato, ghiaia, roccia, pietra, cemento, intonaco, asfalto, legno, legnoMobile, metalloVerniciato,
 acciaio, zincato, ghisa, carrozzeria, plastica, gomma, tessuto, cartello, vetro, verniceStrada.
 Solo `MeshStandardMaterial` e `MeshPhysicalMaterial` (i Lambert vanno prima convertiti). `aggiungiMeteo` si puo' chiamare prima o dopo.
-Muro di sasso: `rendiPBR(m, { strato: "granito", proiezione: "pareti", disegno: texturaSasso().userData.pbr })`.
+Muro di sasso: `murodiSasso(m)` (`facciate.js`, con le UV del disegno) oppure `vestiPBR(m, "muroDiSasso")`.
 
 ## Fonti e licenze
 
@@ -142,4 +142,47 @@ Erba a piani incrociati: `erba.js` usa `normaleUnica(m)` (`pbr_shader.js`), che 
 Non sono PBR di proposito: aloni, macchie di luce e lampade (additive, senza luce), funi e linee aeree (linee), cielo, stelle, luna,
 nuvole, pioggia e neve. Acqua (`onde.js`, `acqua.js`): ha gia' normal map sua ed e' del subagent 3.
 
-@@MISURE@@
+## Texture fotografiche
+
+17 strati vengono da fotografie **CC0 di Poly Haven** (autori, pagine, modifiche: `anteprima/grafica/texture/LICENZE.md`), 21 MB in tutto.
+Per ogni strato: `colore.jpg` (sRGB), `rilievo.jpg` (R, G = normale OpenGL, B = ruvidita'), `altezza.jpg` (altezza x occlusione).
+Si rifanno con `python3 tools/grafica/scarica_texture.py` (servono Pillow e numpy): gli ID e le tinte sono nella tabella in cima.
+Se i file mancano il gioco usa gli strati calcolati; `granito`, `metallo` e `fogliame` sono sempre calcolati.
+ambientCG non e' stato usato: il server dei suoi file non e' raggiungibile da qui.
+
+| Strato | ID Poly Haven | Misura |
+|---|---|---|
+| asfalto | [asphalt_04](https://polyhaven.com/a/asphalt_04) | 4.04 m |
+| asfaltoRovinato | [asphalt_02](https://polyhaven.com/a/asphalt_02) | 3.0 m |
+| cemento | [concrete_wall_008](https://polyhaven.com/a/concrete_wall_008) | 2.71 m |
+| intonaco | [painted_plaster_wall](https://polyhaven.com/a/painted_plaster_wall) | 2.0 m |
+| erba | [forrest_ground_01](https://polyhaven.com/a/forrest_ground_01) | 2.0 m |
+| terra | [forest_leaves_03](https://polyhaven.com/a/forest_leaves_03) | 2.3 m |
+| roccia | [rock_face_03](https://polyhaven.com/a/rock_face_03) | 2.7 m |
+| ghiaia | [ganges_river_pebbles](https://polyhaven.com/a/ganges_river_pebbles) | 2.16 m |
+| legno | [weathered_planks](https://polyhaven.com/a/weathered_planks) | 2.0 m |
+| corteccia | [bark_willow_02](https://polyhaven.com/a/bark_willow_02) | 2.15 m |
+| cortecciaPino | [pine_bark](https://polyhaven.com/a/pine_bark) | 2.0 m |
+| pietrisco | [gray_rocks](https://polyhaven.com/a/gray_rocks) | 1.8 m |
+| sasso | [castle_wall_slates](https://polyhaven.com/a/castle_wall_slates) | 2.5 m |
+| coppi | [clay_roof_tiles_02](https://polyhaven.com/a/clay_roof_tiles_02) | 2.5 m |
+| piode | [roof_slates_03](https://polyhaven.com/a/roof_slates_03) | 3.0 m |
+| cubetti | [patterned_cobblestone](https://polyhaven.com/a/patterned_cobblestone) | 2.5 m |
+| selciato | [cobblestone_floor_001](https://polyhaven.com/a/cobblestone_floor_001) | 2.4 m |
+
+Verso delle normali delle foto: ogni normale confrontata con la pendenza della sua altezza (correlazione positiva su X e Y in tutti
+i 17 set; un set scartato perche' le due mappe non corrispondevano). Le foto aeree sono quelle gia' presenti (swisstopo).
+
+## Misure (960 x 540, SwiftShader)
+
+Tempo di processore del processo grafico per fotogramma (ms, mediana [minimo-massimo]); "prima" = commit `84899ca`.
+Ripetendo la misura sullo stesso identico codice i valori cambiano fino al 15%: differenze piu' piccole non sono dimostrate.
+
+| Alta | Prima | Dopo | GPU prima / dopo (MB) | Disegni prima / dopo |
+|---|---|---|---|---|
+| piazza_giorno | 1167 [1073-1210] | 1310 [1133-1420] | 713 / 776 | 1676 / 763 |
+| galleria | 1423 [1340-1473] | 1297 [1067-2037] | 877 / 861 | 2787 / 1224 |
+| a13_pioggia | 987 [947-1030] | 1100 [1050-1110] | 1008 / 935 | 1941 / 867 |
+| diga_verzasca | 1667 [1430-1737] | 1697 [1407-1833] | 1041 / 956 | 893 / 579 |
+
+(disegni e parte della memoria: lavoro del subagent 1)
