@@ -263,25 +263,25 @@ export function aggiungiLocarno(scena, terreno, strade, ambiente) {
 
   // ---- arredo ----
   const ferro = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.1 });
-  const posa = function (lista, forma, giro) {
+  const posa = function (nome, lista, forma, giro) {
     const oggetti = [];
     for (const [x, z, dato] of lista) {
       const y = appoggio(loc, strade, terreno, x, z);
       if (y !== null) oggetti.push({ x: x, y: y, z: z, angolo: giro ? giro(dato) : 0 });
     }
-    matrici(oggetti, forma, ferro, fini);
+    matrici(oggetti, forma, ferro, fini, true, { nome: nome + " di Locarno", lato: 50 });
     return oggetti.length;
   };
   // lo schienale della panchina e' verso +z: chi siede guarda verso -z
   const conti = {
-    panchine: posa(loc.panchine, formaPanchina(), function (gradi) { return gradi * Math.PI / 180 + Math.PI; }),
-    cestini: posa(loc.cestini, formaCestino()),
-    dissuasori: posa(loc.dissuasori, formaDissuasore()),
-    fontane: posa(loc.fontane, formaFontana())
+    panchine: posa("panchine", loc.panchine, formaPanchina(), function (gradi) { return gradi * Math.PI / 180 + Math.PI; }),
+    cestini: posa("cestini", loc.cestini, formaCestino()),
+    dissuasori: posa("dissuasori", loc.dissuasori, formaDissuasore()),
+    fontane: posa("fontane", loc.fontane, formaFontana())
   };
   const formaPalo = new THREE.CylinderGeometry(0.11, 0.11, 3.4, 6);
   formaPalo.translate(0, 1.7, 0);
-  matrici(pali, unisci([[formaPalo, 0x5b5145]]), ferro, fini);
+  matrici(pali, unisci([[formaPalo, 0x5b5145]]), ferro, fini, true, { nome: "pali dei moli", lato: 50 });
 
   // ---- barriere ----
   const barriere = Object.assign(nuovo(), { colori: [] });
@@ -326,7 +326,8 @@ export function aggiornaLocarno(loc, x, z, dt) {
   const lontano = Math.hypot(Math.max(d.x0 - x, 0, x - d.x1), Math.max(d.z0 - z, 0, z - d.z1));
   d.suoli.visible = lontano < 2500;
   d.fini.visible = lontano < 150;
-  if (d.fini.visible) for (const g of d.fini.children) for (const m of g.children.length ? g.children : [g]) {
+  if (d.fini.visible) for (const m of d.fini.children) {
+    if (m.userData.campo) continue;      // campi di istanze: scelgono gia' da soli i blocchi vicini
     const s = m.boundingSphere || m.geometry.boundingSphere;
     m.visible = Math.hypot(s.center.x - x, s.center.z - z) - s.radius < 350;
   }

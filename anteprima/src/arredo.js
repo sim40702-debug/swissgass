@@ -3,12 +3,14 @@
 //  - panchine, cestini e pensiline dell'autobus lungo i marciapiedi dei quartieri abitati;
 //  - cartelli di localita' (con il nome del paese) e limite di velocita' all'ingresso dei paesi;
 //  - cartelli "attenzione pedoni" davanti alle strisce pedonali.
-// Tutto e' "instanced" (una sola chiamata per tipo) e si vede solo entro una certa distanza dalla moto.
+// Ogni tipo e' un campo di istanze (grafica/istanze_campo.js): una chiamata per tipo, solo quello che sta vicino e dentro
+// l'inquadratura, e in fondo si dissolve.
 
 import * as THREE from "three";
 import { unisci, aBordoStrada } from "./dettagli.js";
 import { zonaQui, ZONA } from "./edifici.js";
 import { pesoLocarno } from "./locarno.js";
+import { campoFisso } from "./grafica/istanze_campo.js";
 
 function casuale(seme) {
   let s = seme >>> 0;
@@ -151,38 +153,16 @@ function formaPalo(altezza) {
   return g;
 }
 
-export function matrici(oggetti, forma, materiale, scena, ombra) {
-  if (oggetti.length === 0) return null;
-  // celle da 400 m: la scheda video scarta quelle fuori dallo schermo (e fuori dalle ombre)
-  const celle = new Map();
-  for (const o of oggetti) {
-    const k = Math.floor(o.x / 400) + "," + Math.floor(o.z / 400);
-    let l = celle.get(k);
-    if (!l) { l = []; celle.set(k, l); }
-    l.push(o);
-  }
-  const gruppo = new THREE.Group();
-  const mat = new THREE.Matrix4();
-  const q = new THREE.Quaternion();
-  const asse = new THREE.Vector3(0, 1, 0);
-  const uno = new THREE.Vector3();
-  const pos = new THREE.Vector3();
-  for (const lista of celle.values()) {
-    const m = new THREE.InstancedMesh(forma, materiale, lista.length);
-    for (let i = 0; i < lista.length; i++) {
-      const o = lista[i];
-      q.setFromAxisAngle(asse, o.angolo);
-      uno.set(o.s || 1, o.s || 1, o.s || 1);
-      mat.compose(pos.set(o.x, o.y, o.z), q, uno);
-      m.setMatrixAt(i, mat);
-    }
-    m.castShadow = ombra !== false;
-    m.receiveShadow = true;
-    m.computeBoundingSphere();
-    gruppo.add(m);
-  }
-  scena.add(gruppo);
-  return gruppo;
+// Fin dove si vede ogni tipo (metri, preset Alta: gli altri preset li moltiplicano, vedi grafica/istanze.js).
+// Regola: sparisce quando e' alto meno di 3-4 punti dello schermo.
+const VISTA = { testa: 1500, macchia: 700, panchina: 230, cestino: 200, pensilina: 480, cartello: 320, paese: 420, arredo: 300 };
+
+// Copie di una forma: oggetti = [{ x, y, z, angolo, s }]. Ritorna il campo (o null se non ce ne sono)
+export function matrici(oggetti, forma, materiale, scena, ombra, opzioni) {
+  return campoFisso(oggetti, Object.assign({
+    nome: "arredo", genitore: scena, ombra: ombra !== false, lato: 80, tinta: 0.07,
+    livelli: [{ forma: forma, materiale: materiale, da: 0, a: (opzioni && opzioni.a) || VISTA.arredo }]
+  }, opzioni || {}));
 }
 
 export function aggiungiArredoUrbano(scena, terreno, strade, ctx, lampioni, dettagli, formaTesta) {
@@ -192,7 +172,7 @@ export function aggiungiArredoUrbano(scena, terreno, strade, ctx, lampioni, dett
   // ---- Lampioni accesi di notte ----
   const matTesta = new THREE.MeshStandardMaterial({ color: 0x35383d, emissive: 0xffd9a0, emissiveIntensity: 0, roughness: 0.4 });
   matTesta.fog = true;
-  matrici(lampioni, formaTesta, matTesta, scena, false);
+  matrici(lampioni, formaTesta, matTesta, scena, false, { nome: "lampade", a: VISTA.testa, tinta: 0, lato: 200 });
 
   // alone (puntini luminosi) all'altezza della lampada e macchia di luce sulla strada
   const alone = texturaAlone();
@@ -220,15 +200,17 @@ export function aggiungiArredoUrbano(scena, terreno, strade, ctx, lampioni, dett
       map: alone, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffb862,
       polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, fog: false
     });
-    const pozze = matrici(macchie, piano, matMacchia, scena, false);
-    if (pozze) for (const m of pozze.children) m.receiveShadow = false;
+    // di giorno il gruppo e' spento e le macchie non si disegnano
+    const pozze = new THREE.Group();
+    scena.add(pozze);
+    matrici(macchie, piano, matMacchia, pozze, false, { nome: "macchie di luce", a: VISTA.macchia, tinta: 0, lato: 200, ricevi: false, raggioForma: 11 });
     amb.osservatori.push(function () {
       const n = amb.uniformi.notte.value;
       matTesta.emissiveIntensity = n * 6;
       matAlone.opacity = n * 0.85;
       matMacchia.opacity = n * (0.55 + 0.35 * amb.uniformi.bagnato.value);   // l'asfalto bagnato riflette di piu'
       nuvola.visible = n > 0.02;
-      if (pozze) pozze.visible = n > 0.02;
+      pozze.visible = n > 0.02;
     });
   }
 
@@ -269,9 +251,9 @@ export function aggiungiArredoUrbano(scena, terreno, strade, ctx, lampioni, dett
       }
     }
   }
-  matrici(panchine, formaPanchina(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.1 }), scena);
-  matrici(cestini, formaCestino(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 }), scena);
-  matrici(pensiline, formaPensilina(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.3 }), scena);
+  matrici(panchine, formaPanchina(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.1 }), scena, true, { nome: "panchine", a: VISTA.panchina });
+  matrici(cestini, formaCestino(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 }), scena, true, { nome: "cestini", a: VISTA.cestino });
+  matrici(pensiline, formaPensilina(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.3 }), scena, true, { nome: "pensiline", a: VISTA.pensilina, raggioForma: 4 });
   risultato.panchine = panchine.length;
   risultato.cestini = cestini.length;
   risultato.pensiline = pensiline.length;
@@ -285,9 +267,13 @@ export function aggiungiArredoUrbano(scena, terreno, strade, ctx, lampioni, dett
     const o = aBordoStrada(strade, terreno, dettagli.strisce[i], dettagli.strisce[i + 1], 0.9);
     cartelliPedoni.push(o);
   }
-  matrici(cartelliPedoni, palo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.4 }), scena);
-  // il pannello guarda verso chi arriva: ruoto di 180 gradi (aBordoStrada guarda verso -z)
-  const panPed = matrici(cartelliPedoni.map(function (o) { return { x: o.x, y: o.y, z: o.z, angolo: o.angolo + Math.PI }; }), pannello, matPedoni, scena, false);
+  // il pannello guarda verso chi arriva: girato di 180 gradi (aBordoStrada guarda verso -z)
+  pannello.rotateY(Math.PI);
+  const ferroPali = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.4 });
+  campoFisso(cartelliPedoni, {
+    nome: "cartelli pedoni", genitore: scena, lato: 80,
+    livelli: [{ forma: palo, materiale: ferroPali, a: VISTA.cartello, ombra: true }, { forma: pannello, materiale: matPedoni, a: VISTA.cartello }]
+  });
   risultato.cartelli += cartelliPedoni.length;
 
   // ---- Ingresso dei paesi: cartello con il nome + limite 50 ----
@@ -296,12 +282,13 @@ export function aggiungiArredoUrbano(scena, terreno, strade, ctx, lampioni, dett
   formaLimite.translate(0, 2.4, 0.03);
   const paloCartello = unisci([[formaPalo(2.8), 0x8d9096]]);
   const luoghi = ctx.luoghi.lista;
+  const paliPaesi = [];
+  const pannelloNome = new THREE.PlaneGeometry(1.5, 0.56);
+  pannelloNome.translate(0, 1.5, 0.03);
   const marcati = new Set();
   for (const luogo of luoghi) {
     const entrata = luogo.t === "city" ? 650 : (luogo.t === "town" ? 500 : 380);
     const matNome = new THREE.MeshStandardMaterial({ map: texturaCartello(luogo.n, "#f3c614", "#1f2326", "#1f2326"), roughness: 0.5 });
-    const pannelloNome = new THREE.PlaneGeometry(1.5, 0.56);
-    pannelloNome.translate(0, 1.5, 0.03);
     const oggetti = [];
     for (let si = 0; si < strade.lista.length; si++) {
       const strada = strade.lista[si];
@@ -329,10 +316,11 @@ export function aggiungiArredoUrbano(scena, terreno, strade, ctx, lampioni, dett
       }
     }
     if (oggetti.length === 0) continue;
-    matrici(oggetti.filter(function (o) { return !o.limite; }), pannelloNome, matNome, scena, false);
-    matrici(oggetti.filter(function (o) { return !o.limite; }), paloCartello, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.4 }), scena);
+    for (const o of oggetti) paliPaesi.push(o);
+    campoFisso(oggetti, { nome: "paese " + luogo.n, genitore: scena, posti: 8, livelli: [{ forma: pannelloNome, materiale: matNome, a: VISTA.paese }] });
     risultato.cartelli += oggetti.length;
   }
+  matrici(paliPaesi, paloCartello, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.4 }), scena, true, { nome: "pali dei paesi", a: VISTA.paese });
   return risultato;
 }
 

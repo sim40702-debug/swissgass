@@ -170,7 +170,16 @@ for (const inq of inquadrature) {
       await prova("./src/locarno_disegno.js", "aggiornaLocarno", () => [m.strade.locarno, cam.position.x, cam.position.z, 1]),
       await prova("./src/terreno.js", "aggiornaTerreno", () => [m.terrenoMesh, m.moto.x, m.moto.z, 1, true])
     ].filter(Boolean);
-    const conta = () => { let n = 0; m.scena.traverse(() => { n++; }); return n + ":" + m.disegnatore.info.memory.geometries; };
+    // massi, ghiaioni e tronchi (grafica/istanze_natura.js) si costruiscono dentro grafica.istanze: stessa regola
+    const natura = m.grafica && m.grafica.istanze && m.grafica.istanze.natura;
+    if (natura && typeof natura.aggiorna === "function") passi.push(function () { natura.aggiorna(cam.position.x, cam.position.z, 1); });
+    const conta = () => {
+      let n = 0; m.scena.traverse(() => { n++; });
+      // le istanze non cambiano il numero di oggetti in scena: si contano a parte
+      let ist = "";
+      try { const campi = m.grafica.istanze.campi && m.grafica.istanze.campi(); if (campi) ist = JSON.stringify(campi).length + ":" + JSON.stringify(campi).slice(0, 4000); } catch (e) { ist = ""; }
+      return n + ":" + m.disegnatore.info.memory.geometries + ":" + ist;
+    };
     let ultimo = "", uguali = 0, giri = 0;
     const t0 = performance.now();
     while (giri < 1500 && uguali < 3 && performance.now() - t0 < 120000) {
@@ -180,7 +189,7 @@ for (const inq of inquadrature) {
       ultimo = c;
       await new Promise((r) => setTimeout(r, 0));
     }
-    return { giri: giri, ms: Math.round(performance.now() - t0), oggetti: ultimo, mancanti: mancanti };
+    return { giri: giri, ms: Math.round(performance.now() - t0), oggetti: ultimo.slice(0, 60), mancanti: mancanti };
   });
   if (forzata.mancanti.length) console.log("  costruzione forzata, avvisi: " + JSON.stringify(forzata.mancanti));
   // 3) assestamento: foto aeree caricate, meteo arrivato; finche' triangoli e chiamate non cambiano piu'

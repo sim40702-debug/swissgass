@@ -1,8 +1,9 @@
 // Vegetazione bassa: ciuffi d'erba, fiori di campo e cespuglietti attorno alla moto.
 // Come per gli alberi (alberi.js) si creano SOLO vicino al giocatore, a celle da 20 m, e si tolgono quando ci si allontana.
 // Dove si mettono: dove c'e' prato (non strada, non edificio, non lago, non bosco fitto, pendenza dolce).
-// Ogni ciuffo e' una coppia di piani incrociati con una texture di fili d'erba (disegnata qui, niente file),
-// il colore segue il terreno e il vento li fa ondeggiare. Tutti i ciuffi di una cella sono UNA InstancedMesh.
+// Ogni ciuffo e' fatto di tre piani incrociati con una texture di fili d'erba (disegnata qui, niente file),
+// il colore segue il terreno e il vento li fa ondeggiare. Tutti i ciuffi sono UN campo di istanze (una chiamata di disegno,
+// grafica/istanze_campo.js): al limite della distanza si dissolvono invece di comparire a quadrati.
 
 import { pavimentatoLocarno, pesoLocarno } from "./locarno.js";
 import * as THREE from "three";
@@ -10,6 +11,8 @@ import { quotaTerreno, boscoQui } from "./terreno.js";
 import { stradaVicina } from "./strade.js";
 import { dentroEdificio, zonaQui } from "./edifici.js";
 import { usoQui } from "./uso_suolo.js";
+import { creaCampo, parametri } from "./grafica/istanze_campo.js";
+import { vietato } from "./grafica/istanze_zone.js";
 
 const CELLA = 20;
 let RAGGIO = 38;          // metri attorno alla moto (impostazioni: 0 = spenta)
@@ -66,9 +69,7 @@ function texturaErba() {
   return t;
 }
 
-let MATERIALE = null;
 function materiale(tempo, ambiente) {
-  if (MATERIALE) return MATERIALE;
   const m = new THREE.MeshStandardMaterial({
     map: texturaErba(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, metalness: 0, vertexColors: false
   });
@@ -94,25 +95,24 @@ function materiale(tempo, ambiente) {
   m.customProgramCacheKey = function () { return "erba-vento"; };
   // le facce non devono sembrare piatte: normale verso l'alto (come l'erba vera, illuminata dall'alto)
   void ambiente;
-  MATERIALE = m;
   return m;
 }
 
 let GEO = null;
 function geometria() {
   if (GEO) return GEO;
-  // due piani incrociati, larghi 0.9 e alti 0.55, normali verso l'alto
+  // tre piani incrociati (anche dall'alto e' un ciuffo, non una croce), larghi 0.9 e alti 0.55, normali verso l'alto
   const piano = function (rot) {
-    const g = new THREE.PlaneGeometry(0.9, 0.55, 1, 2);
+    const g = new THREE.PlaneGeometry(0.9, 0.55, 1, 1);
     g.translate(0, 0.275, 0);
     g.rotateY(rot);
     return g;
   };
-  const a = piano(0), b = piano(Math.PI / 2);
+  const piani = [piano(0), piano(Math.PI / 3), piano(Math.PI * 2 / 3)];
   const merged = new THREE.BufferGeometry();
   const pos = [], uv = [], nor = [], idx = [];
   let base = 0;
-  for (const g of [a, b]) {
+  for (const g of piani) {
     pos.push(...g.attributes.position.array);
     uv.push(...g.attributes.uv.array);
     for (let i = 0; i < g.attributes.position.count; i++) nor.push(0, 1, 0);
@@ -128,20 +128,28 @@ function geometria() {
 }
 
 export function creaErba(scena, terreno, strade, edifici, ambiente) {
-  return { scena: scena, terreno: terreno, strade: strade, edifici: edifici, ambiente: ambiente, celle: new Map(), attesa: 0, raggio: RAGGIO, statistiche: { ms: 0, celle: 0, ciuffi: 0 } };
+  const campo = creaCampo({
+    nome: "erba", genitore: scena, ombra: false, scalaDistanza: false, posti: 512,
+    livelli: [{ forma: geometria(), materiale: materiale(ambiente.uniformi.tempo, ambiente), da: 0, a: RAGGIO }]
+  });
+  return { scena: scena, terreno: terreno, strade: strade, edifici: edifici, ambiente: ambiente, campo: campo, celle: new Map(), attesa: 0, raggio: RAGGIO, statistiche: { ms: 0, celle: 0, ciuffi: 0 } };
 }
 
+// raggio e densita' vengono dalle impostazioni; la tabella PRESET delle istanze li puo' allargare (una chiamata sola: costa poco)
 export function impostaErba(erba, raggio, densita) {
-  RAGGIO = raggio;
-  DENSITA = densita;
+  const r = raggio * parametri.erba.raggio, d = densita * parametri.erba.densita;
+  const rifai = d !== DENSITA || raggio === 0;
+  RAGGIO = r;
+  DENSITA = d;
   if (erba) {
-    erba.raggio = raggio;
-    if (raggio === 0) svuota(erba);
+    erba.raggio = r;
+    erba.campo.distanze([[0, Math.max(r, 1)]]);
+    if (rifai) svuota(erba);
   }
 }
 
 function svuota(erba) {
-  for (const [, m] of erba.celle) { erba.scena.remove(m); m.geometry && m.dispose && m.dispose(); }
+  erba.campo.svuota();
   erba.celle.clear();
 }
 
@@ -156,6 +164,8 @@ function creaCella(erba, cx, cz) {
   const quanti = Math.round(CIUFFI_PER_CELLA * DENSITA);
   for (let i = 0; i < quanti * 2 && posti.length < quanti; i++) {
     const x = (cx + rnd()) * CELLA, z = (cz + rnd()) * CELLA;
+    // nel bosco fitto il sottobosco e' fatto dai cespugli degli alberi: qui meno ciuffi
+    if (boscoQui(erba.terreno, x, z) && rnd() < 0.6) continue;
     const y = quotaTerreno(erba.terreno, x, z);
     if (y < lago + 0.6) continue;
     // pendenza: niente erba sulle pareti ripide
@@ -167,32 +177,25 @@ function creaCella(erba, cx, cz) {
       if (pavimentatoLocarno(erba.strade.locarno, x, z)) continue;
       if (usoQui(erba.terreno, x, z) === 0 && zonaQui(erba.edifici, x, z).densita > 0.08) continue;
     }
-    if (dentroEdificio(erba.edifici, x, z, y + 1)) continue;
-    // nel bosco fitto il sottobosco e' fatto dai cespugli degli alberi: qui meno ciuffi
-    if (boscoQui(erba.terreno, x, z) && rnd() < 0.6) continue;
-    posti.push([x, y, z]);
+    if (dentroEdificio(erba.edifici, x, z, y + 1) || vietato(x, z, 0.6)) continue;
+    posti.push([x, y - Math.min(0.3, Math.hypot(dx, dz) / 1.5 * 0.3), z]);   // sui pendii il ciuffo affonda un po': la parte a valle non resta sospesa
   }
-  if (posti.length === 0) return null;
-  const mesh = new THREE.InstancedMesh(geometria(), materiale(erba.ambiente.uniformi.tempo, erba.ambiente), posti.length);
+  if (posti.length === 0) return 0;
+  const mat = new Float32Array(posti.length * 16), col = new Float32Array(posti.length * 3);
   for (let i = 0; i < posti.length; i++) {
     const [x, y, z] = posti[i];
-    const s = 0.7 + rnd() * 1.1;
+    const s = 0.55 + rnd() * 0.75;
     _q.setFromAxisAngle(_asse, rnd() * Math.PI * 2);
     _m.compose(_p.set(x, y - 0.03, z), _q, _s.set(s, s * (0.8 + rnd() * 0.6), s));
-    mesh.setMatrixAt(i, _m);
+    _m.toArray(mat, i * 16);
     // colore: verdi diversi, qualche ciuffo seccato
     const secco = rnd() < 0.12;
     _c.setRGB(secco ? 1.0 : 0.75 + rnd() * 0.35, secco ? 0.92 : 0.85 + rnd() * 0.3, secco ? 0.55 : 0.6 + rnd() * 0.3);
-    mesh.setColorAt(i, _c);
+    _c.toArray(col, i * 3);
   }
-  mesh.instanceMatrix.needsUpdate = true;
-  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  mesh.frustumCulled = true;
-  mesh.computeBoundingSphere();
-  mesh.receiveShadow = true;
-  erba.scena.add(mesh);
+  erba.campo.aggiungi(cx + "," + cz, mat, col, [{ inizio: 0, quanti: posti.length }], 1.5);
   erba.statistiche.ms = erba.statistiche.ms * 0.8 + (performance.now() - t0) * 0.2;
-  return mesh;
+  return posti.length;
 }
 
 // Da chiamare ad ogni fotogramma: una cella al massimo per volta
@@ -200,30 +203,34 @@ export function aggiornaErba(erba, x, z, dt) {
   if (erba.raggio <= 0) return;
   erba.attesa -= dt;
   if (erba.attesa > 0) return;
-  erba.attesa = 0.12;
+  erba.attesa = 0.05;
   const r = erba.raggio;
   const c0x = Math.floor((x - r) / CELLA), c1x = Math.floor((x + r) / CELLA);
   const c0z = Math.floor((z - r) / CELLA), c1z = Math.floor((z + r) / CELLA);
-  let miglior = null, dMin = Infinity;
-  for (let cx = c0x; cx <= c1x; cx++) {
-    for (let cz = c0z; cz <= c1z; cz++) {
-      const d = Math.hypot((cx + 0.5) * CELLA - x, (cz + 0.5) * CELLA - z);
-      if (d > r) continue;
-      const k = cx + "," + cz;
-      if (!erba.celle.has(k) && d < dMin) { dMin = d; miglior = [cx, cz, k]; }
+  // guidando una cella per volta; con dt >= 0.5 (strumenti di misura) tutte subito
+  for (let quante = dt >= 0.5 ? 1000 : 1; quante > 0; quante--) {
+    let miglior = null, dMin = Infinity;
+    for (let cx = c0x; cx <= c1x; cx++) {
+      for (let cz = c0z; cz <= c1z; cz++) {
+        if (erba.celle.has(cx + "," + cz)) continue;
+        const d = distanzaCella(cx, cz, x, z);
+        if (d <= r && d < dMin) { dMin = d; miglior = [cx, cz]; }
+      }
     }
-  }
-  if (miglior) {
-    const mesh = creaCella(erba, miglior[0], miglior[1]);
-    erba.celle.set(miglior[2], mesh || { vuota: true });
+    if (!miglior) break;
+    erba.celle.set(miglior[0] + "," + miglior[1], { cx: miglior[0], cz: miglior[1], ciuffi: creaCella(erba, miglior[0], miglior[1]) });
   }
   // togli le celle lontane
-  for (const [k, m] of erba.celle) {
-    const [cx, cz] = k.split(",").map(Number);
-    if (Math.hypot((cx + 0.5) * CELLA - x, (cz + 0.5) * CELLA - z) > r + 30) {
-      if (m && m.isMesh) { erba.scena.remove(m); m.dispose(); }
+  for (const [k, c] of erba.celle) {
+    if (distanzaCella(c.cx, c.cz, x, z) > r + 25) {
+      erba.campo.togli(k);
       erba.celle.delete(k);
     }
   }
   erba.statistiche.celle = erba.celle.size;
+}
+
+// Distanza dal punto piu' vicino della cella
+function distanzaCella(cx, cz, x, z) {
+  return Math.hypot(Math.max(cx * CELLA - x, 0, x - (cx + 1) * CELLA), Math.max(cz * CELLA - z, 0, z - (cz + 1) * CELLA));
 }

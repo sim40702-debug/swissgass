@@ -200,6 +200,9 @@ toccano le parti di dati, quote, urti e ricerca della strada: solo materiali e o
 | 2 | **4 Emissive/Bloom** | `grafica/bagliore.js`, `grafica/emissive_*.js`, `arredo.js`, `facciate.js`, `opere.js`, `segnali.js`, `dettagli.js`, `stazione_disegno.js`, `trasporti.js`, `lontano.js`, `modelli3d.js`, `moto_modelli.js`, `auto.js`, `edifici.js` |
 | 3a | **5 Volumetrica** | `grafica/volumetrica.js`, `grafica/volumetrica_*.js`, `ambiente.js` (nebbia e densità), `precipitazioni.js` |
 | 3b | **6 Colore** | `grafica/colore.js`, `grafica/colore_*.js`, `ambiente.js` (esposizione e colori di luce, cielo e nebbia) |
+| extra | **7 Gallerie** (chiesto dall'utente a lavori in corso) | `grafica/gallerie.js`, `docs/grafica/gallerie.md`, `tools/grafica/prova_gallerie.mjs`; modifiche minime, concordate, a `gioco.js`, `grafica/indice.js`, `grafica/effetti.js`, `tools/grafica/inquadrature.json` (solo aggiunte) e, se indispensabile, una riga di marcatura in `opere.js` |
+
+Il subagent 7 nasce da una richiesta dell'utente: in galleria non si deve disegnare né costruire nulla del mondo esterno. Lavora in parallelo all'ondata 1 e viene unito dopo di essa.
 
 ## 7. Budget di prestazioni
 
