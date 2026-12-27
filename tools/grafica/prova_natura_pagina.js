@@ -67,6 +67,7 @@ const VISTE = {
   },
   specie: function () { NOMI.forEach(function (n, i) { metti(n, "ricco", [[(i % 6) * 9 - 22, i < 6 ? 0 : 13, 0.4]]); }); guarda(0, 6, 36, 0, 4.5, 0, 55); luce(0.8, 0.75); },
   livelli: function () { NOMI.slice(0, 10).forEach(function (n, i) { LIV.concat("lontano").forEach(function (l, k) { metti(n, l, [[(i % 5) * 26 - 62 + k * 6, i < 5 ? 0 : 16, 0.4]]); }); }); guarda(0, 26, 74, 0, 2, 4, 55); luce(0.8, 0.75); },
+  passaggi: function () { ["castagno", "faggio", "abete"].forEach(function (n, i) { LIV.concat("lontano").forEach(function (l, k) { metti(n, l, [[k * 12 - 18, -i * 14, 0.4]]); }); }); guarda(0, 13, 26, 0, 4, -10, 62); luce(0.8, 0.75); },
   bosco: function () {
     let s = 5; const rnd = function () { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
     const q = {}; for (let i = 0; i < 2600; i++) { const x = (rnd() - 0.5) * 300, z = -rnd() * 420 + 12; if (Math.abs(x) < 4) continue; const y = 0, di = Math.hypot(x, z - 14), l = di < 30 ? "ricco" : di < 75 ? "vicino" : di < 170 ? "medio" : "lontano"; const n = ["castagno", "castagno2", "faggio", "betulla", "abete", "nocciolo"][Math.floor(rnd() * 6)]; (q[n + ":" + l] = q[n + ":" + l] || []).push([x, z, rnd() * 6, y, 0.8 + rnd() * 0.6]); }
