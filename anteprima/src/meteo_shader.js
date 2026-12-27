@@ -47,8 +47,8 @@ export function aggiungiMeteo(materiale, ambiente, opzioni) {
           float su = smoothstep(0.5, 0.9, nMondo.y);
           diffuseColor.rgb *= mix(1.0, ${o.pozzanghere ? "0.58" : "0.7"}, b);
           ${o.pozzanghere ? `
-          float pozza = smoothstep(0.58, 0.7, nMeteo(vMeteoPos.xz * 0.23) * 0.65 + nMeteo(vMeteoPos.xz * 0.7) * 0.35 + bassoP * 0.16) * su;
-          roughnessFactor = mix(roughnessFactor, mix(0.5, 0.09, pozza), b * su);
+          float pozza = smoothstep(0.5, 0.6, nMeteo(vMeteoPos.xz * 0.23) * 0.65 + nMeteo(vMeteoPos.xz * 0.7) * 0.35 + bassoP * 0.16) * su;
+          roughnessFactor = mix(roughnessFactor, mix(0.36, 0.07, pozza), b * su);
           diffuseColor.rgb *= mix(1.0, 0.8, pozza * b);
           normal = normalize(mix(normal, nonPerturbedNormal, pozza * b * 0.94));   // l'acqua ferma e' piana` : `
           roughnessFactor = mix(roughnessFactor, max(0.18, roughnessFactor * 0.45), b);`}` : ""}

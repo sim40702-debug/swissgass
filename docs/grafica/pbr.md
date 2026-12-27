@@ -119,3 +119,19 @@ Tutte le texture sono **generate dal codice del progetto** (rumore, celle di Vor
 nessuna licenza di terzi. Le foto aeree sono quelle gia' presenti (SWISSIMAGE, swisstopo): qui cambia solo come sono compresse.
 Erba a piani incrociati (`erba.js`): `normaleUnica(m)` di `pbr_shader.js` da' la stessa luce alle due facce (senza, le facce
 posteriori guardano verso terra e con la nuova mappa d'ambiente, che sotto ha il suolo e non il cielo, risultano quasi nere).
+
+## Misure (960 x 540, SwiftShader, strumento con costruzione forzata del mondo)
+
+Memoria GPU in MB; la memoria dipende anche dalle inquadrature visitate prima nella stessa corsa, quindi valgono solo le coppie
+con lo stesso percorso. La misura conta BC1 mezzo byte per punto (lo strumento di `tools/grafica` ancora no: lo conta 4 byte).
+
+| Qualita', inquadratura | Prima | Dopo | Disegni |
+|---|---|---|---|
+| Alta, piazza_giorno | 713,9 | 706,1 | 1676 = 1676 |
+| Alta, lungolago_tramonto | 733,3 | 733,8 | 2165 = 2165 |
+| Bassa, piazza_giorno | 374,7 | 346,5 | 723 = 723 |
+| Bassa, diga_verzasca | 404,8 | 370,5 | 421 = 421 |
+
+Tempo per fotogramma: in Bassa come prima (dentro il rumore), in Alta **piu' lento** con SwiftShader (da +17% a +86% secondo l'inquadratura,
+con altri processi in corso): le letture di texture sul processore costano molto piu' che su una scheda video. Da misurare su un PC vero.
+Se serve alleggerire l'Alta: `anisotropia: 2`, oppure `livello: 1`.
