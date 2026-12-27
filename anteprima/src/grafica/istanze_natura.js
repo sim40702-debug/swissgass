@@ -17,95 +17,41 @@ import { usoQui } from "../uso_suolo.js";
 import { aggiungiDettaglio } from "../superfici.js";
 import { aggiungiMeteo } from "../meteo_shader.js";
 import { casuale, creaCampo, parametri } from "./istanze_campo.js";
+import { formaMasso, formaGhiaione, formaTroncoCaduto, MUSCHIO_TRONCO } from "./natura_rocce.js";
+import { materialeNatura, ombraNatura } from "./natura_materiale.js";
+import { cuociImpostor } from "./natura_impostor.js";
 import { distanzaTorrente, dentroAcqua, distanzaBinari } from "./istanze_zone.js";
 
 const CELLA = 80;
 const TENTATIVI = 260;           // per cella, con densita' 1
 
-// --- Forme ----------------------------------------------------------------------------------------------------------
-// Sasso: icosaedro schiacciato con i vertici spostati (sempre uguali) e tagliato da facce piane; piu' scuro in basso
-function sasso(seme, dettaglio, sx, sy, sz) {
-  const rnd = casuale(seme);
-  const g = new THREE.IcosahedronGeometry(1, dettaglio);
-  const p = g.attributes.position;
-  const piani = [];
-  for (let i = 0; i < 8; i++) piani.push([new THREE.Vector3(rnd() - 0.5, rnd() * 0.8 - 0.2, rnd() - 0.5).normalize(), 0.5 + rnd() * 0.25]);
-  const spostati = new Map(), v = new THREE.Vector3();
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i);
-    const k = v.x.toFixed(3) + v.y.toFixed(3) + v.z.toFixed(3);
-    let f = spostati.get(k);
-    if (f === undefined) { f = 0.86 + rnd() * 0.28; spostati.set(k, f); }
-    v.multiplyScalar(f);
-    for (const [n, d] of piani) { const s = v.dot(n); if (s > d) v.addScaledVector(n, d - s); }   // spacco piatto
-    p.setXYZ(i, v.x * sx, v.y * sy, v.z * sz);
-  }
-  return colora(g, function (y) { return 0.62 + 0.38 * Math.min(1, Math.max(0, (y + 0.45) / 0.9)); });
-}
-
-function colora(g, luce) {
-  const f = g.index ? g.toNonIndexed() : g;
-  f.deleteAttribute("uv");
-  const p = f.attributes.position, c = new Float32Array(p.count * 3);
-  for (let i = 0; i < p.count; i++) { const l = luce(p.getY(i)); c[i * 3] = l; c[i * 3 + 1] = l * 0.985; c[i * 3 + 2] = l * 0.95; }
-  f.setAttribute("color", new THREE.BufferAttribute(c, 3));
-  f.computeVertexNormals();
-  return f;
-}
-
-function unisciForme(forme) {
-  const g = new THREE.BufferGeometry();
-  for (const nome of ["position", "normal", "color"]) {
-    const v = [];
-    for (const f of forme) for (const n of f.attributes[nome].array) v.push(n);
-    g.setAttribute(nome, new THREE.Float32BufferAttribute(v, 3));
-  }
-  return g;
-}
-
-// Ghiaione: una manciata di pietre sparse in un metro e mezzo
-function ghiaia(seme, quante) {
-  const rnd = casuale(seme), forme = [];
-  for (let i = 0; i < quante; i++) {
-    const r = 0.07 + rnd() * rnd() * 0.2, a = rnd() * 6.283, d = Math.sqrt(rnd()) * 0.85;
-    const f = sasso(seme * 31 + i, 0, r * 1.2, r * 0.75, r);
-    f.rotateY(rnd() * 6.283);
-    f.translate(Math.cos(a) * d, r * 0.25, Math.sin(a) * d);
-    forme.push(f);
-  }
-  return unisciForme(forme);
-}
-
-// Tronco caduto, lungo l'asse x (lungo 1 da scalare), con due monconi di ramo
-function troncoCaduto(lati) {
-  const t = new THREE.CylinderGeometry(0.17, 0.24, 1, lati, 1);
-  t.rotateZ(Math.PI / 2);
-  return colora(t, function (y) { return 0.7 + y * 0.8; });
-}
-
 const GRIGI = [0x77746e, 0x827e76, 0x6a6a69, 0x7a7062, 0x706e66];   // gneiss e graniti del Ticino
 const MUSCHIO = new THREE.Color(0x5f6f3e), LEGNO = new THREE.Color(0x6b5640);
 
 export function creaNatura(ctx, mondo) {
+  if (ctx.disegnatore) cuociImpostor(ctx.disegnatore);          // le foto degli alberi lontani: una volta sola, al caricamento
   const roccia = function (nome) {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, metalness: 0 });
     aggiungiDettaglio(m, { macchie: 0.3, grana: 0.45, rugosita: 0.15, rilievo: 0.03, scalaRilievo: 6, nome: nome });
     if (ctx.ambiente) aggiungiMeteo(m, ctx.ambiente, { neve: 0.95, bagnato: 0.9 });
     return m;
   };
-  const vicino = roccia("sasso"), lontano = roccia("sasso"), minuti = roccia("ghiaione"), legno = roccia("tronco");
+  const vicino = roccia("sasso"), medio = roccia("sasso"), lontano = roccia("sasso"), minuti = roccia("ghiaione"), minutiLontani = roccia("ghiaione");
+  const tempo = ctx.ambiente ? ctx.ambiente.uniformi.tempo : { value: 0 }, legno = materialeNatura(tempo, { nome: "-tronco", mescola: MUSCHIO_TRONCO });
+  if (ctx.ambiente) aggiungiMeteo(legno, ctx.ambiente, { neve: 0.95, bagnato: 0.9 });
   const masso = function (nome, seme, sx, sy, sz) {
     return creaCampo({
       nome: nome, genitore: ctx.scena, scalaDistanza: false, posti: 64,
-      livelli: [{ forma: sasso(seme, 1, sx, sy, sz), materiale: vicino, da: 0, a: 60, ombra: true }, { forma: sasso(seme, 0, sx * 1.06, sy * 1.06, sz * 1.06), materiale: lontano, da: 60, a: 240 }]
+      livelli: [{ forma: formaMasso(seme, 6, sx, sy, sz), materiale: vicino, da: 0, a: 30, ombra: true }, { forma: formaMasso(seme, 2, sx, sy, sz), materiale: medio, da: 30, a: 80 }, { forma: formaMasso(seme, 1, sx * 1.02, sy * 1.02, sz * 1.02), materiale: lontano, da: 80, a: 240 }]
     });
   };
   const natura = { celle: new Map(), attesa: 0, lavoro: null, coda: [], attiva: false, statistiche: { ms: 0, celle: 0 } };
   natura.campi = [
     masso("massi tondi", 11, 1.0, 0.78, 0.86), masso("massi piatti", 23, 1.15, 0.55, 0.9), masso("massi alti", 37, 0.8, 1.0, 0.75),
-    creaCampo({ nome: "ghiaione", genitore: ctx.scena, scalaDistanza: false, posti: 64, livelli: [{ forma: ghiaia(5, 7), materiale: minuti, da: 0, a: 90 }] }),
-    creaCampo({ nome: "tronchi caduti", genitore: ctx.scena, scalaDistanza: false, posti: 32, livelli: [{ forma: troncoCaduto(7), materiale: legno, da: 0, a: 130, ombra: true }] })
+    creaCampo({ nome: "ghiaione", genitore: ctx.scena, scalaDistanza: false, posti: 64, livelli: [{ forma: formaGhiaione(5, 9, 1), materiale: minuti, da: 0, a: 25 }, { forma: formaGhiaione(5, 9, 0), materiale: minutiLontani, da: 25, a: 90 }] }),
+    creaCampo({ nome: "tronchi caduti", genitore: ctx.scena, scalaDistanza: false, posti: 32, livelli: [{ forma: formaTroncoCaduto(10, 8), materiale: legno, da: 0, a: 130, ombra: true }] })
   ];
+  for (const l of natura.campi[4].livelli) l.mesh.customDepthMaterial = ombraNatura(tempo, l.uLod);
   const terreno = mondo.terreno, strade = mondo.strade, edifici = mondo.edifici;
   const lago = terreno.info.livello_lago;
   const colore = new THREE.Color(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), qGiro = new THREE.Quaternion(), pos = new THREE.Vector3(), scala = new THREE.Vector3();
@@ -217,8 +163,8 @@ export function creaNatura(ctx, mondo) {
     const p = parametri.natura;
     natura.attiva = p.raggio > 0;
     const r = Math.max(p.raggio, 1);
-    for (let i = 0; i < 3; i++) natura.campi[i].distanze([[0, r * 0.28], [r * 0.28, r]]);
-    natura.campi[3].distanze([[0, r * 0.4]]);
+    for (let i = 0; i < 3; i++) natura.campi[i].distanze([[0, r * 0.07], [r * 0.07, r * 0.25], [r * 0.25, r]]);
+    natura.campi[3].distanze([[0, r * 0.09], [r * 0.09, r * 0.4]]);
     natura.campi[4].distanze([[0, r * 0.55]]);
     if (natura.densita !== p.densita || !natura.attiva) {
       natura.densita = p.densita;
