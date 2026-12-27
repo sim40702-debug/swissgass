@@ -126,6 +126,36 @@
         "gy": -110,
         "gz": 900
       }
+    },
+    {
+      "id": "galleria_profonda",
+      "nome": "Galleria Mappo-Morettina, in profondita' sotto Locarno",
+      "x": 777,
+      "z": -973,
+      "ora": 12.5,
+      "meteo": "sereno",
+      "cam": {
+        "dist": 6,
+        "alt": 2.2,
+        "ang": 0,
+        "guardaAvanti": 4,
+        "guardaAlt": 1.2
+      }
+    },
+    {
+      "id": "galleria_uscita",
+      "nome": "Galleria della A2 a Biasca, a 90 m dall'uscita",
+      "x": 11091,
+      "z": 2721,
+      "ora": 14,
+      "meteo": "sereno",
+      "cam": {
+        "dist": 6,
+        "alt": 2.2,
+        "ang": 0,
+        "guardaAvanti": 4,
+        "guardaAlt": 1.2
+      }
     }
   ]
 }

@@ -9,6 +9,7 @@ export const ORDINE_QUALITA = ["bassa", "media", "alta", "ultra"];
 // id = nome dell'interruttore; nome = scritta nel menu; modulo = chi lo usa (docs/GRAFICA.md)
 export const EFFETTI = [
   { id: "dissolvenza", nome: "Oggetti lontani: livelli di dettaglio e dissolvenza", modulo: "istanze" },
+  { id: "gallerie", nome: "In galleria non si disegna il mondo esterno (piu' veloce)", modulo: "gallerie" },
   { id: "dettaglioMateriali", nome: "Materiali: rilievo, usura e sporco", modulo: "pbr" },
   { id: "riflessi", nome: "Riflessi su acqua e asfalto bagnato", modulo: "riflessi" },
   { id: "bagliore", nome: "Bagliore delle luci", modulo: "bagliore" },
