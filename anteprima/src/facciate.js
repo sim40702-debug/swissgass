@@ -8,6 +8,7 @@
 // (normale XY + ruvidita' + altezza, vedi grafica/pbr_texture.js): normali, occlusione, incasso e ombra delle finestre.
 
 import * as THREE from "three";
+import { uniformeScala } from "./grafica/emissive_scala.js";
 import { aggiungiMeteo } from "./meteo_shader.js";
 import { concatena, rendiPBR, livelloPBR } from "./grafica/pbr_shader.js";
 import { rilievoDi } from "./grafica/pbr_texture.js";
@@ -809,7 +810,7 @@ function struttura(canvas, anisotropia, colore) {
 // --- Programma (shader) che sceglie variante e luce di ogni campata ------------------------------
 // Dalla qualita' Media la mappa della ruvidita' diventa quella PBR (normale XY, ruvidita', altezza). Da vicino, in Alta:
 // parallasse (il vetro sta 11 cm dentro il muro), ombra del vano calcolata verso il sole, intonaco con la sua grana.
-function modificaFacciata(materiale, atlante, notte, probabilitaLuce, ambiente, strato) {
+function modificaFacciata(materiale, atlante, notte, probabilitaLuce, ambiente, strato, vetrina) {
   rendiPBR(materiale, {
     nome: "facciata" + strato, proiezione: "pareti", macchie: 0.2, colature: 0.3, distanza: 75,
     testa: `
@@ -874,7 +875,7 @@ function modificaFacciata(materiale, atlante, notte, probabilitaLuce, ambiente, 
     shader.uniforms.tLuce = { value: atlante.luce };
     shader.uniforms.tRuvido = { value: atlante.ruvido };     // livello 0
     shader.uniforms.tRilievo = atlante.rilievo;              // dal livello 1 (tutte e due sempre: vedi rendiPBR)
-    shader.uniforms.uNotte = notte;
+    shader.uniforms.uLuceF = uniformeScala(vetrina ? "vetrina" : "finestra");
     shader.uniforms.uProb = { value: probabilitaLuce };
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nattribute float seme;\nvarying vec2 vBay;\nflat varying float vSeme;")
@@ -883,7 +884,7 @@ function modificaFacciata(materiale, atlante, notte, probabilitaLuce, ambiente, 
       .replace("#include <common>", `#include <common>
         uniform sampler2D tLuce;
         uniform sampler2D ${livello > 0 ? "tRilievo" : "tRuvido"};
-        uniform float uNotte;
+        uniform float uLuceF;
         uniform float uProb;
         varying vec2 vBay;
         flat varying float vSeme;
@@ -929,12 +930,15 @@ function modificaFacciata(materiale, atlante, notte, probabilitaLuce, ambiente, 
         float roughnessFactor = roughness * ${livello > 0 ? "ruvF" : "textureGrad(tRuvido, uvBay, gradX, gradY).g"} * (255.0 / 235.0);
 `)
       .replace("#include <emissivemap_fragment>", `
-        if (uNotte > 0.01) {
+        if (uLuceF > 0.004) {
           float sI = floor(vSeme * 10.0 + 0.5);
           float soglia = 1.0 - uProb * (0.5 + 0.9 * fract(sI * 0.0371));
-          float acceso = step(soglia, h21(bayId * 1.7 + vec2(sI * 0.31, 7.7)));
+          float casoF = h21(bayId * 1.7 + vec2(sI * 0.31, 7.7));
+          float acceso = step(soglia, casoF);
           vec3 luminosa = textureGrad(tLuce, uvBay, gradX, gradY).rgb;
-          totalEmissiveRadiance += luminosa * acceso * uNotte * 2.2;
+          // ogni stanza ha la sua lampada: piu' o meno forte, piu' calda o piu' fredda
+          float qualeF = fract(casoF * 57.31);
+          totalEmissiveRadiance += luminosa * mix(vec3(1.0, 0.84, 0.62), vec3(0.92, 0.97, 1.0), qualeF * qualeF) * acceso * uLuceF * (0.55 + 0.45 * fract(casoF * 23.7));
         }`);
     if (livello > 0) {
       shader.fragmentShader = shader.fragmentShader
@@ -990,7 +994,7 @@ export function creaMateriali(notte, anisotropia, ambiente) {
     const materiale = new THREE.MeshStandardMaterial({
       map: atlante.colore, vertexColors: true, roughness: 1, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 1.0
     });
-    modificaFacciata(materiale, atlante, notte, probabilita[nome], ambiente, STRATO_FACCIATA[nome] || "intonaco");
+    modificaFacciata(materiale, atlante, notte, probabilita[nome], ambiente, STRATO_FACCIATA[nome] || "intonaco", nome === "negozio");
     aggiungiMeteo(materiale, ambiente, { neve: 0, bagnato: 0.7 });
     facciate[nome] = materiale;
   }

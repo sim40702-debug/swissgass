@@ -191,7 +191,10 @@ export function costruisciMoto(scheda) {
   const nero = materiale(0x1a1a1a);
   const motore = materiale(0x7c7f86, true);
   const cromo = materiale(0xc9ccd1, true);
-  const luce = new THREE.MeshBasicMaterial({ color: 0xfff6d8 });
+  // stessi nomi dei modelli .glb: li accende grafica/emissive_moto.js
+  const luce = new THREE.MeshStandardMaterial({ name: "Fanale", color: 0xfff6d8, roughness: 0.3 });
+  const rossa = materiale(0xd8232a);
+  rossa.name = "Luce_Rossa";
 
   const f = scheda.forma;
   // misure per tipo: raggio ruote, passo, altezza sella
@@ -289,7 +292,7 @@ export function costruisciMoto(scheda) {
     moto.add(scatola(0.34, 0.4, 0.62, carena, 0, 0.55, 0.38));            // scocca posteriore
     moto.add(scatola(0.3, 0.1, 0.62, sella, 0, misure.sella, 0.33));      // sella
     moto.add(scatola(0.2, 0.18, 0.4, motore, 0.12, 0.3, 0.45));           // motore e trasmissione
-    moto.add(scatola(0.16, 0.06, 0.04, materiale(0xd8232a), 0, 0.6, 0.7)); // fanale dietro
+    moto.add(scatola(0.16, 0.06, 0.04, rossa, 0, 0.6, 0.7)); // fanale dietro
   } else {
     // telaio
     moto.add(tuboTra(0.035, [0.1, testa.y - 0.05, testa.z + 0.05], [0.1, 0.5, 0.1], telaio));
@@ -319,7 +322,7 @@ export function costruisciMoto(scheda) {
     const codino = scatola(0.2, 0.12, 0.42, carena, 0, misure.sella + (f === "sportiva" ? 0.08 : 0.0), 0.58);
     codino.rotation.x = f === "sportiva" ? -0.25 : -0.12;
     moto.add(codino);
-    moto.add(scatola(0.12, 0.05, 0.03, materiale(0xd8232a), 0, misure.sella + 0.02, 0.8)); // fanale dietro
+    moto.add(scatola(0.12, 0.05, 0.03, rossa, 0, misure.sella + 0.02, 0.8)); // fanale dietro
     // fianchetti con il numero (supermotard e enduro)
     if (f === "enduro" || f === "supermotard") {
       for (const lato of [-1, 1]) moto.add(scatola(0.02, 0.18, 0.3, grafica, lato * 0.13, misure.sella - 0.12, 0.3));

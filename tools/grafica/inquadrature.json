@@ -190,16 +190,18 @@
     {
       "id": "vetrine_notte",
       "nome": "Via del centro con vetrine e insegne (notte)",
-      "x": 652,
-      "z": 90,
+      "x": 1151,
+      "z": -281,
       "ora": 22.5,
       "meteo": "sereno",
       "cam": {
-        "dist": 9,
-        "alt": 3,
-        "ang": 15,
-        "guardaAvanti": 14,
-        "guardaAlt": 1.8
+        "assoluto": true,
+        "dx": -3.5,
+        "dy": 2.2,
+        "dz": 9,
+        "gx": -10,
+        "gy": 1.4,
+        "gz": -5
       }
     },
     {
