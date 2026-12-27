@@ -6,7 +6,7 @@
 
 import * as THREE from "three";
 import { creaCampo, vista } from "./istanze_campo.js";
-import { formaNatura, conOmbra, formaOmbra, dimenticaScheletri, SPECIE_NATURA } from "./natura_forme.js";
+import { formaNatura, conOmbra, formaOmbra, SPECIE_NATURA } from "./natura_forme.js";
 import { materialeNatura, ombraNatura } from "./natura_materiale.js";
 import { cartelloni } from "./natura_impostor.js";
 import { assicuraNatura } from "./natura_texture.js";
@@ -126,9 +126,7 @@ export function campiAlberi(scena, tempo, vesti) {
 
 // Alberi lontani: "materiale" gia' vestito (meteo). Ritorna uLod
 export function alberiLontani(materiale) {
-  const u = cartelloni(materiale, CODICI.map(function (n, k) { return E_CESPUGLIO[k] ? "castagno" : n; }));
-  dimenticaScheletri();
-  return u;
+  return cartelloni(materiale, CODICI.map(function (n, k) { return E_CESPUGLIO[k] ? "castagno" : n; }));
 }
 
 // p = parametri.alberi (tabella PRESET di istanze.js)

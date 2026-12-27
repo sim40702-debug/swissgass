@@ -67,7 +67,7 @@ export function materialeNatura(tempo, opzioni) {
   m.name = "natura" + o.nome;
   const piena = function () { return o.normali && livelloPBR.valore > 0; };        // in Bassa niente normali delle foglie: una lettura in meno
   alCambioLivello(function () { m.needsUpdate = true; });
-  concatena(m, function () { return "|natura" + o.nome + (piena() ? "" : "-"); }, function (shader) {
+  concatena(m, function () { return "|natura" + o.nome + (piena() ? "" : "-") + (livelloPBR.valore > 0 ? "" : "0"); }, function (shader) {
     Object.assign(shader.uniforms, { uTempoVento: tempo, tNatura: uniformiNatura.tNatura, tNaturaN: uniformiNatura.tNaturaN }, o.uniformi);
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", `#include <common>
@@ -131,7 +131,7 @@ export function materialeNatura(tempo, opzioni) {
         }`)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
         if (fogliaN < 0.5) roughnessFactor = 0.95;`)
-      .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>" + TRASLUCE)
+      .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>" + (livelloPBR.valore > 0 ? TRASLUCE : ""))      // in Bassa niente controluce
       // ombra letta una volta sola, non sfumata (17 letture): tra le foglie non si nota e la chioma costa un terzo in meno
       .replace("#include <shadowmap_pars_fragment>", "#undef SHADOWMAP_TYPE_PCF_SOFT\n#undef SHADOWMAP_TYPE_PCF\n#include <shadowmap_pars_fragment>")
       .replace("#include <aomap_fragment>", `#include <aomap_fragment>

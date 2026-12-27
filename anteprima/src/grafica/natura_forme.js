@@ -312,7 +312,8 @@ function scheletro(nome) {
   memoria.set(nome, q);
   return q;
 }
-export function dimenticaScheletri() { memoria.clear(); }       // a forme fatte non servono piu'
+const ricche = new Map();                 // le forme "ricco" servono tre volte al caricamento (campi, misure, foto): si fanno una volta
+export function dimenticaForme() { memoria.clear(); for (const g of ricche.values()) g.dispose(); ricche.clear(); }
 
 const _x = V(), _z = V(), _q = V(), _n = V();
 function carta(c, s, k, sk, strato, scala, piega) {
@@ -350,6 +351,11 @@ function carta(c, s, k, sk, strato, scala, piega) {
 
 // La geometria di una specie a un livello ("ricco", "vicino", "medio")
 export function formaNatura(nome, livello) {
+  if (livello !== "ricco") return costruisci(nome, livello);
+  if (!ricche.has(nome)) ricche.set(nome, costruisci(nome, livello));
+  return ricche.get(nome);
+}
+function costruisci(nome, livello) {
   const s = SPECIE_NATURA[nome], sk = scheletro(nome), L = LIVELLI_NATURA[livello], c = new Cantiere();
   const corteccia = STRATO[s.corteccia], foglia = STRATO[s.foglia];
   let quota = L.carte, scala = 1, piega = L.piega;

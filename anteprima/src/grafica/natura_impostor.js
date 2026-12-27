@@ -7,7 +7,7 @@
 
 import * as THREE from "three";
 import { dissolvi } from "./istanze_campo.js";
-import { formaNatura, SPECIE_NATURA } from "./natura_forme.js";
+import { formaNatura, dimenticaForme } from "./natura_forme.js";
 import { uniformiNatura, assicuraNatura, PRIMA_CORTECCIA } from "./natura_texture.js";
 import { TRASLUCE, bordiMorbidi } from "./natura_materiale.js";
 
@@ -37,7 +37,6 @@ function preparaElenco(codici) {
     const p = g.attributes.position; let r = 0;
     for (let i = 0; i < p.count; i++) r = Math.max(r, Math.hypot(p.getX(i), p.getZ(i)));
     const alto = g.boundingBox.max.y;
-    g.dispose();
     return new THREE.Vector4(r * 1.01, alto * 1.01, elenco.indexOf(n), 0);
   });
 }
@@ -63,7 +62,7 @@ export function cuociImpostor(disegnatore) {
       void main() {
         vec4 c = texture(tNatura, vec3(vUv, vS));
         if (vS < ${PRIMA_CORTECCIA - 0.5} && c.a < 0.42) discard;
-        esce = uCosa < 0.5 ? vec4(sqrt(c.rgb * (0.72 + 0.28 * vL) * (0.4 + 0.6 * vL)), 1.0) : vec4(normalize(vN) * 0.5 + 0.5, 1.0);
+        esce = uCosa < 0.5 ? vec4(sqrt(c.rgb * (0.72 + 0.28 * vL) * (0.68 + 0.32 * vL)), 1.0) : vec4(normalize(vN) * 0.5 + 0.5, 1.0);
       }`
   });
   const copia = new THREE.ShaderMaterial({
@@ -114,7 +113,6 @@ export function cuociImpostor(disegnatore) {
       }
     }
     scena.remove(mesh);
-    forma.dispose();
   });
   for (const f of finali) { f.scissorTest = false; f.viewport.set(0, 0, f.width, f.height); f.scissor.set(0, 0, f.width, f.height); }
   if (uniformi.tImpC.value) { uniformi.vecchi.forEach(function (v) { v.dispose(); }); }
@@ -127,6 +125,7 @@ export function cuociImpostor(disegnatore) {
   disegnatore.autoClear = prima.auto;
   disegnatore.toneMapping = prima.tono;
   disegnatore.shadowMap.autoUpdate = prima.ombre;
+  dimenticaForme();
   statoImpostor.pronto = true;
   statoImpostor.ms = Math.round(performance.now() - t0);
 }
@@ -199,6 +198,7 @@ export function cartelloni(materiale, codici) {
         float faceDirection = 1.0;
         vec3 nAlbero = normalize(normaleI.xyz * 2.0 - 1.0);
         vec3 normal = normalize((viewMatrix * vec4(nAlbero.x * vGiro.x + nAlbero.z * vGiro.y, nAlbero.y, -nAlbero.x * vGiro.y + nAlbero.z * vGiro.x, 0.0)).xyz);
+        normal = normalize(normal + 0.45 * normalize(vViewPosition));   // meno contrasto fra cima e pancia: nel fitto la luce rimbalza
         vec3 nonPerturbedNormal = normal;`)
       .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>" + TRASLUCE);
   };
