@@ -6,7 +6,7 @@
 
 import * as THREE from "three";
 import { creaCampo, vista } from "./istanze_campo.js";
-import { formaNatura, conOmbra, dimenticaScheletri, SPECIE_NATURA } from "./natura_forme.js";
+import { formaNatura, conOmbra, formaOmbra, dimenticaScheletri, SPECIE_NATURA } from "./natura_forme.js";
 import { materialeNatura, ombraNatura } from "./natura_materiale.js";
 import { cartelloni } from "./natura_impostor.js";
 import { assicuraNatura } from "./natura_texture.js";
@@ -54,6 +54,22 @@ const RAGGIO = 10, MARGINE = 6, GIRO = 0.147;      // come in istanze_campo.js: 
 function scambia(v, passo, i, j) {
   for (let k = 0; k < passo; k++) { const t = v[i * passo + k]; v[i * passo + k] = v[j * passo + k]; v[j * passo + k] = t; }
 }
+// Gli alberi inquadrati si disegnano dal piu' vicino: quelli dietro si scartano con la profondita' senza calcolarne la luce
+let copiaM = new Float32Array(16 * 512), copiaC = new Float32Array(3 * 512);
+function davantiPrima(mesh) {
+  const n = mesh.count;
+  if (n < 2) return;
+  const m = mesh.instanceMatrix.array, c = mesh.instanceColor.array, ordine = [];
+  if (copiaC.length < n * 3) { copiaM = new Float32Array(n * 24); copiaC = new Float32Array(Math.ceil(n * 4.5)); }
+  for (let i = 0; i < n; i++) ordine.push([(m[i * 16 + 12] - vista.x) ** 2 + (m[i * 16 + 14] - vista.z) ** 2, i]);
+  ordine.sort(function (a, b) { return a[0] - b[0]; });
+  copiaM.set(m.subarray(0, n * 16)); copiaC.set(c.subarray(0, n * 3));
+  for (let k = 0; k < n; k++) {
+    const i = ordine[k][1];
+    for (let q = 0; q < 16; q++) m[k * 16 + q] = copiaM[i * 16 + q];
+    c[k * 3] = copiaC[i * 3]; c[k * 3 + 1] = copiaC[i * 3 + 1]; c[k * 3 + 2] = copiaC[i * 3 + 2];
+  }
+}
 export function ombreLeggere(campo) {
   const scegli = campo.seleziona;
   const vedi = function (m, i) {
@@ -78,6 +94,7 @@ export function ombreLeggere(campo) {
       mesh.userData.tutte = fine;
       mesh.count = a;
     }
+    for (const l of campo.livelli) davantiPrima(l.mesh);
   };
   for (const l of campo.livelli) {
     l.mesh.onBeforeShadow = function (_d, o, _c, _s, g) { o.count = o.userData.tutte || 0; if (g.userData.ombra) g.setDrawRange(g.userData.ombra[0], g.userData.ombra[1]); };
@@ -93,7 +110,7 @@ export function campiAlberi(scena, tempo, vesti) {
   const mat = [0, 1, 2, 3, 4].map(function () { return vesti(materialeNatura(tempo)); }), ombre = [];
   return CODICI.map(function (nome, k) {
     const basso = E_CESPUGLIO[k], m0 = basso ? 3 : 0, ricco = formaNatura(nome, "ricco"), vicino = formaNatura(nome, "vicino"), medio = formaNatura(nome, "medio");
-    const forme = basso ? [conOmbra(ricco, medio), vicino] : [conOmbra(ricco, medio), conOmbra(vicino, medio), medio];
+    const forme = basso ? [conOmbra(ricco, medio), vicino] : [conOmbra(ricco, medio), conOmbra(vicino, formaOmbra(nome)), medio];
     const campo = ombreLeggere(creaCampo({
       nome: "alberi-" + nome, genitore: scena, ricevi: false, scalaDistanza: false,
       livelli: forme.map(function (f, i) { return { forma: f, materiale: mat[m0 + i], da: i * 100, a: i * 100 + 100, ombra: i < forme.length - 1 }; })

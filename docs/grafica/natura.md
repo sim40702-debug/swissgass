@@ -48,7 +48,7 @@ disegna sullo schermo e altrimenti si vedrebbe la pagina dietro.
 | nocciolo | sottobosco | 1100 | - | 340 | - |
 | alloro | siepi e giardini | 1180 | - | 354 | - |
 
-(triangoli; le ombre usano sempre la forma "medio")
+(triangoli; l'ombra di "ricco" usa la forma "medio", quella di "vicino" un guscio pieno di circa 100 triangoli, `formaOmbra`)
 
 La specie si ricava dalla lista scelta da `alberi.js`, dalla quota e dalla tinta: posizioni, scala e numeri casuali sono quelli di prima.
 

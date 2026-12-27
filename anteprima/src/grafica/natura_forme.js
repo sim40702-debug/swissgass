@@ -117,12 +117,13 @@ const sfumaVento = function (n, da, a) { const v = []; for (let i = 0; i <= n; i
 // rami      rami principali     gomito  0 = rami orizzontali, 1 = verticali    pende  rametti che ricadono (betulla)
 // carte     numero nel livello ricco     carta  lato in metri    masse  quanto la chioma e' divisa in nuvole
 export const SPECIE_NATURA = {
-  castagno: { tipo: "chioma", seme: 11, alto: 9.4, fusto: 2.0, r: 0.3, chioma: [3.7, 3.25, 6.0], rami: 8, gomito: 0.55, pende: 0.05, carte: 640, carta: 1.15, masse: 0.44, foglia: "castagno", corteccia: "c_castagno", metri: 0.9 },
-  castagno2: { tipo: "chioma", seme: 29, alto: 8.2, fusto: 1.7, r: 0.33, chioma: [4.1, 2.7, 5.4], rami: 8, gomito: 0.42, pende: 0.08, carte: 640, carta: 1.18, masse: 0.46, foglia: "castagno", corteccia: "c_castagno", metri: 0.9, storto: 1.7 },
-  faggio: { tipo: "chioma", seme: 47, alto: 10.2, fusto: 2.7, r: 0.25, chioma: [3.0, 3.75, 6.5], rami: 9, gomito: 0.72, pende: 0.02, carte: 700, carta: 1.05, masse: 0.36, foglia: "faggio", corteccia: "c_faggio", metri: 0.8 },
-  betulla: { tipo: "chioma", seme: 61, alto: 10.0, fusto: 2.6, r: 0.14, chioma: [2.1, 3.7, 6.4], rami: 11, gomito: 0.8, pende: 0.75, carte: 520, carta: 1.0, masse: 0.4, foglia: "betulla", corteccia: "c_betulla", metri: 0.75, punta: 0.35 },
-  tiglio: { tipo: "chioma", seme: 83, alto: 8.6, fusto: 2.3, r: 0.23, chioma: [2.7, 3.15, 5.5], rami: 9, gomito: 0.66, pende: 0.05, carte: 720, carta: 1.05, masse: 0.26, foglia: "tiglio", corteccia: "c_castagno", metri: 0.8, punta: 0.25 },
-  platano: { tipo: "chioma", seme: 97, alto: 8.7, fusto: 2.5, r: 0.32, chioma: [3.9, 2.85, 5.9], rami: 7, gomito: 0.5, pende: 0.04, carte: 640, carta: 1.2, masse: 0.42, foglia: "platano", corteccia: "c_platano", metri: 1.0 },
+  // scala     misura finale (i numeri sopra restano quelli dello scheletro)
+  castagno: { tipo: "chioma", scala: 0.88, seme: 11, alto: 9.4, fusto: 2.0, r: 0.3, chioma: [3.7, 3.25, 6.0], rami: 8, gomito: 0.55, pende: 0.05, carte: 640, carta: 1.15, masse: 0.44, foglia: "castagno", corteccia: "c_castagno", metri: 0.9 },
+  castagno2: { tipo: "chioma", scala: 0.88, seme: 29, alto: 8.2, fusto: 1.7, r: 0.33, chioma: [4.1, 2.7, 5.4], rami: 8, gomito: 0.42, pende: 0.08, carte: 640, carta: 1.18, masse: 0.46, foglia: "castagno", corteccia: "c_castagno", metri: 0.9, storto: 1.7 },
+  faggio: { tipo: "chioma", scala: 0.88, seme: 47, alto: 10.2, fusto: 2.7, r: 0.25, chioma: [3.0, 3.75, 6.5], rami: 9, gomito: 0.72, pende: 0.02, carte: 700, carta: 1.05, masse: 0.36, foglia: "faggio", corteccia: "c_faggio", metri: 0.8 },
+  betulla: { tipo: "chioma", scala: 0.88, seme: 61, alto: 10.0, fusto: 2.6, r: 0.14, chioma: [2.1, 3.7, 6.4], rami: 11, gomito: 0.8, pende: 0.75, carte: 520, carta: 1.0, masse: 0.4, foglia: "betulla", corteccia: "c_betulla", metri: 0.75, punta: 0.35 },
+  tiglio: { tipo: "chioma", scala: 0.88, seme: 83, alto: 8.6, fusto: 2.3, r: 0.23, chioma: [2.7, 3.15, 5.5], rami: 9, gomito: 0.66, pende: 0.05, carte: 720, carta: 1.05, masse: 0.26, foglia: "tiglio", corteccia: "c_castagno", metri: 0.8, punta: 0.25 },
+  platano: { tipo: "chioma", scala: 0.88, seme: 97, alto: 8.7, fusto: 2.5, r: 0.32, chioma: [3.9, 2.85, 5.9], rami: 7, gomito: 0.5, pende: 0.04, carte: 640, carta: 1.2, masse: 0.42, foglia: "platano", corteccia: "c_platano", metri: 1.0 },
   abete: { tipo: "conifera", seme: 113, alto: 11.5, fusto: 0.9, r: 0.24, chioma: [2.55, 0, 0], passo: 0.4, giro: 6, cala: 0.3, foglia: "abete", corteccia: "c_abete", metri: 0.7, largaCarta: 0.95, pieghe: 1 },
   larice: { tipo: "conifera", seme: 131, alto: 11.0, fusto: 1.8, r: 0.21, chioma: [2.2, 0, 0], passo: 0.5, giro: 5, cala: 0.42, foglia: "larice", corteccia: "c_abete", metri: 0.7, largaCarta: 1.0, pieghe: 1, rado: true },
   cipresso: { tipo: "colonna", seme: 149, alto: 9.6, fusto: 0.35, r: 0.14, chioma: [0.82, 4.6, 5.0], carte: 420, carta: 1.0, foglia: "cipresso", corteccia: "c_castagno", metri: 0.7 },
@@ -368,7 +369,35 @@ export function formaNatura(nome, livello) {
   for (const k of usate) carta(c, s, k, sk, foglia, scala, piega);
   for (const r of sk.rami) if (L.lati[r.livello] > 0) tubo(c, r, L.lati[r.livello], Math.min(L.salto[r.livello], r.punti.length - 1), corteccia, s.metri, s);
   const g = c.finisci();
+  if (s.scala) g.scale(s.scala, s.scala, s.scala);
   g.computeBoundingSphere();
+  return g;
+}
+
+// Sagoma piena per le ombre oltre i primi metri: un guscio un po' piu' stretto della chioma e il tronco, senza foglie traforate.
+// Costa un decimo delle carte (niente texture, due strati invece di otto) e le foglie esterne, fuori dal guscio, restano al sole.
+export function formaOmbra(nome) {
+  const s = SPECIE_NATURA[nome];
+  if (s.tipo === "palma") return formaNatura(nome, "medio");
+  const sk = scheletro(nome), c = new Cantiere(), ST = STRATO[s.corteccia], vento = function (y) { return 0.3 * Math.max(0, y) / s.alto; };
+  tubo(c, sk.rami[0], 4, 4, ST, s.metri, s);
+  if (s.tipo === "chioma") {
+    const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position, [R, H, yc] = s.chioma, base = c.p.length / 3;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = orlo(s, x, y, z) * 0.8, q = yc + y * H * r;
+      c.punto(x * R * r, q, z * R * r, x, y, z, 0, 0, ST, vento(q), 1, 0);
+      c.i.push(base + i);
+    }
+  } else {
+    const anelli = s.tipo === "colonna" ? [[0.02, 0.5], [0.3, 0.78], [0.65, 0.66], [0.97, 0.05]] : [[0.04, 0.72], [0.1, 0.8], [0.5, 0.45], [0.97, 0.03]], lati = 7;
+    anelli.forEach(function (a, i) {
+      const y = s.fusto + (s.alto - s.fusto) * a[0], base = c.p.length / 3;
+      for (let k = 0; k <= lati; k++) { const b = k / lati * 6.28319, x = Math.cos(b), z = Math.sin(b); c.punto(x * s.chioma[0] * a[1], y, z * s.chioma[0] * a[1], x, 0.2, z, 0, 0, ST, vento(y), 1, 0); }
+      if (i > 0) for (let k = 0; k < lati; k++) { const q = base + k, w = q - lati - 1; c.i.push(w, q, w + 1, w + 1, q, q + 1); }
+    });
+  }
+  const g = c.finisci();
+  if (s.scala) g.scale(s.scala, s.scala, s.scala);
   return g;
 }
 
