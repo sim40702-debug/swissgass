@@ -57,7 +57,7 @@ La specie si ricava dalla lista scelta da `alberi.js`, dalla quota e dalla tinta
 | | Bassa | Media | Alta | Ultra |
 |---|---|---|---|---|
 | `ricco` | 0 | 16 | 25 | 45 |
-| `vicino` | 24 | 45 | 65 | 110 |
+| `vicino` | 18 | 45 | 65 | 110 |
 | `medio` (poi cartellone) | 90 | 120 | 170 | 260 |
 | `cespugli` | 80 | 130 | 170 | 260 |
 
