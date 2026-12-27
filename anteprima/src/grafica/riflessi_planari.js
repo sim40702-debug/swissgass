@@ -213,7 +213,9 @@ export function creaRiflessiPlanari(ctx) {
     regola = acqua ? r.preset.acqua : r.preset.strada;
     conMoto = !acqua;
     inScena = stato.moto.modello;
-    if (conMoto) { inScena.updateMatrixWorld(); if (inScena.userData.pilota) inScena.userData.pilota.updateMatrixWorld(); }
+    const pilota = inScena.userData.pilota, nascosto = conMoto && pilota && !pilota.visible;
+    if (nascosto) pilota.visible = true;            // vista dal casco: non ci si vede, ma nella pozza si'
+    if (conMoto) { inScena.updateMatrixWorld(); if (pilota) pilota.updateMatrixWorld(); }
     const piano = acqua ? canale.acqua.superficie.piano : pianoStrada.piano;
     terrenoLeggero(true);
     let ok = false;
@@ -221,6 +223,7 @@ export function creaRiflessiPlanari(ctx) {
       ok = specchio.disegna(nome, ctx.scena, telecamera, piano, acqua ? 0.04 : -0.015, acqua ? sceglieAcqua : sceglieStrada);
     } finally {
       terrenoLeggero(false);
+      if (nascosto) pilota.visible = false;
     }
     r.stato.disegni[nome] = { chiamate: specchio.chiamate, triangoli: specchio.triangoli, nascosti: specchio.nascosti, ms: +specchio.ms.toFixed(1), pixel: [specchio.larghezza, specchio.altezza] };
     return ok;

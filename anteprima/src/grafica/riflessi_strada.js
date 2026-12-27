@@ -25,7 +25,7 @@ const TESTA = `
     float r = length(v), onda = r - t * 0.42;
     return v / max(r, 0.01) * sin(onda * 55.0) * exp(-abs(onda) * 20.0) * (1.0 - t);
   }`;
-const PRIMA = function (pozze) {
+const PRIMA = function (pozze, righe) {
   return `
   if (uBagnato > 0.002) {
     vec3 nR = inverseTransformDirection(nonPerturbedNormal, viewMatrix);
@@ -41,7 +41,7 @@ const PRIMA = function (pozze) {
     float campoR = nMeteo(vMeteoPos.xz * 0.23) * 0.65 + nMeteo(vMeteoPos.xz * 0.7) * 0.35 + bassoR * 0.06;
     pozzaR = smoothstep(0.56, 0.615, campoR) * piano * (1.0 - smoothstep(0.55, 0.75, roughnessFactor) * uNeveDin);
     float orlo = smoothstep(0.5, 0.6, campoR) * piano;      // attorno alla pozza l'asfalto e' inzuppato: piu' scuro
-    diffuseColor.rgb *= 1.0 - 0.14 * orlo - 0.42 * pozzaR;
+    diffuseColor.rgb *= 1.0 - ${righe ? "0.12 * pozzaR" : "0.14 * orlo - 0.42 * pozzaR"};      // le righe si devono leggere anche sotto l'acqua
     roughnessFactor = mix(max(roughnessFactor, mix(0.34, 0.24, orlo) * piano), 0.04, pozzaR);
     normal = normalize(mix(normal, nonPerturbedNormal, pozzaR));
     float vicinoR = 1.0 - smoothstep(6.0, 18.0, length(vViewPosition));
@@ -66,7 +66,7 @@ function esamina(materiale, strade) {
   if (strade && materiale.polygonOffsetFactor > -2) return;           // banchine e muri
   const pozze = q[3] === "p" || righe || !strade || materiale.polygonOffsetFactor === -2;      // non sui marciapiedi
   agganciaRiflesso(materiale, "strada", {
-    chiave: pozze ? "p" : "", testa: TESTA, uniformi: uniformiStrada, prima: PRIMA(pozze),
+    chiave: pozze ? (righe ? "r" : "p") : "", testa: TESTA, uniformi: uniformiStrada, prima: PRIMA(pozze, righe),
     // la grana dell'asfalto sposta poco il riflesso (se no diventa rumore): lo allarga gia' la ruvidita'
     normale: "inverseTransformDirection(normalize(mix(nonPerturbedNormal, normal, mix(0.25, 1.0, pozzaR))), viewMatrix)",
     // il velo d'acqua e soprattutto le pozze riflettono un po' piu' del vero (4%): viste da una moto, dall'alto, si perderebbero

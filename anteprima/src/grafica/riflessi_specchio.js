@@ -58,7 +58,7 @@ export function creaSpecchio(ctx) {
     if (w === s.larghezza && h === s.altezza) return;
     s.larghezza = w; s.altezza = h;
     lavoro.setSize(w, h);
-    for (const b of Object.values(finiti)) b.setSize(w, h);
+    for (const nome of Object.keys(finiti)) { finiti[nome].setSize(w, h); s.scorda(nome); }     // vuote: da ridisegnare subito
   };
   s.libera = function () {      // riflessi spenti: la memoria torna alla scheda video
     lavoro.dispose();
@@ -160,7 +160,7 @@ export function creaSpecchio(ctx) {
     c.uRiflDati.value.set(forza, v.puntiPerRadiante, Math.max(0, Math.floor(Math.log2(Math.max(s.larghezza, s.altezza))) - 2), raggi);
   };
   // la texture di un canale che non serve piu' non va riletta: al prossimo uso si ridisegna
-  s.scorda = function (nome) { inversaVista[nome].fatta = false; canali[nome].uRiflDati.value.x = 0; };
+  s.scorda = function (nome) { inversaVista[nome].fatta = false; canali[nome].uRiflDati.value.x = 0; canali[nome].tRifl.value = TEXTURE_VUOTA; };
   s.pronta = function (nome) { return inversaVista[nome].fatta; };
   return s;
 }
