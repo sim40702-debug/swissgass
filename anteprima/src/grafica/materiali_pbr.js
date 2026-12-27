@@ -11,22 +11,47 @@
 // dei materiali che gli altri file importano.
 
 import { effettoAttivo, livello } from "./effetti.js";
+import { collegaDisegnatore, impostaAnisotropia, preparaBiblioteca, preparaRumore, statoTexture } from "./pbr_texture.js";
+import { impostaLivello, livelloPBR } from "./pbr_shader.js";
+import { creaMappaAmbiente } from "./pbr_ambiente.js";
 
+// livello: 0 = materiali semplici di prima (nessuna mappa in piu'), 1 = mappe PBR con una lettura, 2 = in piu'
+// antiripetizione, parallasse e ombra dei vani delle finestre. latoTexture = lato di ogni strato della biblioteca:
+// 512 = 256 punti per metro, 256 = 128 punti per metro.
 export const PRESET = {
-  bassa: { dettaglio: false, anisotropia: 2, latoTexture: 256 },
-  media: { dettaglio: true, anisotropia: 4, latoTexture: 512 },
-  alta: { dettaglio: true, anisotropia: 8, latoTexture: 1024 },
-  ultra: { dettaglio: true, anisotropia: 16, latoTexture: 1024 }
+  bassa: { dettaglio: false, livello: 0, anisotropia: 2, latoTexture: 256 },
+  media: { dettaglio: true, livello: 1, anisotropia: 2, latoTexture: 256 },
+  alta: { dettaglio: true, livello: 2, anisotropia: 4, latoTexture: 512 },
+  ultra: { dettaglio: true, livello: 2, anisotropia: 8, latoTexture: 512 }
 };
 
 export function creaMaterialiPBR(ctx) {
-  void ctx;
-  const m = { dettaglio: true, preset: PRESET.media };
+  const m = { dettaglio: true, preset: PRESET.media, livello: livelloPBR, texture: statoTexture() };
+  collegaDisegnatore(ctx.disegnatore);
   m.imposta = function (chiave) {
     m.preset = livello(PRESET, chiave);
     m.dettaglio = m.preset.dettaglio && effettoAttivo("dettaglioMateriali");
+    preparaRumore();
+    if (m.dettaglio) {
+      impostaAnisotropia(m.preset.anisotropia);
+      preparaBiblioteca(m.preset.latoTexture);
+    }
+    impostaLivello(m.dettaglio ? m.preset.livello : 0);
   };
   m.prepara = function () {};
-  m.aggiorna = function () {};
+  // Mappa d'ambiente. gioco.js ne crea ancora una sua (aggiornaRiflessi): quando la cambia, qui si rimette la nostra e la sua
+  // si libera al fotogramma dopo. Se il coordinatore toglie aggiornaRiflessi, questo codice continua a funzionare da solo.
+  const mappa = creaMappaAmbiente(ctx.disegnatore);
+  m.mappaAmbiente = mappa;
+  let tempo = 0, daLiberare = null;
+  m.aggiorna = function (stato) {
+    tempo += stato.dt;
+    if (daLiberare) { daLiberare.dispose(); daLiberare = null; }
+    const scena = stato.scena;
+    if (scena.environment === mappa.texture && !mappa.daRifare(stato.ambiente, tempo)) return;
+    const altrui = scena.environment !== mappa.texture ? scena.environment : null;
+    if (mappa.daRifare(stato.ambiente, tempo) || altrui) scena.environment = mappa.rifai(stato.ambiente, tempo);
+    daLiberare = altrui;
+  };
   return m;
 }

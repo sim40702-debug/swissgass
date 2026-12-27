@@ -4,6 +4,7 @@
 
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { vestiPBR } from "./grafica/pbr_libreria.js";
 
 const PEZZI = ["Telaio", "Forcellone", "Sterzo", "RuotaPosteriore", "RuotaAnteriore", "Pilota"];
 const MODELLI = ["SM450", "SM690", "STRADA700", "NAKED890", "SPORT1000", "ENDURO450", "SCOOTER125", "DRIFTGT"];
@@ -50,6 +51,23 @@ export function registraMaterialeMoto(m) {
   materialiMoto.add(m);
 }
 
+// I .glb hanno i valori fisici giusti ma nessuna mappa: da vicino ogni parte era perfettamente liscia. A seconda del nome
+// del materiale si aggiunge la grana (pelle e tessuto, plastica, gomma, metallo spazzolato). Vetri, luci e visiere restano lisci.
+const VESTITI = [
+  [/^(Tuta|Guanti|Sella|Cucitura)/, "tessuto"],
+  [/^(Gomma)/, "gomma"],
+  [/^(Plastica|Pilota_Nero|Stivale)/, "plastica"],
+  [/^(Acciaio|Alluminio|Motore|Collettore|Telaio|Cerchio|Oro)/, "acciaio", { colore: 0, scala: 0.22, normale: 0.6, ruvido: 0.7, distanza: 12 }],
+  [/^(Carena|Vernice|Striscia|Grafica|Casco|Nero_Lucido)/, "carrozzeria", { scala: 0.4, distanza: 12 }]
+];
+const vestiti = new Set();
+function vesti(m) {
+  if (Array.isArray(m)) { m.forEach(vesti); return; }
+  if (!m || vestiti.has(m)) return;
+  vestiti.add(m);
+  for (const [nome, ricetta, correzioni] of VESTITI) if (nome.test(m.name)) { vestiPBR(m, ricetta, correzioni); return; }
+}
+
 // Copia di un pezzo, girata come le moto del gioco.
 // Nel file la moto guarda verso +X; nel gioco guarda verso -Z: giro di 90 gradi.
 function pezzo(modello, nome) {
@@ -59,6 +77,7 @@ function pezzo(modello, nome) {
     if (oggetto.isMesh) {
       oggetto.castShadow = true;
       registraMaterialeMoto(oggetto.material);
+      vesti(oggetto.material);
     }
   });
   return copia;
