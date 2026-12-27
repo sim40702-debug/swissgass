@@ -2,7 +2,6 @@
 // File principale: crea la scena, carica i dati e fa girare il gioco.
 
 import * as THREE from "three";
-import { Sky } from "three/addons/objects/Sky.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { caricaModelli3D, materialiMoto } from "./modelli3d.js";
 import { caricaTerreno, aggiungiTerreno, quotaTerreno, aggiornaTerreno, preparaTerrenoVicino } from "./terreno.js";
@@ -58,7 +57,7 @@ disegnatore.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 disegnatore.setSize(window.innerWidth, window.innerHeight);
 document.body.appendChild(disegnatore.domElement);
 
-// Colori come al cinema (tone mapping); i riflessi vengono dal cielo vero (vedi aggiornaRiflessi)
+// Colori come al cinema (tone mapping); i riflessi vengono dalla mappa d'ambiente di grafica/pbr_ambiente.js
 disegnatore.toneMapping = THREE.ACESFilmicToneMapping;
 disegnatore.toneMappingExposure = 1.15;
 const generatore = new THREE.PMREMGenerator(disegnatore);
@@ -119,31 +118,8 @@ scena.add(faro.target);
 const grafica = creaGrafica({ disegnatore: disegnatore, scena: scena, gruppi: gruppi, telecamera: telecamera, ambiente: ambiente, sole: sole, emisfero: emisfero, faro: faro });
 const post = creaPostprocesso(disegnatore, grafica);
 
-// Riflessi: la scena (metalli della moto, vetri) riflette il cielo vero. Si rifa' quando cambia l'ora.
-let ultimaOraRiflessi = -99;
-let ultimoMeteoRiflessi = "";
-function aggiornaRiflessi(forza) {
-  const cambio = Math.abs(ambiente.ora - ultimaOraRiflessi) > 0.6 && Math.abs(ambiente.ora - ultimaOraRiflessi) < 23.4;
-  if (!forza && !cambio && ultimoMeteoRiflessi === ambiente.meteo) return;
-  ultimaOraRiflessi = ambiente.ora;
-  ultimoMeteoRiflessi = ambiente.meteo;
-  const piccola = new THREE.Scene();
-  const cieloPiccolo = new Sky();
-  cieloPiccolo.scale.setScalar(900);
-  const u = cieloPiccolo.material.uniforms;
-  const o = ambiente.cielo.material.uniforms;
-  u.sunPosition.value.copy(o.sunPosition.value);
-  u.turbidity.value = o.turbidity.value;
-  u.rayleigh.value = o.rayleigh.value;
-  u.mieCoefficient.value = o.mieCoefficient.value;
-  u.mieDirectionalG.value = o.mieDirectionalG.value;
-  piccola.add(cieloPiccolo);
-  const vecchio = scena.environment;
-  scena.environment = generatore.fromScene(piccola, 0.02, 1, 5000).texture;
-  if (vecchio && vecchio !== scena.environment) vecchio.dispose();
-  cieloPiccolo.geometry.dispose();
-  cieloPiccolo.material.dispose();
-}
+// Riflessi: la mappa d'ambiente (cielo, nuvole, montagne, suolo) la fa e la tiene aggiornata grafica/pbr_ambiente.js
+// (tramite grafica.aggiorna): qui resta solo quella neutra iniziale, usata finche' il mondo non e' pronto.
 
 // Moto e piloti: riflettono il cielo piu' forte del resto del mondo (scena.environmentIntensity e' basso per non lavare
 // asfalto e prati). Ogni materiale riceve il cielo come envMap proprio, con la sua intensita'.
@@ -426,7 +402,7 @@ async function avvia() {
     preparaVicinanze(moto.x, moto.z);
 
     // Impostazioni e test delle prestazioni
-    const mondo = { lontano: lontano, erba: erba, disegnatore: disegnatore, telecamera: telecamera, scena: scena, alberi: alberi, terrenoMesh: terrenoMesh, sole: sole, ambiente: ambiente, edifici: edifici, strade: strade, riflessi: aggiornaRiflessi, precipitazioni: precipitazioni, post: post, grafica: grafica };
+    const mondo = { lontano: lontano, erba: erba, disegnatore: disegnatore, telecamera: telecamera, scena: scena, alberi: alberi, terrenoMesh: terrenoMesh, sole: sole, ambiente: ambiente, edifici: edifici, strade: strade, riflessi: function () {}, precipitazioni: precipitazioni, post: post, grafica: grafica };
     // foto di dettaglio facoltative (pacchetto a parte): si scaricano in secondo piano solo con i profili che le usano
     mondo.richiediFotoHD = function () {
       richiediFotoHD(regioni, async function () {
@@ -446,7 +422,7 @@ async function avvia() {
       strade: strade, terreno: terreno, versione: VERSIONE, qualita: qualitaSalvata,
       mettiSullaStrada: function (m, x, z) { mettiSullaStrada(m, strade, x, z); },
       preparaVicino: function (x, z) { preparaVicinanze(x, z); },
-      riflessi: aggiornaRiflessi, alberi: alberi
+      riflessi: function () {}, alberi: alberi
     });
     window.__mrw = window.__mrw || {};
     window.__mrw.tempi = { js: [], render: [] };
@@ -503,7 +479,6 @@ async function avvia() {
       mettiSullaStrada(m, strade, x, z);
       preparaVicinanze(m.x, m.z);
     });
-    aggiornaRiflessi(true);
     // Mappa di tutto il cantone (tasto K o pulsante "Ticino"): scegli una partenza in qualsiasi regione
     preparaCantone(regioni, moto, terreno);
     const elAvvisoRegione = document.getElementById("avvisoRegione");
@@ -583,7 +558,6 @@ async function avvia() {
       aggiornaAmbiente(ambiente, vero, telecamera.position);
       precipitazioni.aggiorna(telecamera, window.innerHeight * disegnatore.getPixelRatio());
       posizionaLuce(ambiente, moto.x, moto.y, moto.z, -Math.sin(moto.angolo), -Math.cos(moto.angolo));
-      aggiornaRiflessi(false);
       riflessiMoto();
       const sospeso = cantiere !== null && cantiere.sospeso;
       const versoUscita = cantiere !== null && cantiere.uscita !== null;
