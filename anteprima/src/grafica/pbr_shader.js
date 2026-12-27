@@ -1,0 +1,248 @@
+// PBR - lo shader comune. rendiPBR(materiale, opzioni) aggiunge a un MeshStandardMaterial (o Physical) le mappe della
+// biblioteca (pbr_texture.js): normale, ruvidita', altezza con occlusione, variazione dell'albedo, macchie, colature.
+// Si concatena a onBeforeCompile come aggiungiMeteo: l'ordine delle chiamate non conta.
+//
+// Livelli (materiali_pbr.js li sceglie dal preset): 0 = spento, il materiale resta quello di prima (Bassa);
+// 1 = una lettura per mappa (Media); 2 = in piu' antiripetizione e parallasse (Alta, Ultra).
+//
+// NORMALI: niente tangenti. Ogni mappa da' la pendenza del rilievo lungo i suoi due assi; si somma tutto in "pbrDH" (di quanto
+// cambia l'altezza, in metri, da un pixel al vicino) e una sola formula piega la normale. Cosi' il verso e' giusto con
+// qualunque proiezione, UV specchiate e facce viste da dietro (convenzione OpenGL: verde = su).
+
+import { uniformiPBR } from "./pbr_texture.js";
+import { STRATI, INDICE_STRATO } from "./pbr_generatori.js";
+
+export const livelloPBR = { valore: 0 };
+const registrati = new Set();
+const ascoltatori = [];
+
+// Cambia il livello: i programmi si rifanno (solo dal menu, mai durante la guida)
+export function impostaLivello(v) {
+  if (v === livelloPBR.valore) return;
+  livelloPBR.valore = v;
+  for (const m of registrati) m.needsUpdate = true;
+  for (const f of ascoltatori) f(v);
+}
+export function alCambioLivello(f) { ascoltatori.push(f); }
+
+// Concatena una modifica al programma di un materiale. chiave() deve cambiare quando cambia il codice generato.
+export function concatena(materiale, chiave, modifica) {
+  const precedente = materiale.onBeforeCompile;
+  const chiavePrec = materiale.customProgramCacheKey;
+  const propria = Object.prototype.hasOwnProperty.call(materiale, "customProgramCacheKey");
+  materiale.onBeforeCompile = function (shader, disegnatore) {
+    if (precedente) precedente.call(this, shader, disegnatore);
+    modifica(shader, disegnatore);
+  };
+  materiale.customProgramCacheKey = function () { return (propria ? chiavePrec.call(this) : "") + chiave(); };
+  return materiale;
+}
+
+const n3 = function (v) { return Number(v).toFixed(4); };
+
+const INTESTAZIONE = `
+  #define PBR_ATTIVO
+  uniform sampler2DArray tPbrN;
+  uniform sampler2DArray tPbrC;
+  uniform sampler2D tPbrRumore;
+  uniform vec4 uPbrMedia[${STRATI.length}];
+  varying vec3 vPbrPos;
+  varying vec3 vPbrNor;
+  vec2 pbrDH = vec2(0.0);      // variazione dell'altezza (m) verso il pixel a destra e quello in alto
+  float pbrH = 0.6;            // altezza 0-1 (le pozzanghere riempiono i punti bassi)
+  float pbrRuv = 0.0;          // correzione della ruvidita'
+  float pbrAO = 1.0;
+  float pbrVicino = 0.0;
+  vec3 pbrDx, pbrDy;           // spostamento nello spazio della proiezione da un pixel all'altro
+  vec3 pbrVar(vec3 c, int s) { return clamp(c / uPbrMedia[s].rgb, 0.25, 2.4); }
+  // pendenza del rilievo (dh/du, dh/dv) dalla normale scritta nella mappa
+  vec2 pbrPend(vec4 t) { vec2 n = t.xy * 2.0 - 1.0; return -n / sqrt(max(0.06, 1.0 - dot(n, n))); }
+  // una fetta della biblioteca. Con PBR_DOPPIO due letture spostate a caso si alternano a chiazze: la ripetizione sparisce
+  void pbrLeggi(int s, vec2 uv, vec2 gx, vec2 gy, out vec4 n, out vec3 c) {
+    #ifdef PBR_DOPPIO
+      float k = textureLod(tPbrRumore, uv * 0.083 + float(s) * 0.37, 0.0).r * 7.0;
+      float i = floor(k), f = smoothstep(0.3, 0.7, k - i);
+      vec3 a = vec3(uv + sin(vec2(3.0, 7.0) * i) * 0.5, float(s)), b = vec3(uv + sin(vec2(3.0, 7.0) * (i + 1.0)) * 0.5, float(s));
+      n = mix(textureGrad(tPbrN, a, gx, gy), textureGrad(tPbrN, b, gx, gy), f);
+      c = mix(textureGrad(tPbrC, a, gx, gy).rgb, textureGrad(tPbrC, b, gx, gy).rgb, f);
+    #else
+      vec3 a = vec3(uv, float(s));
+      n = textureGrad(tPbrN, a, gx, gy);
+      c = textureGrad(tPbrC, a, gx, gy).rgb;
+    #endif
+  }
+  void pbrLeggiUna(int s, vec2 uv, vec2 gx, vec2 gy, out vec4 n, out vec3 c) {
+    n = textureGrad(tPbrN, vec3(uv, float(s)), gx, gy);
+    c = textureGrad(tPbrC, vec3(uv, float(s)), gx, gy).rgb;
+  }`;
+
+const VERTICE = function (oggetto) {
+  return oggetto ? `
+    vPbrPos = transformed;
+    #ifdef PBR_CON_NORMALE
+      vPbrNor = objectNormal;
+    #else
+      vPbrNor = vec3(0.0, 1.0, 0.0);
+    #endif` : `
+    {
+      mat4 mPbr = modelMatrix;
+      #ifdef USE_INSTANCING
+        mPbr = modelMatrix * instanceMatrix;
+      #endif
+      vPbrPos = (mPbr * vec4(transformed, 1.0)).xyz;
+      vPbrNor = mat3(mPbr) * objectNormal;
+    }`;
+};
+
+// Codice che legge gli strati secondo la proiezione. Scrive pbrDH, pbrH, pbrRuv, pbrAO e modula diffuseColor.
+function codiceStrato(o, livello) {
+  const s = STRATI[INDICE_STRATO[o.strato]], i1 = INDICE_STRATO[o.strato], k = 1 / (s.metri * o.scala), i2 = o.usurato ? INDICE_STRATO[o.usurato] : -1;
+  const usa = `
+      pbrH = nP.a;
+      pbrRuv += (nP.b - uPbrMedia[sP].a) * ${n3(o.ruvido)} * pbrVicino;
+      pbrAO *= mix(1.0, smoothstep(-0.15, 0.55, nP.a), ${n3(o.ao)} * pbrVicino);
+      diffuseColor.rgb *= mix(vec3(1.0), pbrVar(cP, sP), ${n3(o.colore)} * pbrVicino);`;
+  if (o.proiezione === "terra") {
+    return `
+    if (pbrVicino > 0.004) {
+      int sP = ${i1};
+      ${i2 >= 0 ? `if (macB.b > ${n3(o.sogliaUsura)}) sP = ${i2};` : ""}
+      vec4 nP; vec3 cP;
+      ${livello >= 2 ? "pbrLeggi" : "pbrLeggiUna"}(sP, vPbrPos.xz * ${n3(k)}, pbrDx.xz * ${n3(k)}, pbrDy.xz * ${n3(k)}, nP, cP);
+      vec2 g = pbrPend(nP) * ${n3(o.normale)} * pbrVicino;
+      pbrDH += vec2(dot(g, pbrDx.xz), dot(g, pbrDy.xz));${usa}
+    }`;
+  }
+  // pareti e oggetti: i due piani piu' rivolti verso la superficie (il terzo pesa pochissimo), con stacco morbido
+  return `
+    if (pbrVicino > 0.004) {
+      const int sP = ${i1};
+      vec3 aP = abs(normalize(vPbrNor));
+      vec3 wP = max(aP - 0.28, 0.0); wP *= wP; wP /= (wP.x + wP.y + wP.z);
+      vec4 nP = vec4(0.0); vec3 cP = vec3(0.0); vec4 nq; vec3 cq; vec2 g;
+      if (wP.y > 0.01) {
+        pbrLeggiUna(sP, vPbrPos.xz * ${n3(k)}, pbrDx.xz * ${n3(k)}, pbrDy.xz * ${n3(k)}, nq, cq);
+        g = pbrPend(nq) * wP.y; pbrDH += vec2(dot(g, pbrDx.xz), dot(g, pbrDy.xz)) * ${n3(o.normale)} * pbrVicino; nP += nq * wP.y; cP += cq * wP.y;
+      }
+      if (wP.x > 0.01) {
+        pbrLeggiUna(sP, vPbrPos.zy * ${n3(k)}, pbrDx.zy * ${n3(k)}, pbrDy.zy * ${n3(k)}, nq, cq);
+        g = pbrPend(nq) * wP.x; pbrDH += vec2(dot(g, pbrDx.zy), dot(g, pbrDy.zy)) * ${n3(o.normale)} * pbrVicino; nP += nq * wP.x; cP += cq * wP.x;
+      }
+      if (wP.z > 0.01) {
+        pbrLeggiUna(sP, vPbrPos.xy * ${n3(k)}, pbrDx.xy * ${n3(k)}, pbrDy.xy * ${n3(k)}, nq, cq);
+        g = pbrPend(nq) * wP.z; pbrDH += vec2(dot(g, pbrDx.xy), dot(g, pbrDy.xy)) * ${n3(o.normale)} * pbrVicino; nP += nq * wP.z; cP += cq * wP.z;
+      }${usa}
+    }`;
+}
+
+// Mappa disegnata apposta (rilievoDi in pbr_texture.js) con le stesse UV del colore: ciottoli, lastre, tegole...
+function codiceDisegno(d, livello) {
+  const parallasse = livello >= 2 && d.parallasse > 0;
+  return {
+    mappa: `
+    #ifdef USE_MAP
+      vec2 pbrUv = vMapUv;
+      vec2 pbrUvX = dFdx(vMapUv), pbrUvY = dFdy(vMapUv);
+      float pbrVicinoD = 1.0 - smoothstep(${n3(d.distanza * 0.4)}, ${n3(d.distanza)}, length(vViewPosition));
+      ${parallasse ? `
+      float pbrVicinoP = 1.0 - smoothstep(9.0, 22.0, length(vViewPosition));
+      if (pbrVicinoP > 0.0) {
+        // parallasse: il raggio entra nel rilievo e la UV scorre di quanto il punto visto sta sotto la cima
+        vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), nG = normalize(cross(sx, sy)), r = normalize(-vViewPosition);
+        float giu = max(0.22, abs(dot(r, nG)));
+        vec3 rt = (r - nG * dot(r, nG)) / giu;
+        vec3 r1 = cross(sy, nG), r2 = cross(nG, sx); float dt = dot(sx, r1);
+        vec2 passo = (dot(rt, r1) * pbrUvX + dot(rt, r2) * pbrUvY) / (abs(dt) > 1e-12 ? dt : 1e-12) * ${n3(d.parallasse)} * pbrVicinoP;
+        float hP = textureGrad(tPbrD, pbrUv, pbrUvX, pbrUvY).a;
+        hP = mix(hP, textureGrad(tPbrD, vMapUv + passo * (1.0 - hP), pbrUvX, pbrUvY).a, 0.6);
+        pbrUv = vMapUv + passo * (1.0 - hP);
+      }` : ""}
+      diffuseColor *= textureGrad(map, pbrUv, pbrUvX, pbrUvY);
+    #endif`,
+    colore: `
+    #ifdef USE_MAP
+      if (pbrVicinoD > 0.004) {
+        vec4 nD4 = textureGrad(tPbrD, pbrUv, pbrUvX, pbrUvY);
+        vec2 g = pbrPend(nD4) * vec2(${n3(d.metriX)}, ${n3(d.metriY)}) * ${n3(d.normale === undefined ? 1 : d.normale)} * pbrVicinoD;
+        pbrDH += vec2(dot(g, pbrUvX), dot(g, pbrUvY));
+        pbrH = nD4.a;
+        pbrRuv += (nD4.b - ${n3(d.ruvidaMedia || 0.8)}) * pbrVicinoD;
+        pbrAO *= mix(1.0, smoothstep(-0.25, 0.7, nD4.a), pbrVicinoD);
+      }
+    #endif`
+  };
+}
+
+const BASE = {
+  strato: null, proiezione: "terra", scala: 1, normale: 1, colore: 0.6, ruvido: 1, ao: 0.6, distanza: 70,
+  macchie: 0.25, colature: 0, usurato: null, sogliaUsura: 0.66, disegno: null, codice: null, extra: "", cielo: 1, nome: ""
+};
+
+// opzioni:
+//  strato      nome in STRATI (asfalto, cemento, intonaco, erba, terra, roccia, ghiaia, granito, legno, corteccia, metallo)
+//  proiezione  "terra" = dall'alto (strade, piazze), "pareti" = tre piani nel mondo (muri, rocce), "oggetto" = tre piani nello
+//              spazio dell'oggetto (tutto cio' che si muove o e' piccolo)
+//  scala       > 1 = disegno piu' grande       normale, colore, ruvido, ao = forza di ogni mappa (0 = spenta)
+//  distanza    metri entro cui si legge il dettaglio (sfuma da 0.35 x distanza)
+//  macchie     variazione dell'albedo a grande scala     colature = strisce di sporco sulle superfici verticali
+//  usurato     strato che sostituisce il primo a chiazze (asfaltoRovinato), sogliaUsura 0-1 = quanto e' raro
+//  cielo       quanto riflette il cielo (0-1): basso per cio' che sta sempre al chiuso (gallerie)
+//  disegno     { uniform: rilievoDi(...), metriX, metriY (metri per unita' di UV), parallasse (m), distanza, normale, ruvidaMedia }
+//  codice(livello)  GLSL proprio al posto della lettura dello strato (terreno, facciate); extra = GLSL dopo il colore
+export function rendiPBR(materiale, opzioni) {
+  const o = Object.assign({}, BASE, opzioni);
+  registrati.add(materiale);
+  materiale.addEventListener("dispose", function () { registrati.delete(materiale); });
+  const firma = "|pbr" + JSON.stringify(o, function (k, v) { return k === "uniform" || k === "uniformi" ? undefined : typeof v === "function" ? (o.nome || String(v).length) : v; });
+  return concatena(materiale, function () { return firma + livelloPBR.valore; }, function (shader) {
+    const livello = livelloPBR.valore;
+    if (livello === 0) return;
+    Object.assign(shader.uniforms, { tPbrN: uniformiPBR.tPbrN, tPbrC: uniformiPBR.tPbrC, tPbrRumore: uniformiPBR.tPbrRumore, uPbrMedia: uniformiPBR.uPbrMedia });
+    const oggetto = o.proiezione === "oggetto", disegno = o.disegno ? codiceDisegno(Object.assign({ distanza: 60, parallasse: 0 }, o.disegno), livello) : null;
+    if (o.disegno) shader.uniforms.tPbrD = o.disegno.uniform;
+    if (o.uniformi) Object.assign(shader.uniforms, o.uniformi);
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\n#define PBR_CON_NORMALE\nvarying vec3 vPbrPos;\nvarying vec3 vPbrNor;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>" + VERTICE(oggetto));
+    let f = shader.fragmentShader;
+    f = f.replace("#include <common>", "#include <common>\n" + (livello >= 2 ? "#define PBR_DOPPIO\n" : "") + INTESTAZIONE + (disegno ? "\nuniform sampler2D tPbrD;" : "") + (o.testa || ""));
+    if (disegno) f = f.replace("#include <map_fragment>", disegno.mappa);
+    f = f.replace("#include <color_fragment>", `#include <color_fragment>
+      ${oggetto ? "pbrDx = dFdx(vPbrPos); pbrDy = dFdy(vPbrPos);" : `
+      // derivate dalla posizione rispetto alla telecamera: a 10 km dal centro quelle della posizione nel mondo tremano
+      pbrDx = dFdx(-vViewPosition) * mat3(viewMatrix); pbrDy = dFdy(-vViewPosition) * mat3(viewMatrix);`}
+      pbrVicino = 1.0 - smoothstep(${n3(o.distanza * 0.35)}, ${n3(o.distanza)}, length(vViewPosition));
+      vec2 pianoP = ${o.proiezione === "terra" ? "vPbrPos.xz" : "vec2(vPbrPos.x + vPbrPos.z, vPbrPos.y)"};
+      vec4 macA = texture2D(tPbrRumore, pianoP * ${oggetto ? "0.21" : "0.0047"});
+      vec4 macB = texture2D(tPbrRumore, pianoP.yx * ${oggetto ? "0.9" : "0.031"});
+      float macchiaP = macA.r * 0.55 + macB.g * 0.45 - 0.5;
+      diffuseColor.rgb *= 1.0 + macchiaP * ${n3(o.macchie * 1.5)};
+      pbrRuv += macchiaP * ${n3(o.ruvido * 0.16)};
+      ${disegno ? disegno.colore : ""}
+      ${o.codice ? o.codice(livello) : (o.strato ? codiceStrato(o, livello) : "")}
+      ${o.colature > 0 ? `
+      {
+        // sporco che cola: strisce strette in orizzontale e lunghe in verticale, solo sulle superfici in piedi
+        float verticale = 1.0 - smoothstep(0.25, 0.6, abs(normalize(vPbrNor).y));
+        float cola = texture2D(tPbrRumore, vec2(pianoP.x * 0.29, pianoP.y * 0.017)).b * 0.7 + texture2D(tPbrRumore, vec2(pianoP.x * 0.77, pianoP.y * 0.05)).g * 0.3;
+        cola = smoothstep(0.5, 0.82, cola) * verticale * ${n3(o.colature)};
+        diffuseColor.rgb *= mix(vec3(1.0), vec3(0.56, 0.55, 0.5), cola);
+        pbrRuv += cola * 0.06;
+      }` : ""}
+      ${o.extra}`);
+    f = f.replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
+      roughnessFactor = clamp(roughnessFactor + pbrRuv, 0.045, 1.0);`);
+    f = f.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+      {
+        vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
+        vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
+        float dt = dot(sx, r1);
+        normal = normalize(abs(dt) * normal - sign(dt) * (pbrDH.x * r1 + pbrDH.y * r2));
+      }`);
+    f = f.replace("#include <aomap_fragment>", `#include <aomap_fragment>
+      reflectedLight.indirectDiffuse *= pbrAO;
+      reflectedLight.indirectSpecular *= pbrAO * ${n3(o.cielo)};
+      reflectedLight.directDiffuse *= mix(1.0, pbrAO, 0.35);   // il fondo delle fughe prende meno luce anche al sole`);
+    shader.fragmentShader = f;
+  });
+}
