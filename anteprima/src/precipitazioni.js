@@ -88,6 +88,7 @@ export function creaPrecipitazioni(scena, ambiente) {
       void main() {
         float d = length(gl_PointCoord - 0.5) * 2.0;
         float a = (1.0 - smoothstep(0.35, 1.0, d)) * vAlfa;
+        if (a < 0.02) discard;       // gli angoli vuoti del fiocco non devono contare nella profondita'
         gl_FragColor = vec4(uLuce, a * 0.9);
       }`
   });
@@ -121,6 +122,9 @@ export function creaPrecipitazioni(scena, ambiente) {
     uniformi.uVento.value.set(1.2 + ambiente.pioggia * 2.5, 0.5);
     sistema.pioggia.visible = ambiente.pioggia > 0.01;
     sistema.neve.visible = ambiente.neve > 0.01;
+    // foschia (grafica/volumetrica.js): la catena la calcola dalla distanza di ogni punto. Gocce e fiocchi devono dire la loro,
+    // se no prendono quella dello sfondo e davanti al cielo spariscono. In Bassa resta com'era.
+    matPioggia.depthWrite = matNeve.depthWrite = ambiente.nebbiaVicina !== null;
     // intensita': quante gocce fra quelle disponibili
     uniformi.uInt.value = Math.max(ambiente.pioggia, ambiente.neve);
   };
