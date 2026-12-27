@@ -8,6 +8,7 @@ import { aggiungiArredoUrbano } from "./arredo.js";
 import { creaSegnali } from "./segnali.js";
 import { aggiungiDettaglio } from "./superfici.js";
 import { aggiungiMeteo } from "./meteo_shader.js";
+import { campoFisso } from "./grafica/istanze_campo.js";
 import { lineaArresto, lineaPrecedenza } from "./incroci.js";
 
 export async function caricaDettagli() {
@@ -105,38 +106,12 @@ function formaPrecedenza() {
 
 const MATERIALE = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.35 });
 
-// Mette tante copie di una forma (posizione + rotazione) in una sola InstancedMesh
-function istanze(forma, oggetti, scena, materiale, ombra) {
-  if (oggetti.length === 0) return null;
-  // divisi in celle da 400 m: cosi' la scheda video scarta quelle fuori dallo schermo (e fuori dalle ombre)
-  const celle = new Map();
-  for (const o of oggetti) {
-    const k = Math.floor(o.x / 400) + "," + Math.floor(o.z / 400);
-    let l = celle.get(k);
-    if (!l) { l = []; celle.set(k, l); }
-    l.push(o);
-  }
-  const rotazione = new THREE.Quaternion();
-  const asse = new THREE.Vector3(0, 1, 0);
-  const uno = new THREE.Vector3(1, 1, 1);
-  const matrice = new THREE.Matrix4();
-  const pos = new THREE.Vector3();
-  let ultimo = null;
-  for (const lista of celle.values()) {
-    const mesh = new THREE.InstancedMesh(forma, materiale || MATERIALE, lista.length);
-    mesh.castShadow = ombra !== false;
-    mesh.receiveShadow = true;
-    for (let i = 0; i < lista.length; i++) {
-      const o = lista[i];
-      rotazione.setFromAxisAngle(asse, o.angolo);
-      matrice.compose(pos.set(o.x, o.y, o.z), rotazione, uno);
-      mesh.setMatrixAt(i, matrice);
-    }
-    mesh.computeBoundingSphere();
-    scena.add(mesh);
-    ultimo = mesh;
-  }
-  return ultimo;
+// Mette tante copie di una forma (posizione + rotazione) in un campo di istanze: una chiamata, visibile fino ad "a" metri
+function istanze(forma, oggetti, scena, materiale, ombra, a, nome) {
+  return campoFisso(oggetti, {
+    nome: nome || "dettagli", genitore: scena, ombra: ombra !== false, lato: 80, tinta: 0.06, raggioForma: 4,
+    livelli: [{ forma: forma, materiale: materiale || MATERIALE, da: 0, a: a || 500 }]
+  });
 }
 
 // Il punto OSM di un cartello e' spesso SULLA strada: lo sposto sul bordo destro,
@@ -289,13 +264,13 @@ export function aggiungiDettagli(dettagli, scena, terreno, strade, contesto) {
   // I lampioni girano il braccio verso il centro della strada
   for (const l of lampioni) l.angolo = l.angolo - Math.PI / 2;
 
-  istanze(formaLampione(), lampioni, scena);
+  istanze(formaLampione(), lampioni, scena, null, true, 700, "lampioni");
   if (contesto && contesto.ambiente) aggiungiPozzeDiLuce(lampioni, scena, contesto.ambiente);
   if (contesto) {
     aggiungiArredoUrbano(scena, terreno, strade, contesto, lampioni, dettagli, testaLampione());
     creaSegnali(scena, terreno, strade, contesto, dettagli);
   }
-  istanze(formaSemaforo(), semafori, scena);
+  istanze(formaSemaforo(), semafori, scena, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.35 }), true, 450, "semafori");
   // STOP e precedenze: li disegna segnali.js (forme e segni giusti per la Svizzera)
   if (!contesto) {
     istanze(formaStop(), stop, scena);

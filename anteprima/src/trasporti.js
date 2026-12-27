@@ -3,6 +3,10 @@
 
 import * as THREE from "three";
 import { binarioDellaStazione } from "./stazione.js";
+import { campoFisso, vista } from "./grafica/istanze_campo.js";
+
+// Oltre queste distanze (metri dalla telecamera) funi, piloni e cabine sono piu' piccoli di un punto dello schermo
+const VISTA_FUNI = 5000, VISTA_PILONI = 4000, VISTA_CABINE = 3000;
 
 export async function caricaTrasporti() {
   const trasporti = { ferrovie: [], funivie: [] };
@@ -70,6 +74,28 @@ function vettoriDa(p, passo) {
   const punti = [];
   for (let i = 0; i + 2 < p.length; i += passo) punti.push(new THREE.Vector3(p[i], p[i + 1], p[i + 2]));
   return punti;
+}
+
+// Triangoli lunghi tutta la regione -> pezzi da "lato" metri: la scheda video scarta quelli fuori dall'inquadratura
+// e da lontano (oltre "massimo" metri) non si disegnano
+const PEZZI = [];
+function pezziMesh(posizioni, colore, offset, lato, massimo, scena) {
+  const pezzi = new Map();
+  for (let i = 0; i < posizioni.length; i += 9) {
+    const k = Math.floor(posizioni[i] / lato) + "," + Math.floor(posizioni[i + 2] / lato);
+    let l = pezzi.get(k);
+    if (!l) { l = []; pezzi.set(k, l); }
+    for (let j = 0; j < 9; j++) l.push(posizioni[i + j]);
+  }
+  let materiale = null;
+  for (const l of pezzi.values()) {
+    const m = mesh(l, colore, offset);
+    if (materiale) m.material = materiale; else materiale = m.material;
+    m.geometry.computeBoundingSphere();
+    m.matrixAutoUpdate = false;
+    scena.add(m);
+    PEZZI.push({ mesh: m, massimo: massimo });
+  }
 }
 
 // Unisce i pezzi di una linea (in OSM spesso e' divisa in tanti tratti) in catene continue
@@ -151,8 +177,8 @@ function aggiungiFerrovie(ferrovie, scena, mobili, locarno) {
     const punti = vettoriDa(stazione.binari[n].p, 3).filter(function (v) { return v.x > 1519 + stazione.dx; });
     if (punti.length > 1) nastro(massicciata, punti, 3.6, 0, 0.02);
   }
-  if (massicciata.length > 0) scena.add(mesh(massicciata, 0x7a7065, -3));
-  if (rotaie.length > 0) scena.add(mesh(rotaie, 0x3c3c3c, -5));
+  if (massicciata.length > 0) pezziMesh(massicciata, 0x7a7065, -3, 2000, 5000, scena);
+  if (rotaie.length > 0) pezziMesh(rotaie, 0x3c3c3c, -5, 1000, 900, scena);
 }
 
 // --- Teleferiche e seggiovie -----------------------------------------------------
@@ -160,8 +186,8 @@ const ALTEZZA_PILONE = { cable_car: 22, gondola: 14, chair_lift: 9, mixed_lift: 
 const DISTANZA_FUNI = { cable_car: 3, gondola: 2.5, chair_lift: 1.6, mixed_lift: 2 };
 
 function aggiungiFunivie(funivie, scena, mobili) {
-  const cemento = new THREE.MeshLambertMaterial({ color: 0x9c9b95 });
-  const acciaio = new THREE.MeshLambertMaterial({ color: 0x6c7077 });
+  const cemento = 0x9c9b95, acciaio = 0x6c7077;
+  const blocchi = [];        // stazioni, colonne e traverse di tutte le linee: un parallelepipedo solo, copiato
   const materialeFune = new THREE.LineBasicMaterial({ color: 0x222222 });
 
   for (const f of funivie) {
@@ -189,6 +215,7 @@ function aggiungiFunivie(funivie, scena, mobili) {
     }
     centro.push(appoggi[appoggi.length - 1].v.clone());
 
+    const segmenti = [];
     // Due funi: una per salire (destra) e una per scendere (sinistra)
     const funi = [];
     for (const lato of [1, -1]) {
@@ -197,9 +224,15 @@ function aggiungiFunivie(funivie, scena, mobili) {
         const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1;
         return new THREE.Vector3(v.x - (dz / l) * meta * lato, v.y, v.z + (dx / l) * meta * lato);
       });
-      scena.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(punti), materialeFune));
+      for (let i = 1; i < punti.length; i++) segmenti.push(punti[i - 1], punti[i]);
       funi.push(creaPercorso(punti));
     }
+    const linee = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(segmenti), materialeFune);
+    linee.geometry.computeBoundingSphere();
+    linee.matrixAutoUpdate = false;
+    scena.add(linee);
+    PEZZI.push({ mesh: linee, massimo: VISTA_FUNI });
+    const zona = linee.geometry.boundingSphere;
 
     // Piloni e stazioni
     for (let i = 0; i < appoggi.length; i++) {
@@ -207,19 +240,11 @@ function aggiungiFunivie(funivie, scena, mobili) {
       const vicino = appoggi[i === 0 ? 1 : i - 1].v;
       const angolo = Math.atan2(vicino.x - a.v.x, vicino.z - a.v.z);
       if (a.stazione) {
-        const stazione = new THREE.Mesh(new THREE.BoxGeometry(meta * 2 + 8, 8, 14), cemento);
-        stazione.position.set(a.v.x, a.suolo + 4, a.v.z);
-        stazione.rotation.y = angolo;
-        scena.add(stazione);
+        blocchi.push({ x: a.v.x, y: a.suolo + 4, z: a.v.z, angolo: angolo, sx: meta * 2 + 8, sy: 8, sz: 14, colore: cemento });
       } else {
         const alto = a.v.y - a.suolo;
-        const colonna = new THREE.Mesh(new THREE.BoxGeometry(0.9, alto, 0.9), acciaio);
-        colonna.position.set(a.v.x, a.suolo + alto / 2, a.v.z);
-        const traversa = new THREE.Mesh(new THREE.BoxGeometry(meta * 2 + 1.5, 0.5, 0.6), acciaio);
-        traversa.position.set(a.v.x, a.v.y + 0.3, a.v.z);
-        traversa.rotation.y = angolo + Math.PI / 2;
-        colonna.rotation.y = angolo;
-        scena.add(colonna, traversa);
+        blocchi.push({ x: a.v.x, y: a.suolo + alto / 2, z: a.v.z, angolo: angolo, sx: 0.9, sy: alto, sz: 0.9, colore: acciaio });
+        blocchi.push({ x: a.v.x, y: a.v.y + 0.3, z: a.v.z, angolo: angolo + Math.PI / 2, sx: meta * 2 + 1.5, sy: 0.5, sz: 0.6, colore: acciaio });
       }
     }
 
@@ -229,7 +254,7 @@ function aggiungiFunivie(funivie, scena, mobili) {
       for (let k = 0; k < 2; k++) {
         const cabina = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 4.5), new THREE.MeshLambertMaterial({ color: 0xd8232a }));
         scena.add(cabina);
-        mobili.push({ tipo: "va_e_vieni", oggetto: cabina, funi: funi, lato: k, velocita: 8, fase: 0 });
+        mobili.push({ tipo: "va_e_vieni", zona: zona, oggetto: cabina, funi: funi, lato: k, velocita: 8, fase: 0 });
       }
     } else {
       // cabinovia o seggiovia: tante cabine che girano in tondo
@@ -238,11 +263,15 @@ function aggiungiFunivie(funivie, scena, mobili) {
       const quante = Math.max(2, Math.floor((funi[0].totale * 2) / distanza));
       const forma = seggiovia ? new THREE.BoxGeometry(2.2, 0.5, 0.8) : new THREE.BoxGeometry(2, 2.2, 2);
       const cabine = new THREE.InstancedMesh(forma, new THREE.MeshLambertMaterial({ color: seggiovia ? 0x30343a : 0xf2c200 }), quante);
-      cabine.frustumCulled = false;
+      cabine.boundingSphere = new THREE.Sphere(zona.center.clone(), zona.radius + 5);   // le cabine girano sempre lungo la loro linea
       scena.add(cabine);
-      mobili.push({ tipo: "anello", oggetto: cabine, funi: funi, quante: quante, velocita: seggiovia ? 2.5 : 5 });
+      mobili.push({ tipo: "anello", zona: zona, oggetto: cabine, funi: funi, quante: quante, velocita: seggiovia ? 2.5 : 5 });
     }
   }
+  campoFisso(blocchi, {
+    nome: "piloni e stazioni", genitore: scena, lato: 400, raggioForma: 30, scalaDistanza: false,
+    livelli: [{ forma: new THREE.BoxGeometry(1, 1, 1), materiale: new THREE.MeshLambertMaterial({ color: 0xffffff }), a: VISTA_PILONI }]
+  });
 }
 
 export function aggiungiTrasporti(trasporti, scena, locarno) {
@@ -270,8 +299,17 @@ function avantiIndietro(tempo, durata) {
   return 0;
 }
 
+function lontanoDa(sfera, massimo) {
+  return Math.hypot(sfera.center.x - vista.x, sfera.center.z - vista.z) - sfera.radius > massimo;
+}
+
 export function aggiornaTrasporti(mobili, tempo) {
+  for (const p of PEZZI) p.mesh.visible = !lontanoDa(p.mesh.geometry.boundingSphere, p.massimo);
   for (const m of mobili) {
+    if (m.zona) {      // linee lontane: niente disegno e niente conti (ogni cabina costa)
+      m.oggetto.visible = !lontanoDa(m.zona, VISTA_CABINE);
+      if (!m.oggetto.visible) continue;
+    }
     if (m.tipo === "funicolare") {
       const durata = m.percorso.totale / m.velocita;
       let f = avantiIndietro(tempo, durata);
