@@ -238,13 +238,19 @@ salvataggi e interfaccia.
 
 ## 9. Parametri per area
 
-Scritti da ogni subagent in `docs/grafica/istanze.md`, `pbr.md`, `riflessi.md`, `bagliore.md`, `volumetrica.md`, `colore.md`, `gallerie.md`.
+Scritti da ogni subagent in `docs/grafica/istanze.md`, `pbr.md`, `riflessi.md`, `bagliore.md`, `volumetrica.md`, `colore.md`, `gallerie.md`, `natura.md`, `edifici.md`.
+
+Prove della grafica (oltre a `tools/anteprima_prova/prova_locarno|stazione|luoghi.mjs`, esito 0):
+`tools/grafica/prova_gallerie.mjs`, `prova_riflessi.mjs`, `prova_bagliore.mjs` (uso: `node <prova> <cartella_uscita> [qualita]`).
+Su questa macchina carica una prova può cadere per tempo scaduto o memoria: si ripete prima di cercare un guasto.
 
 Regole nate dalle unioni (valgono per tutti i moduli):
 
 - **Gruppi del mondo** (`gioco.js`): `gruppi.esterno`, `gruppi.strade`, `gruppi.opere` sono figli della scena; in profondità in galleria `grafica/gallerie.js` li spegne. Un oggetto nuovo del mondo esterno va aggiunto alla "scena" ricevuta dal proprio modulo (che è già il gruppo giusto), mai a `ctx.scena` vera. Un oggetto che deve vedersi dentro le gallerie va creato in `aggiungiOpere` oppure marcato `userData.galleria = true`.
 - **Chiave degli shader**: chi avvolge `customProgramCacheKey` richiama la funzione precedente a ogni uso, non ne salva il testo (con i materiali PBR la chiave cambia con la qualità).
 - **Misure**: i tempi per fotogramma si confrontano solo affiancati (prima e dopo misurati nello stesso momento): su questa macchina senza scheda video e condivisa, due corse separate ballano anche del 30%. Draw call, triangoli e memoria sono esatti.
+- **Punti luminosi piccoli** (stelle, lampade lontane): vanno disegnati come dischetti sfumati, non come quadrati a bordo netto; l'antialiasing finale (`postprocesso.js`) lascia stare i punti isolati e non cambia un punto più di metà del contrasto locale, la nitidezza non scurisce attorno a un punto più chiaro.
+- **Mappa d'ambiente** (`grafica/pbr_ambiente.js`): la luce indiretta deve restare quella del cielo intero su cui sono tarate esposizione e luci di `ambiente.js`; suolo e montagne nella mappa partono dal colore dell'orizzonte (altrimenti le facciate diventano scure e verdastre).
 - **`prova_quote` e `prova_guida`** escono con codice 1 già sul codice originale (2 scalini da 0,241 m; prima strada ferma): conta che i numeri restino identici.
 
 ## 10. Stato per scena e misure
