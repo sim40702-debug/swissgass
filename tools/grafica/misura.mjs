@@ -152,7 +152,38 @@ for (const inq of inquadrature) {
     cam.position.set = function () { return this; };
     return { moto: [m.moto.x, m.moto.y, m.moto.z].map((v) => +v.toFixed(1)), telecamera: [px, py, pz].map((v) => +v.toFixed(1)), strada: m.moto.strada ? m.moto.strada.n : "" };
   }, inq);
-  // 3) assestamento: foto aeree, edifici e strade vicine costruiti, meteo arrivato; finche' triangoli e chiamate non cambiano piu'
+  // 2b) costruzione forzata del mondo attorno: nel gioco alberi, erba, edifici, strade e terreno si costruiscono a poco a poco
+  //     mentre si guida (poche celle ogni tanto, legate al tempo di gioco). Con la grafica software servirebbero centinaia di
+  //     fotogrammi: qui si chiamano le stesse funzioni del gioco finche' non c'e' piu' niente da costruire, cosi' ogni misura
+  //     vede lo STESSO mondo completo (confronti prima/dopo validi).
+  const forzata = await pagina.evaluate(async () => {
+    const m = window.__mrw, cam = m.telecamera, mancanti = [];
+    const prova = async (file, nome, args) => {
+      try { const mod = await import(file); if (typeof mod[nome] !== "function") { mancanti.push(nome); return null; } return function () { mod[nome].apply(null, args()); }; } catch (e) { mancanti.push(nome + ": " + e.message); return null; }
+    };
+    const passi = [
+      await prova("./src/alberi.js", "aggiornaAlberi", () => [m.alberi, m.moto.x, m.moto.z, 1]),
+      await prova("./src/erba.js", "aggiornaErba", () => [m.erba, m.moto.x, m.moto.z, 1]),
+      await prova("./src/edifici.js", "aggiornaEdifici", () => [m.edifici, cam.position.x, cam.position.z, 1, m.ambiente]),
+      await prova("./src/strade.js", "aggiornaStrade", () => [m.strade, cam.position.x, cam.position.z, 1]),
+      await prova("./src/lontano.js", "aggiornaLontano", () => [m.lontano, m.edifici, cam.position.x, cam.position.z, 1]),
+      await prova("./src/locarno_disegno.js", "aggiornaLocarno", () => [m.strade.locarno, cam.position.x, cam.position.z, 1]),
+      await prova("./src/terreno.js", "aggiornaTerreno", () => [m.terrenoMesh, m.moto.x, m.moto.z, 1, true])
+    ].filter(Boolean);
+    const conta = () => { let n = 0; m.scena.traverse(() => { n++; }); return n + ":" + m.disegnatore.info.memory.geometries; };
+    let ultimo = "", uguali = 0, giri = 0;
+    const t0 = performance.now();
+    while (giri < 1500 && uguali < 3 && performance.now() - t0 < 120000) {
+      for (let k = 0; k < 12; k++) { for (const p of passi) { try { p(); } catch (e) { if (!mancanti.includes(e.message)) mancanti.push(e.message); } } giri++; }
+      const c = conta();
+      if (c === ultimo) uguali++; else uguali = 0;
+      ultimo = c;
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    return { giri: giri, ms: Math.round(performance.now() - t0), oggetti: ultimo, mancanti: mancanti };
+  });
+  if (forzata.mancanti.length) console.log("  costruzione forzata, avvisi: " + JSON.stringify(forzata.mancanti));
+  // 3) assestamento: foto aeree caricate, meteo arrivato; finche' triangoli e chiamate non cambiano piu'
   let ultimo = "", stabile = 0;
   const minimo = (inq.attesa || 0) * 1000;
   while (Date.now() - tInizio < ATTESA_MAX + minimo) {
@@ -184,7 +215,7 @@ for (const inq of inquadrature) {
   }, N_FOTOGRAMMI);
   if (process.env.FORMATO === "png") await pagina.screenshot({ path: path.join(uscita, qualita, inq.id + ".png"), timeout: 600000 });
   else await pagina.screenshot({ path: path.join(uscita, qualita, inq.id + ".jpg"), type: "jpeg", quality: 90, timeout: 600000 });
-  const r = { id: inq.id, nome: inq.nome, ora: inq.ora, meteo: inq.meteo, ...misura, posa, assestamento_s: +((Date.now() - tInizio) / 1000).toFixed(0) };
+  const r = { id: inq.id, nome: inq.nome, ora: inq.ora, meteo: inq.meteo, ...misura, posa, costruzione_forzata: forzata, assestamento_s: +((Date.now() - tInizio) / 1000).toFixed(0) };
   risultati.push(r);
   console.log(inq.id.padEnd(22), (r.fps + " FPS").padStart(10), (r.ms_fotogramma + " ms").padStart(10), (r.chiamate + " disegni").padStart(13), (Math.round(r.triangoli / 1000) + "k tri").padStart(10), (r.gpu.totale_MB + " MB GPU").padStart(14), " cpu js " + r.ms_cpu_js + " ms");
 }
