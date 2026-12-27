@@ -135,7 +135,7 @@
     <h2>Impostazioni</h2>
     <p>Qualità grafica</p>
     <div id="sceltaQualita"></div>
-    <p class="piccolo">Bassa: più veloce, alberi solo vicino. Alta: più alberi e si vede più lontano. Ultra: ombre lunghe, dettagli delle città a grande distanza.</p>
+    <p class="piccolo">Bassa: più veloce, senza effetti. Media: effetti leggeri. Alta: tutti gli effetti, più alberi e vista più lontana. Ultra: 4K, ombre lunghe, dettagli a grande distanza.</p>
     <p>Ora del giorno <span id="testoOra"></span></p>
     <input id="cursoreOra" type="range" min="0" max="24" step="0.25" value="15">
     <label class="spunta"><input id="cicloGiorno" type="checkbox"> Il tempo scorre (un giorno in 8 minuti)</label>
@@ -144,6 +144,10 @@
     <label class="spunta"><input id="meteoRealistico" type="checkbox" checked> Meteo realistico: la neve dipende da quota e stagione</label>
     <label class="spunta"><input id="sceltaNuvole" type="checkbox" checked> Nuvole</label>
     <label class="spunta"><input id="sceltaOmbreCitta" type="checkbox" checked> Ombre degli edifici</label>
+    <details id="menuEffetti">
+      <summary>Effetti grafici (da Media in su)</summary>
+      <div id="sceltaEffetti"></div>
+    </details>
     <button id="apriComandi">Comandi</button>
     <button id="avviaBenchmark">Benchmark ripetibile (8 scenari)</button>
     <button id="avviaTest">Test prestazioni (45 s)</button>

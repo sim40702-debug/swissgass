@@ -10,6 +10,7 @@ import { impostaErba } from "./erba.js";
 import { impostaEdifici } from "./edifici.js";
 import { impostaLontano } from "./lontano.js";
 import { impostaStrade } from "./strade.js";
+import { EFFETTI, effettoAttivo, impostaEffetto } from "./grafica/effetti.js";
 import { ELENCO_METEO, impostaOra, impostaMeteo, impostaCiclo, impostaMeteoRealistico, testoOra, descrizioneMomento } from "./ambiente.js";
 
 // pixel = rapporto di pixel; raggioAlberi/densitaAlberi = boschi; visibilita = fino a dove si vede (m);
@@ -69,11 +70,10 @@ export function applicaQualita(chiave, mondo) {
     rapporto = Math.max(rapporto, window.devicePixelRatio);
   }
   mondo.rapportoBase = rapporto;
-  // post-elaborazione (HDR + bagliore + colori): non in qualita' Bassa
-  if (mondo.post) {
-    mondo.post.attivo = chiave !== "bassa";
-    mondo.post.bagliore = chiave === "media" ? 0.8 : 1;
-  }
+  // catena di post-elaborazione (postprocesso.js) e moduli grafici (src/grafica/): ognuno ha la sua tabella PRESET
+  // e il suo interruttore; in qualita' Bassa la catena e' spenta
+  if (mondo.post) mondo.post.imposta(chiave);
+  if (mondo.grafica) mondo.grafica.imposta(chiave);
   mondo.disegnatore.setPixelRatio(rapporto * (mondo.scalaRisoluzione || 1));
   // ombre: spente del tutto in qualita' Bassa (costano molto sui computer piu' deboli)
   mondo.sole.castShadow = q.ombreAttive;
@@ -190,6 +190,25 @@ export function preparaMenu(mondo, avviaTest, avviaBenchmark) {
     salvaPreferenze();
     applicaQualita(qualitaSalvata(), mondo);
   });
+
+  // Effetti grafici: ognuno si puo' spegnere (resta salvato). L'elenco viene da src/grafica/effetti.js
+  const elEffetti = document.getElementById("sceltaEffetti");
+  if (elEffetti) {
+    for (const e of EFFETTI) {
+      const riga = document.createElement("label");
+      riga.className = "spunta";
+      const casella = document.createElement("input");
+      casella.type = "checkbox";
+      casella.checked = effettoAttivo(e.id);
+      casella.addEventListener("change", function () {
+        impostaEffetto(e.id, casella.checked);
+        applicaQualita(qualitaSalvata(), mondo);
+      });
+      riga.appendChild(casella);
+      riga.appendChild(document.createTextNode(" " + e.nome));
+      elEffetti.appendChild(riga);
+    }
+  }
 
   // Menu in alto: meteo e ora del giorno (sempre a portata di mano)
   const selMeteo = document.getElementById("menuMeteoAlto");
