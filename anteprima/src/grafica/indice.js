@@ -10,20 +10,24 @@ import { creaRiflessiPlanari } from "./riflessi_planari.js";
 import { creaBagliore } from "./bagliore.js";
 import { creaVolumetrica } from "./volumetrica.js";
 import { creaColore } from "./colore.js";
+import { creaGallerie } from "./gallerie.js";
 
-// ctx = { disegnatore, scena, telecamera, ambiente, sole, emisfero, faro }
+// ctx = { disegnatore, scena, gruppi, telecamera, ambiente, sole, emisfero, faro }
+// gruppi = { esterno, strade, opere }: figli della scena che gallerie.js spegne dentro le gallerie
 export function creaGrafica(ctx) {
   ctx.schermo = creaSchermo(ctx.disegnatore);
   const g = { ctx: ctx, schermo: ctx.schermo, qualita: "media", mondo: null };
   g.pbr = creaMaterialiPBR(ctx);
-  g.istanze = creaIstanze(ctx);
+  g.gallerie = creaGallerie(ctx);
+  // le istanze sparse nel mondo (massi, tronchi) vanno nel gruppo "esterno": per questo modulo e' quella la scena
+  g.istanze = creaIstanze(ctx.gruppi ? Object.create(ctx, { scena: { value: ctx.gruppi.esterno } }) : ctx);
   g.riflessi = creaRiflessiPlanari(ctx);
   g.bagliore = creaBagliore(ctx);
   g.volumetrica = creaVolumetrica(ctx);
   g.colore = creaColore(ctx);
   ctx.grafica = g;   // i moduli possono leggersi a vicenda (solo lettura) tramite ctx.grafica
   const mondo = [g.pbr, g.istanze, g.riflessi];
-  const tutti = [g.pbr, g.istanze, g.riflessi, g.bagliore, g.volumetrica, g.colore];
+  const tutti = [g.gallerie, g.pbr, g.istanze, g.riflessi, g.bagliore, g.volumetrica, g.colore];
 
   g.imposta = function (chiave) {
     g.qualita = chiave;
@@ -38,7 +42,8 @@ export function creaGrafica(ctx) {
   // stato = { dt, tempo, telecamera, moto, ambiente, scena, x, z }: i moduli del mondo si aggiornano prima del disegno
   g.aggiorna = function (stato) {
     stato.mondo = g.mondo;
-    for (const m of mondo) m.aggiorna(stato);
+    g.gallerie.aggiorna(stato);   // per prima: decide se l'esterno si disegna
+    for (const m of mondo) if (m !== g.istanze || !g.gallerie.stato.sospeso || !g.gallerie.profondo) m.aggiorna(stato);
   };
 
   return g;
