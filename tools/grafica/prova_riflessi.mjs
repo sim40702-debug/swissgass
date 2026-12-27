@@ -97,8 +97,10 @@ const attesi = await pagina.evaluate(async () => {
   };
   T.stato = () => { const r = m.grafica.riflessi; return { attive: r.stato.attive.slice(), forza: [r.stato.canale.acqua.forza, r.stato.canale.strada.forza], disegni: r.stato.disegni, programmi: m.disegnatore.info.programs.length, massimo: r.preset.massimo, attivo: r.attivo }; };
   T.quota = lago ? lago.quota : null; T.canali = canali;
-  return { lago: lago ? lago.quota : null, attivo: m.grafica.riflessi.attivo, massimo: m.grafica.riflessi.preset.massimo };
+  return { lago: lago ? lago.quota : null, attivo: m.grafica.riflessi.attivo, massimo: m.grafica.riflessi.preset.massimo, k: m.post.altezza ? Math.max(1, m.post.altezza / 360) : 1, scala: m.grafica.riflessi.preset.scala || 1 };
 });
+// tolleranze per un'immagine alta 360 punti (Ultra disegna a piu' punti dello schermo); un punto della riflessione vale 1/scala punti
+const TOL = 3 * attesi.k, BUCHI = Math.ceil(attesi.k / attesi.scala) + 1;
 console.log("qualita' " + qualita + ": lago a " + attesi.lago + " m, riflessi " + (attesi.attivo ? "accesi" : "spenti") + ", massimo " + attesi.massimo);
 const P = (f, a) => pagina.evaluate(f, a);
 
@@ -117,7 +119,7 @@ for (const [nome, h, gira] of pose) {
     T.pali = [a, b];
     return v;
   }, [X, Z, h, gira]);
-  if (attesi.attivo) for (const k of ["vicino", "lontano"]) controlla(r[k].errore !== null && Math.abs(r[k].errore) <= 3 && r[k].buchi <= 1 && Math.abs(r[k].scartoX) <= 1.5, `lago, telecamera ${nome}, palo ${k}: ${JSON.stringify(r[k])}`);
+  if (attesi.attivo) for (const k of ["vicino", "lontano"]) controlla(r[k].errore !== null && Math.abs(r[k].errore) <= TOL && r[k].buchi <= 1 && Math.abs(r[k].scartoX) <= TOL / 2, `lago, telecamera ${nome}, palo ${k}: ${JSON.stringify(r[k])}`);
   await foto("lago_" + nome);
   await P(() => { for (const p of __prova.pali) __prova.togli(p); });
 }
@@ -132,7 +134,7 @@ if (attesi.attivo) {
     T.muovi = null; T.togli(a);
     return ris;
   }, [X, Z]);
-  controlla(r.every((v) => v.errore !== null && Math.abs(v.errore) <= 3 && v.buchi <= 1 && Math.abs(v.scartoX) <= 1.5), "lago, telecamera in movimento, errori in punti: " + JSON.stringify(r.map((v) => [v.errore, v.scartoX, v.buchi])));
+  controlla(r.every((v) => v.errore !== null && Math.abs(v.errore) <= TOL && v.buchi <= 1 && Math.abs(v.scartoX) <= TOL / 2), "lago, telecamera in movimento, errori in punti: " + JSON.stringify(r.map((v) => [v.errore, v.scartoX, v.buchi])));
 
   // strada bagnata + lago insieme (con "alterna" ogni riflessione e' vecchia di un fotogramma una volta su due)
   const s = await P(async () => {
@@ -150,7 +152,7 @@ if (attesi.attivo) {
     return { ris, stato: T.stato() };
   });
   // (la strada vera pende un po' diversamente dal piano: il riflesso giusto e' quello della strada, quindi tolleranza piu' larga)
-  controlla(s.ris.every((v) => v.trovato !== null && Math.abs(v.scartoX) <= 2.5 + 0.05 * v.lungo && v.buchi <= 2), "strada bagnata, telecamera in movimento [scarto x, buchi]: " + JSON.stringify(s.ris.map((v) => [v.scartoX, v.buchi])) + " attive " + s.stato.attive);
+  controlla(s.ris.every((v) => v.trovato !== null && Math.abs(v.scartoX) <= TOL * 0.8 + 0.05 * v.lungo && v.buchi <= BUCHI), "strada bagnata, telecamera in movimento [scarto x, buchi]: " + JSON.stringify(s.ris.map((v) => [v.scartoX, v.buchi])) + " attive " + s.stato.attive);
   await foto("strada_palo");
   await P(() => __prova.togli(__prova.palStrada));
 }
