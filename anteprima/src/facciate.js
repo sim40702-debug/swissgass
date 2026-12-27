@@ -3,13 +3,22 @@
 // Ogni tipo di facciata e' un "atlante" di 4 varianti di una campata (3 x 3 m): persiane aperte o chiuse,
 // tende, fioriere, vetri riflettenti... Un piccolo programma della scheda video sceglie la variante di OGNI
 // finestra a caso: cosi' due finestre vicine non sono mai uguali e il muro non sembra una piastrella ripetuta.
-// Ogni atlante ha tre immagini: colore, luce (finestre accese di notte) e ruvidita' (vetro lucido, muro opaco).
+// Ogni atlante ha quattro immagini: colore, luce (finestre accese di notte), ruvidita' (vetro lucido, muro opaco) e altezza
+// (vetri incassati, davanzali e cornici sporgenti). Dalla qualita' Media ruvidita' e altezza diventano una mappa sola
+// (normale XY + ruvidita' + altezza, vedi grafica/pbr_texture.js): normali, occlusione, incasso e ombra delle finestre.
 
 import * as THREE from "three";
 import { aggiungiMeteo } from "./meteo_shader.js";
+import { concatena, rendiPBR, livelloPBR } from "./grafica/pbr_shader.js";
+import { rilievoDi } from "./grafica/pbr_texture.js";
+import { INDICE_STRATO } from "./grafica/pbr_generatori.js";
 
 const T = 256;       // lato di una campata
 const VARIANTI = 4;
+const SPORGE = 0.36;                  // metri tra il nero e il bianco della tela dell'altezza
+const LATO_TELA = 3 / 0.94;           // metri coperti da una variante (una campata di 3 m piu' il margine del 3%)
+const MURO = 128;                     // altezza del piano del muro (1 = 1.4 mm)
+const alt = function (v) { return "rgb(" + v + "," + v + "," + v + ")"; };
 
 // --- Numeri casuali fissi (le texture sono sempre uguali ad ogni avvio) ----------------------
 let seme = 777;
@@ -30,17 +39,20 @@ function nuovoAtlante() {
   const dif = tela(T * VARIANTI, T);
   const emi = tela(T * VARIANTI, T);
   const rug = tela(T * VARIANTI, T);
-  const a = { dif: dif, emi: emi, rug: rug, d: dif.getContext("2d"), e: emi.getContext("2d"), r: rug.getContext("2d") };
+  const ril = tela(T * VARIANTI, T);
+  const a = { dif: dif, emi: emi, rug: rug, ril: ril, h: ril.getContext("2d"), d: dif.getContext("2d"), e: emi.getContext("2d"), r: rug.getContext("2d") };
   a.e.fillStyle = "#000";
   a.e.fillRect(0, 0, T * VARIANTI, T);
   a.r.fillStyle = "rgb(0,235,0)";   // il canale verde e' la ruvidita': 235/255 = muro opaco
   a.r.fillRect(0, 0, T * VARIANTI, T);
+  a.h.fillStyle = alt(MURO);
+  a.h.fillRect(0, 0, T * VARIANTI, T);
   return a;
 }
 
 function perVariante(a, disegna) {
   for (let v = 0; v < VARIANTI; v++) {
-    for (const c of [a.d, a.e, a.r]) {
+    for (const c of [a.d, a.e, a.r, a.h]) {
       c.save();
       c.translate(v * T, 0);
       c.beginPath();
@@ -48,8 +60,20 @@ function perVariante(a, disegna) {
       c.clip();
     }
     disegna(a, v);
-    for (const c of [a.d, a.e, a.r]) c.restore();
+    for (const c of [a.d, a.e, a.r, a.h]) c.restore();
   }
+}
+
+// Rettangolo di altezza (e, se data, di ruvidita' 0-255)
+function rialzo(a, x, y, w, h, quota, ruvido) {
+  a.h.fillStyle = alt(quota);
+  a.h.fillRect(x, y, w, h);
+  if (ruvido !== undefined) { a.r.fillStyle = "rgb(0," + ruvido + ",0)"; a.r.fillRect(x, y, w, h); }
+}
+// Telaio, montanti e traverse della finestra: stanno poco davanti al vetro
+function telaio(a, x, y, w, h) {
+  a.d.fillRect(x, y, w, h);
+  rialzo(a, x, y, w, h, 74, 140);
 }
 
 // Colori della luce interna (lampadina calda, neon freddo, televisore azzurro, lampada arancio)
@@ -110,6 +134,7 @@ function vetro(a, x, y, w, h, v, opzioni) {
   }
   a.r.fillStyle = "rgb(0," + (v === 1 ? 150 : 38) + ",0)";   // lucido (le tende sono piu' opache)
   a.r.fillRect(x, y, w, h);
+  rialzo(a, x, y, w, h, o.piano || 46);
   // luce interna
   if (o.spenta !== true) {
     const e = a.e;
@@ -128,6 +153,7 @@ function vetro(a, x, y, w, h, v, opzioni) {
 
 function cornice(a, x, y, w, h, spessore, colore) {
   const c = a.d;
+  rialzo(a, x - spessore, y - spessore, w + spessore * 2, h + spessore * 2, 152, 200);
   c.fillStyle = colore;
   c.fillRect(x - spessore, y - spessore, w + spessore * 2, spessore);
   c.fillRect(x - spessore, y + h, w + spessore * 2, spessore);
@@ -136,6 +162,7 @@ function cornice(a, x, y, w, h, spessore, colore) {
 }
 
 function davanzale(a, x, w, y) {
+  rialzo(a, x - 8, y, w + 16, 8, 206, 205);
   a.d.fillStyle = "#bdb9b0";
   a.d.fillRect(x - 8, y, w + 16, 8);
   a.d.fillStyle = "rgba(60,55,50,0.35)";
@@ -150,9 +177,12 @@ function persiana(a, x, y, w, h, colore, aperta) {
   for (let yy = y + 4; yy < y + h - 3; yy += 7) c.fillRect(x + 3, yy, w - 6, 2.2);
   c.fillStyle = "rgba(255,255,255,0.08)";
   c.fillRect(x, y, 2, h);
-  a.r.fillStyle = "rgb(0,205,0)";
-  a.r.fillRect(x, y, w, h);
-  void aperta;
+  const quota = aperta ? 156 : 100;           // aperte stanno appoggiate al muro, chiuse dentro il vano
+  rialzo(a, x, y, w, h, quota, 165);
+  for (let yy = y + 4; yy < y + h - 3; yy += 7) {
+    rialzo(a, x + 3, yy, w - 6, 2.2, quota - 14);
+    rialzo(a, x + 3, yy + 2.2, w - 6, 1.6, quota + 7);      // lamelle inclinate
+  }
 }
 
 // --- Tipi di facciata -----------------------------------------------------------------------
@@ -172,8 +202,8 @@ function disegnaPersiane(a, v) {
   } else {
     vetro(a, x, y, w, h, v);
     c.fillStyle = "#f1eee6";
-    c.fillRect(x + w / 2 - 2, y, 4, h);
-    c.fillRect(x, y + h * 0.4, w, 4);
+    telaio(a, x + w / 2 - 2, y, 4, h);
+    telaio(a, x, y + h * 0.4, w, 4);
     // persiane aperte ai lati
     persiana(a, x - 40, y - 2, 36, h + 4, col, true);
     persiana(a, x + w + 4, y - 2, 36, h + 4, col, true);
@@ -183,6 +213,7 @@ function disegnaPersiane(a, v) {
     // fioriera con gerani
     c.fillStyle = "#6b4a32";
     c.fillRect(x - 4, y + h + 14, w + 8, 14);
+    rialzo(a, x - 4, y + h + 6, w + 8, 22, 214, 215);
     for (let i = 0; i < 26; i++) {
       c.fillStyle = rnd() < 0.5 ? "#c8283a" : (rnd() < 0.5 ? "#d9566c" : "#3f7a3a");
       c.beginPath();
@@ -199,18 +230,18 @@ function disegnaFinestre(a, v) {
   const x = 84, y = 70, w = 88, h = 118;
   c.fillStyle = "#d8d4ca";
   c.fillRect(x - 10, y - 30, w + 20, 26);   // cassonetto dell'avvolgibile
-  a.r.fillStyle = "rgb(0,215,0)";
-  a.r.fillRect(x - 10, y - 30, w + 20, 26);
+  rialzo(a, x - 10, y - 30, w + 20, 26, 150, 190);
   cornice(a, x, y, w, h, 5, "#c9c5bb");
   vetro(a, x, y, w, h, v);
   c.fillStyle = "#c9c5bb";
-  c.fillRect(x + w / 2 - 2, y, 4, h);
+  telaio(a, x + w / 2 - 2, y, 4, h);
   if (v === 2) {
     // avvolgibile abbassato per meta'
     c.fillStyle = "#9aa0a2";
     c.fillRect(x, y, w, h * 0.55);
     c.fillStyle = "rgba(0,0,0,0.2)";
-    for (let yy = y + 3; yy < y + h * 0.55; yy += 6) c.fillRect(x, yy, w, 1.6);
+    rialzo(a, x, y, w, h * 0.55, 92, 130);
+    for (let yy = y + 3; yy < y + h * 0.55; yy += 6) { c.fillRect(x, yy, w, 1.6); rialzo(a, x, yy, w, 1.6, 82); }
     a.e.fillStyle = "#000";
     a.e.fillRect(x, y, w, h * 0.55);
   }
@@ -225,11 +256,12 @@ function disegnaModerno(a, v) {
   cornice(a, x, y, w, h, 4, "#9a9d9e");
   vetro(a, x, y, w, h, v, { chiaro: "#a8bccd" });
   c.fillStyle = "#8f9395";
-  c.fillRect(x + w / 3 - 2, y, 4, h);
-  c.fillRect(x + (2 * w) / 3 - 2, y, 4, h);
+  telaio(a, x + w / 3 - 2, y, 4, h);
+  telaio(a, x + (2 * w) / 3 - 2, y, 4, h);
   // soletta del balcone e parapetto
   c.fillStyle = "#c9c9c4";
   c.fillRect(0, y + h + 6, T, 22);
+  rialzo(a, 0, y + h + 6, T, 22, 236, 215);
   c.fillStyle = "rgba(40,40,40,0.4)";
   c.fillRect(0, y + h + 28, T, 6);
   c.fillStyle = "rgba(70,78,84,0.8)";
@@ -240,6 +272,7 @@ function disegnaModerno(a, v) {
       c.fillStyle = i % 2 ? "#f2efe6" : "#c4503a";
       c.fillRect(x - 6 + i * ((w + 12) / 11), y - 28, (w + 12) / 11 + 0.5, 34);
     }
+    for (let k = 0; k < 34; k++) rialzo(a, x - 6, y - 28 + k, w + 12, 1, 140 + k * 3, 225);
     a.e.fillStyle = "#000";
     a.e.fillRect(x, y, w, 8);
   }
@@ -248,7 +281,8 @@ function disegnaModerno(a, v) {
     c.fillStyle = "#cfd2d3";
     c.fillRect(x, y, w, h * 0.4);
     c.fillStyle = "rgba(0,0,0,0.18)";
-    for (let yy = y + 2; yy < y + h * 0.4; yy += 5) c.fillRect(x, yy, w, 1.2);
+    rialzo(a, x, y, w, h * 0.4, 92, 120);
+    for (let yy = y + 2; yy < y + h * 0.4; yy += 5) { c.fillRect(x, yy, w, 1.2); rialzo(a, x, yy, w, 1.2, 82); }
     a.e.fillStyle = "#000";
     a.e.fillRect(x, y, w, h * 0.4);
   }
@@ -264,20 +298,27 @@ function disegnaStorico(a, v) {
   for (let yy = 0; yy < T; yy += 34) {
     c.fillRect(0, yy, 14, 30);
     c.fillRect(T - 14, yy + 17, 14, 30);
+    rialzo(a, 0, yy, 14, 30, 146);
+    rialzo(a, T - 14, yy + 17, 14, 30, 146);
   }
   // fascia marcapiano
   c.fillStyle = "#e6dfcf";
   c.fillRect(0, 12, T, 12);
+  rialzo(a, 0, 12, T, 12, 178);
+  rialzo(a, 0, 9, T, 3, 160);
   c.fillStyle = "rgba(0,0,0,0.2)";
   c.fillRect(0, 24, T, 3);
   // arco e cornice in pietra
   c.fillStyle = "#dcd4c2";
-  c.beginPath();
-  c.moveTo(x - 10, y + h + 4);
-  c.lineTo(x - 10, y + 24);
-  c.arc(x + w / 2, y + 24, w / 2 + 10, Math.PI, 0);
-  c.lineTo(x + w + 10, y + h + 4);
-  c.fill();
+  a.h.fillStyle = alt(156);
+  for (const k of [c, a.h]) {
+    k.beginPath();
+    k.moveTo(x - 10, y + h + 4);
+    k.lineTo(x - 10, y + 24);
+    k.arc(x + w / 2, y + 24, w / 2 + 10, Math.PI, 0);
+    k.lineTo(x + w + 10, y + h + 4);
+    k.fill();
+  }
   c.fillStyle = "#222a31";
   c.beginPath();
   c.moveTo(x, y + h);
@@ -304,15 +345,23 @@ function disegnaStorico(a, v) {
   a.r.beginPath();
   a.r.rect(x, y - 10, w, h + 10);
   a.r.clip();
+  a.h.save();
+  a.h.beginPath();
+  a.h.moveTo(x, y + h);
+  a.h.lineTo(x, y + 24);
+  a.h.arc(x + w / 2, y + 24, w / 2, Math.PI, 0);
+  a.h.lineTo(x + w, y + h);
+  a.h.clip();
   if (v === 2) {
     persiana(a, x, y - 8, w / 2, h + 8, "#6b4a32", false);
     persiana(a, x + w / 2, y - 8, w / 2, h + 8, "#6b4a32", false);
   } else {
     vetro(a, x, y - 8, w, h + 8, v);
     c.fillStyle = "#e6dfcf";
-    c.fillRect(x + w / 2 - 2, y - 8, 4, h + 8);
-    c.fillRect(x, y + 50, w, 3);
+    telaio(a, x + w / 2 - 2, y - 8, 4, h + 8);
+    telaio(a, x, y + 50, w, 3);
   }
+  a.h.restore();
   a.r.restore();
   a.e.restore();
   c.restore();
@@ -325,6 +374,7 @@ function disegnaStorico(a, v) {
       c.moveTo(x - 8 + i * ((w + 16) / 8), y + h - 40);
       c.lineTo(x - 8 + i * ((w + 16) / 8), y + h + 2);
       c.stroke();
+      rialzo(a, x - 9 + i * ((w + 16) / 8), y + h - 40, 2, 42, 170, 120);
     }
     c.beginPath();
     c.moveTo(x - 8, y + h - 40);
@@ -339,6 +389,7 @@ function disegnaPietra(a, v) {
   const c = a.d;
   c.fillStyle = "#c9c3b8";
   c.fillRect(0, 0, T, T);
+  rialzo(a, 0, 0, T, T, 96);
   for (let riga = 0; riga < 8; riga++) {
     let x = -rnd() * 30;
     const y = riga * 32;
@@ -351,6 +402,7 @@ function disegnaPietra(a, v) {
       c.fillRect(x + 1.5, y + 1.5, w - 3, 3);
       c.fillStyle = "rgba(0,0,0,0.12)";
       c.fillRect(x + 1.5, y + 27, w - 3, 3);
+      sasso(a.h, x + 1.5, y + 1.5, w - 3, 29, 118 + (t - 0.82) * 85);
       x += w;
     }
   }
@@ -358,6 +410,7 @@ function disegnaPietra(a, v) {
   a.r.fillRect(0, 0, T, T);
   const x = 100, y = 78, w = 56, h = 84;
   c.fillStyle = "#8d877b";
+  rialzo(a, x - 12, y - 14, w + 24, h + 26, 150, 215);
   c.fillRect(x - 12, y - 14, w + 24, 14);        // architrave in granito
   c.fillRect(x - 12, y + h, w + 24, 12);
   c.fillRect(x - 12, y - 14, 12, h + 26);
@@ -367,16 +420,26 @@ function disegnaPietra(a, v) {
   } else {
     vetro(a, x, y, w, h, v);
     c.fillStyle = "#4a3a2c";
-    c.fillRect(x + w / 2 - 2, y, 4, h);
-    c.fillRect(x, y + h * 0.45, w, 4);
+    telaio(a, x + w / 2 - 2, y, 4, h);
+    telaio(a, x, y + h * 0.45, w, 4);
     if (v !== 1) persiana(a, x - 30, y, 26, h, "#6b4a32", true);
     if (v !== 1) persiana(a, x + w + 4, y, 26, h, "#6b4a32", true);
   }
 }
 
+// Un sasso nella tela dell'altezza: bordo arrotondato e cima quasi piana
+function sasso(h, x, y, w, k, quota) {
+  const passi = Math.max(1, Math.min(4, Math.floor(Math.min(w, k) / 3)));
+  for (let i = 0; i < passi; i++) {
+    h.fillStyle = alt(Math.round(quota - 26 * Math.pow(1 - (i + 1) / passi, 2)));
+    h.fillRect(x + i, y + i, w - 2 * i, k - 2 * i);
+  }
+}
+
 // Muratura di sasso a vista (gneiss della Verzasca): corsi irregolari di pietre grigie con fughe scure.
 // Disegna nel rettangolo (0, 0, largo, alto) del contesto "c"; "grana" = quanto sono grandi i sassi.
-function muraturaDiSasso(c, largo, alto, grana) {
+function muraturaDiSasso(c, largo, alto, grana, rilievo) {
+  if (rilievo) { rilievo.fillStyle = alt(92); rilievo.fillRect(0, 0, largo, alto); }
   c.fillStyle = "#6f6a61";      // malta e ombre tra i sassi
   c.fillRect(0, 0, largo, alto);
   let y = 0;
@@ -394,6 +457,7 @@ function muraturaDiSasso(c, largo, alto, grana) {
       const sx = 0.8 + rnd() * 1.3, sy = 0.8 + rnd() * 1.2;
       c.fillStyle = "rgb(" + Math.floor(rr) + "," + Math.floor(gg) + "," + Math.floor(bb) + ")";
       c.fillRect(x + sx, y + sy, w - sx - 0.6, h - sy - 0.6);
+      if (rilievo) sasso(rilievo, x + sx, y + sy, w - sx - 0.6, h - sy - 0.6, 116 + (g - 138) * 0.8);   // (il disegno del colore non cambia)
       c.fillStyle = "rgba(255,255,255,0.1)";
       c.fillRect(x + sx, y + sy, w - sx - 1, 1.6);
       c.fillStyle = "rgba(0,0,0,0.13)";
@@ -418,7 +482,7 @@ function muraturaDiSasso(c, largo, alto, grana) {
 //     Varianti: finestrella con architrave di granito, muro cieco, finestra con le ante di legno chiuse, feritoia del fienile.
 function disegnaRustico(a, v) {
   const c = a.d;
-  muraturaDiSasso(c, T, T, 1);
+  muraturaDiSasso(c, T, T, 1, a.h);
   a.r.fillStyle = "rgb(0,250,0)";
   a.r.fillRect(0, 0, T, T);
   if (v === 1) return;                       // muro cieco
@@ -428,6 +492,8 @@ function disegnaRustico(a, v) {
     const x = 108, y = 96, w = 40, h = 58;
     c.fillStyle = "#9a958b";
     c.fillRect(x - 12, y - 13, w + 24, 13);
+    rialzo(a, x - 12, y - 13, w + 24, 13, 150);
+    rialzo(a, x, y, w, h, 8);
     c.fillStyle = "#1c1a18";
     c.fillRect(x, y, w, h);
     c.fillStyle = "rgba(0,0,0,0.3)";
@@ -437,6 +503,9 @@ function disegnaRustico(a, v) {
   const x = 98, y = 82, w = 60, h = 78;
   // architrave, stipiti e davanzale di granito
   c.fillStyle = "#a39e94";
+  rialzo(a, x - 15, y - 15, w + 30, 15, 156);
+  rialzo(a, x - 12, y + h, w + 24, 10, 176);
+  rialzo(a, x - 9, y, w + 18, h, 146);
   c.fillRect(x - 15, y - 15, w + 30, 15);
   c.fillRect(x - 12, y + h, w + 24, 10);
   c.fillStyle = "#8f8a80";
@@ -455,18 +524,20 @@ function disegnaRustico(a, v) {
     c.fillStyle = "rgba(0,0,0,0.35)";
     c.fillRect(x, y + 12, w, 4);
     c.fillRect(x, y + h - 16, w, 4);
-    a.r.fillStyle = "rgb(0,215,0)";
-    a.r.fillRect(x, y, w, h);
+    rialzo(a, x, y, w, h, 100, 205);
+    for (let xx = x + 9; xx < x + w; xx += 10) rialzo(a, xx, y, 1.5, h, 90);
+    rialzo(a, x, y + 12, w, 4, 110);
+    rialzo(a, x, y + h - 16, w, 4, 110);
     return;
   }
   vetro(a, x, y, w, h, 0, { senzaTende: true });
   c.fillStyle = legno;                        // telaio e croce di legno
-  c.fillRect(x, y, w, 4);
-  c.fillRect(x, y + h - 4, w, 4);
-  c.fillRect(x, y, 4, h);
-  c.fillRect(x + w - 4, y, 4, h);
-  c.fillRect(x + w / 2 - 2, y, 4, h);
-  c.fillRect(x, y + h * 0.48, w, 3);
+  telaio(a, x, y, w, 4);
+  telaio(a, x, y + h - 4, w, 4);
+  telaio(a, x, y, 4, h);
+  telaio(a, x + w - 4, y, 4, h);
+  telaio(a, x + w / 2 - 2, y, 4, h);
+  telaio(a, x, y + h * 0.48, w, 3);
 }
 
 
@@ -483,8 +554,8 @@ function disegnaUffici(a, v) {
   g.addColorStop(1, "#1d2a34");
   c.fillStyle = g;
   c.fillRect(0, 20, T, 190);
-  a.r.fillStyle = "rgb(0,30,0)";
-  a.r.fillRect(0, 20, T, 190);
+  rialzo(a, 0, 0, T, T, MURO, 120);
+  rialzo(a, 0, 20, T, 190, 104, 30);
   // riflessi diagonali
   c.fillStyle = "rgba(255,255,255,0.1)";
   c.beginPath();
@@ -495,9 +566,11 @@ function disegnaUffici(a, v) {
   c.fill();
   // montanti
   c.fillStyle = "#b5bbc0";
-  for (const x of [0, 85, 170, 252]) c.fillRect(x, 0, 4, T);
+  for (const x of [0, 85, 170, 252]) { c.fillRect(x, 0, 4, T); rialzo(a, x, 0, 4, T, 140, 90); }
   c.fillRect(0, 20, T, 4);
   c.fillRect(0, 206, T, 5);
+  rialzo(a, 0, 20, T, 4, 140, 90);
+  rialzo(a, 0, 206, T, 5, 140, 90);
   // fascia (parapetto pieno) in basso
   c.fillStyle = "#a9afb4";
   c.fillRect(0, 211, T, 45);
@@ -526,24 +599,30 @@ function disegnaCapannone(a, v) {
   g.addColorStop(1, "rgba(70,65,60,0.3)");
   c.fillStyle = g;
   c.fillRect(0, T * 0.65, T, T * 0.35);
-  a.r.fillStyle = "rgb(0,185,0)";
+  a.r.fillStyle = "rgb(0,125,0)";
   a.r.fillRect(0, 0, T, T);
+  for (let x = 0; x < T; x += 16) {            // greca: pieno, fianco, vuoto, fianco
+    rialzo(a, x, 0, 16, T, 128);
+    rialzo(a, x + 1, 0, 6, T, 114);
+    rialzo(a, x + 2, 0, 4, T, 104);
+  }
   // fascia di finestre
   vetro(a, 0, 54, T, 40, v, { senzaTende: true, chiaro: "#a9bccb" });
   c.fillStyle = "#cdd0d2";
-  for (let x = 0; x < T; x += 64) c.fillRect(x, 54, 4, 40);
+  for (let x = 0; x < T; x += 64) telaio(a, x, 54, 4, 40);
   if (v === 0) {
     // portone
     c.fillStyle = "#6b7378";
     c.fillRect(70, 130, 116, 126);
     c.fillStyle = "rgba(255,255,255,0.15)";
     for (let y = 134; y < 252; y += 10) c.fillRect(72, y, 112, 2);
-    a.r.fillStyle = "rgb(0,170,0)";
-    a.r.fillRect(70, 130, 116, 126);
+    rialzo(a, 70, 130, 116, 126, 98, 130);
+    for (let y = 134; y < 252; y += 10) rialzo(a, 72, y, 112, 2, 108);
   }
   if (v === 3) {
     c.fillStyle = "#d0d3d4";
     c.fillRect(0, 106, T, 8);   // fascia di rinforzo
+    rialzo(a, 0, 106, T, 8, 142);
   }
 }
 
@@ -557,14 +636,16 @@ function disegnaNegozio(a, v) {
   c.fillStyle = "rgba(255,255,255,0.78)";
   c.fillRect(30, 18, 120 + (v * 18) % 60, 12);   // scritta
   c.fillRect(30, 34, 70, 5);
-  a.r.fillStyle = "rgb(0,120,0)";
-  a.r.fillRect(0, 0, T, 52);
+  rialzo(a, 0, 0, T, 52, 166, 105);
+  rialzo(a, 30, 18, 120 + (v * 18) % 60, 12, 178);
+  rialzo(a, 30, 34, 70, 5, 178);
   a.e.fillStyle = "rgba(255,230,180,0.55)";
   a.e.fillRect(30, 18, 120 + (v * 18) % 60, 12);
   // vetrina e porta
   const x = 14, y = 64, w = v === 3 ? 150 : 228, h = 168;
   c.fillStyle = "#44484b";
   c.fillRect(x - 5, y - 5, w + 10, h + 8);
+  rialzo(a, x - 5, y - 5, w + 10, h + 8, 122, 95);
   vetro(a, x, y, w, h, 0, { chiaro: "#b4c4d0", senzaTende: true });
   // merce / interno
   const e = a.e;
@@ -573,11 +654,12 @@ function disegnaNegozio(a, v) {
   c.fillStyle = "rgba(40,30,25,0.35)";
   for (let i = 0; i < 5; i++) c.fillRect(x + 10 + i * (w / 5), y + 70 + rnd() * 40, 22, 48);
   c.fillStyle = "#44484b";
-  for (let i = 1; i < (v === 3 ? 3 : 4); i++) c.fillRect(x + (w / (v === 3 ? 3 : 4)) * i - 2, y, 4, h);
+  for (let i = 1; i < (v === 3 ? 3 : 4); i++) telaio(a, x + (w / (v === 3 ? 3 : 4)) * i - 2, y, 4, h);
   if (v === 3) {
     // porta a vetri a destra
     c.fillStyle = "#44484b";
     c.fillRect(176, 70, 64, 172);
+    rialzo(a, 176, 70, 64, 172, 122, 95);
     vetro(a, 182, 76, 52, 160, 0, { senzaTende: true });
   }
   if (v === 1 || v === 2) {
@@ -588,15 +670,24 @@ function disegnaNegozio(a, v) {
     }
     c.fillStyle = "rgba(0,0,0,0.25)";
     c.fillRect(0, 82, T, 5);
+    for (let k = 0; k < 30; k++) rialzo(a, 0, 52 + k, T, 1, 168 + k * 2.6, 225);
     a.e.fillStyle = "#000";
     a.e.fillRect(0, 52, T, 32);
   }
 }
 
 // --- Tetti ----------------------------------------------------------------------------------------
+// Ogni tetto ha il colore e l'altezza: [tela del colore, tela dell'altezza]
+function telaAlta(l, quota) {
+  const c = tela(l, l), h = c.getContext("2d");
+  h.fillStyle = alt(quota);
+  h.fillRect(0, 0, l, l);
+  return [c, h];
+}
 function texTegole() {
   const c = tela(256, 256);
   const g = c.getContext("2d");
+  const [ch, h] = telaAlta(256, 20);
   g.fillStyle = "#9a5238";
   g.fillRect(0, 0, 256, 256);
   for (let y = 0; y < 256; y += 24) {
@@ -610,6 +701,15 @@ function texTegole() {
       g.fillRect(x - 13, y + 1, 26, 23);
       g.fillStyle = "rgba(0,0,0,0.28)";
       g.fillRect(x - 13, y + 19, 26, 4);
+      // coppo: mezzo tubo, che si alza verso il bordo basso (dove copre la fila di sotto)
+      for (let k = -13; k < 13; k++) {
+        const tondo = Math.sqrt(Math.max(0, 1 - (k / 13.5) * (k / 13.5))), sopra = h.createLinearGradient(0, y, 0, y + 24);
+        sopra.addColorStop(0, alt(Math.round(26 + tondo * 120)));
+        sopra.addColorStop(0.86, alt(Math.round(66 + tondo * 165)));
+        sopra.addColorStop(1, alt(18));
+        h.fillStyle = sopra;
+        h.fillRect(x + k, y, 1, 24);
+      }
     }
   }
   // muschio e sporco
@@ -617,7 +717,7 @@ function texTegole() {
     g.fillStyle = "rgba(60,80,40," + rnd() * 0.12 + ")";
     g.fillRect(rnd() * 256, rnd() * 256, 6 + rnd() * 20, 4 + rnd() * 10);
   }
-  return c;
+  return [c, ch];
 }
 function texPiatto() {
   const c = tela(128, 128);
@@ -629,14 +729,16 @@ function texPiatto() {
     g.fillStyle = "rgb(" + v + "," + v + "," + (v - 4) + ")";
     g.fillRect(rnd() * 128, rnd() * 128, 1 + rnd() * 2, 1 + rnd() * 2);
   }
-  return c;
+  return [c, null];
 }
 function texLamiera() {
   const c = tela(128, 128);
   const g = c.getContext("2d");
   g.fillStyle = "#c7ccce";
   g.fillRect(0, 0, 128, 128);
+  const [ch, h] = telaAlta(128, 60);
   for (let x = 0; x < 128; x += 16) {
+    for (let k = 0; k < 6; k++) { h.fillStyle = alt([110, 200, 230, 230, 200, 110][k]); h.fillRect(x + k, 0, 1, 128); }   // nervatura
     g.fillStyle = "rgba(0,0,0,0.14)";
     g.fillRect(x, 0, 3, 128);
     g.fillStyle = "rgba(255,255,255,0.35)";
@@ -646,7 +748,7 @@ function texLamiera() {
     g.fillStyle = "rgba(90,90,80," + rnd() * 0.1 + ")";
     g.fillRect(rnd() * 128, rnd() * 128, 2 + rnd() * 6, 2);
   }
-  return c;
+  return [c, ch];
 }
 function texArdesia() {
   // piode: lastre di gneiss dei tetti delle valli, posate a corsi irregolari (la texture copre 2 m di falda)
@@ -654,6 +756,7 @@ function texArdesia() {
   const g = c.getContext("2d");
   g.fillStyle = "#3f3e3d";
   g.fillRect(0, 0, 256, 256);
+  const [ch, hh] = telaAlta(256, 10);
   let y = 0;
   while (y < 256) {
     const h = Math.min(24 + rnd() * 12, 256 - y);
@@ -668,6 +771,12 @@ function texArdesia() {
       g.fillRect(x + 1, y + 1, w - 2, 2);
       g.fillStyle = "rgba(0,0,0,0.34)";       // ombra della lastra di sopra
       g.fillRect(x + 1, y + h - 5, w - 2, 5);
+      const su = hh.createLinearGradient(0, y, 0, y + h);      // la lastra sale verso il bordo basso, poi c'e' lo scalino
+      su.addColorStop(0, alt(Math.round(46 * t)));
+      su.addColorStop(0.9, alt(Math.min(255, Math.round(185 * t))));
+      su.addColorStop(1, alt(Math.min(255, Math.round(175 * t))));
+      hh.fillStyle = su;
+      hh.fillRect(x + 1, y + 1, w - 2, h - 1);
       x += w;
     }
     y += h;
@@ -676,13 +785,14 @@ function texArdesia() {
     g.fillStyle = rnd() < 0.6 ? "rgba(150,150,105," + (0.05 + rnd() * 0.1) + ")" : "rgba(200,200,195," + (0.04 + rnd() * 0.06) + ")";
     g.fillRect(rnd() * 256, rnd() * 256, 5 + rnd() * 22, 3 + rnd() * 10);
   }
-  return c;
+  return [c, ch];
 }
 function texSasso() {
   // muro di sasso senza aperture (timpani, ruderi, comignoli, muri di sostegno): la texture copre 2.4 m
   const c = tela(256, 256);
-  muraturaDiSasso(c.getContext("2d"), 256, 256, 1.15);
-  return c;
+  const [ch, h] = telaAlta(256, 92);
+  muraturaDiSasso(c.getContext("2d"), 256, 256, 1.15, h);
+  return [c, ch];
 }
 
 function struttura(canvas, anisotropia, colore) {
@@ -697,10 +807,70 @@ function struttura(canvas, anisotropia, colore) {
 }
 
 // --- Programma (shader) che sceglie variante e luce di ogni campata ------------------------------
-function modificaFacciata(materiale, atlante, notte, probabilitaLuce) {
-  materiale.onBeforeCompile = function (shader) {
+// Dalla qualita' Media la mappa della ruvidita' diventa quella PBR (normale XY, ruvidita', altezza). Da vicino, in Alta:
+// parallasse (il vetro sta 11 cm dentro il muro), ombra del vano calcolata verso il sole, intonaco con la sua grana.
+function modificaFacciata(materiale, atlante, notte, probabilitaLuce, ambiente, strato) {
+  rendiPBR(materiale, {
+    nome: "facciata" + strato, proiezione: "pareti", macchie: 0.2, colature: 0.3, distanza: 75,
+    testa: `
+      uniform vec3 uSoleF;
+      float vetroF = 0.0;
+      float ombraF = 1.0;
+      vec2 pianoF(vec2 bay) { vec2 p = fract(bay + 0.0005); return vec2((varF + 0.03 + p.x * 0.94) * 0.25, 0.03 + p.y * 0.94); }`,
+    codice: function (livello) {
+      const s = INDICE_STRATO[strato];
+      return `
+      {
+        vec4 nF4 = textureGrad(tRuvido, uvBay, gradX, gradY);
+        float lontanoF = length(vViewPosition), dettF = 1.0 - smoothstep(60.0, 190.0, lontanoF);
+        vetroF = 1.0 - smoothstep(0.16, 0.42, nF4.b);
+        pbrH = nF4.a;
+        vec2 dxF = dFdx(vBay) * 3.0, dyF = dFdy(vBay) * 3.0;       // metri lungo il muro
+        vec2 g = pbrPend(nF4) * dettF;
+        // ogni vetro e' montato un po' storto: il riflesso cambia da una finestra all'altra
+        g += (vec2(h21(bayId * 3.1 + vSeme), h21(bayId * 5.7 + vSeme)) - 0.5) * 0.035 * vetroF;
+        pbrDH += vec2(dot(g, dxF), dot(g, dyF));
+        // occlusione: quanto il punto sta sotto la media di quello che ha attorno
+        float attornoF = textureLod(tRuvido, uvBay, 4.0).a;
+        pbrAO = 1.0 - clamp((attornoF - nF4.a) * 1.7, 0.0, 0.62) * dettF;
+        diffuseColor.rgb *= 1.0 - vetroF * 0.45;                  // il cielo nel vetro adesso e' un riflesso vero
+        if (pbrVicino > 0.004) {
+          vec4 nP; vec3 cP;
+          pbrLeggiUna(${s}, vBay * 1.5, dxF * 0.5, dyF * 0.5, nP, cP);
+          float muroF = (1.0 - vetroF) * pbrVicino;
+          vec2 q = pbrPend(nP) * muroF * 1.15;
+          pbrDH += vec2(dot(q, dxF), dot(q, dyF));
+          pbrRuv += (nP.b - uPbrMedia[${s}].a) * muroF;
+          diffuseColor.rgb *= mix(vec3(1.0), pbrVar(cP, ${s}), 0.7 * muroF);
+        }
+        pbrRuv *= 1.0 - vetroF;
+        ${livello >= 2 ? `
+        float ombraVicino = 1.0 - smoothstep(45.0, 110.0, lontanoF);
+        if (ombraVicino > 0.0) {
+          // ombra del vano: si cammina verso il sole sopra la mappa dell'altezza
+          vec3 nG = normalize(vPbrNor) * (gl_FrontFacing ? 1.0 : -1.0);
+          float alzo = dot(uSoleF, nG);
+          if (alzo > 0.02) {
+            vec3 lato = pbrDx * dyF.y - pbrDy * dxF.y;               // direzione "destra" della facciata (u crescente)
+            lato = normalize(lato) * sign(dxF.x * dyF.y - dyF.x * dxF.y);
+            vec2 verso = vec2(dot(uSoleF, lato), uSoleF.y) / max(alzo, 0.12) * ${SPORGE.toFixed(3)} / 3.0;
+            float buio = 0.0;
+            for (int i = 1; i <= 4; i++) {
+              float su = float(i) * 0.12;
+              float hq = textureLod(tRuvido, pianoF(vBay + verso * su), 0.7).a;
+              buio = max(buio, smoothstep(0.0, 0.07, hq - (nF4.a + su)));
+            }
+            ombraF = 1.0 - buio * 0.88 * ombraVicino;
+          }
+        }` : ""}
+      }`;
+    },
+    uniformi: { uSoleF: { value: ambiente ? ambiente.direzioneLuce : new THREE.Vector3(0, 1, 0) } }
+  });
+  return concatena(materiale, function () { return "|facciata-v4" + (livelloPBR.valore > 0 ? strato + livelloPBR.valore : ""); }, function (shader) {
+    const livello = livelloPBR.valore;
     shader.uniforms.tLuce = { value: atlante.luce };
-    shader.uniforms.tRuvido = { value: atlante.ruvido };
+    shader.uniforms.tRuvido = livello > 0 ? atlante.rilievo : { value: atlante.ruvido };
     shader.uniforms.uNotte = notte;
     shader.uniforms.uProb = { value: probabilitaLuce };
     shader.vertexShader = shader.vertexShader
@@ -718,7 +888,8 @@ function modificaFacciata(materiale, atlante, notte, probabilitaLuce) {
         vec2 uvBay;
         vec2 gradX;
         vec2 gradY;
-        vec2 bayId;`)
+        vec2 bayId;
+        float varF = 0.0;`)
       .replace("#include <map_fragment>", `
         bayId = floor(vBay + 0.0005);
         vec2 fp = fract(vBay + 0.0005);
@@ -727,13 +898,32 @@ function modificaFacciata(materiale, atlante, notte, probabilitaLuce) {
         uvBay = vec2((variante + 0.03 + fp.x * 0.94) * 0.25, 0.03 + fp.y * 0.94);
         gradX = dFdx(vBay) * vec2(0.235, 0.94);
         gradY = dFdy(vBay) * vec2(0.235, 0.94);
+        varF = variante;
+        ${livello >= 2 ? `
+        // parallasse: il punto visto dentro il vano scorre rispetto al bordo (due passi bastano)
+        {
+          float vicF = 1.0 - smoothstep(22.0, 50.0, length(vViewPosition));
+          if (vicF > 0.0) {
+            vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), nG = normalize(cross(sx, sy)), r = normalize(-vViewPosition);
+            vec3 rt = (r - nG * dot(r, nG)) / max(0.3, abs(dot(r, nG)));
+            vec3 r1 = cross(sy, nG), r2 = cross(nG, sx); float dt = dot(sx, r1);
+            vec2 passo = (dot(rt, r1) * dFdx(vBay) + dot(rt, r2) * dFdy(vBay)) / (abs(dt) > 1e-12 ? dt : 1e-12) * ${SPORGE.toFixed(3)} * vicF;
+            vec2 base = fp;
+            for (int i = 0; i < 2; i++) {
+              float giu = 0.5 - textureGrad(tRuvido, uvBay, gradX, gradY).a;       // 0.5 = piano del muro
+              fp = clamp(base + passo * giu, 0.0, 1.0);
+              uvBay = vec2((variante + 0.03 + fp.x * 0.94) * 0.25, 0.03 + fp.y * 0.94);
+            }
+          }
+        }` : ""}
         diffuseColor *= textureGrad(map, uvBay, gradX, gradY);
         // zoccolo: il piano terra e' piu' scuro in basso (polvere e schizzi di pioggia), e ogni campata ha una patina diversa
         float pianoTerra = 1.0 - step(0.5, bayId.y);
         diffuseColor.rgb *= 1.0 - pianoTerra * (1.0 - smoothstep(0.0, 0.34, fp.y)) * 0.3;
         diffuseColor.rgb *= 0.93 + 0.14 * h21(bayId * 2.3 + vec2(sInt * 0.11, 3.1));`)
       .replace("#include <roughnessmap_fragment>", `
-        float roughnessFactor = roughness * textureGrad(tRuvido, uvBay, gradX, gradY).g * (255.0 / 235.0);`)
+        float roughnessFactor = roughness * textureGrad(tRuvido, uvBay, gradX, gradY).${livello > 0 ? "b" : "g"} * (255.0 / 235.0);
+`)
       .replace("#include <emissivemap_fragment>", `
         if (uNotte > 0.01) {
           float sI = floor(vSeme * 10.0 + 0.5);
@@ -742,8 +932,16 @@ function modificaFacciata(materiale, atlante, notte, probabilitaLuce) {
           vec3 luminosa = textureGrad(tLuce, uvBay, gradX, gradY).rgb;
           totalEmissiveRadiance += luminosa * acceso * uNotte * 2.2;
         }`);
-  };
-  materiale.customProgramCacheKey = function () { return "facciata-v3"; };
+    if (livello > 0) {
+      shader.fragmentShader = shader.fragmentShader
+        // vetrocamera: due lastre riflettono circa il doppio di una (F0 0.08) e un velo di pulito
+        .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\n material.specularColor = mix(material.specularColor, vec3(0.1), vetroF);")
+        .replace("#include <aomap_fragment>", `#include <aomap_fragment>
+          reflectedLight.directDiffuse *= ombraF;
+          reflectedLight.directSpecular *= ombraF;
+          reflectedLight.indirectSpecular *= 1.0 + vetroF * 1.6;`);
+    }
+  });
 }
 
 function creaAtlante(disegna, anisotropia) {
@@ -752,16 +950,26 @@ function creaAtlante(disegna, anisotropia) {
   return {
     colore: struttura(a.dif, anisotropia, true),
     luce: struttura(a.emi, anisotropia, true),
-    ruvido: struttura(a.rug, anisotropia, false)
+    ruvido: struttura(a.rug, anisotropia, false),        // qualita' Bassa: solo questa
+    rilievo: rilievoDi({ altezza: a.ril, ruvido: a.rug }, { metriX: LATO_TELA * VARIANTI, metriY: LATO_TELA, alto: SPORGE })
   };
 }
 
 // La muratura di sasso come texture (una sola, in comune): serve anche ai muri di sostegno e ai parapetti delle strade
 let _sasso = null;
 export function texturaSasso(anisotropia) {
-  if (!_sasso) _sasso = struttura(texSasso(), anisotropia || 8, true);
+  if (!_sasso) {
+    const [colore, altezza] = texSasso();
+    _sasso = struttura(colore, anisotropia || 8, true);
+    // il suo rilievo (2.4 m per ripetizione): chi usa questa texture passa userData.pbr a rendiPBR({ disegno: ... })
+    const m = { metriX: 2.4, metriY: 2.4, alto: 0.3, ruvida: 0.95 };
+    _sasso.userData.pbr = Object.assign({ uniform: rilievoDi({ altezza: altezza }, m), ruvidaMedia: 0.95, distanza: 90, parallasse: 0.05 }, m);
+  }
   return _sasso;
 }
+
+// Grana da vicino di ogni facciata (strati di grafica/pbr_generatori.js)
+const STRATO_FACCIATA = { pietra: "granito", rustico: "granito", uffici: "metallo", capannone: "metallo", moderno: "intonaco" };
 
 // Crea tutti i materiali di facciata e di tetto (una sola volta)
 export function creaMateriali(notte, anisotropia, ambiente) {
@@ -776,21 +984,31 @@ export function creaMateriali(notte, anisotropia, ambiente) {
     const materiale = new THREE.MeshStandardMaterial({
       map: atlante.colore, vertexColors: true, roughness: 1, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 1.0
     });
-    modificaFacciata(materiale, atlante, notte, probabilita[nome]);
+    modificaFacciata(materiale, atlante, notte, probabilita[nome], ambiente, STRATO_FACCIATA[nome] || "intonaco");
     aggiungiMeteo(materiale, ambiente, { neve: 0, bagnato: 0.7 });
     facciate[nome] = materiale;
   }
   const liscio = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, side: THREE.DoubleSide });
+  rendiPBR(liscio, { strato: "intonaco", proiezione: "pareti", colore: 0.7, normale: 1.1, macchie: 0.24, colature: 0.35, distanza: 60 });
+  const tetto = function (disegno, base, ricetta, rilievo) {
+    const [colore, altezza] = disegno();
+    const m = new THREE.MeshStandardMaterial(Object.assign({ map: struttura(colore, anisotropia, true), vertexColors: true, side: THREE.DoubleSide }, base));
+    if (altezza) ricetta.disegno = Object.assign({ uniform: rilievoDi({ altezza: altezza }, rilievo), distanza: 130, ruvidaMedia: rilievo.ruvida }, rilievo);
+    return rendiPBR(m, Object.assign({ proiezione: "pareti", distanza: 45 }, ricetta));
+  };
+  // (una ripetizione del disegno = 2 m di falda)
   const tetti = {
-    tegole: new THREE.MeshStandardMaterial({ map: struttura(texTegole(), anisotropia, true), vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }),
-    piatto: new THREE.MeshStandardMaterial({ map: struttura(texPiatto(), anisotropia, true), vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }),
-    lamiera: new THREE.MeshStandardMaterial({ map: struttura(texLamiera(), anisotropia, true), vertexColors: true, roughness: 0.45, metalness: 0.5, side: THREE.DoubleSide }),
-    ardesia: new THREE.MeshStandardMaterial({ map: struttura(texArdesia(), anisotropia, true), vertexColors: true, roughness: 0.9, side: THREE.DoubleSide })
+    tegole: tetto(texTegole, { roughness: 0.85 }, { strato: "granito", colore: 0.4, normale: 0.7, macchie: 0.4, ao: 0.3 }, { metriX: 2, metriY: 2, alto: 0.06, ruvida: 0.85, parallasse: 0.05 }),
+    piatto: tetto(texPiatto, { roughness: 0.95 }, { strato: "ghiaia", colore: 0.55, normale: 0.8, macchie: 0.4, ao: 0.6 }),
+    lamiera: tetto(texLamiera, { roughness: 0.45, metalness: 0.5 }, { strato: "metallo", colore: 0.7, normale: 1, macchie: 0.25, ao: 0.2 }, { metriX: 2, metriY: 2, alto: 0.035, ruvida: 0.45 }),
+    ardesia: tetto(texArdesia, { roughness: 0.9 }, { strato: "roccia", scala: 0.4, colore: 0.5, normale: 0.35, macchie: 0.36, ao: 0.3 }, { metriX: 2, metriY: 2, alto: 0.05, ruvida: 0.9, parallasse: 0.04 })
   };
   // muro di sasso senza finestre (stessa pietra della facciata "rustico")
   const sasso = new THREE.MeshStandardMaterial({ map: texturaSasso(anisotropia), vertexColors: true, roughness: 0.96, metalness: 0, side: THREE.DoubleSide });
+  rendiPBR(sasso, { strato: "granito", proiezione: "pareti", colore: 0.55, normale: 0.9, macchie: 0.3, colature: 0.4, ao: 0.3, distanza: 40, disegno: sasso.map.userData.pbr });
   aggiungiMeteo(sasso, ambiente, { neve: 0, bagnato: 0.7 });
   const dettagli = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.15, side: THREE.DoubleSide });
+  rendiPBR(dettagli, { strato: "metallo", proiezione: "pareti", colore: 0.6, normale: 1, ruvido: 0.7, macchie: 0.16, colature: 0.25, ao: 0.2, distanza: 45 });
   aggiungiMeteo(liscio, ambiente, { neve: 0.5, bagnato: 0.6 });
   aggiungiMeteo(dettagli, ambiente, { neve: 0.85, bagnato: 0.6 });
   for (const t of Object.values(tetti)) aggiungiMeteo(t, ambiente, { neve: 1, bagnato: 1 });
