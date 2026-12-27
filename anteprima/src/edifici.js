@@ -16,7 +16,7 @@ import { correggiEdifici, stringiStrade, sottoPortico, PORTICO, TINTE_PIAZZA } f
 import { disegnaPortico } from "./locarno_disegno.js";
 import * as THREE from "three";
 import { statoScala } from "./grafica/emissive_scala.js";
-import { materialeVetrine, luceLampade } from "./grafica/emissive.js";
+import { materialeVetrine, luceLampade, SOPRA_VETRINA } from "./grafica/emissive.js";
 import { creaMateriali } from "./facciate.js";
 import { profiloQui, scegliPesato, coloreVariato } from "./luoghi.js";
 import { stradaVicina, larghezzaIn } from "./strade.js";
@@ -256,9 +256,9 @@ function luceVetrina(g, terreno, ax, az, bx, bz, nx, nz, base, fino, seme) {
   // vetrina mezza sepolta o sospesa rispetto al terreno: niente striscia (resterebbe per aria)
   if (Math.abs(suolo((ax + bx) / 2 + nx, (az + bz) / 2 + nz) - base) > 1.2) return;
   const accese = Math.min(1, 1.2 * (0.5 + 0.9 * ((Math.floor(seme * 10 + 0.5) * 0.0371) % 1)));
-  _colLuce.setRGB(accese, accese * 0.8, accese * 0.56);
+  _colLuce.r = accese; _colLuce.g = nx / fino; _colLuce.b = nz / fino;      // non e' un colore: lo legge lo shader della striscia
   // al posto del seme: la luce che i lampioni fanno gia' li' (senza, le due luci si moltiplicherebbero)
-  const V = function (x, z, d, u, v) { x += nx * d; z += nz * d; const y = suolo(x, z) + 0.28; aggiungiVertice(g, x, y, z, _colLuce, u, v, luceLampade(x, y, z)); };
+  const V = function (x, z, d, u, v) { x += nx * d; z += nz * d; const y = suolo(x, z) + SOPRA_VETRINA; aggiungiVertice(g, x, y, z, _colLuce, u, v, luceLampade(x, y, z)); };
   V(ax, az, 0, -1, 0); V(bx, bz, 0, 1, 0); V(bx, bz, fino, 1, 1);
   V(ax, az, 0, -1, 0); V(bx, bz, fino, 1, 1); V(ax, az, fino, -1, 1);
 }
