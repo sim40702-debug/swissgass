@@ -2,14 +2,11 @@
 // I boschi sono enormi: gli alberi si creano SOLO vicino alla moto (celle da 250 m, un po' per fotogramma)
 // e si tolgono quando ci si allontana. Da lontano il bosco si vede dal colore del terreno.
 //
-// Disegno (grafica/istanze_campo.js, istanze_alberi.js), tre livelli di dettaglio che si dissolvono uno nell'altro:
-//  - vicino: le forme ricche di questo file, una chiamata per specie, con le ombre;
-//  - medio: forme da 40-90 triangoli, una chiamata per specie;
-//  - lontano: una sagoma da 25 triangoli, UNA chiamata per cella con tutte le specie insieme.
+// Disegno (grafica/istanze_campo.js, natura_bosco.js), quattro livelli di dettaglio che si dissolvono uno nell'altro:
+//  - ricco, vicino e medio: tronco, rami e rametti fotografati, una chiamata per specie, con le ombre;
+//  - lontano: un cartellone da 2 triangoli con la foto dell'albero, UNA chiamata per cella con tutte le specie insieme.
 //
-// Specie: latifoglie (3 chiome), abeti/larici, cipressi, palme, cespugli. Ogni albero ha una tinta e
-// una grandezza sua, e le chiome ondeggiano al vento (programma della scheda video).
-// Nel bosco le forme hanno poche facce; in citta' e per gli alberi singoli sono piu' ricche.
+// Forme, specie e materiale: grafica/natura_*.js (docs/grafica/natura.md). Qui si decide solo DOVE sta ogni albero.
 // Il carattere del verde cambia da paese a paese (luoghi.js): ad Ascona e Locarno molte palme,
 // a Losone viali di latifoglie, a Ponte Brolla vegetazione di sasso e castagni.
 
@@ -20,10 +17,11 @@ import { stradaVicina } from "./strade.js";
 import { dentroEdificio, zonaQui, ZONA } from "./edifici.js";
 import { profiloQui } from "./luoghi.js";
 import { aggiungiMeteo } from "./meteo_shader.js";
-import { aggiungiFogliame } from "./superfici.js";
 import { usoQui } from "./uso_suolo.js";
-import { creaCampo, dissolvi, scriviLod, parametri } from "./grafica/istanze_campo.js";
-import { SPECIE, formaLontana, formeMedie, leggiTinta, sagomeLontane } from "./grafica/istanze_alberi.js";
+import { scriviLod, parametri } from "./grafica/istanze_campo.js";
+import { CODICI, E_CESPUGLIO, E_LATIFOGLIA, smista, campiAlberi, alberiLontani, distanzeAlberi } from "./grafica/natura_bosco.js";
+import { formaCartellone } from "./grafica/natura_impostor.js";
+import { caricaNatura } from "./grafica/natura_texture.js";
 import { vietato } from "./grafica/istanze_zone.js";
 
 const CELLA = 250;            // metri
@@ -34,234 +32,16 @@ const BLOCCO = 62.5;          // metri: dentro la cella gli alberi sono in ordin
 const DISTANZA_MINIMA = 2.3;  // metri tra due tronchi
 const PRONTI = 300;           // metri: dopo uno spostamento improvviso queste celle si fanno subito, le altre a rate
 
-// Un albero = tanti pezzi (tronco, rami, chioma a "nuvole"), uniti in una sola geometria con i colori.
-// Ogni faccia della chioma ha una luminosita' leggermente diversa: sembra fogliame e non plastica.
-let semeForma = 5;
-function rndForma() {
-  semeForma = (semeForma * 1664525 + 1013904223) >>> 0;
-  return semeForma / 4294967296;
+// Il meteo (neve, bagnato) sul materiale di foglie e cortecce (grafica/natura_materiale.js)
+function vesti(ambiente) {
+  return function (m) { return aggiungiMeteo(m, ambiente, { neve: 0.55, bagnato: 0.5 }); };
 }
 
-function creaForma(parti, centroFoglie) {
-  const posizioni = [];
-  const coloriVertici = [];
-  for (const [geometria, colore, foglie] of parti) {
-    const g = geometria.index ? geometria.toNonIndexed() : geometria;
-    const pos = g.attributes.position.array;
-    const c = new THREE.Color(colore);
-    for (let i = 0; i < pos.length; i += 9) {
-      const faccia = foglie ? 0.86 + rndForma() * 0.26 : 1;   // luminosita' per faccia
-      for (let k = 0; k < 9; k += 3) {
-        const y = pos[i + k + 1];
-        // piu' scuro in basso e all'interno: sembra ombra tra le foglie
-        const luce = (foglie ? 0.78 : 0.85) + Math.min(0.36, y * 0.04);
-        posizioni.push(pos[i + k], y, pos[i + k + 2]);
-        coloriVertici.push(c.r * luce * faccia, c.g * luce * faccia, c.b * luce * faccia);
-      }
-    }
-  }
-  const forma = new THREE.BufferGeometry();
-  forma.setAttribute("position", new THREE.Float32BufferAttribute(posizioni, 3));
-  forma.setAttribute("color", new THREE.Float32BufferAttribute(coloriVertici, 3));
-  forma.computeVertexNormals();
-  // foglie: la luce segue il volume della chioma (normale che esce dal suo centro) e solo in parte la faccia:
-  // le chiome sembrano piene e morbide, non un poliedro
-  if (centroFoglie !== undefined) {
-    const n = forma.attributes.normal, p = forma.attributes.position, v = new THREE.Vector3(), r = new THREE.Vector3();
-    let k = 0;
-    for (const [geometria, , foglie] of parti) {
-      const quanti = geometria.index ? geometria.index.count : geometria.attributes.position.count;
-      for (let i = k; i < k + quanti; i++) {
-        if (!foglie) continue;
-        r.set(p.getX(i), (p.getY(i) - centroFoglie) * 1.15, p.getZ(i)).normalize();
-        v.fromBufferAttribute(n, i).multiplyScalar(0.6).addScaledVector(r, 0.4).normalize();
-        n.setXYZ(i, v.x, v.y, v.z);
-      }
-      k += quanti;
-    }
-  }
-  return forma;
-}
-
-function pezzo(geometria, x, y, z, sx, sy, sz) {
-  geometria.scale(sx, sy, sz);
-  geometria.translate(x, y, z);
-  return geometria;
-}
-
-// Sfera irregolare: i vertici sono spostati a caso (chiome meno "palloncino")
-function blob(raggio, dettaglio, x, y, z, sx, sy, sz) {
-  const g = new THREE.IcosahedronGeometry(raggio, dettaglio);
-  const pos = g.attributes.position;
-  const spostamenti = new Map();
-  for (let i = 0; i < pos.count; i++) {
-    const chiave = pos.getX(i).toFixed(3) + "," + pos.getY(i).toFixed(3) + "," + pos.getZ(i).toFixed(3);
-    let f = spostamenti.get(chiave);
-    if (f === undefined) {
-      f = 1 + (rndForma() - 0.5) * (dettaglio > 0 ? 0.42 : 0.2);
-      spostamenti.set(chiave, f);
-    }
-    pos.setXYZ(i, pos.getX(i) * f, pos.getY(i) * f, pos.getZ(i) * f);
-  }
-  return pezzo(g, x, y, z, sx, sy, sz);
-}
-
-const TRONCO = 0x4e3b2a;
-
-// Latifoglia (castagno, faggio, quercia): tronco, rami, chioma fatta di "nuvole" di foglie.
-// dettaglio 0 = bosco (poche facce), 1 = citta' e alberi singoli (piu' ricco); variante 1 = chioma larga e bassa
-function latifoglia(verde, dettaglio, variante) {
-  const tronco = pezzo(new THREE.CylinderGeometry(0.15, 0.3, 3.2, 7), 0, 1.6, 0, 1, 1, 1);
-  const ramo1 = new THREE.CylinderGeometry(0.06, 0.12, 1.8, 5);
-  ramo1.rotateZ(0.7);
-  ramo1.translate(0.5, 3.0, 0);
-  const ramo2 = new THREE.CylinderGeometry(0.06, 0.12, 1.6, 5);
-  ramo2.rotateX(-0.7);
-  ramo2.translate(0, 3.0, 0.45);
-  const verdi = [verde, new THREE.Color(verde).offsetHSL(0.02, 0, 0.05).getHex(), new THREE.Color(verde).offsetHSL(-0.02, 0, -0.04).getHex()];
-  const d = dettaglio;
-  const parti = [[tronco, TRONCO], [ramo1, TRONCO], [ramo2, TRONCO]];
-  if (variante === 1) {
-    parti.push(
-      [blob(2.4, d, 0, 4.2, 0, 1.25, 0.8, 1.25), verdi[0], true],
-      [blob(1.8, d, 2.0, 3.7, 0.6, 1, 0.85, 1), verdi[1], true],
-      [blob(1.8, d, -1.8, 3.8, -0.8, 1, 0.85, 1), verdi[2], true],
-      [blob(1.6, d, 0.3, 3.6, 2.0, 1, 0.85, 1), verdi[1], true],
-      [blob(1.5, d, -0.4, 4.1, -2.0, 1, 0.85, 1), verdi[2], true],
-      [blob(1.5, d, 0.2, 5.4, 0.2, 1, 0.85, 1), verdi[0], true]
-    );
-  } else {
-    parti.push(
-      [blob(2.2, d, 0, 4.7, 0, 1, 0.95, 1), verdi[0], true],
-      [blob(1.6, d, 1.4, 4.0, 0.4, 1, 0.85, 1), verdi[1], true],
-      [blob(1.5, d, -1.2, 4.1, -0.6, 1, 0.85, 1), verdi[2], true],
-      [blob(1.4, d, 0.2, 3.9, 1.4, 1, 0.85, 1), verdi[1], true],
-      [blob(1.3, d, 0.3, 6.1, -0.3, 1, 0.9, 1), verdi[2], true],
-      [blob(1.1, d, -0.9, 5.6, 0.9, 1, 0.9, 1), verdi[0], true]
-    );
-  }
-  // forme ricche: ciuffi piccoli tutto attorno, la sagoma non e' fatta di palloni lisci
-  if (d > 0) {
-    const [largo, alto, centro] = variante === 1 ? [2.9, 1.5, 4.2] : [2.1, 2.0, 4.7];
-    for (let i = 0; i < 12; i++) {
-      const a = i * 2.399963, h = 1 - 1.55 * (i + 0.5) / 12, q = Math.sqrt(1 - h * h);     // punti sparsi in modo uniforme sulla chioma
-      const r = 0.62 + rndForma() * 0.45;
-      parti.push([blob(r, 0, Math.cos(a) * q * largo, centro + h * alto, Math.sin(a) * q * largo, 1.1, 0.8, 1.1), verdi[i % 3], true]);
-    }
-  }
-  return creaForma(parti, 3.6);
-}
-
-// Conifera (abete, larice): tronco e "piani" di rami, piu' stretti salendo
-function conifera(verde, dettaglio) {
-  const parti = [[pezzo(new THREE.CylinderGeometry(0.12, 0.26, 3, 7), 0, 1.5, 0, 1, 1, 1), 0x4a3524]];
-  const piani = [[2.5, 2.4, 2.4], [2.1, 2.2, 3.7], [1.65, 2.0, 5.0], [1.2, 1.9, 6.2], [0.7, 1.7, 7.3]];
-  for (let i = 0; i < piani.length; i++) {
-    const [raggio, alto, y] = piani[i];
-    const cono = new THREE.ConeGeometry(raggio, alto, dettaglio > 0 ? 12 : 8);
-    cono.translate(0, y, 0);
-    parti.push([cono, new THREE.Color(verde).offsetHSL(0, 0, i * 0.018).getHex(), true]);
-  }
-  return creaForma(parti);
-}
-
-// Cipresso / pioppo cipressino: colonna stretta e alta (tipico dei cimiteri e dei viali ticinesi)
-function cipresso(verde) {
-  const tronco = pezzo(new THREE.CylinderGeometry(0.1, 0.2, 1.4, 6), 0, 0.7, 0, 1, 1, 1);
-  const colonna = pezzo(new THREE.IcosahedronGeometry(1, 1), 0, 4.7, 0, 0.85, 4.0, 0.85);
-  const alto = pezzo(new THREE.IcosahedronGeometry(1, 1), 0, 7.0, 0, 0.55, 2.2, 0.55);
-  return creaForma([[tronco, TRONCO], [colonna, verde, true], [alto, new THREE.Color(verde).offsetHSL(0, 0, 0.03).getHex(), true]], 4.5);
-}
-
-// Palma (Trachycarpus / Phoenix, comuni sul lungolago di Locarno e Ascona): tronco e ciuffo di foglie ad arco
-function palma() {
-  const parti = [];
-  const tronco = new THREE.CylinderGeometry(0.2, 0.3, 5.2, 8);
-  tronco.translate(0, 2.6, 0);
-  parti.push([tronco, 0x6d5a45]);
-  for (let i = 0; i < 11; i++) {
-    const ang = (i / 11) * Math.PI * 2;
-    const f = new THREE.ConeGeometry(0.26, 3.4, 4);
-    f.scale(1, 1, 0.25);                                  // foglia piatta
-    f.translate(0, 1.7, 0);                               // la punta lontano dal centro
-    f.rotateZ(-(Math.PI / 2 - 0.35 + (i % 2) * 0.35));   // inclinata verso l'esterno e un po' in giu'
-    f.rotateY(ang);
-    f.translate(0, 5.3, 0);
-    parti.push([f, i % 3 === 0 ? 0x4b7a34 : 0x3f6e2c, true]);
-  }
-  const cuore = new THREE.IcosahedronGeometry(0.5, 0);
-  cuore.translate(0, 5.4, 0);
-  parti.push([cuore, 0x6a5238]);
-  return creaForma(parti);
-}
-
-// Cespuglio / siepe (basso)
-function cespuglio(verde) {
-  return creaForma([
-    [blob(0.9, 0, 0, 0.55, 0, 1.2, 0.8, 1.1), verde, true],
-    [blob(0.7, 0, 0.8, 0.45, 0.2, 1, 0.8, 1), new THREE.Color(verde).offsetHSL(0.02, 0, 0.04).getHex(), true]
-  ], 0.2);
-}
-
-const FORME = {
-  bosco: {
-    lat1: latifoglia(0x3f6b2c, 0, 0),
-    lat2: latifoglia(0x557a32, 0, 1),
-    lat3: latifoglia(0x486f2a, 0, 0),
-    conifera: conifera(0x2c4a2a, 0),
-    cespuglio: cespuglio(0x3e6a30)
-  },
-  citta: {
-    lat1: latifoglia(0x4a7a30, 1, 0),
-    lat2: latifoglia(0x5d8836, 1, 1),
-    lat3: latifoglia(0x3d6a2a, 1, 1),
-    conifera: conifera(0x2f5030, 1),
-    cipresso: cipresso(0x2d4a2c),
-    palma: palma(),
-    cespuglio: cespuglio(0x467a34)
-  }
-};
-
-// Alberi del bosco visti da vicino (lungo la strada): stessi verdi, chiome piu' fitte
-const BOSCO_RICCO = { lat1: latifoglia(0x3f6b2c, 1, 0), lat2: latifoglia(0x557a32, 1, 1), lat3: latifoglia(0x486f2a, 1, 0), conifera: conifera(0x2c4a2a, 1) };
-
-// Il materiale delle chiome ondeggia al vento: l'altezza del vertice decide quanto si muove.
-// "tempo" e' condiviso con l'ambiente (uniformi.tempo)
-// Un materiale per livello di dettaglio (stesso programma, distanze diverse).
-function materiale(tempo, ambiente) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });
-  m.onBeforeCompile = function (shader) {
-    shader.uniforms.uTempoVento = tempo;
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nuniform float uTempoVento;")
-      .replace("#include <begin_vertex>", `#include <begin_vertex>
-        {
-          float alt = max(position.y - 1.8, 0.0);
-          #ifdef USE_INSTANCING
-            vec2 radice = instanceMatrix[3].xz;
-          #else
-            vec2 radice = vec2(0.0);
-          #endif
-          float fase = radice.x * 0.071 + radice.y * 0.053;
-          float raffica = sin(uTempoVento * 0.6 + radice.x * 0.01) * 0.5 + 0.5;
-          float onda = sin(uTempoVento * 1.7 + fase + position.y * 0.5) * (0.35 + raffica * 0.9);
-          transformed.x += onda * alt * 0.022;
-          transformed.z += cos(uTempoVento * 1.3 + fase) * (0.3 + raffica * 0.6) * alt * 0.016;
-        }`);
-  };
-  m.customProgramCacheKey = function () { return "alberi-vento"; };
-  leggiTinta(m);
-  aggiungiFogliame(m);
-  aggiungiMeteo(m, ambiente, { neve: 0.55, bagnato: 0.5 });
-  dissolvi(m);
-  return m;
-}
-
-// Alberi lontani: niente vento ne' foglie (non si vedrebbero), ma la neve e il bagnato si'
+// Alberi lontani: cartelloni con la foto dell'albero vero (grafica/natura_impostor.js)
 function materialeLontano(ambiente) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0 });
-  aggiungiMeteo(m, ambiente, { neve: 0.55, bagnato: 0.5 });
-  return { materiale: m, uLod: sagomeLontane(m) };
+  vesti(ambiente)(m);
+  return { materiale: m, uLod: alberiLontani(m) };
 }
 
 // Numeri casuali "fissi": la stessa cella ha sempre gli stessi alberi
@@ -407,7 +187,6 @@ function* postiCella(mondo, cx, cz) {
   return [bosco.lat1, bosco.lat2, bosco.lat3, bosco.conifera, bosco.cespuglio, citta.lat1, citta.lat2, citta.lat3, citta.conifera, citta.cipresso, citta.palma, citta.cespuglio];
 }
 
-const E_CESPUGLIO = SPECIE.map(function (n) { return n.endsWith("cespuglio"); });
 const _matrice = new THREE.Matrix4(), _giro = new THREE.Quaternion(), _pende = new THREE.Quaternion(), _su = new THREE.Vector3(0, 1, 0), _asse = new THREE.Vector3();
 const _posto = new THREE.Vector3(), _scala = new THREE.Vector3(), _colore = new THREE.Color();
 
@@ -418,17 +197,17 @@ function costruisciCella(mondo, cx, cz, liste) {
   liste.forEach(function (l, k) { quanti += l.length; if (!E_CESPUGLIO[k]) alberi += l.length; });
   const cella = { lontani: null, x: (cx + 0.5) * CELLA, z: (cz + 0.5) * CELLA, campi: [] };
   if (quanti === 0) return cella;
-  const mesh = new THREE.InstancedMesh(formaLontana(), mondo.matLontano, quanti);
+  const mesh = new THREE.InstancedMesh(formaCartellone(), mondo.matLontano, quanti);
   mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(quanti * 3), 3);
   const mat = mesh.instanceMatrix.array, col = mesh.instanceColor.array;
-  const ordine = SPECIE.map(function (_, k) { return k; }).sort(function (a, b) { return E_CESPUGLIO[a] - E_CESPUGLIO[b]; });
-  const blocchi = SPECIE.map(function () { return []; });
+  const ordine = CODICI.map(function (_, k) { return k; }).sort(function (a, b) { return E_CESPUGLIO[a] - E_CESPUGLIO[b]; });
+  const blocchi = CODICI.map(function () { return []; });
   const chiave = cx + "," + cz;
   let i = 0, bassa = Infinity, alta = -Infinity;
   for (const k of ordine) {
     const lista = liste[k];
     if (lista.length === 0) continue;
-    const nome = SPECIE[k].slice(2);
+    const nome = CODICI[k];
     for (const a of lista) a[6] = Math.floor(a[0] / BLOCCO) * 1000 + Math.floor(a[2] / BLOCCO);
     lista.sort(function (a, b) { return a[6] - b[6]; });
     let blocco = null, ultimo = null;
@@ -444,13 +223,13 @@ function costruisciCella(mondo, cx, cz, liste) {
       _matrice.toArray(mat, i * 16);
       // tinta: da verde piu' giallo a piu' scuro (e un po' di autunno nelle latifoglie)
       _colore.setHSL(0.0 + (tinta - 0.5) * 0.04, 0.0, 0.88 + tinta * 0.24);
-      const caldo = (h1 - 0.5) * (nome.startsWith("lat") ? 0.34 : 0.14);
+      const caldo = (h1 - 0.5) * (E_LATIFOGLIA[k] ? 0.34 : 0.14);
       _colore.r *= 1 + caldo;
       _colore.b *= 1 - caldo * 0.6;
-      if (nome.startsWith("lat") && tinta > 0.93) _colore.setRGB(1.35, 1.0, 0.7);   // qualche albero ingiallito
+      if (E_LATIFOGLIA[k] && tinta > 0.93) _colore.setRGB(1.35, 1.0, 0.7);   // qualche albero ingiallito
       col[i * 3] = _colore.r;
       col[i * 3 + 1] = _colore.g;
-      col[i * 3 + 2] = _colore.b + 2 * k;      // blu + codice della specie (istanze_alberi.js)
+      col[i * 3 + 2] = _colore.b + 2 * k;      // blu + codice della specie (natura_bosco.js)
       if (y < bassa) bassa = y;
       if (y > alta) alta = y;
       i++;
@@ -518,26 +297,9 @@ export function creaAlberi(scena, terreno, strade, edifici, alberiSingoli, conte
   const lontano = materialeLontano(mondo.ambiente);
   mondo.matLontano = lontano.materiale;
   mondo.lodLontano = lontano.uLod;
-  const medie = formeMedie(creaForma, blob);
-  // un campo per specie, due livelli; i cespugli spariscono prima e hanno materiali loro
-  const mat = [0, 1, 2, 3, 4, 5].map(function () { return materiale(mondo.tempo, mondo.ambiente); });
-  mondo.campi = SPECIE.map(function (nome, k) {
-    const [gruppo, forma] = nome.split(".");
-    const m = E_CESPUGLIO[k] ? 2 : 0;
-    const normale = FORME[gruppo === "b" ? "bosco" : "citta"][forma];
-    const livelli = [
-      { forma: normale, materiale: mat[m], da: 0, a: 100, ombra: true },
-      { forma: medie[k], materiale: mat[m + 1], da: 100, a: 350, ombra: false }
-    ];
-    // nel bosco un livello in piu': da vicino la forma ricca, poi quella normale
-    if (gruppo === "b" && BOSCO_RICCO[forma]) {
-      livelli.unshift({ forma: BOSCO_RICCO[forma], materiale: mat[4], da: 0, a: 50, ombra: true });
-      livelli[1].materiale = mat[5];
-    }
-    return creaCampo({ nome: "alberi-" + nome, genitore: scena, ricevi: false, scalaDistanza: false, livelli: livelli });
-  });
+  mondo.campi = campiAlberi(scena, mondo.tempo, vesti(mondo.ambiente));   // un campo per specie, tre livelli
   // una cella vuota tiene pronto il programma degli alberi lontani (si compila al caricamento, non guidando)
-  const seme = new THREE.InstancedMesh(formaLontana(), mondo.matLontano, 1);
+  const seme = new THREE.InstancedMesh(formaCartellone(), mondo.matLontano, 1);
   seme.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3), 3);
   seme.count = 0;
   seme.visible = false;
@@ -546,7 +308,9 @@ export function creaAlberi(scena, terreno, strade, edifici, alberiSingoli, conte
 }
 
 export async function caricaAlberiSingoli() {
+  const natura = caricaNatura();                    // foglie e cortecce: arrivano insieme alle posizioni
   const risposta = await fetch("dati/alberi.json");
+  await natura;
   if (!risposta.ok) return [];
   const dati = await risposta.json();
   return dati.alberi;
@@ -578,7 +342,7 @@ function lavora(mondo, scadenza) {
   let r = l.passi.next();
   while (!r.done && performance.now() < scadenza) r = l.passi.next();
   if (r.done) {
-    const cella = costruisciCella(mondo, l.cx, l.cz, r.value);
+    const cella = costruisciCella(mondo, l.cx, l.cz, smista(r.value));
     if (cella.lontani) mondo.scena.add(cella.lontani);
     mondo.celle.set(l.chiave, cella);
     mondo.lavoro = null;
@@ -636,12 +400,7 @@ export function impostaAlberi(mondo, raggio, densita) {
   const nuova = Math.round(650 * densita);
   const rifai = nuova !== ALBERI_PER_CELLA;
   ALBERI_PER_CELLA = nuova;
-  mondo.campi.forEach(function (c, k) {
-    if (E_CESPUGLIO[k]) c.distanze([[0, p.vicino * 0.6], [p.vicino * 0.6, p.cespugli]]);
-    else if (c.livelli.length === 3) c.distanze([[0, p.ricco], [p.ricco, p.vicino], [p.vicino, p.medio]]);
-    else c.distanze([[0, p.vicino], [p.vicino, p.medio]]);
-    if (SPECIE[k].startsWith("b.")) for (const l of c.livelli.slice(0, -1)) l.ombra = l.mesh.castShadow = p.ombreBosco;
-  });
+  distanzeAlberi(mondo.campi, p);
   scriviLod(mondo.lodLontano, p.medio, raggio);
   if (rifai) {
     for (const [chiave, cella] of mondo.celle) liberaCella(mondo, chiave, cella);
