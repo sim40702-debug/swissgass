@@ -65,6 +65,7 @@ fn comune(app: &mut App) {
         crate::diagnosi::DiagnosiPlugin,
         crate::contorno::ContornoPlugin,
         crate::benchmark::BenchmarkPlugin,
+        crate::vita::VitaPlugin,
     ))
     .insert_resource(magazzino);
 }

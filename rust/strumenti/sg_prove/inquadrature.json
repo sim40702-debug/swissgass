@@ -830,8 +830,34 @@
     "guardaAlt": 0.6
    }
   },
-    { "id": "foto_moto_sera", "x": 1200, "z": -131, "ora": 21.6, "meteo": "sereno", "cam": { "dist": 3.4, "alt": 0.75, "ang": 215, "guardaAvanti": 0.1, "guardaAlt": 0.75 } },
-    { "id": "foto_moto_giorno", "x": 1247, "z": 70, "ora": 17.4, "meteo": "sereno", "cam": { "dist": 3.4, "alt": 0.8, "ang": 150, "guardaAvanti": 0.1, "guardaAlt": 0.75 } },
+  {
+   "id": "foto_moto_sera",
+   "x": 1200,
+   "z": -131,
+   "ora": 21.6,
+   "meteo": "sereno",
+   "cam": {
+    "dist": 3.4,
+    "alt": 0.75,
+    "ang": 215,
+    "guardaAvanti": 0.1,
+    "guardaAlt": 0.75
+   }
+  },
+  {
+   "id": "foto_moto_giorno",
+   "x": 1247,
+   "z": 70,
+   "ora": 17.4,
+   "meteo": "sereno",
+   "cam": {
+    "dist": 3.4,
+    "alt": 0.8,
+    "ang": 150,
+    "guardaAvanti": 0.1,
+    "guardaAlt": 0.75
+   }
+  },
   {
    "id": "corteccia_platano",
    "nome": "Corteccia di un platano del lungolago, da un metro e mezzo",
@@ -976,6 +1002,274 @@
     "secondi": 0.7,
     "gas": 0.5,
     "vista": "casco"
+   }
+  },
+  {
+   "id": "mezzi_0",
+   "nome": "I veicoli del traffico in fila, livello 0",
+   "x": 0,
+   "z": 0,
+   "ora": 15,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 0,
+    "dy": 3.2,
+    "dz": 2,
+    "gx": 0,
+    "gy": 0.6,
+    "gz": -14
+   },
+   "mostra": "mezzi0"
+  },
+  {
+   "id": "mezzi_1",
+   "nome": "I veicoli del traffico in fila, livello 1",
+   "x": 0,
+   "z": 0,
+   "ora": 15,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 0,
+    "dy": 3.2,
+    "dz": 2,
+    "gx": 0,
+    "gy": 0.6,
+    "gz": -14
+   },
+   "mostra": "mezzi1"
+  },
+  {
+   "id": "mezzi_2",
+   "nome": "I veicoli del traffico in fila, livello 2",
+   "x": 0,
+   "z": 0,
+   "ora": 15,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 0,
+    "dy": 3.2,
+    "dz": 2,
+    "gx": 0,
+    "gy": 0.6,
+    "gz": -14
+   },
+   "mostra": "mezzi2"
+  },
+  {
+   "id": "mezzi_notte",
+   "nome": "I veicoli del traffico in fila, di notte",
+   "x": 0,
+   "z": 0,
+   "ora": 22.5,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 0,
+    "dy": 3.2,
+    "dz": 2,
+    "gx": 0,
+    "gy": 0.6,
+    "gz": -14
+   },
+   "mostra": "mezzi0"
+  },
+  {
+   "id": "mezzi_vicini",
+   "nome": "Due auto del traffico da vicino",
+   "x": 0,
+   "z": 0,
+   "ora": 16,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": -8.5,
+    "dy": 1.7,
+    "dz": -8,
+    "gx": -9.6,
+    "gy": 0.7,
+    "gz": -14
+   },
+   "mostra": "mezzi0"
+  },
+  {
+   "id": "vita_orelli",
+   "nome": "Traffico in Via Orelli",
+   "x": 1019.86,
+   "z": 164.37,
+   "ora": 12,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 0.14,
+    "dy": 2.2,
+    "dz": 0.43,
+    "gx": 40.14,
+    "gy": 1.4,
+    "gz": -11.37
+   },
+   "vita": 1.0
+  },
+  {
+   "id": "vita_piazza",
+   "nome": "Passanti e piccioni in Piazza Grande",
+   "x": 810.05,
+   "z": -22.66,
+   "ora": 11,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 4.95,
+    "dy": 1.7,
+    "dz": -16.34,
+    "gx": 31.95,
+    "gy": 0.9,
+    "gz": -27.34
+   },
+   "vita": 1.0
+  },
+  {
+   "id": "vita_lungolago",
+   "nome": "Lungolago con passanti, barche e gabbiani",
+   "x": 1260.03,
+   "z": -220.59,
+   "ora": 17,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": -2.03,
+    "dy": 1.72,
+    "dz": -1.41,
+    "gx": 24.97,
+    "gy": 0.8,
+    "gz": 19.41
+   },
+   "vita": 1.0
+  },
+  {
+   "id": "vita_porto",
+   "nome": "Barche ormeggiate e battello",
+   "x": 1240,
+   "z": -60,
+   "ora": 15,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 4,
+    "dy": 3.5,
+    "dz": 0,
+    "gx": 44,
+    "gy": -2,
+    "gz": 30
+   },
+   "vita": 1.0
+  },
+  {
+   "id": "vita_residenza",
+   "nome": "Auto ferme in fila lungo la via",
+   "x": 1870,
+   "z": -268,
+   "ora": 16,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 8,
+    "dy": 2.4,
+    "dz": 2,
+    "gx": -20,
+    "gy": 0.2,
+    "gz": 3
+   },
+   "vita": 1.0
+  },
+  {
+   "id": "vita_viale",
+   "nome": "Traffico e passanti in Viale Balli",
+   "x": 1185,
+   "z": -115,
+   "ora": 17,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 0,
+    "dy": 3.0,
+    "dz": 0,
+    "gx": 12,
+    "gy": 0.6,
+    "gz": -30
+   },
+   "vita": 1.0
+  },
+  {
+   "id": "vita_notte",
+   "nome": "Traffico di notte con la pioggia",
+   "x": 1185,
+   "z": -115,
+   "ora": 21,
+   "meteo": "pioggia_intensa",
+   "cam": {
+    "assoluto": true,
+    "dx": 0,
+    "dy": 3.0,
+    "dz": 0,
+    "gx": 12,
+    "gy": 0.6,
+    "gz": -30
+   },
+   "vita": 1.0
+  },
+  {
+   "id": "vivi",
+   "nome": "Persone, uccelli e barche in fila",
+   "x": 0,
+   "z": 0,
+   "ora": 15,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 0,
+    "dy": 1.7,
+    "dz": -0.9,
+    "gx": 0,
+    "gy": 0.9,
+    "gz": -6
+   },
+   "mostra": "vivi"
+  },
+  {
+   "id": "stazione_bus_notte",
+   "nome": "Bus snodato fermo alla stazione, di notte",
+   "x": 1184.96,
+   "z": -378.55,
+   "ora": 22.5,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 38.7,
+    "dy": 0.9,
+    "dz": 7.7,
+    "gx": 26,
+    "gy": 0.9,
+    "gz": 7.6
+   }
+  },
+  {
+   "id": "stazione_bus_posta",
+   "nome": "Bus fermo alla stazione, di sera",
+   "x": 1184.96,
+   "z": -378.55,
+   "ora": 20.5,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 125,
+    "dy": 0.9,
+    "dz": 5.0,
+    "gx": 117,
+    "gy": 0.9,
+    "gz": -0.6
    }
   }
  ]

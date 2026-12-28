@@ -8,6 +8,7 @@
 //!                 [--profilo bassa|media|ultra_portatile|alta|ultra] [--senza effetto,effetto] [--veicolo driftgt]
 //!                 [--strumenti] [--obiettivo FOCALE,F,DISTANZA]   (per esempio 85,1.8,0: fuoco automatico)
 //!                 [--pagina garage|foto] [--tinte telaio=blu,cerchi=oro]
+//!                 [--vita 0-1]
 //! swissgass --schermate CARTELLA [NOME,NOME…] [--misura 1920x1080] [--sfondo FILE.png]
 //!                                             fotografa menu, mappe e strumenti senza caricare il mondo 3D
 //! swissgass --interfaccia                     menu e mappe in una finestra, senza il mondo 3D (sviluppo)
@@ -78,6 +79,7 @@ fn main() -> anyhow::Result<()> {
             scala: dopo("--scala").map_or(Ok(0.67), |s| s.parse())?,
             attesa: dopo("--attesa").map_or(Ok(24), |s| s.parse())?,
             scelte,
+            vita: dopo("--vita").map(|v| v.parse()).transpose()?,
             obiettivo: dopo("--obiettivo")
                 .map(|o| -> anyhow::Result<[f32; 3]> {
                     let v = o.split(',').map(str::parse).collect::<Result<Vec<f32>, _>>()?;

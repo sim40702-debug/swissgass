@@ -95,15 +95,10 @@ impl ArredoVivo {
 #[derive(Component)]
 struct Triangoli(u8, usize);
 
-fn lavora(mag: &Magazzino, id: IdTassello) -> Fatto {
-    let mut f = Fatto {
-        oggetti: Vec::new(),
-        opere: Vec::new(),
-        lampade: Vec::new(),
-    };
-    let Some(reg) = mag.regione_di(id) else {
-        return f;
-    };
+/// Prepara il luogo di un tassello (strade, quote, case, alberi, lampioni) e lo passa a `f`. Legge i tasselli dal disco se
+/// servono: da chiamare in secondo piano.
+pub fn con_luogo<R>(mag: &Magazzino, id: IdTassello, f: impl FnOnce(&posti::Luogo) -> R) -> Option<R> {
+    let reg = mag.regione_di(id)?;
     let vic = mag.vicinato(id);
     let terreno = |x: f64, z: f64| vic.quota(x, z);
     let edificio = |x: f64, z: f64, y: f64| vic.dentro_edificio(x, z, y);
@@ -133,16 +128,30 @@ fn lavora(mag: &Magazzino, id: IdTassello) -> Fatto {
         }
     }
     let lampioni = sg_forme::lampioni::posti(&reg.rete, id, &att);
-    let l = posti::Luogo {
+    Some(f(&posti::Luogo {
         rete: &reg.rete,
         id,
         att: &att,
         alberi: &alberi,
         lampioni: &lampioni,
         facciate: &lati,
+    }))
+}
+
+fn lavora(mag: &Magazzino, id: IdTassello) -> Fatto {
+    let mut f = Fatto {
+        oggetti: Vec::new(),
+        opere: Vec::new(),
+        lampade: Vec::new(),
     };
-    f.oggetti = posti::oggetti(&l);
-    let (pali, fili) = posti::linee(&l);
+    con_luogo(mag, id, |l| riempi(l, &mut f));
+    f
+}
+
+fn riempi(l: &posti::Luogo, f: &mut Fatto) {
+    let id = l.id;
+    f.oggetti = posti::oggetti(l);
+    let (pali, fili) = posti::linee(l);
     f.oggetti.extend(pali);
     // i lampioni dei giardini fanno luce come gli altri
     f.lampade.extend(
@@ -157,11 +166,11 @@ fn lavora(mag: &Magazzino, id: IdTassello) -> Fatto {
                 neon: false,
             }),
     );
-    let mut opere = opere::opere(&reg.rete, id, &terreno, &edificio, &fili);
-    if let Some(s) = &reg.regione.stazione
+    let mut opere = opere::opere(l.rete, id, l.att.terreno, l.att.edificio, &fili);
+    if let Some(s) = &l.rete.regione.stazione
         && stazione::tassello(s) == Some(id)
     {
-        let c = stazione::costruisci(&reg.rete, s, id, &terreno);
+        let c = stazione::costruisci(l.rete, s, id, l.att.terreno);
         opere.extend(c.opere);
         f.oggetti.extend(c.oggetti);
         f.lampade.extend(c.lampade);
@@ -173,7 +182,6 @@ fn lavora(mag: &Magazzino, id: IdTassello) -> Fatto {
             (o, n)
         })
         .collect();
-    f
 }
 
 /// Tutti i modelli a tutti i livelli (una volta sola, in secondo piano).
