@@ -36,7 +36,7 @@ pub enum Dettaglio {
     Sagoma,
 }
 
-/// Centro della casa in passi da 10 cm rispetto all'origine del gruppo: decide a quale gruppo appartiene. Si calcola con
+/// Centro della casa in passi da 10 cm rispetto al centro del gruppo: decide a quale gruppo appartiene. Si calcola con
 /// numeri interi, così ogni livello trova lo stesso centro.
 fn centro_in_passi(e: &Edificio, scarto: DVec2) -> [i16; 2] {
     std::array::from_fn(|k| {
@@ -81,9 +81,9 @@ pub fn costruisci(m: &Mondo, origine: DVec2, lato: f64, dettaglio: Dettaglio) ->
                 continue;
             }
             let (ax, az) = f.id.angolo();
-            let q = centro_in_passi(e, DVec2::new(ax, az) - origine);
-            let dentro =
-                |v: i16| v as f32 * PASSO_CENTRO >= 0.0 && (v as f32 * PASSO_CENTRO) < largo;
+            let q = centro_in_passi(e, DVec2::new(ax, az) - origine - lato / 2.0);
+            let mezzo = (lato / PASSO_CENTRO as f64).round() as i32;
+            let dentro = |v: i16| (-mezzo..mezzo).contains(&(v as i32 * 2));
             if dentro(q[0]) && dentro(q[1]) {
                 mie.push((e, vicine.len(), q));
             }
@@ -142,7 +142,7 @@ pub fn costruisci(m: &Mondo, origine: DVec2, lato: f64, dettaglio: Dettaglio) ->
         let paese = m.paesi.qui(vero.x, vero.y);
         let Dettaglio::Casa(liv) = dettaglio else {
             let grande = area(&v.contorno).abs();
-            if grande < 45.0 {
+            if grande < 110.0 {
                 continue;
             }
             let terra = terreno(k.x, k.y).clamp(v.base, (v.cima - 2.0).max(v.base));

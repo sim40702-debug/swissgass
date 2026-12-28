@@ -328,8 +328,10 @@ fn riflesso_schermo(p: vec3<f32>, r: vec3<f32>, base: vec3<f32>, pixel: vec2<f32
                     let zm = textureLoad(vb::depth_prepass_texture, vec2<i32>(vec2(nm.x * 0.5 + 0.5, 0.5 - nm.y * 0.5) * view.main_pass_viewport.zw), 0);
                     if zm > nm.z { hi = m; } else { lo = m; }
                 }
-                let c = vb::previous_view_uniforms.clip_from_world * vec4(hi, 1.0);
-                let uv = c.xy / c.w * vec2(0.5, -0.5) + 0.5;
+                let nh = position_world_to_ndc(hi);
+                let uh = vec2(nh.x * 0.5 + 0.5, 0.5 - nh.y * 0.5);
+                // dove stava quel punto nel fotogramma di prima
+                let uv = uh - textureLoad(vb::motion_vector_prepass_texture, vec2<i32>(uh * view.main_pass_viewport.zw), 0).xy;
                 if any(uv < vec2(0.0)) || any(uv > vec2(1.0)) { return base; }
                 let bordo = satura((1.0 - max(abs(nd.x), abs(nd.y))) * 7.0) * satura(2.0 - d / 80.0);
                 let col = textureSampleLevel(vb::view_transmission_texture, vb::view_transmission_sampler, uv * view.main_pass_viewport.zw / view.viewport.zw, 0.0).rgb;

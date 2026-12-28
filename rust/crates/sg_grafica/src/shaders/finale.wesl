@@ -46,30 +46,52 @@ fn caso(p: vec2<f32>) -> f32 {
     return fract(q.x * q.y);
 }
 
-// gocce d'acqua sulla visiera: spostano l'immagine come piccole lenti
-fn gocce(uv: vec2<f32>) -> vec2<f32> {
-    var s = vec2(0.0);
-    for (var k = 0; k < 2; k++) {
-        let g = vec2(9.0 * f.proporzione, 9.0) * (1.0 + f32(k) * 1.3);
-        let vel = 0.02 * f32(k);
-        let q = vec2(uv.x, uv.y - f.tempo * vel) * g;
-        let c = floor(q);
-        let r = vec2(caso(c + f32(k) * 7.0), caso(c + 31.7 + f32(k) * 3.0));
-        if r.x > f.gocce * 0.6 { continue; }
-        let eta = fract(r.y * 17.0 + f.tempo * 0.07);
-        let d = fract(q) - 0.5 - (r - 0.5) * 0.5;
-        let raggio = 0.05 + 0.17 * r.y;
-        let m = smoothstep(raggio, raggio * 0.5, length(d)) * (1.0 - eta);
-        s += d * m * 0.35;
+// Gocce sulla visiera: ferme quelle piccole, le grandi scivolano (in alto e di lato con il vento della corsa).
+// Ognuna è una lente che mostra il mondo capovolto e piccolo, con un bordo scuro.
+struct Lente { s: vec2<f32>, m: f32 }
+fn gocce(uv: vec2<f32>) -> Lente {
+    var ris: Lente;
+    let p = vec2(uv.x * f.proporzione, uv.y);
+    let centro = vec2(0.5 * f.proporzione, 0.45);
+    let corsa = clamp(f.libero / 30.0, 0.0, 1.0);
+    let via = normalize(p - centro + 1e-4);
+    for (var k = 0; k < 3; k++) {
+        let kk = f32(k);
+        let n = 7.0 + kk * 6.0;
+        // più si va forte, più le grandi corrono verso i bordi
+        let scorre = select(vec2(0.0), vec2(0.0, 0.05) + via * corsa * 0.05, k == 0) * fract(f.tempo * 0.1) * 4.0;
+        let g = (p - scorre) * n;
+        let c = floor(g);
+        let r = vec2(caso(c + kk * 17.3), caso(c * 1.7 + 31.7 + kk * 5.0));
+        let nasce = fract(r.y * 7.31 + f.tempo * mix(0.05, 0.13, r.x));
+        if r.x > f.gocce * 0.85 { continue; }
+        var d = fract(g) - 0.5 - (vec2(r.y, fract(r.x * 9.7)) - 0.5) * 0.55;
+        d.y *= 0.86;
+        // contorno irregolare: una goccia sul vetro non è mai un cerchio
+        let a = atan2(d.y, d.x);
+        let raggio = (0.10 + 0.17 * fract(r.y * 13.7)) * (1.0 + 0.16 * sin(a * 2.0 + r.x * 20.0) + 0.09 * sin(a * 3.0 + r.y * 31.0)) * smoothstep(0.0, 0.08, nasce) * smoothstep(1.0, 0.75, nasce);
+        let l = length(d);
+        if l < raggio {
+            let q = l / raggio;
+            ris.s = -d / n * (1.2 + 2.6 * q * q) / vec2(f.proporzione, 1.0);
+            ris.m = q;
+            return ris;
+        }
     }
-    return s;
+    ris.m = -1.0;
+    return ris;
 }
 
 @fragment
 fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let dim = vec2<f32>(textureDimensions(schermo));
     var uv = in.uv;
-    if f.gocce > 0.01 { uv += gocce(uv); }
+    var goccia = -1.0;
+    if f.gocce > 0.01 {
+        let l = gocce(uv);
+        uv = clamp(uv + l.s * 3.0, vec2(0.002), vec2(0.998));
+        goccia = l.m;
+    }
     let px = 1.0 / dim;
     var c = textureSampleLevel(schermo, camp, uv, 0.0).rgb;
     if f.danno > 0.01 {
@@ -94,6 +116,7 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
         let w = -k * (0.2 * f.nitidezza);
         c = max((c + (a + b + d + e) * w) / (vec3(1.0) + 4.0 * w), vec3(0.0));
     }
+    if goccia >= 0.0 { c *= mix(1.12, 0.45, smoothstep(0.55, 1.0, goccia)); }
     // vignettatura: cala verso gli angoli come in un obiettivo vero
     let q = (in.uv - 0.5) * vec2(f.proporzione, 1.0) / length(vec2(f.proporzione, 1.0)) * 2.0;
     let r2 = dot(q, q);

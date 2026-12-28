@@ -499,11 +499,15 @@ fn scrivi(
 
 /// Quanti programmi della scheda video si stanno ancora compilando (caricamento e fotografie aspettano che sia 0).
 #[derive(Resource, Clone, Default)]
-pub struct InCompilazione(std::sync::Arc<std::sync::atomic::AtomicUsize>);
+pub struct InCompilazione(std::sync::Arc<(std::sync::atomic::AtomicUsize, std::sync::atomic::AtomicBool)>);
 
 impl InCompilazione {
     pub fn quanti(&self) -> usize {
-        self.0.load(std::sync::atomic::Ordering::Relaxed)
+        self.0.0.load(std::sync::atomic::Ordering::Relaxed)
+    }
+    /// Qualche programma non si può compilare: aspettare sarebbe inutile.
+    pub fn rotti(&self) -> bool {
+        self.0.1.load(std::sync::atomic::Ordering::Relaxed)
     }
 }
 
@@ -511,10 +515,14 @@ fn conta_compilazioni(
     cache: Res<bevy::render::render_resource::PipelineCache>,
     n: Res<InCompilazione>,
 ) {
-    n.0.store(
-        cache.waiting_pipelines().count(),
-        std::sync::atomic::Ordering::Relaxed,
-    );
+    use bevy::render::render_resource::CachedPipelineState;
+    use bevy::shader::ShaderCacheError;
+    let ordine = std::sync::atomic::Ordering::Relaxed;
+    n.0.0.store(cache.waiting_pipelines().count(), ordine);
+    let rotto = cache.pipelines().any(|p| {
+        matches!(&p.state, CachedPipelineState::Err(e) if !matches!(e, ShaderCacheError::ShaderNotLoaded(_) | ShaderCacheError::ShaderImportNotYetAvailable))
+    });
+    n.0.1.store(rotto, ordine);
 }
 
 /// L'insieme dei sistemi che calcolano l'ambiente: chi sposta la telecamera sta prima, chi disegna dopo.

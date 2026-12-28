@@ -11,6 +11,7 @@ use big_space::prelude::FloatingOrigin;
 use sg_fisica::Suolo;
 use sg_grafica::ambiente::Ambiente;
 use sg_grafica::finale::Finale;
+use sg_grafica::mosso::Mosso;
 use sg_grafica::temporale::Temporale;
 use sg_mondo::spazio::{Occhio, Radice, SeguiOcchio, posto};
 
@@ -83,7 +84,7 @@ pub fn crea(mut commands: Commands, radice: Res<Radice>, scala: Res<ScalaInterna
             taglio: 0,
         },
         bagliore(),
-        Finale::default(),
+        (Finale::default(), Mosso { forza: 0.0, campioni: 8, dt: 0.0 }),
         // l'acqua legge ciò che ha dietro; la copia la fa `sg_grafica::dietro`
         bevy::pbr::ScreenSpaceTransmission {
             steps: 0,

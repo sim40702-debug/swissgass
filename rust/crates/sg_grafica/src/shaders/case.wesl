@@ -13,7 +13,7 @@ struct Entra {
     @location(3) dati: vec4<u32>,
     @location(4) extra: vec4<u32>,
     @location(5) colore: vec4<f32>,
-    /// centro della casa, passi di 10 cm
+    /// centro della casa rispetto al centro del gruppo, passi di 10 cm
     @location(6) casa: vec2<i32>,
 }
 
@@ -31,8 +31,8 @@ struct Passa {
 }
 
 /// Lato dei gruppi e distanza a cui finisce ogni livello (m): gli stessi numeri di `sg_mondo::case`.
-const LATO: array<f32, 4> = array<f32, 4>(62.5, 125.0, 500.0, 2000.0);
-const FINE: array<f32, 4> = array<f32, 4>(92.0, 340.0, 2500.0, 12000.0);
+const LATO: array<f32, 4> = array<f32, 4>(62.5, 125.0, 1000.0, 4000.0);
+const FINE: array<f32, 4> = array<f32, 4>(64.0, 200.0, 2400.0, 8200.0);
 
 /// Quanto è ancora presente il livello `l` alla distanza d (1 = tutto).
 fn presenza(l: u32, d: f32) -> f32 {
@@ -42,8 +42,9 @@ fn presenza(l: u32, d: f32) -> f32 {
 }
 
 /// Intervallo di puntini per una casa. `tag`: bit 0-1 livello, bit 2 in su = quali gruppi più fini ci sono già.
-fn intervallo(centro: vec2<f32>, origine: vec3<f32>, tag: u32) -> vec2<f32> {
+fn intervallo(dal_centro: vec2<f32>, origine: vec3<f32>, tag: u32) -> vec2<f32> {
     let l = tag & 3u;
+    let centro = dal_centro + LATO[l] * 0.5;
     let d = distance(origine.xz + centro, view.lod_view_world_position.xz);
     let alto = presenza(l, d);
     var basso = 0.0;

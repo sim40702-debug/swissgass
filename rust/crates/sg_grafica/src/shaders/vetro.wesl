@@ -288,7 +288,7 @@ fn fragment(in: Passa) -> @location(0) vec4<f32> {
     var dentro = vec3(0.0);
     let u = normalize(cross(vec3(0.0, 1.0, 0.0), ng + vec3(0.0, 0.0, 1e-5)));
     // --- la stanza
-    let accesa = select(luce_stanza(seme, tempo()), vec3(1.0, 0.86, 0.68) * 135.0, tipo == VETRINA) * luci;
+    let accesa = select(luce_stanza(seme, tempo()), vec3(1.0, 0.82, 0.6) * 85.0, tipo == VETRINA) * luci;
     let cielo_fuori = luce_volta(ng) * leggi_vicina(in.p).y;
     let e_giorno = (cielo_fuori * 2.2 + amb.luce.rgb * max(dot(ng, amb.luce_dir.xyz), 0.0) * 0.1);
     if piatta && tipo < 7u {

@@ -9,9 +9,14 @@ fn cerca(variabile: &str, nome: &str) -> PathBuf {
     let accanto = std::env::current_exe()
         .ok()
         .and_then(|e| e.parent().map(|p| p.join(nome)));
+    // app di macOS: Contents/MacOS/Swissgass e Contents/Resources/dati
+    let nel_mac = std::env::current_exe()
+        .ok()
+        .and_then(|e| Some(e.parent()?.parent()?.join("Resources").join(nome)));
     // accanto al programma (gioco installato), poi nella cartella di lavoro, poi nella repository
     let prove = [
         accanto,
+        nel_mac,
         Some(PathBuf::from(nome)),
         Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..").join(nome)),
     ];

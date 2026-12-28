@@ -6,7 +6,8 @@
 
 use crate::magazzino::Magazzino;
 use crate::pezzi::Raggi;
-use crate::spazio::{PosizioneOcchio, Radice, SeguiOcchio, posto};
+use crate::spazio::{Occhio, PosizioneOcchio, Radice, SeguiOcchio, posto};
+use bevy::camera::visibility::VisibleEntities;
 use bevy::light::NotShadowCaster;
 use bevy::math::{DVec2, DVec3};
 use bevy::mesh::MeshTag;
@@ -23,13 +24,13 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 /// Lato dei gruppi e distanza a cui finisce ogni livello: gli stessi numeri di `case.wesl`.
-const LATI: [f64; 4] = [62.5, 125.0, 500.0, 2000.0];
-const FINE: [f64; 4] = [92.0, 340.0, 2500.0, 12000.0];
+const LATI: [f64; 4] = [62.5, 125.0, 1000.0, 4000.0];
+const FINE: [f64; 4] = [64.0, 200.0, 2400.0, 8200.0];
 /// Si comincia a costruire tanti metri prima (a 130 km/h sono 36 m al secondo).
 const ANTICIPO: [f64; 4] = [75.0, 130.0, 300.0, 0.0];
 
 /// Quante luci vere hanno i negozi, e fin dove.
-const LUCI: usize = 10;
+const LUCI: usize = 12;
 const RAGGIO_LUCI: f64 = 70.0;
 
 type Chiave = (u8, i32, i32);
@@ -48,8 +49,6 @@ pub struct Case {
     gruppi: HashMap<Chiave, Gruppo>,
     paesi: Option<Arc<Vec<Paesi>>>,
     mancanti: Option<usize>,
-    /// Triangoli e gruppi caricati per livello, per i controlli.
-    pub conti: [[usize; 2]; 4],
 }
 
 impl Case {
@@ -70,12 +69,20 @@ fn distanza(k: Chiave, o: DVec3) -> f64 {
     d(o.x, a.x).hypot(d(o.z, a.y))
 }
 
+/// Il gruppo tocca almeno un tassello con dei dati?
+fn esiste(mag: &Magazzino, k: Chiave) -> bool {
+    let a = origine(k);
+    let t = IdTassello::che_contiene(a.x + 0.1, a.y + 0.1);
+    let largo = (LATI[k.0 as usize] / LATO_TASSELLO).ceil() as i32;
+    (0..largo * largo).any(|i| mag.esiste(IdTassello::new(t.ix + i % largo, t.iz + i / largo)))
+}
+
 fn lavora(mag: &Magazzino, paesi: &[Paesi], k: Chiave) -> Uscita {
     let o = origine(k);
     let lato = LATI[k.0 as usize];
     let primo = IdTassello::che_contiene(o.x + 0.1, o.y + 0.1);
-    let Some(reg) = (0..4)
-        .flat_map(|z| (0..4).map(move |x| IdTassello::new(primo.ix + x, primo.iz + z)))
+    let Some(reg) = (0..8)
+        .flat_map(|z| (0..8).map(move |x| IdTassello::new(primo.ix + x, primo.iz + z)))
         .find_map(|id| mag.regione_di(id))
     else {
         return Uscita::default();
@@ -182,6 +189,7 @@ fn aggiorna(
     radice: Res<Radice>,
     mut case: ResMut<Case>,
     mut forme: ResMut<Assets<Mesh>>,
+    mut visibili: Query<&mut Visibility>,
 ) {
     let (Some(mag), Some(mat)) = (mag, mat) else {
         return;
@@ -220,8 +228,6 @@ fn aggiorna(
             .iter()
             .map(|l| (DVec3::new(o.x, 0.0, o.y) + l.p.as_dvec3(), *l))
             .collect();
-        case.conti[k.0 as usize][0] += u.muri.triangoli() + u.vetri.triangoli();
-        case.conti[k.0 as usize][1] += 1;
         let base = (
             Transform::from_translation(scarto),
             cella,
@@ -299,11 +305,22 @@ fn aggiorna(
         if !g.pronto || k.0 == 0 {
             continue;
         }
+        // il quadrato è diviso in n x n parti; ognuna può contenere più gruppi del livello più fine
         let n = if k.0 == 1 { 2 } else { 4 };
+        let parte = (LATI[k.0 as usize] / LATI[k.0 as usize - 1]).round() as i32 / n;
         let mut tag = k.0 as u32;
         for i in 0..n * n {
-            let sotto = (k.0 - 1, k.1 * n + i % n, k.2 * n + i / n);
-            if case.gruppi.get(&sotto).is_some_and(|s| s.pronto) {
+            let (x, z) = ((k.1 * n + i % n) * parte, (k.2 * n + i / n) * parte);
+            let c_e = |a: i32| {
+                let sotto = (k.0 - 1, x + a % parte, z + a / parte);
+                match case.gruppi.get(&sotto) {
+                    Some(s) => s.pronto,
+                    // fuori dai dati non c'è niente da aspettare
+                    None => !esiste(&mag, sotto),
+                }
+            };
+            // almeno un gruppo vero, e nessuno che manca
+            if (0..parte * parte).all(c_e) && (0..parte * parte).any(|a| case.gruppi.contains_key(&(k.0 - 1, x + a % parte, z + a / parte))) {
                 tag |= 1 << (2 + i);
             }
         }
@@ -319,41 +336,52 @@ fn aggiorna(
             }
         }
     }
+    // 5. un gruppo tutto dentro la distanza del livello più fine non ha niente da disegnare
+    for (k, g) in &case.gruppi {
+        if k.0 == 0 || !g.pronto {
+            continue;
+        }
+        let l = LATI[k.0 as usize];
+        let c = origine(*k) + l / 2.0 - DVec2::new(occhio.0.x, occhio.0.z);
+        let lontano = (c.abs() + l / 2.0).length();
+        let quanti = if k.0 == 1 { 4 } else { 16 };
+        let tutto = g.tag >> 2 == (1 << quanti) - 1 && lontano < FINE[k.0 as usize - 1] * 0.92;
+        for e in [g.muri, g.vetri].into_iter().flatten() {
+            if let Ok(mut v) = visibili.get_mut(e) {
+                v.set_if_neq(if tutto { Visibility::Hidden } else { Visibility::Inherited });
+            }
+        }
+    }
 }
 
 /// Triangoli di un pezzo, per i conti di `SG_CONTI`.
 #[derive(Component)]
 struct Triangoli(u8, usize);
 
-/// Con la variabile `SG_CONTI` scrive quanti disegni e triangoli di case ci sono nell'inquadratura.
+/// Con la variabile `SG_CONTI` scrive quanti disegni e triangoli di case vede la telecamera (ombre escluse).
 fn conta(
     case: Res<Case>,
-    pezzi: Query<(&Triangoli, &ViewVisibility)>,
+    pezzi: Query<&Triangoli>,
+    occhi: Query<&VisibleEntities, With<Occhio>>,
     mut fermo: Local<u32>,
     mut vuole: Local<Option<bool>>,
 ) {
     if !*vuole.get_or_insert_with(|| std::env::var("SG_CONTI").is_ok()) {
         return;
     }
-    let si_vede = pezzi.iter().any(|p| p.1.get());
-    *fermo = if case.pronte() && si_vede {
-        *fermo + 1
-    } else {
-        0
-    };
-    if *fermo != 3 {
-        return;
-    }
     let mut v = [[0usize; 2]; 4];
-    for (t, _) in pezzi.iter().filter(|p| p.1.get()) {
+    for t in occhi.iter().flat_map(|o| o.entities.values().flatten()).filter_map(|e| pezzi.get(*e).ok()) {
         v[t.0 as usize][0] += 1;
         v[t.0 as usize][1] += t.1;
     }
     let somma = v.iter().fold([0, 0], |a, b| [a[0] + b[0], a[1] + b[1]]);
-    println!(
-        "case nell'inquadratura (disegni, triangoli) vicino {:?} medio {:?} lontano {:?} sagome {:?} in tutto {somma:?}; caricati {:?}",
-        v[0], v[1], v[2], v[3], case.conti
-    );
+    *fermo = if case.pronte() && somma[0] > 0 { *fermo + 1 } else { 0 };
+    if *fermo == 5 {
+        println!(
+            "case viste (disegni, triangoli): vicino {:?} medio {:?} lontano {:?} sagome {:?}, in tutto {somma:?}",
+            v[0], v[1], v[2], v[3]
+        );
+    }
 }
 
 /// Le luci vere dei negozi: sempre le stesse entità, spostate sulle vetrine più vicine.

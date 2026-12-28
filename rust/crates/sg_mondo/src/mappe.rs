@@ -309,7 +309,7 @@ fn aggiorna(
     if !*primo {
         *primo = true;
         vive.miscela = 1.0;
-        gpu.strati = Vec4::new(0.0, 0.0, 1.0, 0.0);
+        gpu.strati = Vec4::new(0.0, 0.0, 1.0, gpu.strati.w);
     }
     let vive = &mut *vive;
     let o = occhio.0;
@@ -462,7 +462,7 @@ fn aggiorna(
     };
     gpu.vicina = dove(vive.centro_strato[vive.strato]);
     gpu.vicina_prima = dove(vive.centro_strato[1 - vive.strato]);
-    gpu.strati = Vec4::new(vive.strato as f32, (1 - vive.strato) as f32, vive.miscela, 0.0);
+    gpu.strati = Vec4::new(vive.strato as f32, (1 - vive.strato) as f32, vive.miscela, gpu.strati.w);
     if let Some((_, x0, z0)) = &vive.lontana.fissa {
         gpu.lontana = Vec4::new(
             (x0 - org.x) as f32,

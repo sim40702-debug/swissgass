@@ -253,8 +253,13 @@ impl Casa {
             let l = &self.pianta.lati[f.lato];
             let t = self.telaio(f);
             let c = &mut Caso::nuovo(self.id ^ (f.lato as u64 * 131 + 5));
+            // il muro in fondo al portico è illuminato dalle lanterne
+            let mut interno = self.stile.clone();
+            interno.muro = interno.muro.notte(80.0);
+            interno.terra = interno.terra.map(|v| v.notte(80.0));
+            interno.rilievi = interno.rilievi.notte(80.0);
             let mut m = Muratore {
-                st: &self.stile,
+                st: if f.indietro > 0.0 { &interno } else { &self.stile },
                 liv,
                 muri: &mut out.muri,
                 vetri: &mut out.vetri,
@@ -375,6 +380,8 @@ impl Casa {
         }
         let facce = if vicino { SENZA_DIETRO } else { 0b11_0001 };
         if st.marcapiano {
+            // da lontano basta il fronte
+            let facce = if vicino { SENZA_DIETRO } else { 1 };
             for p in self.piani.iter().filter(|p| p.numero > 0) {
                 // sotto il primo piano la fascia è più ricca
                 let (h, d) = if p.numero == 1 {
@@ -793,7 +800,7 @@ impl Casa {
         let Some(y) = l.portico else { return };
         let g = &mut out.muri;
         let vicino = liv == Livello::Vicino;
-        let pavimento = Vernice::nuova(Strato::Granito).per(0.85);
+        let pavimento = Vernice::nuova(Strato::Granito).per(0.85).notte(70.0);
         let p = |s: f32, d: f32| t.p(s, y + 0.015, d);
         let q = [
             p(0.0, 0.02),
@@ -821,7 +828,7 @@ impl Casa {
         );
         // l'altra faccia degli archi, vista da dentro
         let dentro = Telaio::nuovo(l.b - l.n * 0.7, -l.u, -l.n);
-        let muro = self.stile.muro.modo(Modo::Semplice).per(0.95);
+        let muro = self.stile.muro.modo(Modo::Semplice).per(0.95).notte(80.0);
         let specchio = Facciata {
             tratti: vec![[0.0, l.l, y - 0.3]],
             cima: y + PORTICO_ALTO,
@@ -1075,46 +1082,23 @@ impl Casa {
                 && f.piani > 0
                 && !matches!(self.stile.famiglia, Famiglia::Chiesa | Famiglia::Garage);
             // il muro scende molto sotto terra: da lontano il terreno ha meno punti
-            t.piano(
-                g,
-                [0.0, l.l],
-                [l.terra_min() - 4.0, y0],
-                0.0,
-                &self.stile.muro,
-                [0.9, 0.5],
-                [0.7, 0.8],
-            );
+            let giu = l.terra_min() - 4.0;
             if finestre {
                 let v = vernice_lontana(f, &self.stile, &self.stile.muro);
                 let (n, k) = (f.campate as f32, f.piani as f32);
+                let alto = (self.cima - y0) / k;
+                // sotto il piano terra i piani sono negativi: lo shader lì non mette finestre
+                let sotto = (giu - y0) / alto;
                 g.quattro(
-                    [
-                        t.p(0.0, y0, 0.0),
-                        t.p(l.l, y0, 0.0),
-                        t.p(l.l, self.cima, 0.0),
-                        t.p(0.0, self.cima, 0.0),
-                    ],
-                    [
-                        Vec2::ZERO,
-                        Vec2::new(n, 0.0),
-                        Vec2::new(n, k),
-                        Vec2::new(0.0, k),
-                    ],
+                    [t.p(0.0, giu, 0.0), t.p(l.l, giu, 0.0), t.p(l.l, self.cima, 0.0), t.p(0.0, self.cima, 0.0)],
+                    [Vec2::new(0.0, sotto), Vec2::new(n, sotto), Vec2::new(n, k), Vec2::new(0.0, k)],
                     &v,
-                    // qui lo sporco porta la larghezza di una campata e l'altezza di un piano
+                    // qui lo sporco porta la larghezza di una campata e l'occlusione l'altezza di un piano
                     [(l.l / n / 12.0).min(1.0); 4],
-                    [((self.cima - y0) / k / 8.0).min(1.0); 4],
+                    [(alto / 8.0).min(1.0); 4],
                 );
             } else {
-                t.piano(
-                    g,
-                    [0.0, l.l],
-                    [y0, self.cima],
-                    0.0,
-                    &self.stile.muro,
-                    [0.4, 0.1],
-                    [0.85, 0.95],
-                );
+                t.piano(g, [0.0, l.l], [giu, self.cima], 0.0, &self.stile.muro, [0.6, 0.1], [0.8, 0.95]);
             }
             self.sopra_la_gronda(l, &t, Livello::Lontano, g);
         }
