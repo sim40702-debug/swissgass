@@ -20,8 +20,8 @@ pub const ALTA: f64 = 5.0;
 /// Una lampada ogni tanti metri di strada, al centro della volta (gli stessi numeri di `strada.wesl`).
 pub const PASSO_LAMPADE: f64 = 12.0;
 /// Candele di una lampada e luce diffusa di fondo (lux).
-const CANDELE: f32 = 1700.0;
-const FONDO: f32 = 80.0;
+pub const CANDELE: f32 = 1700.0;
+pub const FONDO: f32 = 80.0;
 
 struct Qui<'a> {
     rete: &'a Rete,

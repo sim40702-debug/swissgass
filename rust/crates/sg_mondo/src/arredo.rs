@@ -818,6 +818,20 @@ fn conta(
         v[3],
         vivo.tasselli.values().map(|p| p.copie.len()).sum::<usize>()
     );
+    // chi pesa di più
+    let mut per: HashMap<(Modello, u8), [usize; 2]> = HashMap::new();
+    for c in vivo.tasselli.values().flat_map(|p| &p.copie) {
+        if let Some(Ok((t, v, _))) = c.entita.first().map(|e| pezzi.get(*e))
+            && v.get()
+        {
+            let k = per.entry((c.o.modello, c.livello)).or_default();
+            k[0] += 1;
+            k[1] += t.1;
+        }
+    }
+    let mut per: Vec<_> = per.into_iter().collect();
+    per.sort_by_key(|p| std::cmp::Reverse(p.1[1]));
+    println!("  i più pesanti (modello, livello, copie, triangoli): {:?}", &per[..per.len().min(9)]);
 }
 
 pub struct ArredoPlugin;
