@@ -7,8 +7,8 @@ use crate::stato::*;
 use crate::tasti::{Azione, Etichette, Tastiera, assegnabile};
 use crate::tema::{self, Caratteri, Tela};
 use crate::tocco::{self, Mossa, Premuto};
-use crate::voci::Voce;
-use crate::{hud, quadranti};
+use crate::voci::{Tipo, Voce};
+use crate::{colori, foto, hud, quadranti};
 use bevy::input::ButtonState;
 use bevy::input::gamepad::GamepadButton;
 use bevy::input::keyboard::{Key, KeyboardInput};
@@ -124,6 +124,7 @@ fn tasti_ovunque(
         (Azione::Mappa, Pagina::Mappa),
         (Azione::Cantone, Pagina::Cantone),
         (Azione::Garage, Pagina::Garage),
+        (Azione::Foto, Pagina::Foto),
         (Azione::Comandi, Pagina::Comandi),
     ] {
         if t.appena(&tasti, a) {
@@ -150,10 +151,75 @@ fn tasti_ovunque(
     }
 }
 
+/// Tasti della modalità foto: scatto e pannello nascosto. (Il movimento lo legge il gioco.)
+fn tasti_foto(
+    tasti: Res<ButtonInput<KeyCode>>,
+    pad: Query<&Gamepad>,
+    schermo: Res<Schermo>,
+    mut s: ResMut<StatoFoto>,
+    mut chiedi: MessageWriter<Richiesta>,
+) {
+    if schermo.pagina() != Pagina::Foto {
+        if s.nascosto {
+            s.nascosto = false;
+        }
+        return;
+    }
+    let pad = |b: GamepadButton| pad.iter().any(|g| g.just_pressed(b));
+    if tasti.just_pressed(KeyCode::KeyH) || pad(GamepadButton::West) {
+        s.nascosto = !s.nascosto;
+    }
+    if tasti.just_pressed(KeyCode::Space) || pad(GamepadButton::North) {
+        chiedi.write(Richiesta::Scatta);
+    }
+}
+
+/// Un suono solo per fotogramma, il più importante.
+fn suona(
+    schermo: Res<Schermo>,
+    p: Res<tocco::Puntatore>,
+    fuoco: Res<tocco::Fuoco>,
+    mut premuti: MessageReader<Premuto>,
+    comandi: Query<&Comando>,
+    mut suoni: MessageWriter<Suonino>,
+    mut prima: Local<(Option<Pagina>, usize, Option<Entity>)>,
+) {
+    let adesso = (
+        Some(schermo.pagina()),
+        schermo.profondita(),
+        fuoco.chi.or(p.sopra),
+    );
+    let (pagina, profonda, su) = std::mem::replace(&mut *prima, adesso);
+    let premuto = premuti.read().last().and_then(|e| comandi.get(e.0).ok());
+    if pagina.is_none() || pagina == Some(Pagina::Caricamento) {
+        return;
+    }
+    let cambiata = pagina != adesso.0;
+    let suono = if p.a_vuoto {
+        Suonino::Errore
+    } else if cambiata && adesso.1 < profonda
+        || matches!(premuto, Some(Comando::Indietro | Comando::Continua))
+    {
+        Suonino::Indietro
+    } else if cambiata || premuto.is_some() {
+        Suonino::Conferma
+    } else if adesso.2.is_some() && adesso.2 != su {
+        Suonino::Passa
+    } else {
+        return;
+    };
+    suoni.write(suono);
+}
+
 /// Fa quello che dicono i pulsanti premuti.
 fn esegui(
     mut premuti: MessageReader<Premuto>,
     comandi: Query<&Comando>,
+    (strumenti, tingibili, mut parte): (
+        Res<Strumenti>,
+        Res<Tingibili>,
+        ResMut<pagine::ParteScelta>,
+    ),
     mut schermo: ResMut<Schermo>,
     mut scelte: ResMut<Scelte>,
     mut attende: ResMut<Attende>,
@@ -185,6 +251,20 @@ fn esegui(
                 }
                 chiedi.write(Richiesta::CambiaVeicolo(id));
             }
+            Comando::Passo(v, passo) => {
+                // le scelte girano in tondo
+                if let Tipo::Scelta(e) = v.tipo() {
+                    let n = e.len() as i32;
+                    let x = (v.leggi(&scelte.0) as i32 + passo).rem_euclid(n);
+                    cambia(&mut scelte, v, x as f32);
+                }
+            }
+            Comando::Parte(n) => parte.0 = n,
+            Comando::Tinta(t) => {
+                if let (Some(id), Some(p)) = (strumenti.veicolo, tingibili.0.get(parte.0)) {
+                    colori::scegli(&mut scelte.0, id.scheda().sigla, p, t);
+                }
+            }
             Comando::Mappa(_) => {}
         }
     }
@@ -195,6 +275,7 @@ fn pausa(
     schermo: Res<Schermo>,
     attende: Res<Attende>,
     mappa: Res<StatoMappa>,
+    foto: Res<StatoFoto>,
     mut pausa: ResMut<Pausa>,
     mut digitando: ResMut<Digitando>,
     mut finestre: Query<&mut CursorOptions, With<PrimaryWindow>>,
@@ -203,7 +284,7 @@ fn pausa(
     pausa.set_if_neq(Pausa(fermo));
     let in_mappa = matches!(schermo.pagina(), Pagina::Mappa | Pagina::Cantone);
     digitando.set_if_neq(Digitando(attende.0.is_some() || (in_mappa && mappa.scrive)));
-    let si_vede = fermo && schermo.pagina() != Pagina::Caricamento;
+    let si_vede = fermo && schermo.pagina() != Pagina::Caricamento && !foto.nascosto;
     for mut c in &mut finestre {
         if c.visible != si_vede {
             c.visible = si_vede;
@@ -251,6 +332,9 @@ impl Plugin for InterfacciaPlugin {
             .init_resource::<Avanzamento>()
             .init_resource::<Risultato>()
             .init_resource::<VistaGarage>()
+            .init_resource::<StatoFoto>()
+            .init_resource::<Tingibili>()
+            .init_resource::<pagine::ParteScelta>()
             .init_resource::<Avvisi>()
             .init_resource::<Tastiera>()
             .init_resource::<Etichette>()
@@ -267,6 +351,7 @@ impl Plugin for InterfacciaPlugin {
             .add_message::<Premuto>()
             .add_message::<Mossa>()
             .add_message::<Richiesta>()
+            .add_message::<Suonino>()
             .configure_sets(Update, (Interfaccia::Comandi, Interfaccia::Disegno).chain())
             .add_systems(Startup, hud::crea)
             .add_systems(
@@ -282,6 +367,7 @@ impl Plugin for InterfacciaPlugin {
                     tocco::leggi_mosse,
                     riassegna,
                     tasti_ovunque,
+                    tasti_foto,
                     tocco::naviga,
                     elementi::trascina,
                     mappa::grande::scrivi,
@@ -290,8 +376,7 @@ impl Plugin for InterfacciaPlugin {
                     esegui,
                     pagine::avanza_caricamento,
                     pagine::gira_garage,
-                    pausa,
-                    pagine::monta,
+                    (pausa, suona, pagine::monta).chain(),
                 )
                     .chain()
                     .in_set(Interfaccia::Comandi),
@@ -317,6 +402,7 @@ impl Plugin for InterfacciaPlugin {
                     )
                         .chain(),
                     pagine::aggiorna_garage,
+                    foto::aggiorna.after(elementi::aggiorna_valori),
                     pagine::mostra_tasti,
                     (
                         elementi::aggiorna_valori,

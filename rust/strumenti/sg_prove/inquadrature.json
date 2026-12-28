@@ -562,6 +562,8 @@
      -1102
     ]
    }
-  }
+  },
+    { "id": "foto_moto_sera", "x": 1200, "z": -131, "ora": 21.6, "meteo": "sereno", "cam": { "dist": 3.4, "alt": 0.75, "ang": 215, "guardaAvanti": 0.1, "guardaAlt": 0.75 } },
+    { "id": "foto_moto_giorno", "x": 1247, "z": 70, "ora": 17.4, "meteo": "sereno", "cam": { "dist": 3.4, "alt": 0.8, "ang": 150, "guardaAvanti": 0.1, "guardaAlt": 0.75 } }
  ]
 }

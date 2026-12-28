@@ -74,7 +74,7 @@ const LIVELLI: usize = 4;
 // ------------------------------------------------------------------------------------------------ parti pubbliche
 
 /// Quanto verde si vede. Le distanze si moltiplicano, le densità diradano.
-#[derive(Resource, Clone, Debug, ExtractResource)]
+#[derive(Resource, Clone, Debug, ExtractResource, PartialEq)]
 #[extract_app(RenderApp)]
 pub struct QualitaVerde {
     /// Moltiplica le distanze dei livelli di dettaglio degli alberi (1 = Ultra portatile).
@@ -137,7 +137,8 @@ impl QualitaVerde {
 
 fn segui_regole(regole: Res<Regole>, mut q: ResMut<QualitaVerde>) {
     if regole.is_changed() {
-        *q = QualitaVerde::da_regole(&regole);
+        // solo se cambia davvero: la modalità foto cambia i campioni, non il verde
+        q.set_if_neq(QualitaVerde::da_regole(&regole));
     }
 }
 

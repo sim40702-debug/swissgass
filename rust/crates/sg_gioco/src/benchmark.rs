@@ -77,7 +77,7 @@ struct Rapporto {
     esiti: Vec<Esito>,
 }
 
-struct InCorso {
+pub(crate) struct InCorso {
     tipo: Tipo,
     passi: Vec<Passo>,
     quale: usize,

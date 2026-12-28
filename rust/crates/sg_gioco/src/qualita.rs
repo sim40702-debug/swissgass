@@ -26,8 +26,13 @@ pub use sg_ui::Scelte;
 #[derive(Resource, Default)]
 pub struct Prova(pub bool);
 
+/// Modalità foto a gioco fermo: risoluzione piena e campioni di Ultra.
+#[derive(Resource, Default)]
+pub struct QualitaFoto(pub bool);
+
 fn applica(
     scelte: Res<Scelte>,
+    foto: Res<QualitaFoto>,
     mut commands: Commands,
     mut regole: ResMut<Regole>,
     mut nuvole: ResMut<Nuvole>,
@@ -38,7 +43,10 @@ fn applica(
     mut occhi: Query<(Entity, &mut Finale, &mut Mosso, Has<Bloom>), With<Camera>>,
     mut amb: ResMut<Ambiente>,
 ) {
-    let nuove = Regole::di(&scelte.0.grafica);
+    let mut nuove = Regole::di(&scelte.0.grafica);
+    if foto.0 {
+        nuove = nuove.per_foto(&scelte.0.grafica);
+    }
     let prima = !scelte.is_changed() && *regole == nuove;
     if prima {
         return;
@@ -214,6 +222,7 @@ fn dinamica(
     regole: Res<Regole>,
     prova: Res<Prova>,
     carico: Option<Res<sg_ui::Avanzamento>>,
+    foto: Res<QualitaFoto>,
     mut d: ResMut<Dinamica>,
     mut occhi: Query<(&mut Temporale, &Camera)>,
 ) {
@@ -227,6 +236,16 @@ fn dinamica(
                 t.scala = 0.1;
             }
         }
+        return;
+    }
+    if foto.0 {
+        for (mut t, _) in &mut occhi {
+            if t.scala != 1.0 {
+                t.scala = 1.0;
+            }
+        }
+        // i tempi di adesso non dicono niente del gioco
+        d.media = 0.0;
         return;
     }
     let dt = tempo.delta_secs();
@@ -333,6 +352,7 @@ impl Plugin for QualitaPlugin {
             .init_resource::<Prova>()
             .init_resource::<sg_ui::Pausa>()
             .init_resource::<Dinamica>()
+            .init_resource::<QualitaFoto>()
             .add_systems(PreUpdate, (primo_avvio, (applica, momento, finestra)).chain())
             .add_systems(Last, (dinamica, salva, limita).chain());
     }

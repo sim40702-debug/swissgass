@@ -28,6 +28,8 @@ pub struct Opzioni {
     pub scelte: sg_dati::impostazioni::Impostazioni,
     /// Con gli strumenti di guida sopra la scena.
     pub strumenti: bool,
+    /// Come in modalità foto: focale (mm), numero f, distanza di fuoco (m, 0 = automatica).
+    pub obiettivo: Option<[f32; 3]>,
 }
 
 #[derive(Deserialize, Clone, Debug, Default)]
@@ -99,6 +101,7 @@ struct Elenco {
 
 #[derive(Resource)]
 pub struct Rullino {
+    obiettivo: Option<[f32; 3]>,
     voci: Vec<Voce>,
     cartella: PathBuf,
     misura: UVec2,
@@ -142,6 +145,7 @@ impl Rullino {
                 .collect::<anyhow::Result<_>>()?
         };
         Ok(Self {
+            obiettivo: o.obiettivo,
             voci,
             cartella: o.cartella.clone(),
             misura: o.misura,
@@ -215,7 +219,7 @@ pub fn gira(
         Res<sg_mondo::verde::VerdeVivo>,
         Res<sg_grafica::verde::ContiVerde>,
     ),
-    mut tmp: Query<(&mut Temporale, &mut Camera)>,
+    (mut tmp, occhi): (Query<(&mut Temporale, &mut Camera)>, Query<Entity, With<Temporale>>),
     (mut detto, mut vista): (Local<f32>, ResMut<Vista>),
     (compila, scala, mut sole): (
         Res<sg_grafica::comune::InCompilazione>,
@@ -257,7 +261,7 @@ pub fn gira(
             inq.occhio = m + DVec3::new(a.sin() * c.dist, c.alt, a.cos() * c.dist);
             inq.guarda = m + avanti * c.guarda_avanti + DVec3::Y * c.guarda_alt;
         }
-        inq.fov = 65.0;
+        inq.fov = r.obiettivo.map_or(65.0, |o| sg_grafica::fuoco::campo(o[0]));
         guida.fissi = None;
         guida.automatico = None;
         if let Some(c) = &s.moto {
@@ -310,6 +314,14 @@ pub fn gira(
         }
         std::thread::sleep(std::time::Duration::from_millis(5));
         return;
+    }
+    if let Some([focale, apertura, distanza]) = r.obiettivo {
+        for e in &occhi {
+            commands.entity(e).insert(sg_grafica::fuoco::Fuoco { focale, apertura, distanza, campioni: 72, vicino: 0.08 });
+        }
+        for (mut t, _) in &mut tmp {
+            t.fermo = r.contati.saturating_sub(12);
+        }
     }
     if std::env::var("SG_TEMPI").is_ok() {
         println!("fotogramma {} a {:.1} s", r.contati, r.inizio.elapsed().as_secs_f32());

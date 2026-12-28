@@ -706,12 +706,21 @@ const DURATA_AVVISO: f32 = 2.6;
 pub(crate) fn avvisi(
     tempo: Res<Time<Real>>,
     c: Res<Caratteri>,
+    foto: Res<crate::stato::StatoFoto>,
     mut a: ResMut<Avvisi>,
     colonna: Query<Entity, With<ColonnaAvvisi>>,
+    mut vista: Query<&mut Visibility, With<ColonnaAvvisi>>,
     vivi: Query<(Entity, &Avviso)>,
     mut commands: Commands,
 ) {
-    if a.coda.is_empty() && vivi.is_empty() {
+    for mut v in &mut vista {
+        v.set_if_neq(if foto.pulita {
+            Visibility::Hidden
+        } else {
+            Visibility::Inherited
+        });
+    }
+    if foto.pulita || a.coda.is_empty() && vivi.is_empty() {
         return;
     }
     let dt = tempo.delta_secs().min(0.05);

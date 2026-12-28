@@ -14,7 +14,7 @@ fn attorno(
     tempo: Res<Time>,
     guida: Res<Guida>,
     suolo: Res<SuoloVivo>,
-    vista: Res<Vista>,
+    (vista, inq): (Res<Vista>, Res<crate::occhio::Inquadratura>),
     regole: Res<Regole>,
     prova: Res<Prova>,
     mut amb: ResMut<Ambiente>,
@@ -56,13 +56,15 @@ fn attorno(
     let danno = if d.morto { 2.0 } else { d.annebbiamento as f32 };
     // la visiera si bagna sotto la pioggia; la velocità spazza via le gocce
     let vel = v.velocita.abs() as f32;
-    let voluto = if *vista == Vista::Casco && regole.gocce && (guida.attiva || prova.0) {
+    // fuori dal casco (modalità foto, garage) niente gocce
+    let casco = *vista == Vista::Casco && (inq.segue || prova.0);
+    let voluto = if casco && regole.gocce && (guida.attiva || prova.0) {
         amb.pioggia * (1.0 - (vel / 70.0).min(0.55))
     } else {
         0.0
     };
     let k = 1.0 - (-dt * if voluto > *gocce { 0.5 } else { 1.2 }).exp();
-    *gocce = if *vista == Vista::Casco { *gocce + (voluto - *gocce) * k } else { 0.0 };
+    *gocce = if casco { *gocce + (voluto - *gocce) * k } else { 0.0 };
     for mut f in &mut finali {
         f.danno = danno;
         f.gocce = *gocce;

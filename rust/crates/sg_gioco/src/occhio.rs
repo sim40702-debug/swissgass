@@ -81,7 +81,7 @@ pub fn crea(mut commands: Commands, radice: Res<Radice>, scala: Res<ScalaInterna
         Msaa::Off,
         Temporale {
             scala: scala.0,
-            taglio: 0,
+            ..default()
         },
         bagliore(),
         (Finale::default(), Mosso { forza: 0.0, campioni: 8, dt: 0.0 }),

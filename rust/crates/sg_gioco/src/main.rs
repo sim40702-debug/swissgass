@@ -6,7 +6,7 @@
 //! swissgass --misura                          quanto costa ogni effetto su questa scheda video, poi si chiude
 //! swissgass --foto CARTELLA [ID,ID…] [--misura 960x540] [--scala 0.67] [--attesa 24]
 //!                 [--profilo bassa|media|ultra_portatile|alta|ultra] [--senza effetto,effetto] [--veicolo driftgt]
-//!                 [--strumenti]
+//!                 [--strumenti] [--obiettivo FOCALE,F,DISTANZA]   (per esempio 85,1.8,0: fuoco automatico)
 //! swissgass --schermate CARTELLA [NOME,NOME…] [--misura 1920x1080] [--sfondo FILE.png]
 //!                                             fotografa menu, mappe e strumenti senza caricare il mondo 3D
 //! swissgass --interfaccia                     menu e mappe in una finestra, senza il mondo 3D (sviluppo)
@@ -69,6 +69,12 @@ fn main() -> anyhow::Result<()> {
             scala: dopo("--scala").map_or(Ok(0.67), |s| s.parse())?,
             attesa: dopo("--attesa").map_or(Ok(24), |s| s.parse())?,
             scelte,
+            obiettivo: dopo("--obiettivo")
+                .map(|o| -> anyhow::Result<[f32; 3]> {
+                    let v = o.split(',').map(str::parse).collect::<Result<Vec<f32>, _>>()?;
+                    v.try_into().map_err(|_| anyhow::anyhow!("obiettivo: FOCALE,F,DISTANZA"))
+                })
+                .transpose()?,
             strumenti: arg.iter().any(|a| a == "--strumenti"),
         });
     }

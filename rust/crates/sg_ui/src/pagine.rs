@@ -2,6 +2,7 @@
 //! Quando la pagina cambia si smonta quella vecchia e si monta quella nuova; i valori li tengono aggiornati i pezzi di
 //! `elementi.rs`.
 
+use crate::colori;
 use crate::elementi::*;
 use crate::stato::*;
 use crate::tasti::{Azione, Etichette, Tastiera};
@@ -21,7 +22,6 @@ pub struct Attende(pub Option<(Azione, usize)>);
 /// Voci del menu che esistono solo se il gioco le ha collegate.
 #[derive(Resource, Clone, Default)]
 pub struct Collegati {
-    pub modalita_foto: bool,
     /// Versione nuova pronta da installare: finché nessuno la cerca il pulsante "Aggiorna" non compare.
     pub aggiornamento: Option<String>,
 }
@@ -33,6 +33,8 @@ pub(crate) struct Attrezzi<'a> {
     pub collegati: &'a Collegati,
     pub risultato: &'a Risultato,
     pub monti: Handle<Image>,
+    /// C'è un gamepad collegato.
+    pub gamepad: bool,
 }
 
 pub(crate) fn monta(
@@ -49,6 +51,7 @@ pub(crate) fn monta(
     ),
     mut fuoco: ResMut<Fuoco>,
     mut attende: ResMut<Attende>,
+    pad: Query<&Gamepad>,
     mut avvisi: ResMut<Avvisi>,
     mut commands: Commands,
 ) {
@@ -77,6 +80,7 @@ pub(crate) fn monta(
         collegati: &collegati,
         risultato: &risultato,
         monti: monti.0.clone(),
+        gamepad: !pad.is_empty(),
     };
     match p {
         Pagina::Guida => {}
@@ -86,6 +90,7 @@ pub(crate) fn monta(
         Pagina::Comandi => comandi(&mut commands, &a),
         Pagina::Attribuzioni => attribuzioni(&mut commands, &a),
         Pagina::Garage => garage(&mut commands, &a),
+        Pagina::Foto => crate::foto::monta(&mut commands, &a),
         Pagina::Esito => esito(&mut commands, &a),
         Pagina::Mappa => crate::mappa::grande::monta(&mut commands, &a),
         Pagina::Cantone => crate::mappa::cantone::monta(&mut commands, &a),
@@ -162,9 +167,14 @@ fn piede(p: &mut Figli, c: &Caratteri, voci: &[(&str, &str)]) {
     p.spawn(Node {
         margin: UiRect::new(px(16), px(0), px(18), px(0)),
         flex_shrink: 0.0,
-        ..riga(22.0)
+        ..default()
     })
-    .with_children(|p| {
+    .with_children(|p| piede_breve(p, c, voci));
+}
+
+/// Tasti e a cosa servono, in fila.
+pub(crate) fn piede_breve(p: &mut Figli, c: &Caratteri, voci: &[(&str, &str)]) {
+    p.spawn(riga(22.0)).with_children(|p| {
         for (k, t) in voci {
             p.spawn(riga(8.0)).with_children(|p| {
                 tasto(p, c, k);
@@ -225,18 +235,13 @@ fn menu(commands: &mut Commands, a: &Attrezzi) {
                         apri(Pagina::Impostazioni(Scheda::Grafica)),
                         true,
                     );
-                    let nota = if a.collegati.modalita_foto {
-                        ""
-                    } else {
-                        "in arrivo"
-                    };
                     voce_menu(
                         p,
                         c,
                         "Modalità foto",
-                        nota,
-                        Comando::Chiedi(Richiesta::ModalitaFoto),
-                        a.collegati.modalita_foto,
+                        &tasto(Azione::Foto),
+                        apri(Pagina::Foto),
+                        true,
                     );
                     stacco(p);
                     voce_menu(
@@ -463,6 +468,45 @@ pub(crate) fn mostra_tasti(
 
 // ------------------------------------------------------------------------------------------------------ comandi
 
+/// Bottoni del gamepad (nomi Xbox; tra parentesi quelli PlayStation dove cambiano) e a cosa servono.
+const GAMEPAD: &[(&[&str], &str)] = &[
+    (&["RT"], "Gas"),
+    (&["LT"], "Freno davanti"),
+    (&["A (croce)"], "Freno dietro; nei menu: conferma"),
+    (&["Levetta sinistra"], "Sterzo; nei menu: ci si sposta"),
+    (&["Levetta destra"], "Peso del pilota: indietro impenna, avanti stoppie"),
+    (&["RB", "LB"], "Peso indietro, peso in avanti; nelle impostazioni: cambia scheda"),
+    (&["Y (triangolo)"], "Cambia telecamera; in modalità foto: scatta"),
+    (&["X (quadrato)"], "Mappa impennate; in modalità foto: nascondi il pannello"),
+    (&["B (cerchio)"], "Nei menu: indietro"),
+    (&["Select"], "Torna sulla strada"),
+    (&["Start"], "Apre e chiude il menu"),
+];
+
+fn elenco_gamepad(p: &mut Figli, c: &Caratteri) {
+                    titoletto(p, c, "Con il gamepad");
+                    for (bottoni, cosa) in GAMEPAD {
+                        p.spawn(Node {
+                            width: percent(100),
+                            padding: UiRect::axes(px(16), px(5)),
+                            ..riga(24.0)
+                        })
+                        .with_children(|p| {
+                            p.spawn(Node {
+                                width: px(250),
+                                flex_shrink: 0.0,
+                                ..riga(6.0)
+                            })
+                            .with_children(|p| {
+                                for b in *bottoni {
+                                    tasto(p, c, b);
+                                }
+                            });
+                            p.spawn(c.testo(*cosa, Peso::Medio, NORMALE, TESTO));
+                        });
+                    }
+}
+
 fn comandi(commands: &mut Commands, a: &Attrezzi) {
     let c = a.c;
     commands
@@ -471,6 +515,10 @@ fn comandi(commands: &mut Commands, a: &Attrezzi) {
             p.spawn(laterale(860.0)).with_children(|p| {
                 titolo(p, c, "Comandi");
                 p.spawn(scorre()).with_children(|p| {
+                    // con un gamepad in mano interessa prima quello
+                    if a.gamepad {
+                        elenco_gamepad(p, c);
+                    }
                     for (i, x) in Azione::TUTTE.into_iter().enumerate() {
                         if i == 0 {
                             titoletto(p, c, "Guida");
@@ -503,6 +551,9 @@ fn comandi(commands: &mut Commands, a: &Attrezzi) {
                                 ));
                             });
                         });
+                    }
+                    if !a.gamepad {
+                        elenco_gamepad(p, c);
                     }
                 });
                 p.spawn(Node {
@@ -762,28 +813,48 @@ fn garage(commands: &mut Commands, a: &Attrezzi) {
         });
 }
 
-/// Riempie la scheda quando cambia il veicolo.
+/// Parte del veicolo che si sta colorando.
+#[derive(Resource, Default)]
+pub struct ParteScelta(pub usize);
+
+/// Riempie la scheda quando cambia il veicolo e segna le tinte scelte.
 pub(crate) fn aggiorna_garage(
     s: Res<Strumenti>,
     c: Res<Caratteri>,
+    scelte: Res<Scelte>,
+    tingibili: Res<Tingibili>,
+    mut parte: ResMut<ParteScelta>,
     schede: Query<(Entity, Has<Children>), With<SchedaVeicolo>>,
     mut voci: Query<(&Comando, &mut Scelto)>,
-    mut prima: Local<Option<IdVeicolo>>,
+    mut prima: Local<Option<(IdVeicolo, Tingibili)>>,
     mut commands: Commands,
 ) {
     let Ok((e, piena)) = schede.single() else {
         return;
     };
     let Some(id) = s.veicolo else { return };
-    if piena && *prima == Some(id) {
+    if parte.0 >= tingibili.0.len() && parte.0 > 0 {
+        parte.0 = 0;
+    }
+    let tinta = tingibili
+        .0
+        .get(parte.0)
+        .and_then(|p| colori::scelta(&scelte.0, id.scheda().sigla, p))
+        .map_or("", |t| t.chiave);
+    for (com, mut sc) in &mut voci {
+        let si = match com {
+            Comando::Veicolo(v) => *v == id,
+            Comando::Parte(n) => *n == parte.0,
+            Comando::Tinta(t) => *t == tinta,
+            _ => continue,
+        };
+        sc.set_if_neq(Scelto(si));
+    }
+    let adesso = (id, tingibili.clone());
+    if piena && prima.as_ref() == Some(&adesso) {
         return;
     }
-    *prima = Some(id);
-    for (com, mut sc) in &mut voci {
-        if let Comando::Veicolo(v) = com {
-            sc.set_if_neq(Scelto(*v == id));
-        }
-    }
+    *prima = Some(adesso);
     let k = id.scheda();
     commands.entity(e).despawn_children().with_children(|p| {
         p.spawn(colonna(2.0)).with_children(|p| {
@@ -829,6 +900,86 @@ pub(crate) fn aggiorna_garage(
                 ));
             });
         }
+        if tingibili.0.is_empty() {
+            return;
+        }
+        titoletto_stretto(p, &c, "Colori");
+        p.spawn(Node {
+            flex_wrap: FlexWrap::Wrap,
+            row_gap: px(6),
+            ..riga(6.0)
+        })
+        .with_children(|p| {
+            for (n, chiave) in tingibili.0.iter().enumerate() {
+                p.spawn((
+                    Node {
+                        padding: UiRect::axes(px(12), px(6)),
+                        border: UiRect::all(px(2)),
+                        border_radius: BorderRadius::all(px(RAGGIO)),
+                        ..default()
+                    },
+                    BackgroundColor(SUPERFICIE),
+                    BorderColor::all(NIENTE),
+                    Veste::Secondaria,
+                    Premibile::default(),
+                    Scelto(n == parte.0),
+                    Comando::Parte(n),
+                ))
+                .with_child(c.testo(colori::nome_parte(chiave), Peso::Medio, 16.0, TESTO));
+            }
+        });
+        p.spawn(Node {
+            flex_wrap: FlexWrap::Wrap,
+            row_gap: px(4),
+            ..riga(4.0)
+        })
+        .with_children(|p| {
+            let disco = |p: &mut Figli, chiave: &'static str, colore: Option<[u8; 3]>| {
+                p.spawn((
+                    Node {
+                        width: px(42),
+                        height: px(42),
+                        border: UiRect::all(px(2)),
+                        border_radius: BorderRadius::MAX,
+                        align_items: AlignItems::Center,
+                        justify_content: JustifyContent::Center,
+                        ..default()
+                    },
+                    BackgroundColor(NIENTE),
+                    BorderColor::all(NIENTE),
+                    Veste::Disco,
+                    Premibile::default(),
+                    Scelto(chiave == tinta),
+                    Comando::Tinta(chiave),
+                ))
+                .with_children(|p| {
+                    let [r, g, b] = colore.unwrap_or([13, 16, 22]);
+                    p.spawn((
+                        Node {
+                            width: px(32),
+                            height: px(32),
+                            border: UiRect::all(px(1.3)),
+                            border_radius: BorderRadius::MAX,
+                            align_items: AlignItems::Center,
+                            justify_content: JustifyContent::Center,
+                            ..default()
+                        },
+                        BackgroundColor(Color::srgb_u8(r, g, b)),
+                        BorderColor::all(LINEA),
+                    ))
+                    .with_children(|p| {
+                        if colore.is_none() {
+                            // il colore di fabbrica
+                            p.spawn(c.testo("×", Peso::Forte, 20.0, TESTO_TENUE));
+                        }
+                    });
+                });
+            };
+            disco(p, "", None);
+            for t in &colori::TINTE {
+                disco(p, t.chiave, Some(t.colore));
+            }
+        });
     });
 }
 
