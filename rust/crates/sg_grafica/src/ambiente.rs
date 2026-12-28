@@ -644,7 +644,7 @@ pub fn componi(amb: &Ambiente, volta: &CieloPronto, gpu: &mut AmbienteGpu) {
         // forte che nel cielo stesso (che si disegna da un'altra tabella).
         let grigia = Vec3::splat(v.dot(Vec3::new(0.2126, 0.7152, 0.0722)));
         // (al tramonto ancora meno: tutto attorno è caldo)
-        let v = grigia.lerp(v, 0.30 + 0.24 * (amb.elevazione() / 14.0).clamp(0.0, 1.0) + 0.46 * amb.notte);
+        let v = grigia.lerp(v, 0.30 + 0.12 * (amb.elevazione() / 14.0).clamp(0.0, 1.0) + 0.46 * amb.notte);
         gpu.sh[k] = (v * espo3).extend(altri[k]);
     }
     gpu.origine.w = c.grigio;
