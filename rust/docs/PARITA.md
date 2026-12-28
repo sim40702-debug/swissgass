@@ -1,8 +1,9 @@
 # Parità con la 0.18.0
 
 Tutto ciò che nella versione 0.18.0 si può vedere, sentire o fare, e a che punto è nella versione Rust.
-Fatta leggendo il codice il 28 dicembre 2026 (commit `c89b81a`, più i file non ancora salvati in git alle 15:02 UTC), senza
-compilare né avviare niente.
+Riletta sul codice il 28 dicembre 2026 (commit `0182b52`), senza compilare né avviare niente.
+
+**Conto**: 282 voci. 233 fatte, 30 in corso, 19 da fare.
 
 **Come si legge**
 
@@ -34,7 +35,7 @@ compilare né avviare niente.
 | Derapata in moto | `moto.js:367` | Spazio + sterzo sopra 22 km/h; fino a 43° di traverso; gira fino al 60 % più stretto | 1 | fatto (`sg_fisica/src/moto.rs`) |
 | Impennata | `moto.js:335` | Shift sposta il peso 18 cm indietro; senza Shift la moto non impenna da sola (`moto.js:282`) | 1 | fatto (`sg_fisica/src/moto.rs`) |
 | Freno dietro in impennata | `moto.js:337` | A colpetti la tiene su, tenuto premuto la riporta giù | 1 | fatto (`sg_fisica/src/moto.rs`) |
-| Mappa impennate (tasto I) | `moto.js:323`, `gioco.js:516` | Col gas sale e resta a 41°, senza gas scende; tutte le moto, non la macchina; la scelta resta salvata | 1 | in corso (guida e tasto in `sg_fisica/src/moto.rs`, `sg_gioco/src/tasti.rs`; la scelta non si salva) |
+| Mappa impennate (tasto I) | `moto.js:323`, `gioco.js:516` | Col gas sale e resta a 41°, senza gas scende; tutte le moto, non la macchina; la scelta resta salvata | 1 | fatto (`sg_fisica/src/moto.rs`; tasto e salvataggio in `sg_gioco/src/tasti.rs`, si riprende in `app.rs`) |
 | Stoppie | `moto.js:352` | E sposta il peso 25 cm avanti | 1 | fatto (`sg_fisica/src/moto.rs`) |
 | Salti su dossi e creste | `moto.js:447` | Si stacca se il suolo scende di oltre 25 cm, sopra 36 km/h | 1 | fatto (`sg_fisica/src/moto.rs`) |
 | Sospensioni | `moto.js:477` | In frenata il muso scende (fino a 0,06 rad), col gas si alza (0,035); all'atterraggio fino a 12 cm | 1 | fatto (`sg_fisica/src/moto.rs`, `sg_gioco/src/veicolo.rs`) |
@@ -46,29 +47,29 @@ compilare né avviare niente.
 | Cambio automatico | `moto.js:101` | Si sale al 92 % della marcia, si scala sotto il 60 % | 1 | fatto (`sg_fisica/src/motore.rs`) |
 | Tornare sulla strada (tasto R) | `gioco.js:528` | Strada più vicina, da fermi; funziona anche in galleria | 1 | fatto (`sg_fisica/src/simulatore.rs`) |
 | Fermarsi al bordo della regione | `moto.js:412` | 5 m prima del bordo del terreno | 3 | fatto (`sg_fisica/src/moto.rs`; al bordo dei dati caricati) |
-| Drift GT: guida | `auto.js:66` | Trazione dietro; gomme fino a 12,3 m/s² di lato su asfalto e 7,4 sul prato; più si va forte meno si sterza | 2 | in corso (`sg_fisica/src/auto.rs`; mancano modello e scelta nel garage) |
-| Drift GT: freno a mano e gas in curva | `auto.js:87` | Presa dietro 0,35 col freno a mano, 0,78 con gas e sterzo pieni sopra 65 km/h | 2 | in corso (`sg_fisica/src/auto.rs`; mancano modello e scelta nel garage) |
-| Drift GT: aiuto al controsterzo | `auto.js:77` | Senza freno a mano le ruote si raddrizzano da sole | 2 | in corso (`sg_fisica/src/auto.rs`; mancano modello e scelta nel garage) |
-| Drift GT: testacoda | `auto.js:103` | Oltre 100° di traverso gira su se stessa e si ferma piano | 2 | in corso (`sg_fisica/src/auto.rs`; mancano modello e scelta nel garage) |
+| Drift GT: guida | `auto.js:66` | Trazione dietro; gomme fino a 12,3 m/s² di lato su asfalto e 7,4 sul prato; più si va forte meno si sterza | 2 | fatto (`sg_fisica/src/auto.rs`; si sceglie nel garage, `sg_ui/src/regia.rs`) |
+| Drift GT: freno a mano e gas in curva | `auto.js:87` | Presa dietro 0,35 col freno a mano, 0,78 con gas e sterzo pieni sopra 65 km/h | 2 | fatto (`sg_fisica/src/auto.rs`; si sceglie nel garage, `sg_ui/src/regia.rs`) |
+| Drift GT: aiuto al controsterzo | `auto.js:77` | Senza freno a mano le ruote si raddrizzano da sole | 2 | fatto (`sg_fisica/src/auto.rs`; si sceglie nel garage, `sg_ui/src/regia.rs`) |
+| Drift GT: testacoda | `auto.js:103` | Oltre 100° di traverso gira su se stessa e si ferma piano | 2 | fatto (`sg_fisica/src/auto.rs`; si sceglie nel garage, `sg_ui/src/regia.rs`) |
 
 ## Veicoli e garage
 
 | Funzione | Dove (file:riga) | Regola o numeri importanti | Tappa | Stato |
 |---|---|---|---|---|
 | MRW SM 450 | `moto_modelli.js:19` | 60 CV, 128 kg, 180 km/h; prato 70; due scarichi, rossa e nera | 1 | fatto (`sg_fisica/src/scheda.rs`, modello nuovo in `rust/risorse/moto/sm450.glb`) |
-| MRW SM 690 | `moto_modelli.js:9` | 74 CV, 150 kg, 195 km/h; prato 60; è la moto di partenza della 0.18.0 | 2 | in corso (dati in `sg_fisica/src/scheda.rs`, voce in `sg_audio`; manca il modello) |
-| MRW Strada 700 | `moto_modelli.js:29` | 75 CV, 195 kg, 205 km/h; prato 35 | 2 | in corso (dati e voce; manca il modello) |
-| MRW Naked 890 | `moto_modelli.js:39` | 115 CV, 185 kg, 230 km/h; prato 40 | 2 | in corso (dati e voce; manca il modello) |
-| MRW Sport 1000 RR | `moto_modelli.js:49` | 205 CV, 200 kg, 360 km/h; prato 30 | 2 | in corso (dati e voce; manca il modello) |
-| MRW Enduro 450 | `moto_modelli.js:59` | 55 CV, 115 kg, 150 km/h; prato 95 | 2 | in corso (dati e voce; manca il modello) |
-| MRW Scooter 125 | `moto_modelli.js:79` | 15 CV, 140 kg, 105 km/h; prato 30; marcia unica | 2 | in corso (dati e voce; manca il modello) |
-| MRW Drift GT | `moto_modelli.js:69` | 340 CV, 1280 kg, 250 km/h; prato 60 | 2 | in corso (dati e voce; manca il modello) |
-| Finestra del garage (tasto G, pulsante) | `garage.js:32` | 8 schede; un clic cambia veicolo sul posto, da fermi | 2 | da fare |
-| Barre di confronto | `garage.js:27` | Accelerazione, velocità, agilità, frenata, fuoristrada, da 1 a 10 | 2 | da fare |
-| Veicolo ricordato | `garage.js:18` | Si riparte con l'ultimo scelto | 2 | in corso (si legge in `sg_gioco/src/app.rs`; nessuno lo scrive) |
-| Pilota sul veicolo | `modelli3d.js:10` | Un pilota per ogni moto, posizione propria (casco da cross o integrale) | 2 | in corso (`sg_gioco/src/veicolo.rs`: quello della SM 450, che si muove e mette il piede a terra) |
+| MRW SM 690 | `moto_modelli.js:9` | 74 CV, 150 kg, 195 km/h; prato 60; è la moto di partenza della 0.18.0 | 2 | fatto (`sg_fisica/src/scheda.rs`, modello `rust/risorse/moto/sm690.glb` caricato da `sg_gioco/src/veicolo.rs`, voce in `sg_audio/src/carte.rs`) |
+| MRW Strada 700 | `moto_modelli.js:29` | 75 CV, 195 kg, 205 km/h; prato 35 | 2 | fatto (`sg_fisica/src/scheda.rs`, modello `rust/risorse/moto/strada700.glb` caricato da `sg_gioco/src/veicolo.rs`, voce in `sg_audio/src/carte.rs`) |
+| MRW Naked 890 | `moto_modelli.js:39` | 115 CV, 185 kg, 230 km/h; prato 40 | 2 | fatto (`sg_fisica/src/scheda.rs`, modello `rust/risorse/moto/naked890.glb` caricato da `sg_gioco/src/veicolo.rs`, voce in `sg_audio/src/carte.rs`) |
+| MRW Sport 1000 RR | `moto_modelli.js:49` | 205 CV, 200 kg, 360 km/h; prato 30 | 2 | fatto (`sg_fisica/src/scheda.rs`, modello `rust/risorse/moto/sport1000.glb` caricato da `sg_gioco/src/veicolo.rs`, voce in `sg_audio/src/carte.rs`) |
+| MRW Enduro 450 | `moto_modelli.js:59` | 55 CV, 115 kg, 150 km/h; prato 95 | 2 | fatto (`sg_fisica/src/scheda.rs`, modello `rust/risorse/moto/enduro450.glb` caricato da `sg_gioco/src/veicolo.rs`, voce in `sg_audio/src/carte.rs`) |
+| MRW Scooter 125 | `moto_modelli.js:79` | 15 CV, 140 kg, 105 km/h; prato 30; marcia unica | 2 | fatto (`sg_fisica/src/scheda.rs`, modello `rust/risorse/moto/scooter125.glb` caricato da `sg_gioco/src/veicolo.rs`, voce in `sg_audio/src/carte.rs`) |
+| MRW Drift GT | `moto_modelli.js:69` | 340 CV, 1280 kg, 250 km/h; prato 60 | 2 | fatto (`sg_fisica/src/scheda.rs`, modello `rust/risorse/auto/driftgt.glb` caricato da `sg_gioco/src/veicolo.rs`, voce in `sg_audio/src/carte.rs`) |
+| Finestra del garage (tasto G, pulsante) | `garage.js:32` | 8 schede; un clic cambia veicolo sul posto, da fermi | 2 | fatto (`sg_ui/src/pagine.rs`, cambio in `sg_gioco/src/interfaccia.rs`; in più i colori delle parti) |
+| Barre di confronto | `garage.js:27` | Accelerazione, velocità, agilità, frenata, fuoristrada, da 1 a 10 | 2 | fatto (`sg_ui/src/pagine.rs`) |
+| Veicolo ricordato | `garage.js:18` | Si riparte con l'ultimo scelto | 2 | fatto (lo scrive `sg_ui/src/regia.rs`, lo legge `sg_gioco/src/app.rs`) |
+| Pilota sul veicolo | `modelli3d.js:10` | Un pilota per ogni moto, posizione propria (casco da cross o integrale) | 2 | in corso (`sg_gioco/src/veicolo.rs`: su ogni veicolo con la posizione giusta, presa dal file del modello; il pilota è uno solo, `pilota.glb`: manca il casco diverso secondo la moto) |
 | Ruote che girano, manubrio che sterza | `moto.js:511` | Sterzo molto visibile da fermi, poco in velocità | 1 | fatto (`sg_gioco/src/veicolo.rs`) |
-| Ruote della macchina | `auto.js:157` | Quattro ruote che girano, le due davanti sterzano | 2 | da fare |
+| Ruote della macchina | `auto.js:157` | Quattro ruote che girano, le due davanti sterzano | 2 | fatto (`sg_gioco/src/veicolo.rs`; gira anche il volante) |
 
 ## Comandi
 
@@ -79,8 +80,8 @@ compilare né avviare niente.
 | M suono sì/no | `audio.js:103` | La scelta resta salvata | 2 | fatto (`sg_gioco/src/tasti.rs`) |
 | F11 schermo intero | `gioco.js:160` | | 1 | fatto (`sg_gioco/src/tasti.rs`, `qualita.rs`) |
 | F mostra gli FPS | `prestazioni.js:16` | | 1 | fatto (`sg_gioco/src/diagnosi.rs`) |
-| G, P/N, K, H, Esc aprono le finestre | `garage.js:75`, `partenza.js:457`, `cantone.js:586`, `impostazioni.js:282` | Garage, mappa, Ticino, comandi, impostazioni; Esc chiude anche mappe e lista dei comandi | 4 | da fare |
-| Lista dei comandi (tasto H) | `index.html:158` | Tabella dei tasti, si apre anche dalle Impostazioni | 4 | da fare |
+| G, P/N, K, H, Esc aprono le finestre | `garage.js:75`, `partenza.js:457`, `cantone.js:586`, `impostazioni.js:282` | Garage, mappa, Ticino, comandi, impostazioni; Esc chiude anche mappe e lista dei comandi | 4 | fatto (`sg_ui/src/regia.rs`; Esc apre il menu, da lì le impostazioni; in più V per le foto) |
+| Lista dei comandi (tasto H) | `index.html:158` | Tabella dei tasti, si apre anche dalle Impostazioni | 4 | fatto (`sg_ui/src/pagine.rs`; i tasti si possono cambiare, `tasti.rs`) |
 
 ## Telecamere
 
@@ -88,8 +89,8 @@ compilare né avviare niente.
 |---|---|---|---|---|
 | Vista da dietro | `gioco.js:192` | 7 m dietro, 2,8 m in alto, campo 65° | 1 | fatto (`sg_gioco/src/occhio.rs`: 6,2 m e 2,35 m, il campo si allarga con la velocità) |
 | Vista alta | `gioco.js:194` | 22 m dietro, 10 m in alto | 1 | fatto (`sg_gioco/src/occhio.rs`) |
-| Vista dal casco | `gioco.js:222` | Campo 80°, il pilota non si disegna, la vista piega con la moto (70 %) | 1 | fatto (`sg_gioco/src/occhio.rs`; altezza degli occhi solo per la SM 450) |
-| Prima persona in macchina | `modelli3d.js:120` | Occhi 68 cm sopra il sedile, sguardo più dritto | 2 | da fare |
+| Vista dal casco | `gioco.js:222` | Campo 80°, il pilota non si disegna, la vista piega con la moto (70 %) | 1 | fatto (`sg_gioco/src/occhio.rs`; altezza degli occhi propria di ogni veicolo, campo 78°, la vista piega al 58 %, restano visibili braccia e mani) |
+| Prima persona in macchina | `modelli3d.js:120` | Occhi 68 cm sopra il sedile, sguardo più dritto | 2 | fatto (`sg_gioco/src/occhio.rs`; altezza degli occhi dal file del modello) |
 | Telecamera bassa in galleria | `gioco.js:198` | 6 m dietro, 2,2 m in alto, senza ritardo | 1 | fatto (`sg_gioco/src/occhio.rs`) |
 | Non entra nel terreno né nelle case | `gioco.js:239` | 1,5 m sopra il terreno; si ferma prima del muro | 1 | fatto (`sg_gioco/src/occhio.rs`; 1 m sopra il suolo) |
 | Inseguimento morbido | `gioco.js:257` | Salta subito al posto giusto se è lontana più di 60 m | 1 | fatto (`sg_gioco/src/occhio.rs`) |
@@ -106,9 +107,9 @@ compilare né avviare niente.
 | Atterraggio troppo duro | `moto.js:469` | Oltre 11 m/s verso il basso | 2 | fatto (`sg_fisica/src/moto.rs`) |
 | Il pilota vola via | `moto.js:148` | Capriola in avanti, rimbalza, striscia, resta sdraiato | 2 | fatto (`sg_fisica/src/volo.rs`, `sg_gioco/src/veicolo.rs`) |
 | La moto scivola a terra e poi si riparte | `moto.js:227` | 3 s a terra, 2,5 la macchina, 4 da morti; si riparte dalla strada più vicina | 2 | fatto (`sg_fisica/src/moto.rs`, `simulatore.rs`) |
-| Scritta con motivo e velocità | `danni.js:36` | Al centro, finché si è a terra | 2 | in corso (testi e gravità in `sg_fisica/src/veicolo.rs`, `danni.rs`; niente sullo schermo) |
-| Vista annebbiata da feriti | `danni.js:37` | Da 30 a 75 km/h; bordi rossi e sfocatura, passa in circa 20 s | 2 | in corso (regola in `sg_fisica/src/danni.rs`, immagine in `finale.wesl`; non collegate) |
-| Morte: schermo nero | `danni.js:32` | Da 75 km/h; 4 s, poi si riparte con la vista pulita | 2 | in corso (come sopra: non collegata) |
+| Scritta con motivo e velocità | `danni.js:36` | Al centro, finché si è a terra | 2 | fatto (`sg_ui/src/hud.rs`; la velocità si legge solo da 30 km/h in su) |
+| Vista annebbiata da feriti | `danni.js:37` | Da 30 a 75 km/h; bordi rossi e sfocatura, passa in circa 20 s | 2 | fatto (`sg_fisica/src/danni.rs` → `sg_gioco/src/contorno.rs` → `finale.wesl`) |
+| Morte: schermo nero | `danni.js:32` | Da 75 km/h; 4 s, poi si riparte con la vista pulita | 2 | fatto (`sg_gioco/src/interfaccia.rs`, `sg_ui/src/hud.rs`) |
 
 ## Strade e opere
 
@@ -122,33 +123,33 @@ compilare né avviare niente.
 | Incroci con angoli raccordati | `incroci.js:62` | Curva di 3,5–9 m tra i bordi; cordolo e marciapiede girano l'angolo | 1 | fatto (`sg_forme/src/rete.rs`, `strade.rs`) |
 | Marciapiedi con cordolo | `strade.js:1764` | 12 cm; solo nelle zone abitate, più stretti dove c'è un muro | 1 | fatto (`sg_forme/src/strade.rs`) |
 | Banchine di terra e ghiaia | `strade.js:1866` | 50 cm tra asfalto e prato, fuori dal centro | 1 | fatto (`strada.wesl`: bordo che si sbriciola) |
-| Rotonde: isola centrale erbosa | `strade.js:1927` | Solo per un anello chiuso e rotondo; quelle enormi tengono il terreno vero | 1 | da fare |
-| Rotonde: isole spartitraffico all'entrata | `incroci.js:186` | Sui rami a due sensi | 1 | da fare |
-| Frecce di corsia | `incroci.js:335` | Solo dove OpenStreetMap ha `turn:lanes` | 3 | da fare (il campo c'è in `sg_dati/src/formato.rs`) |
-| Linee di STOP | `dettagli.js:182` | Dove i dati hanno lo stop o il semaforo | 1 | in corso (`sg_forme/src/strade.rs`: solo gli stop, non i semafori) |
-| Linee di precedenza | `incroci.js:278` | Denti di squalo; anche all'entrata delle rotonde | 1 | in corso (`sg_forme/src/strade.rs`: quadretti invece dei triangoli, non alle rotonde) |
+| Rotonde: isola centrale erbosa | `strade.js:1927` | Solo per un anello chiuso e rotondo; quelle enormi tengono il terreno vero | 1 | da fare (il campo `rotonda` c'è in `sg_dati/src/formato.rs`; nessuno disegna isola e cordolo) |
+| Rotonde: isole spartitraffico all'entrata | `incroci.js:186` | Sui rami a due sensi | 1 | da fare (il cartello "tieni la destra" ha già il modello in `sg_forme/src/arredo/mod.rs`, ma nessuno lo posa) |
+| Frecce di corsia | `incroci.js:335` | Solo dove OpenStreetMap ha `turn:lanes` | 3 | da fare (il campo c'è in `sg_dati/src/formato.rs`; nei pacchetti pubblicati è vuoto, vedi `DECISIONI.md`) |
+| Linee di STOP | `dettagli.js:182` | Dove i dati hanno lo stop o il semaforo | 1 | fatto (`sg_forme/src/strade.rs`: stop e semafori) |
+| Linee di precedenza | `incroci.js:278` | Denti di squalo; anche all'entrata delle rotonde | 1 | in corso (`sg_forme/src/strade.rs`: quadretti invece dei triangoli; mancano all'entrata delle rotonde) |
 | Strisce pedonali gialle | `dettagli.js:245` | Posizioni di OpenStreetMap; larghe 50 cm, lunghe 3 m | 1 | fatto (`sg_forme/src/strade.rs`; lunghe 4 m) |
-| Cartello STOP | `segnali.js:43` | Ottagono; a destra di chi va verso l'incrocio, mai sull'asfalto o in un muro | 1 | da fare |
-| Cartello dare precedenza | `segnali.js:58` | Triangolo con la punta in basso; anche 14 m prima delle rotonde | 1 | da fare |
-| Cartello strada con precedenza | `segnali.js:74` | Rombo giallo ai bordi dei paesi | 1 | da fare |
-| Limite 50 e Zona 30 | `segnali.js:88` | 50 agli ingressi dei paesi, Zona 30 nelle vie residenziali | 1 | da fare |
-| Cartello rotonda | `segnali.js:115` | Cerchio blu con tre frecce | 1 | da fare |
-| Cartello attenzione pedoni | `arredo.js:270` | Davanti alle strisce | 1 | da fare |
-| Cartello con il nome del paese | `arredo.js:288` | A 650 m dal centro delle città, 500 m delle cittadine, 380 m dei paesi | 1 | da fare |
-| Semafori | `dettagli.js:231` | Solo luci: nessuna regola e nessun traffico | 1 | da fare |
+| Cartello STOP | `segnali.js:43` | Ottagono; a destra di chi va verso l'incrocio, mai sull'asfalto o in un muro | 1 | fatto (`sg_forme/src/arredo/posti.rs`, messo nel mondo da `sg_mondo/src/arredo.rs`) |
+| Cartello dare precedenza | `segnali.js:58` | Triangolo con la punta in basso; anche 14 m prima delle rotonde | 1 | fatto (`sg_forme/src/arredo/posti.rs`; 9 m prima delle rotonde) |
+| Cartello strada con precedenza | `segnali.js:74` | Rombo giallo ai bordi dei paesi | 1 | in corso (`sg_forme/src/arredo/posti.rs`: 22 m dopo il cartello del paese, quindi solo negli 8 paesi attorno a Locarno) |
+| Limite 50 e Zona 30 | `segnali.js:88` | 50 agli ingressi dei paesi, Zona 30 nelle vie residenziali | 1 | in corso (`sg_forme/src/arredo/posti.rs`: Zona 30 ovunque; il 50 è sotto il cartello del paese, quindi solo negli 8 paesi attorno a Locarno) |
+| Cartello rotonda | `segnali.js:115` | Cerchio blu con tre frecce | 1 | fatto (`sg_forme/src/arredo/posti.rs`; sullo stesso palo della precedenza) |
+| Cartello attenzione pedoni | `arredo.js:270` | Davanti alle strisce | 1 | fatto (`sg_forme/src/arredo/posti.rs`; non dove c'è il semaforo) |
+| Cartello con il nome del paese | `arredo.js:288` | A 650 m dal centro delle città, 500 m delle cittadine, 380 m dei paesi | 1 | in corso (`sg_forme/src/arredo/posti.rs`: solo 8 nomi, Locarno, Muralto, Minusio, Orselina, Losone, Ascona, Tenero, Brione; mancano tutti gli altri paesi) |
+| Semafori | `dettagli.js:231` | Solo luci: nessuna regola e nessun traffico | 1 | fatto (`sg_forme/src/arredo/semafori.rs`, `sg_mondo/src/arredo.rs`; il traffico li rispetta) |
 | Lampioni | `dettagli.js:223` | Alti 6 m, posizioni di OpenStreetMap | 1 | fatto (`sg_forme/src/lampioni.rs`; posizioni a passo regolare, non quelle dei dati) |
-| Panchine, cestini, pensiline | `arredo.js:226` | Lungo le strade abitate, ogni 45–120 m, fuori dalle zone industriali | 1 | da fare |
+| Panchine, cestini, pensiline | `arredo.js:226` | Lungo le strade abitate, ogni 45–120 m, fuori dalle zone industriali | 1 | fatto (`sg_forme/src/arredo/posti.rs`; le panchine sono solo quelle vere di OpenStreetMap) |
 | Guardrail | `strade.js:1463` | Dove a lato si scende di oltre 1,5 m; montanti, da vicino doppia onda | 1 | fatto (`sg_forme/src/strade.rs`) |
 | Muretti di sasso | `strade.js:1346` | Sulle stradine di valle, dal lato del vuoto | 3 | fatto (`sg_forme/src/strade.rs`) |
 | Muri di sostegno | `strade.js:1423` | Dal bordo della strada fino al terreno; sasso, cemento sulle strade veloci | 1 | fatto (`sg_forme/src/strade.rs`) |
 | A13: corsie affiancate, larghezze che cambiano in 45 m, spartitraffico asfaltato | `strade.js:845`, `strade.js:1014` | Le due carreggiate alla stessa quota | 3 | fatto (`sg_forme/src/strade.rs`, dai dati convertiti) |
 | Barriera centrale New Jersey | `strade.js:1366` | Tra carreggiate in senso opposto | 3 | fatto (`sg_forme/src/strade.rs`) |
 | Ponti: impalcato, cordolo e ringhiera | `strade.js:1309` | Ringhiera d'acciaio sulle strade a due corsie, parapetto di sasso sui ponti stretti | 3 | fatto (`sg_forme/src/strade.rs`) |
-| Piloni dei ponti | `opere.js:206` | Uno ogni 28 m circa, se il ponte è alto più di 3 m | 3 | da fare |
-| Gallerie: tubo ad arco | `opere.js:168` | Alto 5 m; 4,2 m i sottopassi sotto gli 80 m | 3 | da fare (asfalto dentro e buchi nel terreno agli imbocchi sì, in `sg_mondo/src/pezzi.rs`) |
-| Portali delle gallerie | `opere.js:55` | Facciata di cemento, cornice, muri d'ala | 3 | da fare |
-| Luce in fondo alla galleria, fuori non si disegna niente | `grafica/gallerie.js:230` | Il mondo torna quando ci si avvicina all'uscita | 3 | da fare |
-| Paravalanghe | `opere.js:115` | Soletta a 4,8 m, muro a monte, pilastri verso valle ogni 5 m | 3 | da fare |
+| Piloni dei ponti | `opere.js:206` | Uno ogni 28 m circa, se il ponte è alto più di 3 m | 3 | fatto (`sg_forme/src/arredo/opere.rs`) |
+| Gallerie: tubo ad arco | `opere.js:168` | Alto 5 m; 4,2 m i sottopassi sotto gli 80 m | 3 | fatto (`sg_forme/src/arredo/opere.rs`, chiamato da `sg_mondo/src/arredo.rs`) |
+| Portali delle gallerie | `opere.js:55` | Facciata di cemento, cornice, muri d'ala | 3 | fatto (`sg_forme/src/arredo/opere.rs`) |
+| Luce in fondo alla galleria, fuori non si disegna niente | `grafica/gallerie.js:230` | Il mondo torna quando ci si avvicina all'uscita | 3 | in corso (dal portale si vede il mondo vero, e l'occhio si abitua: `sg_mondo/src/arredo.rs`; manca la parte che da dentro non disegna il mondo fuori) |
+| Paravalanghe | `opere.js:115` | Soletta a 4,8 m, muro a monte, pilastri verso valle ogni 5 m | 3 | fatto (`sg_forme/src/arredo/opere.rs`) |
 
 ## Terreno
 
@@ -161,7 +162,7 @@ compilare né avviare niente.
 | Erba, sottobosco, terra, ghiaia e roccia da vicino | `terreno.js:27` | Roccia sui versanti ripidi, bancate visibili da lontano | 1 | fatto (`terreno.wesl`, `suolo.wesl`) |
 | Parchi, prati e campi sportivi | `terreno.js:241`, `uso_suolo.js:20` | Prato curato nei parchi e nei campi | 1 | fatto (`suolo.wesl`) |
 | Montagne oltre la regione | `sfondo.js:17` | Rilievo del cantone fino a 22 km attorno, un punto ogni 250 m | 1 | fatto (`sg_mondo/src/orizzonte.rs`; tutto il cantone) |
-| Città e strade principali lontane | `lontano.js:99` | Sagome da 250 m oltre il limite delle case vere; non in Bassa | 3 | in corso (`sg_mondo/src/case.rs`: le case si vedono fino a 12 km; le strade lontane no) |
+| Città e strade principali lontane | `lontano.js:99` | Sagome da 250 m oltre il limite delle case vere; non in Bassa | 3 | in corso (`sg_mondo/src/case.rs`: le case si vedono fino a circa 8 km; le strade si disegnano fino a 1,1 km, `pezzi.rs`, più lontano resta solo la foto aerea) |
 
 ## Edifici
 
@@ -188,17 +189,17 @@ compilare né avviare niente.
 
 | Funzione | Dove (file:riga) | Regola o numeri importanti | Tappa | Stato |
 |---|---|---|---|---|
-| Boschi | `alberi.js:85` | Dove li indica OpenStreetMap; fino a 1 albero ogni 100 m² circa, raggio 450–1600 m secondo la qualità | 1 | da fare |
-| Specie vere secondo quota e luogo | `grafica/natura_bosco.js:23` | Castagno, faggio, betulla, abete, larice, tiglio, platano, cipresso, palma, nocciolo, alloro; conifere sopra 1100 m | 1 | da fare |
-| Alberi singoli mappati | `alberi.js:119` | Viali e piazze; a Locarno la specie vera | 1 | da fare (posizioni già nei dati) |
-| Viali, giardini e palme nei paesi | `alberi.js:139` | Dipendono dal carattere del paese; palme vicino al lago | 1 | da fare |
-| Alberi di parchi e cimiteri | `alberi.js:155` | Radure nei parchi, cipressi nei cimiteri, niente sui campi sportivi | 1 | da fare |
-| Niente alberi sulla strada | `alberi.js:56` | Almeno 3,5 m dall'asfalto nei boschi | 1 | da fare |
-| Alberi che si muovono al vento | `grafica/natura_materiale.js:6` | Foglie che tremano, luce che le attraversa | 1 | da fare |
-| Alberi lontani | `grafica/natura_impostor.js:1` | Una foto dell'albero da 8 lati; passaggi a puntini, senza scatti | 1 | da fare |
-| Erba attorno alla moto | `erba.js:63` | Raggio 30, 40 e 55 m (di più con i preset nuovi), niente in Bassa | 1 | da fare (il cursore c'è in `sg_grafica/src/regole.rs`, ma non muove niente) |
-| Erbe alte con fiori, felci nel bosco | `erba.js:88` | A chiazze nei prati; felci solo nel bosco | 1 | da fare |
-| Massi, ghiaioni e tronchi caduti | `grafica/istanze_natura.js:32` | Vicino ai torrenti e sui versanti; almeno 4 m dalla strada, non fermano la moto; non in Bassa | 3 | da fare |
+| Boschi | `alberi.js:85` | Dove li indica OpenStreetMap; fino a 1 albero ogni 100 m² circa, raggio 450–1600 m secondo la qualità | 1 | fatto (`sg_mondo/src/verde_posti.rs`, disegno in `sg_grafica/src/verde.rs`; oltre 1,2 km macchie di alberi fino a 10 km) |
+| Specie vere secondo quota e luogo | `grafica/natura_bosco.js:23` | Castagno, faggio, betulla, abete, larice, tiglio, platano, cipresso, palma, nocciolo, alloro; conifere sopra 1100 m | 1 | fatto (`sg_mondo/src/verde_posti.rs`; in più robinia e oleandro) |
+| Alberi singoli mappati | `alberi.js:119` | Viali e piazze; a Locarno la specie vera | 1 | fatto (`sg_mondo/src/verde_posti.rs`; a Locarno la specie segue il tipo scritto nei dati) |
+| Viali, giardini e palme nei paesi | `alberi.js:139` | Dipendono dal carattere del paese; palme vicino al lago | 1 | fatto (`sg_mondo/src/verde_posti.rs`) |
+| Alberi di parchi e cimiteri | `alberi.js:155` | Radure nei parchi, cipressi nei cimiteri, niente sui campi sportivi | 1 | fatto (`sg_mondo/src/verde_posti.rs`) |
+| Niente alberi sulla strada | `alberi.js:56` | Almeno 3,5 m dall'asfalto nei boschi | 1 | fatto (`sg_mondo/src/verde_posti.rs`) |
+| Alberi che si muovono al vento | `grafica/natura_materiale.js:6` | Foglie che tremano, luce che le attraversa | 1 | fatto (`verde.wesl`, `fogliame.wesl`) |
+| Alberi lontani | `grafica/natura_impostor.js:1` | Una foto dell'albero da 8 lati; passaggi a puntini, senza scatti | 1 | fatto (`sg_grafica/src/verde.rs`, immagini in `rust/risorse/natura.sgn`) |
+| Erba attorno alla moto | `erba.js:63` | Raggio 30, 40 e 55 m (di più con i preset nuovi), niente in Bassa | 1 | fatto (`sg_mondo/src/verde_posti.rs`, `sg_grafica/src/verde.rs`; circa 62 m, di più o di meno secondo la qualità, poca anche in Bassa) |
+| Erbe alte con fiori, felci nel bosco | `erba.js:88` | A chiazze nei prati; felci solo nel bosco | 1 | fatto (`sg_forme/src/piante/erba.rs`, `sg_mondo/src/verde_posti.rs`) |
+| Massi, ghiaioni e tronchi caduti | `grafica/istanze_natura.js:32` | Vicino ai torrenti e sui versanti; almeno 4 m dalla strada, non fermano la moto; non in Bassa | 3 | fatto (`sg_mondo/src/verde_posti.rs`: massi, ceppi, tronchi, rive; non fermano la moto) |
 
 ## Acqua
 
@@ -218,20 +219,20 @@ compilare né avviare niente.
 | Sole e cielo per ogni ora | `ambiente.js:282` | Sole vero di Locarno, data fissa di fine estate; alba e tramonto colorati | 1 | fatto (`sg_grafica/src/ambiente.rs`, `cielo.rs`; il sole segue anche il mese) |
 | Luna e stelle | `ambiente.js:164` | 1400 stelle, luna opposta al sole, dietro ai monti | 1 | fatto (`volta.wesl`) |
 | Nuvole che si muovono | `ambiente.js:223` | Piano a 1500 m più cirri; si possono spegnere | 1 | fatto (`sg_grafica/src/nuvole.rs`: volumetriche) |
-| Ora scelta (T, cursore, menu) | `gioco.js:175`, `impostazioni.js:222` | T salta tra 7:30, 12:30, 18:24 e 22:30; il menu ha alba, mattina, mezzogiorno, 14:00, tramonto, notte; resta salvata, all'inizio 14:00 | 4 | in corso (tasto T e salvataggio in `sg_gioco/src/tasti.rs`, `qualita.rs`; mancano cursore e menu) |
-| Il tempo scorre | `ambiente.js:322` | Un giorno in 8 minuti | 4 | in corso (`sg_grafica/src/ambiente.rs`; manca la casella) |
-| 8 tipi di meteo | `ambiente.js:33` | Sereno, parzialmente nuvoloso, nuvoloso, nebbia, pioggia leggera e intensa, neve leggera e intensa; passaggio dolce | 4 | in corso (tutti in `sg_grafica/src/ambiente.rs`; manca il menu) |
-| Meteo automatico | `ambiente.js:501` | Cambia ogni 10 minuti veri secondo il mese | 4 | in corso (`sg_grafica/src/ambiente.rs`; manca il menu) |
+| Ora scelta (T, cursore, menu) | `gioco.js:175`, `impostazioni.js:222` | T salta tra 7:30, 12:30, 18:24 e 22:30; il menu ha alba, mattina, mezzogiorno, 14:00, tramonto, notte; resta salvata, all'inizio 14:00 | 4 | fatto (`sg_gioco/src/tasti.rs`; cursore in `sg_ui/src/voci.rs`, al posto dei nomi "alba", "mattina"…) |
+| Il tempo scorre | `ambiente.js:322` | Un giorno in 8 minuti | 4 | fatto (`sg_grafica/src/ambiente.rs`, casella in `sg_ui/src/voci.rs`) |
+| 8 tipi di meteo | `ambiente.js:33` | Sereno, parzialmente nuvoloso, nuvoloso, nebbia, pioggia leggera e intensa, neve leggera e intensa; passaggio dolce | 4 | fatto (`sg_grafica/src/ambiente.rs`, scelta in `sg_ui/src/voci.rs`) |
+| Meteo automatico | `ambiente.js:501` | Cambia ogni 10 minuti veri secondo il mese | 4 | fatto (`sg_grafica/src/ambiente.rs`, scelta in `sg_ui/src/voci.rs`) |
 | Pioggia | `precipitazioni.js:60` | Strisce attorno alla telecamera, da 2500 a 12000 gocce secondo la qualità; vento più forte col maltempo | 1 | fatto (`caduta.wesl`, `sg_grafica/src/effetti.rs`; fino a 9000, non cade sotto i tetti) |
 | Neve che cade | `precipitazioni.js:75` | Fiocchi che ondeggiano | 1 | fatto (`caduta.wesl`) |
-| In galleria non piove | `gioco.js:557` | Passaggio dolce | 3 | in corso (regola in `sg_grafica/src/ambiente.rs`; il gioco non dice quando si è in galleria) |
-| Pioggia o neve secondo quota e mese | `ambiente.js:527` | Nevica da 450 m in gennaio a 2900 m in estate; sotto piove; mese del computer; si può togliere "Meteo realistico" | 4 | in corso (`sg_grafica/src/ambiente.rs`; guidando la quota resta ferma a 200 m, il mese è agosto se non lo si cambia nel file, manca la casella) |
+| In galleria non piove | `gioco.js:557` | Passaggio dolce | 3 | fatto (`sg_gioco/src/contorno.rs`, `sg_mondo/src/arredo.rs`) |
+| Pioggia o neve secondo quota e mese | `ambiente.js:527` | Nevica da 450 m in gennaio a 2900 m in estate; sotto piove; mese del computer; si può togliere "Meteo realistico" | 4 | fatto (`sg_grafica/src/ambiente.rs`, quota da `sg_gioco/src/contorno.rs`; il mese si sceglie nel menu, all'inizio agosto, non è quello del computer) |
 | Strade che si bagnano e si asciugano | `ambiente.js:543`, `meteo_shader.js:46` | Più scure e lucide; si asciugano in qualche minuto | 1 | fatto (`sg_grafica/src/ambiente.rs`, `strada.wesl`) |
 | Pozzanghere | `grafica/riflessi_strada.js:34` | Specchi d'acqua con i cerchi delle gocce | 1 | fatto (`strada.wesl`) |
 | Neve a terra | `ambiente.js:552`, `meteo_shader.js:55` | Si accumula e si scioglie; sulla strada resta visibile l'asfalto | 1 | fatto (`suolo.wesl`, `strada.wesl`, `casa.wesl`) |
 | Neve permanente in quota | `ambiente.js:66` | Da 1300 m in gennaio a 3150 m in luglio | 1 | fatto (`sg_grafica/src/ambiente.rs`, `suolo.wesl`) |
 | Foschia su lago e valli | `ambiente.js:419` | Più fitta col sole basso e al mattino | 1 | fatto (`sg_grafica/src/ambiente.rs`, `mondo.wesl`) |
-| Raggi di luce tra alberi e case | `grafica/volumetrica.js:176` | Da Media in su; oggi si vedono poco | 1 | in corso (`sg_grafica/src/foschia.rs`, in scrittura mentre si faceva questa tabella) |
+| Raggi di luce tra alberi e case | `grafica/volumetrica.js:176` | Da Media in su; oggi si vedono poco | 1 | fatto (`sg_grafica/src/foschia.rs`, `foschia.wesl`) |
 
 ## Luci
 
@@ -241,14 +242,14 @@ compilare né avviare niente.
 | Vetrine e insegne accese | `grafica/emissive_scala.js:18`, `edifici.js:256` | Luce sul marciapiede davanti | 1 | fatto (`vetro.wesl`, `sg_mondo/src/case.rs`) |
 | Lampioni accesi con luce a terra | `arredo.js:189`, `grafica/emissive_chiazze.js:1` | Si vedono come puntini fino a lontano | 1 | fatto (`sg_mondo/src/luci.rs`) |
 | Lampioni che illuminano moto e muri | `grafica/emissive_luci.js:15` | 0, 1, 2 o 4 luci vere secondo la qualità | 1 | fatto (`sg_mondo/src/luci.rs`; da 8 a 64) |
-| Lampioni con l'alone nella nebbia | `grafica/volumetrica.js:129` | 4 in Alta, 6 in Ultra, entro 60 m | 1 | in corso (`sg_grafica/src/foschia.rs`, in scrittura) |
+| Lampioni con l'alone nella nebbia | `grafica/volumetrica.js:129` | 4 in Alta, 6 in Ultra, entro 60 m | 1 | fatto (`foschia.wesl`; da lontano `sg_mondo/src/arredo.rs`) |
 | Faro della moto | `gioco.js:296` | Illumina la strada solo al buio; la lampada è accesa anche di giorno | 1 | fatto (`sg_gioco/src/veicolo.rs`, `luce.wesl`) |
 | Luce di posizione e stop | `grafica/emissive_moto.js:28` | Lo stop si accende quando si rallenta oltre 3,5 m/s² | 1 | fatto (`sg_gioco/src/veicolo.rs`; segue i freni) |
-| Semafori con rosso, giallo e verde | `grafica/emissive_semafori.js:11` | Ciclo di 46 s: verde 19, giallo 3, rosso 24; strade che si incrociano in fase opposta | 1 | da fare |
-| Cartelli che riflettono il faro | `grafica/emissive_cartelli.js:10` | Si leggono da lontano di notte | 1 | da fare |
-| Lampade e luce nelle gallerie | `opere.js:192` | Una ogni 24 m circa; accese sempre | 3 | da fare |
+| Semafori con rosso, giallo e verde | `grafica/emissive_semafori.js:11` | Ciclo di 46 s: verde 19, giallo 3, rosso 24; strade che si incrociano in fase opposta | 1 | fatto (`arredo_ciclo.wesl`, `sg_mondo/src/arredo.rs`; luce vera degli 8 più vicini) |
+| Cartelli che riflettono il faro | `grafica/emissive_cartelli.js:10` | Si leggono da lontano di notte | 1 | fatto (`arredo.wesl`) |
+| Lampade e luce nelle gallerie | `opere.js:192` | Una ogni 24 m circa; accese sempre | 3 | fatto (`sg_forme/src/arredo/opere.rs`, `strada.wesl`; una ogni 12 m) |
 | Luci delle città lontane | `grafica/emissive_lontano.js:10` | Non in Bassa | 1 | fatto (`casa.wesl`) |
-| Finestrini accesi di treni e cabine | `grafica/emissive_semafori.js:66` | | 3 | da fare |
+| Finestrini accesi di treni e cabine | `grafica/emissive_semafori.js:66` |  | 3 | in corso (`arredo.wesl`: treni e funicolari sì; le cabine delle funivie hanno il vetro scuro, `sg_forme/src/arredo/mezzi.rs`) |
 
 ## Effetti
 
@@ -259,15 +260,15 @@ compilare né avviare niente.
 | Spruzzi sul bagnato | `particelle.js:145` | Sopra 43 km/h | 1 | fatto (`sg_gioco/src/sbuffi.rs`) |
 | Segni neri delle gomme | `gioco.js:595`, `segni.js:35` | Derapata oltre 6°, sopra 11 km/h; 3000 segni, poi si riusano i vecchi; due strisce per la macchina | 1 | fatto (`sg_fisica/src/segni.rs`, `sg_grafica/src/effetti.rs`) |
 | Fiammelle agli scarichi | `gioco.js:580`, `modelli3d.js:139` | Solo SM 450, a ogni scoppio in rilascio | 1 | fatto (`sg_gioco/src/sbuffi.rs`; per ora su ogni moto) |
-| Ombre del sole | `ambiente.js:442` | Da 40 a 75 m attorno alla moto; spente in Bassa | 1 | fatto (`sg_gioco/src/occhio.rs`, `qualita.rs`; fino a 220 m, più quelle dei monti) |
+| Ombre del sole | `ambiente.js:442` | Da 40 a 75 m attorno alla moto; spente in Bassa | 1 | fatto (`sg_gioco/src/occhio.rs`, `qualita.rs`; fino a 220 m, più quelle dei monti; accese anche in Bassa) |
 | Riflessi del cielo su vernice e metalli | `gioco.js:126` | Più forti che sul resto del mondo | 1 | fatto (`carrozzeria.wesl`) |
 | Riflessi sull'asfalto bagnato | `grafica/riflessi_strada.js:88` | Da Media in su | 1 | fatto (`luce.wesl`) |
 | Bagliore delle luci | `grafica/bagliore.js:24` | Non in Bassa | 1 | fatto (`sg_gioco/src/occhio.rs`) |
 | Ombre di contatto | `postprocesso.js:32` | Non in Bassa | 1 | fatto (`luce.wesl`) |
-| Correzione colore | `grafica/colore_look.js:15` | Look diverso per giorno, tramonto, notte, brutto tempo e galleria | 1 | in corso (`finale.wesl`: uno solo per tutto) |
-| L'occhio si abitua in galleria | `grafica/colore_look.js:28` | Tra 6 e 80 m dall'uscita | 3 | in corso (esposizione in `sg_grafica/src/ambiente.rs`; il gioco non dice quando si è in galleria) |
+| Correzione colore | `grafica/colore_look.js:15` | Look diverso per giorno, tramonto, notte, brutto tempo e galleria | 1 | in corso (`finale.wesl`: uno solo per tutto; contrasto, saturazione e calore ci sono in `finale.rs`, ma nessuno li cambia) |
+| L'occhio si abitua in galleria | `grafica/colore_look.js:28` | Tra 6 e 80 m dall'uscita | 3 | fatto (`sg_grafica/src/ambiente.rs`, `sg_mondo/src/arredo.rs`; dal portale, non dai metri che mancano all'uscita) |
 | Vignettatura | `grafica/colore.js:30` | Circa −20 % di luce negli angoli | 1 | fatto (`finale.wesl`; non si può spegnere) |
-| Grana | `grafica/colore.js:24` | Più forte di notte | 1 | fatto (`finale.wesl`; spenta se non la si accende) |
+| Grana | `grafica/colore.js:24` | Più forte di notte | 1 | fatto (`finale.wesl`; spenta se non la si accende; non è più forte di notte) |
 | Bordi lisci | `postprocesso.js:23` | MSAA 4x da Media, FXAA da Alta | 1 | fatto (`sg_grafica/src/temporale.rs`) |
 
 ## Stazione e Locarno
@@ -277,32 +278,32 @@ compilare né avviare niente.
 | Piazza Grande e altre piazze pavimentate | `locarno_disegno.js:152` | Ciottoli con guide di granito, porfido, lastre | 1 | fatto (`sg_forme/src/piazze.rs`, `superficie.wesl`) |
 | Vie pedonali e passeggiata | `locarno_disegno.js:175` | Con lo spessore del bordo | 1 | fatto (`sg_forme/src/piazze.rs`) |
 | Pontili del lungolago | `locarno.js:85` | Assi di legno su pali, ci si guida sopra | 1 | fatto (`sg_forme/src/piazze.rs`) |
-| Muri sotto le vie pedonali più alte della strada | `locarno_disegno.js:206` | Da 45 cm a 8 m di dislivello; non fermano la moto | 1 | da fare |
+| Muri sotto le vie pedonali più alte della strada | `locarno_disegno.js:206` | Da 45 cm a 8 m di dislivello; non fermano la moto | 1 | fatto (`sg_forme/src/arredo/opere.rs`) |
 | Siepi, ringhiere, guardrail e muri veri | `locarno_disegno.js:297` | Si vedono ma non fermano la moto | 1 | fatto (`sg_forme/src/strade.rs`) |
-| Panchine, cestini, dissuasori e fontane veri | `locarno_disegno.js:275` | Posizioni di OpenStreetMap | 1 | da fare (posizioni già nei dati) |
-| Edificio della stazione | `stazione_disegno.js:256` | Due torri, cinque arcate, ali con balaustra, scalinata | 1 | da fare (oggi c'è solo l'urto, invisibile) |
-| Orologi che segnano l'ora del gioco | `stazione_disegno.js:999` | Sulla torre est e sui marciapiedi | 1 | da fare |
-| Tettoie, galleria sulla piazza, colonne | `stazione_disegno.js:398` | Accese di notte; le colonne fermano la moto | 1 | da fare (solo gli urti) |
+| Panchine, cestini, dissuasori e fontane veri | `locarno_disegno.js:275` | Posizioni di OpenStreetMap | 1 | fatto (`sg_forme/src/arredo/posti.rs`) |
+| Edificio della stazione | `stazione_disegno.js:256` | Due torri, cinque arcate, ali con balaustra, scalinata | 1 | fatto (`sg_forme/src/arredo/stazione.rs`, chiamato da `sg_mondo/src/arredo.rs`) |
+| Orologi che segnano l'ora del gioco | `stazione_disegno.js:999` | Sulla torre est e sui marciapiedi | 1 | fatto (`sg_forme/src/arredo/stazione.rs`, lancette in `arredo.wesl`) |
+| Tettoie, galleria sulla piazza, colonne | `stazione_disegno.js:398` | Accese di notte; le colonne fermano la moto | 1 | fatto (`sg_forme/src/arredo/stazione.rs`) |
 | Marciapiedi e massicciata percorribili | `stazione.js:73` | Ci si sale in moto | 1 | fatto (`sg_forme/src/piazze.rs`, `sg_fisica/src/mondo/mod.rs`) |
-| Binari, scambi, respingenti, linea aerea | `stazione_disegno.js:566` | Sette binari; quote vere | 1 | da fare |
-| Treni fermi | `stazione_disegno.js:750`, `stazione.js:163` | 4 carrozze al binario 3, 8 al binario 2; marchio inventato GAS GAS GAS | 1 | da fare (solo gli urti) |
-| Bus fermi | `stazione_disegno.js:794`, `stazione.js:175` | 3 bus, nomi inventati GASS e AuraPostale | 1 | da fare (solo gli urti) |
-| Auto parcheggiate e stalli | `stazione_disegno.js:820`, `stazione.js:196` | Sette colori, circa due posti su tre occupati | 1 | da fare (solo gli urti) |
-| Ingresso FART, chiosco, deposito bici, ascensori, cabine d'attesa | `stazione_disegno.js:456` | Portale blu, volta di vetro sulle scale mobili | 1 | da fare (solo gli urti) |
-| Magazzino merci | `stazione_disegno.js:532` | Fine Ottocento, lesene di mattoni | 1 | da fare (solo gli urti) |
-| Cartelli "Locarno", tabelloni, panchine, taxi, insegna | `stazione_disegno.js:696` | | 1 | da fare |
-| Palma, cedro, aiuola e bandiere | `stazione_disegno.js:837` | Cedro alto 30 m; cinque bandiere | 1 | da fare |
+| Binari, scambi, respingenti, linea aerea | `stazione_disegno.js:566` | Sette binari; quote vere | 1 | fatto (`sg_forme/src/arredo/stazione.rs`) |
+| Treni fermi | `stazione_disegno.js:750`, `stazione.js:163` | 4 carrozze al binario 3, 8 al binario 2; marchio inventato GAS GAS GAS | 1 | fatto (`sg_forme/src/arredo/stazione.rs`) |
+| Bus fermi | `stazione_disegno.js:794`, `stazione.js:175` | 3 bus, nomi inventati GASS e AuraPostale | 1 | fatto (`sg_vita/src/ferme.rs`, disegnati da `sg_gioco/src/vita/tasselli.rs`) |
+| Auto parcheggiate e stalli | `stazione_disegno.js:820`, `stazione.js:196` | Sette colori, circa due posti su tre occupati | 1 | fatto (`sg_vita/src/ferme.rs`, `sg_gioco/src/vita/tasselli.rs`; righe in `sg_forme/src/arredo/stazione.rs`) |
+| Ingresso FART, chiosco, deposito bici, ascensori, cabine d'attesa | `stazione_disegno.js:456` | Portale blu, volta di vetro sulle scale mobili | 1 | fatto (`sg_forme/src/arredo/stazione.rs`) |
+| Magazzino merci | `stazione_disegno.js:532` | Fine Ottocento, lesene di mattoni | 1 | fatto (`sg_forme/src/arredo/stazione.rs`) |
+| Cartelli "Locarno", tabelloni, panchine, taxi, insegna | `stazione_disegno.js:696` |  | 1 | fatto (`sg_forme/src/arredo/stazione.rs`) |
+| Palma, cedro, aiuola e bandiere | `stazione_disegno.js:837` | Cedro alto 30 m; cinque bandiere | 1 | in corso (`sg_forme/src/arredo/stazione.rs`: palma, aiuola e bandiere; manca il cedro alto 30 m) |
 
 ## Ferrovie, funivie e dighe
 
 | Funzione | Dove (file:riga) | Regola o numeri importanti | Tappa | Stato |
 |---|---|---|---|---|
-| Binari di tutto il Ticino | `trasporti.js:173` | Pietrisco e rotaie, scartamento normale o ridotto; in galleria non si vedono | 3 | da fare (tracciati già nei dati) |
-| Funicolare con due vetture | `trasporti.js:162` | 4 m/s, si incrociano, 15 s di sosta | 3 | da fare |
-| Funivie "va e vieni" | `trasporti.js:259` | Due cabine rosse, 8 m/s | 3 | da fare |
-| Cabinovie e seggiovie | `trasporti.js:267` | 5 e 2,5 m/s; una cabina ogni 70 m, un seggiolino ogni 22 m | 3 | da fare |
-| Funi, piloni e stazioni | `trasporti.js:195` | Piloni da 9 a 22 m; funi con la pancia | 3 | da fare |
-| Diga di Contra | `opere.js:328` | Muro alto oltre 200 m, camminamento, parapetti da 1,1 m | 3 | da fare (contorno già nei dati) |
+| Binari di tutto il Ticino | `trasporti.js:173` | Pietrisco e rotaie, scartamento normale o ridotto; in galleria non si vedono | 3 | fatto (`sg_forme/src/arredo/opere.rs`, `ferrovie`; dove ci sono le regioni) |
+| Funicolare con due vetture | `trasporti.js:162` | 4 m/s, si incrociano, 15 s di sosta | 3 | fatto (`sg_forme/src/arredo/opere.rs`, `linee_mobili`; mossa da `sg_mondo/src/arredo.rs`) |
+| Funivie "va e vieni" | `trasporti.js:259` | Due cabine rosse, 8 m/s | 3 | fatto (`sg_forme/src/arredo/opere.rs`, `sg_mondo/src/arredo.rs`) |
+| Cabinovie e seggiovie | `trasporti.js:267` | 5 e 2,5 m/s; una cabina ogni 70 m, un seggiolino ogni 22 m | 3 | fatto (`sg_forme/src/arredo/opere.rs`, `sg_mondo/src/arredo.rs`; una cabina ogni 90 m) |
+| Funi, piloni e stazioni | `trasporti.js:195` | Piloni da 9 a 22 m; funi con la pancia | 3 | fatto (`sg_forme/src/arredo/opere.rs`) |
+| Diga di Contra | `opere.js:328` | Muro alto oltre 200 m, camminamento, parapetti da 1,1 m | 3 | da fare (il contorno è nei dati, `dighe` in `sg_dati/src/formato.rs`; nessuno lo disegna: il lago c'è, il muro no) |
 
 ## Suono
 
@@ -312,55 +313,55 @@ compilare né avviare niente.
 | "Mem-mem-mem" in impennata | `audio.js:125` | Solo monocilindriche col gas aperto; 3,3 volte al secondo | 2 | fatto (`sg_audio/src/regia.rs`) |
 | Scoppiettii in rilascio | `audio.js:148` | Da 3 a 7 colpi chiudendo il gas sopra il 45 % dei giri; tutti i veicoli | 2 | fatto (`sg_audio/src/regia.rs`) |
 | Gomme che strisciano | `audio.js:143` | In derapata, sull'asfalto, sopra 11 km/h | 2 | fatto (`sg_audio/src/gomme.rs`) |
-| Silenzio durante il test prestazioni | `audio.js:140` | | 4 | in corso (la pausa c'è in `sg_gioco/src/suono.rs`; nessuno la accende) |
+| Silenzio durante il test prestazioni | `audio.js:140` |  | 4 | in corso (la pausa c'è in `sg_gioco/src/suono.rs`; `benchmark.rs` non la accende: durante la prova si sente tutto) |
 
 ## HUD
 
 | Funzione | Dove (file:riga) | Regola o numeri importanti | Tappa | Stato |
 |---|---|---|---|---|
-| Velocità | `interfaccia.js:25` | In km/h, 10 aggiornamenti al secondo | 1 | da fare |
-| Marcia | `interfaccia.js:28` | R in retromarcia, A con una marcia sola | 1 | da fare |
-| Contagiri a barra | `interfaccia.js:29` | Rosso oltre l'85 % | 1 | da fare |
-| Nome del veicolo, giri e "MAPPA IMPENNATE" | `interfaccia.js:32` | | 1 | da fare |
-| Località e zona | `dettagli.js:290`, `gioco.js:627` | "Lavertezzo · Valle Verzasca"; le città contano da più lontano | 1 | da fare |
-| Nome della strada | `interfaccia.js:35` | "Strada senza nome" o "Fuori strada" | 1 | da fare (il nome si può già chiedere a `sg_fisica/src/mondo/mod.rs`) |
-| Quota e coordinate svizzere | `interfaccia.js:40` | LV95, come su map.geo.admin.ch | 1 | da fare |
-| Ora e momento del giorno | `interfaccia.js:49` | Notte, alba, mattino, giorno, sera, tramonto | 1 | da fare |
-| Nome della zona quando si entra | `zone.js:46` | In alto per 4 s | 3 | da fare |
-| Menu meteo e ora sempre in vista | `impostazioni.js:213` | In alto a sinistra | 4 | da fare |
-| Schermi piccoli, tasti visibili, meno movimento | `stile.css:762`, `stile.css:958` | Si adatta all'altezza e alla larghezza; rispetta la scelta del sistema | 5 | da fare |
+| Velocità | `interfaccia.js:25` | In km/h, 10 aggiornamenti al secondo | 1 | fatto (`sg_ui/src/hud.rs`) |
+| Marcia | `interfaccia.js:28` | R in retromarcia, A con una marcia sola | 1 | fatto (`sg_ui/src/hud.rs`, `sg_gioco/src/interfaccia.rs`) |
+| Contagiri a barra | `interfaccia.js:29` | Rosso oltre l'85 % | 1 | fatto (`sg_ui/src/hud.rs`, `quadranti.rs`; tondo, rosso oltre l'86 %) |
+| Nome del veicolo, giri e "MAPPA IMPENNATE" | `interfaccia.js:32` |  | 1 | in corso (`sg_ui/src/hud.rs`: solo "MAPPA IMPENNATE"; mancano nome del veicolo e giri in numeri) |
+| Località e zona | `dettagli.js:290`, `gioco.js:627` | "Lavertezzo · Valle Verzasca"; le città contano da più lontano | 1 | fatto (`sg_ui/src/hud.rs`; compare quando cambia, per meno di 4 s, non resta fissa) |
+| Nome della strada | `interfaccia.js:35` | "Strada senza nome" o "Fuori strada" | 1 | in corso (`sg_ui/src/hud.rs`: compare quando cambia, per 4,5 s; manca "Strada senza nome") |
+| Quota e coordinate svizzere | `interfaccia.js:40` | LV95, come su map.geo.admin.ch | 1 | in corso (si leggono solo nelle mappe, `sg_ui/src/mappa/grande.rs`; mancano mentre si guida) |
+| Ora e momento del giorno | `interfaccia.js:49` | Notte, alba, mattino, giorno, sera, tramonto | 1 | in corso (`sg_ui/src/regia.rs`: l'ora compare solo quando la si cambia; mancano l'ora sempre in vista e il nome del momento) |
+| Nome della zona quando si entra | `zone.js:46` | In alto per 4 s | 3 | fatto (`sg_ui/src/hud.rs`; insieme alla località) |
+| Menu meteo e ora sempre in vista | `impostazioni.js:213` | In alto a sinistra | 4 | in corso (le scelte ci sono in Esc → Impostazioni → Meteo e ora, `sg_ui/src/voci.rs`; manca il menu sullo schermo mentre si guida) |
+| Schermi piccoli, tasti visibili, meno movimento | `stile.css:762`, `stile.css:958` | Si adatta all'altezza e alla larghezza; rispetta la scelta del sistema | 5 | in corso (`sg_ui/src/tema.rs` si adatta allo schermo e ingrandisce le scritte, `tocco.rs` segna la voce scelta; manca la scelta "meno movimento" del sistema) |
 
 ## Mappe
 
 | Funzione | Dove (file:riga) | Regola o numeri importanti | Tappa | Stato |
 |---|---|---|---|---|
-| Minimappa rotonda | `mappa.js:857` | 240 punti; freccia della moto, cono di vista, nord | 4 | da fare |
-| Minimappa: gira con la moto o nord in alto | `mappa.js:852` | Clic; la scelta resta salvata | 4 | da fare |
-| Minimappa: ingrandimento | `mappa.js:847` | 5 livelli, da 1 a 10 m per punto; rotellina o + e − | 4 | da fare |
-| Mappa grande (P, N, pulsante) | `partenza.js:424` | Disegnata dai dati veri; si trascina, rotellina verso il mouse | 4 | da fare |
-| Colori scuri di notte | `mappa.js:39` | Minimappa e mappa grande | 4 | da fare |
-| Livelli da accendere e spegnere | `mappa.js:49` | 11: rilievo, quartieri, edifici, boschi, acque, strade, nomi, ferrovie, paesi, zone, punti d'interesse; restano salvati | 4 | da fare |
-| Punti d'interesse | `mappa.js:354` | Chiese, stazioni delle funivie, gallerie oltre 120 m, ponti oltre 40 m | 4 | da fare |
-| Zone con contorno e nome grande | `mappa.js:648` | Solo da lontano | 4 | da fare |
-| Ricerca sulla mappa | `partenza.js:284` | Paesi, strade, zone, stazioni, parchi; senza badare agli accenti; 40 risultati | 4 | da fare |
-| Segnaposto con le informazioni | `partenza.js:244` | Strada, luogo vicino, zona, quota, LV95 | 4 | da fare |
-| Lettura sotto il cursore e scala | `partenza.js:352`, `partenza.js:206` | Coordinate, quota, strada; barra da 10 m a 5 km | 4 | da fare |
-| "Parti da qui" e doppio clic | `partenza.js:272` | Si parte dalla strada più vicina | 4 | da fare |
-| Partenza ricordata | `partenza.js:21` | In coordinate svizzere; se non c'è, Piazza Grande | 4 | in corso (si legge in `sg_gioco/src/app.rs`; nessuno la scrive) |
-| "Dove sono" | `partenza.js:416` | Anche sulla mappa del cantone | 4 | da fare |
-| Mappa di tutto il Ticino (K, pulsante) | `cantone.js:478` | Rilievo, confine, distretti, laghi, fiumi, strade principali, 1007 località | 4 | da fare |
-| Ricerca nel cantone | `cantone.js:408` | Da 2 lettere; comuni, paesi, frazioni, zone | 4 | da fare |
-| Regioni scaricate, da scaricare, non pronte | `cantone.js:285` | Riquadri sulla mappa | 4 | da fare |
-| Partire in qualsiasi regione | `cantone.js:441` | La scarica se serve; non si parte fuori dal Ticino | 4 | da fare |
+| Minimappa rotonda | `mappa.js:857` | 240 punti; freccia della moto, cono di vista, nord | 4 | in corso (`sg_ui/src/mappa/mini.rs`, `ui_mini.wesl`: mappa, freccia e nord; manca il cono di vista) |
+| Minimappa: gira con la moto o nord in alto | `mappa.js:852` | Clic; la scelta resta salvata | 4 | fatto (`sg_ui/src/hud.rs`; si cambia dalle impostazioni, non con un clic) |
+| Minimappa: ingrandimento | `mappa.js:847` | 5 livelli, da 1 a 10 m per punto; rotellina o + e − | 4 | fatto (`sg_ui/src/mappa/mini.rs`, 5 livelli; si cambia dalle impostazioni, non con rotellina o tasti) |
+| Mappa grande (P, N, pulsante) | `partenza.js:424` | Disegnata dai dati veri; si trascina, rotellina verso il mouse | 4 | fatto (`sg_ui/src/mappa/grande.rs`, `atlante.rs`; mostra le regioni caricate attorno a chi gioca) |
+| Colori scuri di notte | `mappa.js:39` | Minimappa e mappa grande | 4 | fatto (`sg_ui/src/mappa/tavolozza.rs`) |
+| Livelli da accendere e spegnere | `mappa.js:49` | 11: rilievo, quartieri, edifici, boschi, acque, strade, nomi, ferrovie, paesi, zone, punti d'interesse; restano salvati | 4 | fatto (`sg_ui/src/mappa/mod.rs`, `sg_ui/src/mappa/grande.rs`) |
+| Punti d'interesse | `mappa.js:354` | Chiese, stazioni delle funivie, gallerie oltre 120 m, ponti oltre 40 m | 4 | fatto (`sg_ui/src/mappa/atlante.rs`, `disegno.rs`; gallerie oltre 150 m, ponti oltre 60 m) |
+| Zone con contorno e nome grande | `mappa.js:648` | Solo da lontano | 4 | fatto (`sg_ui/src/mappa/disegno.rs`) |
+| Ricerca sulla mappa | `partenza.js:284` | Paesi, strade, zone, stazioni, parchi; senza badare agli accenti; 40 risultati | 4 | fatto (`sg_ui/src/mappa/ricerca.rs`; cerca nelle regioni caricate) |
+| Segnaposto con le informazioni | `partenza.js:244` | Strada, luogo vicino, zona, quota, LV95 | 4 | fatto (`sg_ui/src/mappa/grande.rs`) |
+| Lettura sotto il cursore e scala | `partenza.js:352`, `partenza.js:206` | Coordinate, quota, strada; barra da 10 m a 5 km | 4 | fatto (`sg_ui/src/mappa/grande.rs`) |
+| "Parti da qui" e doppio clic | `partenza.js:272` | Si parte dalla strada più vicina | 4 | fatto (`sg_ui/src/mappa/grande.rs` → `sg_gioco/src/interfaccia.rs`) |
+| Partenza ricordata | `partenza.js:21` | In coordinate svizzere; se non c'è, Piazza Grande | 4 | fatto (la scrive `sg_ui/src/mappa/grande.rs`, la legge `sg_gioco/src/app.rs`) |
+| "Dove sono" | `partenza.js:416` | Anche sulla mappa del cantone | 4 | fatto (`sg_ui/src/mappa/grande.rs`; anche sulla mappa del cantone) |
+| Mappa di tutto il Ticino (K, pulsante) | `cantone.js:478` | Rilievo, confine, distretti, laghi, fiumi, strade principali, 1007 località | 4 | fatto (`sg_ui/src/mappa/cantone.rs`, dati in `rust/risorse/cantone.json`) |
+| Ricerca nel cantone | `cantone.js:408` | Da 2 lettere; comuni, paesi, frazioni, zone | 4 | fatto (`sg_ui/src/mappa/cantone.rs`, `ricerca.rs`) |
+| Regioni scaricate, da scaricare, non pronte | `cantone.js:285` | Riquadri sulla mappa | 4 | in corso (`sg_ui/src/mappa/cantone.rs`: solo "c'è" o "non c'è"; manca distinguere quelle da scaricare da quelle non pronte) |
+| Partire in qualsiasi regione | `cantone.js:441` | La scarica se serve; non si parte fuori dal Ticino | 4 | in corso (il viaggio verso una regione non caricata c'è in `sg_gioco/src/interfaccia.rs`, ma `sg_ui/src/mappa/cantone.rs` fa partire solo da quelle già in memoria, cioè vicine: per le altre dice che non sono sul computer anche se ci sono; manca lo scaricamento) |
 
 ## Impostazioni
 
 | Funzione | Dove (file:riga) | Regola o numeri importanti | Tappa | Stato |
 |---|---|---|---|---|
-| Finestra Impostazioni (Esc, pulsante) | `impostazioni.js:118` | | 4 | da fare |
-| Qualità Bassa, Media, Alta, Ultra 4K | `impostazioni.js:20` | All'inizio Media; Ultra disegna a 3840 × 2160, al massimo il doppio dello schermo | 4 | in corso (5 profili in `sg_grafica/src/regole.rs`; manca il menu; erba, alberi e distanza delle case non cambiano ancora) |
-| Effetti da spegnere uno a uno | `grafica/effetti.js:10` | 12 interruttori, restano salvati | 4 | in corso (15 in `sg_dati/src/impostazioni.rs`; manca il menu; gocce, erba e ombre dei monti non fanno ancora niente, foschia e sfocatura sono in scrittura) |
-| Nuvole e ombre degli edifici sì/no | `impostazioni.js:179` | Anche in qualità alta | 4 | in corso (nuvole in `sg_grafica/src/regole.rs`; manca il menu e le ombre delle sole case non si separano) |
+| Finestra Impostazioni (Esc, pulsante) | `impostazioni.js:118` |  | 4 | fatto (`sg_ui/src/pagine.rs`, `voci.rs`; sei schede) |
+| Qualità Bassa, Media, Alta, Ultra 4K | `impostazioni.js:20` | All'inizio Media; Ultra disegna a 3840 × 2160, al massimo il doppio dello schermo | 4 | fatto (`sg_grafica/src/regole.rs`, menu in `sg_ui/src/voci.rs`; 5 profili; Ultra disegna a 1440 righe, non a 2160) |
+| Effetti da spegnere uno a uno | `grafica/effetti.js:10` | 12 interruttori, restano salvati | 4 | in corso (`sg_dati/src/impostazioni.rs`, menu in `sg_ui/src/voci.rs`: 15, 14 collegati in `regole.rs`; "Ombre dei monti e delle case lontane" non fa niente) |
+| Nuvole e ombre degli edifici sì/no | `impostazioni.js:179` | Anche in qualità alta | 4 | in corso (nuvole sì, `sg_ui/src/voci.rs`; le ombre delle sole case non si separano) |
 | Impostazioni ricordate | `impostazioni.js:45` | | 4 | fatto (`sg_dati/src/impostazioni.rs`, `sg_gioco/src/qualita.rs`) |
 
 ## Prestazioni e benchmark
@@ -369,29 +370,29 @@ compilare né avviare niente.
 |---|---|---|---|---|
 | Contatore FPS | `prestazioni.js:22` | Con triangoli e disegni, due volte al secondo | 1 | fatto (`sg_gioco/src/diagnosi.rs`: anche tempi e memoria, senza triangoli) |
 | Risoluzione che si adatta da sola | `gioco.js:275` | Sotto 26 FPS scende fino al 50 %, sopra 53 FPS risale | 1 | fatto (`sg_gioco/src/qualita.rs`) |
-| Con una mappa aperta il mondo non si disegna | `gioco.js:632` | Mappa grande e mappa del Ticino | 4 | da fare |
-| Benchmark ripetibile | `benchmark.js:13` | 8 scenari fissi; FPS medi, minimi, 1 % peggiore, tempi, memoria, scheda video | 4 | in corso (`sg_gioco/src/benchmark.rs`: altre prove, un giro guidato e il costo di ogni effetto; si avvia solo da riga di comando) |
-| Test prestazioni di 45 s | `prestazioni.js:62` | Volo sopra il Locarnese in 7 punti | 4 | da fare (al suo posto c'è il giro guidato di `--benchmark`) |
-| Risultato da copiare | `prestazioni.js:119` | | 4 | in corso (`sg_gioco/src/benchmark.rs` scrive un file di testo; niente finestra) |
+| Con una mappa aperta il mondo non si disegna | `gioco.js:632` | Mappa grande e mappa del Ticino | 4 | da fare (con la mappa aperta il gioco è in pausa, ma la scena si disegna lo stesso) |
+| Benchmark ripetibile | `benchmark.js:13` | 8 scenari fissi; FPS medi, minimi, 1 % peggiore, tempi, memoria, scheda video | 4 | fatto (`sg_gioco/src/benchmark.rs`, dal menu o con `--benchmark`; prove diverse: un giro guidato e, a parte, il costo di ogni effetto) |
+| Test prestazioni di 45 s | `prestazioni.js:62` | Volo sopra il Locarnese in 7 punti | 4 | da fare (al suo posto c'è il giro guidato del benchmark) |
+| Risultato da copiare | `prestazioni.js:119` |  | 4 | in corso (`sg_ui/src/pagine.rs`: tabella e nome del file con tutti i numeri; manca il pulsante per copiare) |
 
 ## Regioni e scaricamento
 
 | Funzione | Dove (file:riga) | Regola o numeri importanti | Tappa | Stato |
 |---|---|---|---|---|
-| Tutto il Ticino in 19 regioni | `regioni.js:1` | 24 × 24 km l'una, 2812 km², 262 549 edifici | 3 | in corso (`sg_mondo/src/magazzino.rs` apre tutte quelle presenti; convertite 2 su 19) |
-| Passare da una regione all'altra guidando | `regioni.js:207` | Si prepara a 2,5 km dal bordo, si passa 2 km oltre; stesso punto, direzione e velocità, breve caricamento | 3 | in corso (`sg_mondo/src/pezzi.rs`: a tasselli, senza ricaricare; manca chi scarica) |
+| Tutto il Ticino in 19 regioni | `regioni.js:1` | 24 × 24 km l'una, 2812 km², 262 549 edifici | 3 | in corso (`sg_mondo/src/magazzino.rs` apre tutte quelle presenti; qui ce ne sono 2 su 19; la conversione delle altre è pronta ma spenta, `.github/workflows/rust-regioni.yml`) |
+| Passare da una regione all'altra guidando | `regioni.js:207` | Si prepara a 2,5 km dal bordo, si passa 2 km oltre; stesso punto, direzione e velocità, breve caricamento | 3 | fatto (`sg_mondo/src/regioni.rs`, `magazzino.rs`; si carica a 9 km, si libera a 16, senza schermata di caricamento) |
 | Regione scaricata quando serve | `regioni_main.js:300` | 68–118 MB l'una; dentro l'app c'è Locarno | 4 | da fare |
 | Avanzamento e avvisi | `regioni.js:99` | Percento e MB; "non ancora pronta"; se fallisce riprova dopo un minuto | 4 | da fare |
 | Scaricamento che riprende | `regioni_main.js:203` | Riparte da dove era; i pezzi a metà si tengono 14 giorni | 4 | da fare |
 | Mai una regione a metà | `regioni_main.js:307` | Si controlla tutto prima di usarla | 4 | da fare (le firme dei dati ci sono in `sg_dati/src/pacchetto.rs`) |
 | Foto di dettaglio in secondo piano | `regioni.js:179` | Da Media in su; oggi il pacchetto non esiste e non succede niente | 4 | da fare |
-| Schermata di caricamento | `interfaccia.js:63`, `index.html:13` | Logo, passo in corso, barra, secondi, tasti, versione; rossa se c'è un errore | 4 | da fare |
+| Schermata di caricamento | `interfaccia.js:63`, `index.html:13` | Logo, passo in corso, barra, secondi, tasti, versione; rossa se c'è un errore | 4 | in corso (`sg_ui/src/pagine.rs`, passi veri da `sg_gioco/src/interfaccia.rs`; mancano i secondi, la versione e il rosso se c'è un errore) |
 
 ## Aggiornamenti
 
 | Funzione | Dove (file:riga) | Regola o numeri importanti | Tappa | Stato |
 |---|---|---|---|---|
-| Pulsante Aggiorna | `aggiorna.js:19` | Dice se c'è una versione nuova, in preparazione, o senza il file per questo computer | 4 | da fare |
+| Pulsante Aggiorna | `aggiorna.js:19` | Dice se c'è una versione nuova, in preparazione, o senza il file per questo computer | 4 | da fare (il pulsante è pronto in `sg_ui/src/pagine.rs`, ma nessuno cerca le versioni nuove e quindi non compare mai) |
 | Controllo automatico | `aggiorna.js:85` | All'avvio e ogni 30 minuti; il pulsante diventa rosso | 4 | da fare |
 | Se GitHub limita le richieste | `aggiornamenti.js:68` | Legge la pagina web al posto dell'API | 4 | da fare |
 | Scarica, installa e riapre | `aggiornamenti.js:284` | Con la percentuale; non lascia file in giro | 4 | da fare |
@@ -402,18 +403,18 @@ compilare né avviare niente.
 
 | Funzione | Dove (file:riga) | Regola o numeri importanti | Tappa | Stato |
 |---|---|---|---|---|
-| App per Mac (.dmg) | `package.json:43` | Apple Silicon e Intel | 5 | in corso (`rust/strumenti/consegna/prepara.sh`, `.github/workflows/rust.yml`; non verificata) |
-| Windows con installazione | `package.json:62` | Si sceglie la cartella | 5 | da fare |
-| Windows portatile | `package.json:80` | Un solo .exe | 5 | in corso (`prepara.sh`: una cartella da aprire; non verificata) |
-| Finestra 1280 × 800, scura all'apertura, con icona | `main.js:35` | Niente lampo chiaro | 5 | in corso (`sg_gioco/src/app.rs`: titolo; parte a schermo intero; mancano icona e fondo scuro) |
+| App per Mac (.dmg) | `package.json:43` | Apple Silicon e Intel | 5 | in corso (`rust/strumenti/consegna/prepara.sh`, `.github/workflows/rust.yml`; non verificata; mancano i file di `risorse/vita`) |
+| Windows con installazione | `package.json:62` | Si sceglie la cartella | 5 | in corso (`rust/strumenti/consegna/Swissgass.iss`, usato da `prepara.sh`; non verificata; mancano i file di `risorse/vita`) |
+| Windows portatile | `package.json:80` | Un solo .exe | 5 | in corso (`prepara.sh`: una cartella da aprire, non un solo .exe; non verificata; mancano i file di `risorse/vita`) |
+| Finestra 1280 × 800, scura all'apertura, con icona | `main.js:35` | Niente lampo chiaro | 5 | in corso (`sg_gioco/src/app.rs`: parte a schermo intero; icona del programma in `sg_gioco/build.rs` e `prepara.sh`; mancano la misura 1280 × 800 e il fondo scuro all'apertura) |
 | Dati del vecchio nome tenuti | `main.js:15` | Rinomina la cartella di "MOTO RACING WORLD" | 5 | da fare |
-| Messaggio se mancano i dati | `terreno.js:159` | Dice di riscaricare l'app | 5 | da fare |
+| Messaggio se mancano i dati | `terreno.js:159` | Dice di riscaricare l'app | 5 | in corso (`sg_gioco/src/interfaccia.rs`: dice che mancano; non dice di riscaricare il gioco) |
 
 ## Attribuzioni
 
 | Funzione | Dove (file:riga) | Regola o numeri importanti | Tappa | Stato |
 |---|---|---|---|---|
-| © OpenStreetMap e swisstopo nel gioco | `index.html:227` | Solo nel pannello della mappa del Ticino (K) | 5 | da fare (i testi sono già nei dati: `sg_dati/src/formato.rs`) |
+| © OpenStreetMap e swisstopo nel gioco | `index.html:227` | Solo nel pannello della mappa del Ticino (K) | 5 | fatto (`sg_ui/src/pagine.rs`, menu → Attribuzioni) |
 | Licenze delle immagini | `anteprima/grafica/texture/LICENZE.md`, `anteprima/grafica/natura/LICENZE.md` | Tutte CC0; nell'app, non a schermo | 5 | fatto (`rust/ASSET_LICENZE.md`, copiato da `prepara.sh`) |
 
 ## Dove documenti e codice non sono d'accordo
@@ -440,12 +441,23 @@ compilare né avviare niente.
 
 **Versione Rust**
 
-- **Consegna**: `strumenti/consegna/LEGGIMI.txt` dice di aprire il menu con Esc e premere "Benchmark". Menu e pulsante non esistono ancora.
-- **`docs/ARCHITETTURA.md`** e `Cargo.toml` nominano `sg_ui`, che non c'è. `docs/STATO.md` si ferma alla tappa 0.
-- **`docs/FISICA.md`** dà i marciapiedi come da collegare: `sg_gioco/src/guida.rs` lo fa già.
+- **Pacchetti da consegnare**: `strumenti/consegna/prepara.sh` non copia `risorse/vita`. Nel gioco consegnato auto, passanti e uccelli non
+  avrebbero il modello; dal codice il traffico gira lo stesso (`sg_gioco/src/vita/mod.rs`), quindi si urterebbero auto che non si vedono.
+- **Traffico**: `docs/VITA.md` dice che si regola con `partita.traffico`, ma nessuna voce del menu lo cambia (`sg_ui/src/voci.rs`): resta a metà.
+- **Ombre dei monti e delle case lontane**: l'interruttore c'è nel menu, ma nessuno lo legge.
+- **Regioni sul computer**: `sg_ui/src/mappa/cantone.rs` guarda se la regione è in memoria, non se è sul disco. Una regione lontana ha il
+  bordo blu ("c'è"), ma cliccandola si legge "non è ancora su questo computer" e non si parte.
+- **`strumenti/consegna/LEGGIMI.txt`**: nell'elenco dei comandi mancano P, K, G, V e H.
+- **`docs/STATO.md`** si ferma alla vegetazione: mancano traffico, modalità foto, garage, mappe, menu e stazione.
 
 ## Nel piano ma non nella 0.18.0
 
-Gamepad, traffico, modalità foto e suoni della natura oggi non esistono, quindi non hanno una riga. In Rust la fisica accetta già comandi
-analogici (`sg_fisica/src/comandi.rs`) e `sg_audio` sa fare traffico, vento, pioggia, animali e campane; il gioco usa solo pioggia, vento ed eco
-delle case. C'è anche una quarta telecamera, accanto alla ruota.
+Queste cose nella 0.18.0 non esistono, quindi non hanno una riga. In Rust, collegate al gioco:
+
+- **Gamepad**: guida (`sg_gioco/src/guida.rs`), menu (`sg_ui/src/tocco.rs`), modalità foto.
+- **Traffico e vita**: auto, auto ferme, treni, battelli, passanti, uccelli (`sg_vita`, `sg_gioco/src/vita/`).
+- **Modalità foto** (V): `sg_gioco/src/foto.rs`, `sg_ui/src/foto.rs`.
+- **Colori nel garage**, **tasti da cambiare**, **quarta telecamera** accanto alla ruota, **gocce sulla visiera**, **sfocatura di movimento**.
+
+Solo in parte: **suoni della natura**. `sg_audio` sa fare lago, fiumi, animali e campane, ma il gioco gli passa solo vento, pioggia, eco delle
+case, traffico e treni (`sg_gioco/src/suono.rs`, `vita/voci.rs`).

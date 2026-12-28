@@ -20,6 +20,7 @@ pub mod shader;
 pub mod tavola;
 pub mod temporale;
 pub mod verde;
+pub mod vita;
 
 use bevy::prelude::*;
 
@@ -35,6 +36,7 @@ impl Plugin for GraficaPlugin {
             verde::VerdePlugin,
             case::CasePlugin,
             arredo::ArredoPlugin,
+            vita::VitaPlugin,
             temporale::TemporalePlugin,
             finale::FinalePlugin,
             dietro::DietroPlugin,

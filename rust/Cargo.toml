@@ -17,6 +17,7 @@ sg_mondo = { path = "crates/sg_mondo" }
 sg_grafica = { path = "crates/sg_grafica" }
 sg_audio = { path = "crates/sg_audio" }
 sg_ui = { path = "crates/sg_ui" }
+sg_vita = { path = "crates/sg_vita" }
 bevy = { version = "=0.20.1", default-features = false }
 big_space = "0.14"
 anyhow = "1"

@@ -16,6 +16,7 @@ fn main() {
     for e in errori {
         eprintln!("{e}");
     }
+    mag.carica_tutte();
     let km: f64 = arg.get(1).map_or(20.0, |s| s.parse().unwrap());
     let mut seme: u32 = arg.get(2).map_or(1, |s| s.parse().unwrap());
     let id = arg

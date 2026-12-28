@@ -146,7 +146,7 @@ pub const INSEGNE: [Voce; 60] = [
     v("Pastificio Raviola", G, 0xb87a24, false, true, 0xc9a24a),
     v("Tipografia Refuso", G, 0x30343a, false, false, 0x7a8a96),
     v("Bar Sport", B, 0x1c5a9a, false, true, 0x4a5f7a),
-    v("Salumeria Lucmagn", B, 0x8a3428, false, true, 0x9a4a3a),
+    v("Salumeria Lucmagno", B, 0x8a3428, false, true, 0x9a4a3a),
     v("Colori Tavolozza", B, 0xd85a2c, false, true, 0xc9a24a),
     v(
         "Studio Dentistico Perla",
