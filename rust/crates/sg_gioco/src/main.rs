@@ -6,7 +6,7 @@
 //! swissgass --misura                          quanto costa ogni effetto su questa scheda video, poi si chiude
 //! swissgass --foto CARTELLA [ID,ID…] [--misura 960x540] [--scala 0.67] [--attesa 24]
 //!                 [--profilo bassa|media|ultra_portatile|alta|ultra] [--senza effetto,effetto] [--veicolo driftgt]
-//!                 [--strumenti]
+//!                 [--strumenti] [--vita 0-1]
 //! swissgass --schermate CARTELLA [NOME,NOME…] [--misura 1920x1080] [--sfondo FILE.png]
 //!                                             fotografa menu, mappe e strumenti senza caricare il mondo 3D
 //! swissgass --interfaccia                     menu e mappe in una finestra, senza il mondo 3D (sviluppo)
@@ -69,6 +69,7 @@ fn main() -> anyhow::Result<()> {
             scala: dopo("--scala").map_or(Ok(0.67), |s| s.parse())?,
             attesa: dopo("--attesa").map_or(Ok(24), |s| s.parse())?,
             scelte,
+            vita: dopo("--vita").map(|v| v.parse()).transpose()?,
             strumenti: arg.iter().any(|a| a == "--strumenti"),
         });
     }

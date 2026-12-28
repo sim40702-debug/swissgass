@@ -4693,14 +4693,17 @@ dependencies = [
  "anyhow",
  "bevy",
  "big_space",
+ "glam 0.33.12",
  "serde",
  "serde_json",
  "sg_audio",
  "sg_dati",
  "sg_fisica",
+ "sg_forme",
  "sg_grafica",
  "sg_mondo",
  "sg_ui",
+ "sg_vita",
 ]
 
 [[package]]

@@ -15,3 +15,4 @@ pub mod schermate;
 pub mod suono;
 pub mod tasti;
 pub mod veicolo;
+pub mod vita;

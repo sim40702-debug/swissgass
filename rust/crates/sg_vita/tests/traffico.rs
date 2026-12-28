@@ -66,6 +66,28 @@ fn vera() -> Option<Rete> {
     }
 }
 
+/// Cambiando regione chi è in strada continua dov'era.
+#[test]
+fn passaggio_di_regione() {
+    let rete = finta();
+    let (a, b) = (Arc::new(Corsie::nuove(&rete)), Arc::new(Corsie::nuove(&rete)));
+    let mut tr = Traffico::nuovo(a, 9);
+    for k in 0..1500 {
+        tr.passo(&situazione(0.0, 0.0, f64::from(k) * PASSO, 1.0));
+    }
+    let prima: HashMap<u32, DVec3> = tr.veicoli.iter().map(|v| (v.id, tr.posa(v, 1.0).p)).collect();
+    tr.cambia_rete(b);
+    let rimasti: Vec<_> = tr.veicoli.iter().map(|v| (v.id, tr.posa(v, 1.0).p)).collect();
+    println!("{} su {} continuano", rimasti.len(), prima.len());
+    assert!(rimasti.len() * 2 > prima.len());
+    for (id, p) in rimasti {
+        assert!(p.distance(prima[&id]) < 1.5);
+    }
+    for k in 1500..3000 {
+        tr.passo(&situazione(0.0, 0.0, f64::from(k) * PASSO, 1.0));
+    }
+}
+
 fn situazione(x: f64, z: f64, t: f64, densita: f32) -> Situazione {
     Situazione { giocatore: None, centro: DVec3::new(x, 200.0, z), sguardo: None, tempo: t as f32, densita, ora: 17.5 }
 }

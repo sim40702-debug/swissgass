@@ -28,6 +28,8 @@ pub struct Opzioni {
     pub scelte: sg_dati::impostazioni::Impostazioni,
     /// Con gli strumenti di guida sopra la scena.
     pub strumenti: bool,
+    /// Traffico e passanti in tutte le inquadrature che non lo dicono da sé.
+    pub vita: Option<f32>,
 }
 
 #[derive(Deserialize, Clone, Debug, Default)]
@@ -70,6 +72,9 @@ struct Voce {
     /// Fotografia in movimento: si guida per qualche secondo e si scatta senza fermarsi.
     #[serde(default)]
     moto: Option<Corsa>,
+    /// Traffico, passanti e tutto il resto, 0-1; senza, il mondo è vuoto come nella 0.18.0.
+    #[serde(default)]
+    vita: Option<f32>,
 }
 
 /// Comandi tenuti fissi per una fotografia in movimento.
@@ -104,6 +109,7 @@ pub struct Rullino {
     misura: UVec2,
     attesa: u32,
     veicolo: sg_fisica::IdVeicolo,
+    vita: Option<f32>,
     attuale: usize,
     contati: u32,
     in_corso: bool,
@@ -147,6 +153,7 @@ impl Rullino {
             misura: o.misura,
             attesa: o.attesa,
             veicolo: sg_fisica::IdVeicolo::da_sigla(&o.scelte.partita.veicolo).unwrap_or(sg_fisica::IdVeicolo::Sm450),
+            vita: o.vita,
             attuale: 0,
             contati: 0,
             in_corso: false,
@@ -216,7 +223,13 @@ pub fn gira(
         Res<sg_grafica::verde::ContiVerde>,
     ),
     mut tmp: Query<(&mut Temporale, &mut Camera)>,
-    (mut detto, mut vista): (Local<f32>, ResMut<Vista>),
+    (mut detto, mut vista, mut vita, densita, traffico): (
+        Local<f32>,
+        ResMut<Vista>,
+        ResMut<crate::vita::VitaDellaFoto>,
+        Res<crate::vita::Densita>,
+        Res<crate::vita::TrafficoVivo>,
+    ),
     (compila, scala, mut sole): (
         Res<sg_grafica::comune::InCompilazione>,
         Res<crate::occhio::ScalaInterna>,
@@ -234,6 +247,7 @@ pub fn gira(
     };
     if r.contati == 0 {
         amb.ora = s.ora;
+        vita.0 = s.vita.or(r.vita);
         amb.meteo = Meteo::da_chiave(&s.meteo).unwrap_or_default();
         // le scene con la neve della 0.18.0 sono in pianura: lì il meteo realistico era spento
         amb.realistico = !s.meteo.starts_with("neve");
@@ -298,7 +312,8 @@ pub fn gira(
     }
     r.contati += 1;
     // il mondo e le mappe devono essere pronti, poi l'upscaling si riempie
-    let pronto = mondo.pronto() && mappe.pronte() && acque.pronte() && veicolo.0 && case.pronte() && arredo.pronto() && verde.pronto();
+    let pronto = mondo.pronto() && mappe.pronte() && acque.pronte() && veicolo.0 && case.pronte() && arredo.pronto() && verde.pronto()
+        && traffico.pronto(&densita);
     // una volta partiti non ci si ferma più: muovendosi c'è sempre qualcosa che arriva, come nel gioco
     let in_corsa = s.moto.is_some() && r.contati > 6;
     if !pronto && !in_corsa && r.contati < 20_000 {

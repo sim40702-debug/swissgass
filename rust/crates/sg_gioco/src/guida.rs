@@ -5,6 +5,7 @@ use bevy::math::DVec3;
 use bevy::prelude::*;
 use sg_dati::coord::IdTassello;
 use sg_fisica::{Comandi, IdVeicolo, PuntoStrada, Simulatore, Suolo, SuoloMondo};
+use crate::vita::urti::{self, Ostacoli};
 use sg_mondo::magazzino::distanza;
 use sg_mondo::pezzi::MarciapiediPronti;
 use sg_mondo::{Magazzino, spazio::PosizioneOcchio};
@@ -175,6 +176,7 @@ fn avanza(
     occhio: Res<PosizioneOcchio>,
     mut guida: ResMut<Guida>,
     mut suolo: ResMut<SuoloVivo>,
+    ostacoli: Option<Res<Ostacoli>>,
 ) {
     let Some(mag) = mag else { return };
     if !guida.attiva {
@@ -186,7 +188,19 @@ fn avanza(
         suolo.prepara(&mag, p.x, p.z, 400.0);
     }
     let Guida { sim, comandi, .. } = &mut *guida;
-    sim.avanza(tempo.delta_secs_f64(), comandi, &suolo.suolo);
+    let dt = tempo.delta_secs_f64();
+    match ostacoli.filter(|o| !o.0.is_empty()) {
+        // nessuno vicino: la fisica vede il mondo di sempre
+        None => {
+            sim.avanza(dt, comandi, &suolo.suolo);
+        }
+        Some(o) => {
+            let mezzo = urti::ingombro(sim);
+            let mondo = urti::ConOstacoli::nuovo(&suolo.suolo, &o.0, sim, mezzo);
+            sim.avanza(dt, comandi, &mondo);
+            urti::appoggia(sim, &o.0, mezzo);
+        }
+    }
 }
 
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]

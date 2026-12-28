@@ -202,6 +202,31 @@ impl Traffico {
         self.vuoto = true;
     }
 
+    /// Si passa alla rete di un'altra regione: chi ha una corsia uguale anche di là continua, gli altri spariscono.
+    pub fn cambia_rete(&mut self, nuove: Arc<Corsie>) {
+        let vecchie = std::mem::replace(&mut self.corsie, nuove.clone());
+        self.centro_pesi = None;
+        self.presenze.clear();
+        self.veicoli.retain_mut(|v| {
+            let (p, d, m) = (v.muso(&vecchie), v.direzione(&vecchie), v.mezzo.misure());
+            let (zx, zz) = zona(p.x, p.z);
+            let trovata = (-1..=1).flat_map(|a| (-1..=1).map(move |b| (zx + a, zz + b))).find_map(|z| {
+                nuove.zone.get(&z)?.iter().find_map(|i| {
+                    let e = &nuove.elementi[*i as usize];
+                    let (s, lato, y) = e.proietta(p)?;
+                    let buona = lato.abs() < 1.0 && y.abs() < 2.0 && e.direzione(s).dot(d) > 0.95;
+                    (buona && e.capiente(m.lungo) && s > m.lungo && s < e.lungo - 2.0).then_some((*i, s))
+                })
+            });
+            if let Some((i, s)) = trovata {
+                v.strada = VecDeque::from([i]);
+                (v.qui, v.fino, v.s) = (0, 0, s);
+                v.perche = Perche::Niente;
+            }
+            trovata.is_some()
+        });
+    }
+
     /// Fa passare `dt` secondi. Ritorna quanto si è tra l'ultimo passo e il prossimo (0-1), per [`Self::posa`].
     pub fn avanza(&mut self, dt: f64, q: &Situazione) -> f64 {
         self.accumulato = (self.accumulato + dt).min(PASSO * 4.0);
