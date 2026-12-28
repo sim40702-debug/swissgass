@@ -151,12 +151,14 @@ pub fn gioca(prova: Option<crate::benchmark::Tipo>) {
         crate::suono::SuonoPlugin,
         crate::tasti::TastiPlugin,
         crate::interfaccia::PontePlugin,
+        crate::aggiornamenti::AggiornamentiPlugin,
+        crate::regioni::RegioniPlugin,
     ))
     .insert_resource(crate::interfaccia::schermo_iniziale())
     .insert_resource(crate::benchmark::Benchmark::all_avvio(prova))
     .insert_resource(ClearColor(sg_ui::tema::FONDO.with_alpha(1.0)))
-        .add_systems(PostStartup, partenza)
-        .add_systems(Update, mostra_finestra)
+    .add_systems(PostStartup, partenza)
+    .add_systems(Update, mostra_finestra)
     .run();
 }
 

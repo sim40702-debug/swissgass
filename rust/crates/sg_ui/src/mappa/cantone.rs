@@ -630,7 +630,8 @@ impl Carta for Cantone {
         let pronta = in_ticino && self.mag.esiste(IdTassello::che_contiene(x, z));
         let nota = match (in_ticino, pronta) {
             (false, _) => "Fuori dal Canton Ticino.",
-            (true, false) => "Questa regione non è su questo computer.",
+            // cosa si può fare lo dice il pannello, che sa a che punto è lo scaricamento
+            (true, false) => "",
             (true, true) => "",
         };
         SchedaPunto {
@@ -638,6 +639,9 @@ impl Carta for Cantone {
             righe,
             nota: nota.into(),
             si_parte: pronta,
+            manca: (in_ticino && !pronta)
+                .then(|| self.regione(x, z).map(|r| r.id.clone()))
+                .flatten(),
         }
     }
     fn sotto(&self, x: f64, z: f64, _scala: f64) -> String {
@@ -655,9 +659,7 @@ impl Carta for Cantone {
         } else {
             format!("{quante} regioni")
         };
-        format!(
-            "{ci_sono} su {tutte} su questo computer (bordo blu). Le altre si potranno scaricare più avanti."
-        )
+        format!("{ci_sono} su {tutte} su questo computer (bordo blu).")
     }
 }
 

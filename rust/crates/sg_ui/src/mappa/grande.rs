@@ -26,6 +26,8 @@ pub struct SchedaPunto {
     /// Perché da qui non si può partire (vuoto se si può).
     pub nota: String,
     pub si_parte: bool,
+    /// Regione che bisognerebbe scaricare per partire da qui.
+    pub manca: Option<String>,
 }
 
 /// Una mappa da guardare a tutto schermo.
@@ -109,6 +111,7 @@ impl Carta for Atlante {
             righe,
             nota: nota.into(),
             si_parte: regione.is_some(),
+            manca: None,
         }
     }
     fn sotto(&self, x: f64, z: f64, scala: f64) -> String {
@@ -878,6 +881,8 @@ pub(crate) fn pannello(
     carte: Res<Carte>,
     schermo: Res<Schermo>,
     scelte: Res<Scelte>,
+    regioni: Res<Regioni>,
+    mut chiedi: MessageWriter<Richiesta>,
     mut s: ResMut<StatoMappa>,
     elenco: Query<Entity, With<Elenco>>,
     scheda: Query<Entity, With<Scheletro>>,
@@ -885,6 +890,13 @@ pub(crate) fn pannello(
     mut scorrimento: Query<&mut ScrollPosition, With<Elenco>>,
     mut commands: Commands,
 ) {
+    if schermo.is_changed() && schermo.pagina() == Pagina::Cantone {
+        chiedi.write(Richiesta::ElencoRegioni);
+    }
+    // lo scaricamento va avanti: cambia solo la scheda di una regione che manca
+    if regioni.is_changed() && s.scelto.as_ref().is_some_and(|x| x.1.manca.is_some()) {
+        s.rifai = true;
+    }
     if !aperta(&schermo) || !s.rifai && !(scelte.is_changed() && s.livelli_aperti) {
         return;
     }
@@ -989,6 +1001,32 @@ pub(crate) fn pannello(
                 }
                 if !t.nota.is_empty() {
                     p.spawn(c.testo(t.nota.as_str(), Peso::Medio, 16.0, GIALLO));
+                }
+                if let Some(id) = &t.manca {
+                    let (detto, tasto) = match regioni.stati.get(id) {
+                        Some(r) => r.racconto(),
+                        None if regioni.nota.is_empty() => (
+                            "Questa regione non è su questo computer e non è ancora pubblicata."
+                                .into(),
+                            None,
+                        ),
+                        None => (regioni.nota.clone(), None),
+                    };
+                    p.spawn(c.testo(detto, Peso::Medio, 16.0, GIALLO));
+                    if let Some((nome, scarica)) = tasto {
+                        let r = if scarica {
+                            Richiesta::ScaricaRegione(id.clone())
+                        } else {
+                            Richiesta::FermaRegione(id.clone())
+                        };
+                        p.spawn(Node {
+                            margin: UiRect::top(px(6)),
+                            ..default()
+                        })
+                        .with_children(|p| {
+                            pulsante(p, &c, nome, Comando::Chiedi(r), Veste::Primaria, true);
+                        });
+                    }
                 }
             }
             None => {

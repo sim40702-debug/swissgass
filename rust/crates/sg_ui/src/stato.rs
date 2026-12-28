@@ -228,6 +228,54 @@ impl Aggiornamento {
     }
 }
 
+/// Regioni che non sono su questo computer. Lo scrive il gioco.
+#[derive(Resource, Clone, Debug, Default, PartialEq)]
+pub struct Regioni {
+    pub stati: std::collections::BTreeMap<String, StatoRegione>,
+    /// Perché l'elenco non c'è (ancora).
+    pub nota: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum StatoRegione {
+    /// Megabyte.
+    DaScaricare(u32),
+    InFila,
+    /// Parti 0-100.
+    Scarico(u8),
+    /// Cominciata e fermata: riprende da dove era.
+    Ferma(u32),
+    /// Sul disco, pronta al prossimo avvio.
+    Arrivata,
+    Errore(String),
+}
+
+impl StatoRegione {
+    /// Cosa dire, e il pulsante (testo, vero = scarica, falso = ferma).
+    pub fn racconto(&self) -> (String, Option<(&'static str, bool)>) {
+        match self {
+            Self::DaScaricare(m) => (
+                format!("Questa regione si può scaricare: {m} MB."),
+                Some(("Scarica", true)),
+            ),
+            Self::InFila => (
+                "In attesa: prima finisce l'altra.".into(),
+                Some(("Togli", false)),
+            ),
+            Self::Scarico(n) => (format!("Scarico la regione: {n} %"), Some(("Ferma", false))),
+            Self::Ferma(m) => (
+                format!("Scaricamento fermo ({m} MB in tutto): riprende da dove era."),
+                Some(("Riprendi", true)),
+            ),
+            Self::Arrivata => (
+                "Regione scaricata: la trovi al prossimo avvio del gioco.".into(),
+                None,
+            ),
+            Self::Errore(e) => (e.clone(), Some(("Riprova", true))),
+        }
+    }
+}
+
 /// Quello che l'interfaccia chiede al gioco.
 #[derive(Message, Clone, Debug, PartialEq)]
 pub enum Richiesta {
@@ -244,6 +292,10 @@ pub enum Richiesta {
     InstallaAggiornamento,
     /// Apre nel browser la pagina delle versioni.
     PaginaVersioni,
+    /// Quali regioni si possono scaricare (si chiede aprendo la mappa del Ticino).
+    ElencoRegioni,
+    ScaricaRegione(String),
+    FermaRegione(String),
     /// Copia il risultato del benchmark negli appunti.
     CopiaRisultato,
     /// Scatta la fotografia.

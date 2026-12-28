@@ -199,7 +199,9 @@ impl Voce {
                 "Quanto si sfoca il movimento. L'effetto si accende nella scheda Grafica."
             }
             Self::Meteo => "Automatico cambia da solo ogni 10 minuti, seguendo il mese.",
-            Self::Ora => "Si cambia anche dal menu e, guidando, con il tasto di «Cambia ora del giorno».",
+            Self::Ora => {
+                "Si cambia anche dal menu e, guidando, con il tasto di «Cambia ora del giorno»."
+            }
             Self::Ciclo => "Un giorno intero dura 8 minuti.",
             Self::Realistico => {
                 "La neve cade e resta solo dove fa abbastanza freddo, secondo la quota e il mese."
@@ -233,11 +235,9 @@ impl Voce {
             Self::Mese => Tipo::Scelta(&MESI),
             Self::ScalaFissa => c(0.3, 1.0, 0.05),
             Self::Luminosita => c(-1.0, 1.0, 0.1),
-            Self::Generale
-            | Self::Motore
-            | Self::Ambiente
-            | Self::Interfaccia
-            | Self::Traffico => c(0.0, 1.0, 0.05),
+            Self::Generale | Self::Motore | Self::Ambiente | Self::Interfaccia | Self::Traffico => {
+                c(0.0, 1.0, 0.05)
+            }
             Self::CampoBase => c(50.0, 90.0, 1.0),
             Self::Campo | Self::Vibrazione => c(0.0, 2.0, 0.1),
             Self::Sfocatura | Self::Scritte => c(0.0, 1.0, 0.1),

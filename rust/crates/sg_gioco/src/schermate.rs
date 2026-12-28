@@ -48,6 +48,7 @@ struct Banco<'a> {
     foto: &'a mut sg_ui::StatoFoto,
     carico: &'a mut Avanzamento,
     novita: &'a mut sg_ui::Aggiornamento,
+    regioni: &'a mut sg_ui::Regioni,
     /// Gesti da fare sulla mappa quando è aperta.
     poi: Vec<Poi>,
 }
@@ -56,6 +57,8 @@ struct Banco<'a> {
 enum Poi {
     Cerca(&'static str),
     Vai([f64; 2], f64),
+    /// Sceglie un punto sulla mappa del Ticino.
+    Punto([f64; 2]),
     Livelli,
 }
 
@@ -123,13 +126,16 @@ fn prove() -> Vec<Prova> {
         p("aggiornamenti", P::Aggiornamenti, |b| {
             *b.novita = sg_ui::Aggiornamento::Nuova {
                 versione: "0.20.0".into(),
-                note: "Novità\nTreni sulla linea del Gottardo\nPiù paesi con il loro cartello".into(),
+                note: "Novità\nTreni sulla linea del Gottardo\nPiù paesi con il loro cartello"
+                    .into(),
                 megabyte: 412,
                 a_mano: String::new(),
             };
         }),
         p("aggiornamenti_niente", P::Aggiornamenti, |b| {
-            *b.novita = sg_ui::Aggiornamento::Niente("Non ci sono ancora versioni pubblicate di questo gioco.".into());
+            *b.novita = sg_ui::Aggiornamento::Niente(
+                "Non ci sono ancora versioni pubblicate di questo gioco.".into(),
+            );
         }),
         p("menu", P::Menu, niente),
         p("grafica", P::Impostazioni(Scheda::Grafica), niente),
@@ -178,6 +184,12 @@ fn prove() -> Vec<Prova> {
             b.poi.push(Poi::Vai([2000.0, 2000.0], 0.06));
         }),
         p("cantone", P::Cantone, niente),
+        p("cantone_scarica", P::Cantone, |b| {
+            b.regioni
+                .stati
+                .insert("R_2712_1106".into(), sg_ui::StatoRegione::Scarico(43));
+            b.poi.push(Poi::Punto([18_121.0, -2852.0]));
+        }),
         p("cantone_vicino", P::Cantone, |b| {
             b.poi.push(Poi::Vai([10_000.0, 14_000.0], 0.05));
         }),
@@ -298,7 +310,11 @@ fn gira(
         ResMut<Avvisi>,
         ResMut<sg_ui::StatoFoto>,
     ),
-    (mut a, mut novita): (ResMut<Avanzamento>, ResMut<sg_ui::Aggiornamento>),
+    (mut a, mut novita, mut regioni): (
+        ResMut<Avanzamento>,
+        ResMut<sg_ui::Aggiornamento>,
+        ResMut<sg_ui::Regioni>,
+    ),
     carte: Res<Carte>,
     mut esci: MessageWriter<AppExit>,
 ) {
@@ -334,6 +350,7 @@ fn gira(
             foto: &mut foto,
             carico: &mut a,
             novita: &mut novita,
+            regioni: &mut regioni,
             poi: Vec::new(),
         };
         prepara(&mut b);
@@ -357,6 +374,13 @@ fn gira(
             match g {
                 Poi::Cerca(t) => mappa.prova_cerca(t),
                 Poi::Vai(c, scala) => mappa.prova_vai(c, scala),
+                Poi::Punto(c) => {
+                    if let Some(k) = &carte.cantone {
+                        use sg_ui::mappa::grande::Carta;
+                        mappa.scelto = Some((c, k.punto(c[0], c[1], "")));
+                        mappa.prova_cerca("");
+                    }
+                }
                 Poi::Livelli => mappa.prova_livelli(),
             }
         }
@@ -514,6 +538,7 @@ pub fn fotografa(o: Opzioni) -> anyhow::Result<()> {
         .insert_resource(sg_ui::tocco::PuntatoreFinto(true))
         .insert_resource(parti_finte())
         .insert_resource(Risultato {
+            testo: String::new(),
             file: "/home/io/.config/Swissgass/benchmark_percorso_1766930000.txt".into(),
             righe: [
                 ("Giro di Locarno, giorno", 41.2f32, 24.3f32, 36.0f32, 2usize),

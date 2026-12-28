@@ -104,7 +104,10 @@ mod prove {
     fn ogni_momento_ha_il_suo() {
         assert_eq!(Look::di(50.0, 0.0, 0.0), GIORNO);
         let sera = Look::di(4.0, 0.0, 0.0);
-        assert!(sera.scure.x > 1.05 && sera.scure.z < 0.9, "la sera le ombre sono calde");
+        assert!(
+            sera.scure.x > 1.05 && sera.scure.z < 0.9,
+            "la sera le ombre sono calde"
+        );
         let notte = Look::di(-20.0, 0.0, 0.0);
         assert!(notte.scure.z > notte.scure.x, "la notte sono fredde");
         assert!(Look::di(50.0, 1.0, 0.0).saturazione < 0.9);

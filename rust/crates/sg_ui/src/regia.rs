@@ -345,6 +345,7 @@ impl Plugin for InterfacciaPlugin {
             .init_resource::<Etichette>()
             .init_resource::<Attende>()
             .init_resource::<Aggiornamento>()
+            .init_resource::<Regioni>()
             .init_resource::<tocco::Puntatore>()
             .init_resource::<tocco::PuntatoreFinto>()
             .init_resource::<tocco::Fuoco>()

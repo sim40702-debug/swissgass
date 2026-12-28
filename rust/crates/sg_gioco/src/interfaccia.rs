@@ -186,11 +186,14 @@ fn esegui(
             Richiesta::MisuraScheda => bench.richiesto = Some(Tipo::Misura),
             // lo fa `foto.rs`
             Richiesta::Scatta => {}
-            // li fa `aggiornamenti.rs`
+            // li fanno `aggiornamenti.rs` e `regioni.rs`
             Richiesta::CercaAggiornamenti
             | Richiesta::ScaricaAggiornamento
             | Richiesta::InstallaAggiornamento
-            | Richiesta::PaginaVersioni => {}
+            | Richiesta::PaginaVersioni
+            | Richiesta::ElencoRegioni
+            | Richiesta::ScaricaRegione(_)
+            | Richiesta::FermaRegione(_) => {}
             Richiesta::CopiaRisultato => avvisi.di(match copia(&viaggio.risultato.testo) {
                 Ok(()) => "Copiato: incollalo dove vuoi",
                 Err(e) => {
@@ -240,7 +243,11 @@ fn risultato(
 pub struct DatiRovinati(pub Vec<String>);
 
 /// Se manca solo qualcosa si gioca lo stesso, ma lo si dice.
-fn dati_rovinati(r: Option<Res<DatiRovinati>>, mag: Option<Res<Magazzino>>, mut a: ResMut<Avanzamento>) {
+fn dati_rovinati(
+    r: Option<Res<DatiRovinati>>,
+    mag: Option<Res<Magazzino>>,
+    mut a: ResMut<Avanzamento>,
+) {
     let (Some(r), Some(m)) = (r, mag) else { return };
     if !r.0.is_empty() && !m.vuoto() {
         a.errore = Some(format!(

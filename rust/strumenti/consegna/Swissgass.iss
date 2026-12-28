@@ -34,3 +34,5 @@ Name: "{userdesktop}\Swissgass"; Filename: "{app}\Swissgass.exe"; Tasks: scrivan
 
 [Run]
 Filename: "{app}\Swissgass.exe"; Description: "Avvia Swissgass"; Flags: nowait postinstall skipifsilent
+; aggiornamento chiesto dal gioco (/SILENT): alla fine si riapre da solo
+Filename: "{app}\Swissgass.exe"; Flags: nowait; Check: WizardSilent

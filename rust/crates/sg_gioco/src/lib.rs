@@ -1,4 +1,5 @@
 //! Swissgass: costruzione dell'applicazione.
+pub mod aggiornamenti;
 pub mod app;
 pub mod benchmark;
 pub mod contorno;
@@ -10,6 +11,7 @@ pub mod modello;
 pub mod occhio;
 pub mod percorsi;
 pub mod qualita;
+pub mod regioni;
 pub mod sbuffi;
 pub mod scatti;
 pub mod schermate;
