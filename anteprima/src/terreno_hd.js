@@ -2,10 +2,12 @@
 // La foto di tutto il terreno e' a 2 m/pixel (terreno.js): da vicino e' sfocata. Qui si caricano i tasselli a 0.5 m/pixel
 // (passo 9, tools/geo/passo9_foto_dettaglio.py), solo vicino alle strade e solo i 4 attorno al giocatore (blocco 2 x 2 da 500 m).
 // Il programma del terreno li sfuma con la foto a 2 m: piena nitidezza vicino, nessuno stacco lontano.
-// Memoria: 4-6 texture da 1024 x 1024 (circa 6 MB l'una con le mipmap). I tasselli lontani si tolgono.
+// Memoria: 4-6 texture da 1024 x 1024 (0.7 MB l'una compresse BC1, circa 6 senza compressione). I tasselli lontani si tolgono.
 // Se la cartella dati/foto_hd non c'e' (dati vecchi), non cambia nulla.
 
 import * as THREE from "three";
+import { concatena } from "./grafica/pbr_shader.js";
+import { caricaFotoCompressa } from "./grafica/pbr_texture.js";
 
 const vuoto = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1);
 vuoto.needsUpdate = true;
@@ -74,21 +76,21 @@ function carica(c, r, avvia) {
 function avviaCaricamento(voce, chiave) {
   voce.stato = "carico";
   eventiStreaming.hdInCorso++;
-  stato.caricatore.load("dati/foto_hd/hd_" + chiave + ".jpg", function (t) {
+  caricaFotoCompressa("dati/foto_hd/hd_" + chiave + ".jpg", stato.caricatore, function (t) {
     eventiStreaming.hdInCorso--;
     if (stato.cache.get(chiave) !== voce) { t.dispose(); return; }   // nel frattempo ci si e' allontanati
     t.flipY = false;
     t.colorSpace = THREE.SRGBColorSpace;
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
     t.anisotropy = stato.anisotropia;
-    t.generateMipmaps = true;
+    t.generateMipmaps = !t.isCompressedTexture;   // quelle compresse arrivano gia' con le mipmap
     t.minFilter = THREE.LinearMipmapLinearFilter;
     voce.tex = t;
     voce.pronta = true;
     voce.stato = "pronto";
     eventiStreaming.hdCaricati++;
     stato.blocco = "";   // rifa' i collegamenti
-  }, undefined, function () { eventiStreaming.hdInCorso--; voce.stato = "assente"; });
+  }, function () { eventiStreaming.hdInCorso--; voce.stato = "assente"; });
 }
 
 // Da chiamare di frequente con la posizione del giocatore (x, z locali) e il tempo trascorso (secondi)
@@ -135,10 +137,7 @@ export function aggiornaFotoHD(x, z, dt) {
 
 // Aggiunge il livello di dettaglio a un materiale del terreno (si concatena a onBeforeCompile)
 export function aggiungiFotoHD(materiale) {
-  const precedente = materiale.onBeforeCompile;
-  const chiavePrec = materiale.customProgramCacheKey ? materiale.customProgramCacheKey() : "";
-  materiale.onBeforeCompile = function (shader, disegnatore) {
-    if (precedente) precedente(shader, disegnatore);
+  return concatena(materiale, function () { return "|hd"; }, function (shader) {
     for (const k of Object.keys(uniformiHD)) shader.uniforms[k] = uniformiHD[k];
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>
@@ -177,7 +176,5 @@ export function aggiungiFotoHD(materiale) {
             diffuseColor.rgb = mix(diffuseColor.rgb, cHD, hdPeso);
           }
         }`);
-  };
-  materiale.customProgramCacheKey = function () { return chiavePrec + "|hd"; };
-  return materiale;
+  });
 }

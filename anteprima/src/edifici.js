@@ -15,11 +15,15 @@
 import { correggiEdifici, stringiStrade, sottoPortico, PORTICO, TINTE_PIAZZA } from "./locarno.js";
 import { disegnaPortico } from "./locarno_disegno.js";
 import * as THREE from "three";
+import { statoScala } from "./grafica/emissive_scala.js";
+import { materialeVetrine, luceLampade, SOPRA_VETRINA } from "./grafica/emissive.js";
 import { creaMateriali } from "./facciate.js";
 import { profiloQui, scegliPesato, coloreVariato } from "./luoghi.js";
 import { stradaVicina, larghezzaIn } from "./strade.js";
 import { quotaTerreno } from "./terreno.js";
 import { liberaDopoCaricamento } from "./memoria.js";
+import { creaRilievo } from "./grafica/edifici_rilievo.js";
+import { impostaArredo } from "./grafica/arredo_lod.js";
 
 const PEZZO = 500;       // metri: pezzi dei muri e dei tetti
 const PEZZO_DET = 250;   // metri: pezzi dei dettagli (LOD)
@@ -246,6 +250,21 @@ function triangolo(g, colore, a, b, c, seme) {
   aggiungiVertice(g, c[0], c[1], c[2], colore, c[0] / 2, c[2] / 2, seme);
 }
 
+// Luce della vetrina sul marciapiede: una striscia stesa davanti al muro (grafica/emissive_chiazze.js), profonda "fino" metri.
+// La forza segue quante vetrine di quel muro sono accese (stessa regola dello shader di facciate.js).
+const _colLuce = new THREE.Color();
+function luceVetrina(g, terreno, ax, az, bx, bz, nx, nz, base, fino, seme) {
+  const suolo = function (x, z) { return terreno ? quotaTerreno(terreno, x, z) : base; };
+  // vetrina mezza sepolta o sospesa rispetto al terreno: niente striscia (resterebbe per aria)
+  if (Math.abs(suolo((ax + bx) / 2 + nx, (az + bz) / 2 + nz) - base) > 1.2) return;
+  const accese = Math.min(1, 1.2 * (0.5 + 0.9 * ((Math.floor(seme * 10 + 0.5) * 0.0371) % 1)));
+  _colLuce.r = accese; _colLuce.g = nx / fino; _colLuce.b = nz / fino;      // non e' un colore: lo legge lo shader della striscia
+  // al posto del seme: la luce che i lampioni fanno gia' li' (senza, le due luci si moltiplicherebbero)
+  const V = function (x, z, d, u, v) { x += nx * d; z += nz * d; const y = suolo(x, z) + SOPRA_VETRINA; aggiungiVertice(g, x, y, z, _colLuce, u, v, luceLampade(x, y, z)); };
+  V(ax, az, 0, -1, 0); V(bx, bz, 0, 1, 0); V(bx, bz, fino, 1, 1);
+  V(ax, az, 0, -1, 0); V(bx, bz, fino, 1, 1); V(ax, az, fino, -1, 1);
+}
+
 // Falda inclinata: UV lungo la pendenza (le tegole seguono la falda)
 function falda(g, colore, a, b, c, d, seme) {
   const lungo = Math.hypot(b[0] - a[0], b[2] - a[2]);
@@ -298,6 +317,8 @@ function dentroPoligono(p, x, z) {
 }
 
 const BIANCO = new THREE.Color(1, 1, 1);
+const GRIGIO_CAMINO = new THREE.Color(0xa9a396);
+const FERRO_BALCONI = new THREE.Color(0x24282b);
 const _colMuro = new THREE.Color();
 const _colTetto = new THREE.Color();
 const _colNegozio = new THREE.Color();
@@ -312,7 +333,7 @@ function pezzoDi(mappa, chiave, crea) {
 
 function nuovoPezzo() {
   const p = {};
-  for (const nome of FACCIATE.concat(["rustico", "sasso", "uffici", "capannone", "negozio", "liscio", "tegole", "piatto", "lamiera", "ardesia"])) p[nome] = nuovoGruppo();
+  for (const nome of FACCIATE.concat(["rustico", "sasso", "uffici", "capannone", "negozio", "liscio", "tegole", "piatto", "lamiera", "ardesia", "vetrine"])) p[nome] = nuovoGruppo();
   return p;
 }
 
@@ -325,6 +346,12 @@ function coloreTettoVero(vero, colore) {
 }
 
 // Aggiunge i muri, il tetto e i dettagli di un edificio
+// Con ctx.rilievo (grafica/edifici_facciate.js) la casa si "rigioca" uguale: i triangoli si buttano (GRUPPI_MUTI) e ogni muro, gronda,
+// balcone e comignolo si racconta al disegnatore del rilievo. Per questo qui non si deve chiamare rnd() solo in uno dei due casi.
+const MUTO = (function () { const l = { push: function () {} }; return { posizioni: l, colori: l, uv: l, seme: l }; })();
+const GRUPPI_MUTI = nuovoPezzo();
+for (const nome of Object.keys(GRUPPI_MUTI)) GRUPPI_MUTI[nome] = MUTO;
+
 function costruisciEdificio(i, e, ctx) {
   if (e.invisibile) return;      // solo urti: lo disegna un modello a parte (stazione di Locarno)
   const p = e.p;
@@ -384,9 +411,10 @@ function costruisciEdificio(i, e, ctx) {
   const ardesia = e.b > 600 || profilo.famiglia === "pietra" && r[5] < 0.4;
 
   const chiave = Math.floor(e.cx / PEZZO) + "," + Math.floor(e.cz / PEZZO);
-  const gruppi = pezzoDi(ctx.pezzi, chiave, nuovoPezzo);
+  const R = ctx.rilievo || null;
+  const gruppi = R ? GRUPPI_MUTI : pezzoDi(ctx.pezzi, chiave, nuovoPezzo);
   const chiaveDet = Math.floor(e.cx / PEZZO_DET) + "," + Math.floor(e.cz / PEZZO_DET);
-  const det = pezzoDi(ctx.dettagli, chiaveDet, nuovoGruppo);
+  const det = R ? MUTO : pezzoDi(ctx.dettagli, chiaveDet, nuovoGruppo);
 
   // rustici delle valli e ruderi: muri di sasso che seguono il terreno, tetto a due falde in piode
   if (e.s || e.k === 3) {
@@ -411,11 +439,15 @@ function costruisciEdificio(i, e, ctx) {
     if (lungo < 0.4) continue;
     // normale verso l'esterno
     const nx = verso * (bz - az) / lungo, nz = -verso * (bx - ax) / lungo;
-    let negozio = false;
+    let negozio = false, finoNegozio = 0;
     const portico = e.portici && e.portici.find(function (q) { return q.lato === k; });
     if (portico) {
       disegnaPortico(portico, gruppi, _colMuro, ax, az, bx, bz, nx, nz, aggiungiVertice, muro, seme + k);
       muro(gruppoMuro, _colMuro, ax, az, bx, bz, portico.y + PORTICO.alto, muroTop, seme + k, Math.max(1, Math.round((muroTop - portico.y - PORTICO.alto) / 3)));
+      if (R) {
+        R.portico(portico.y, ax, az, bx, bz, nx, nz, PORTICO.campata, PORTICO.pilastro, _colMuro);
+        R.muro(facciata, _colMuro, ax, az, bx, bz, nx, nz, portico.y + PORTICO.alto, muroTop, seme + k, Math.max(1, Math.round((muroTop - portico.y - PORTICO.alto) / 3)));
+      }
       if (lungo > 6) nmoduli.push([ax, az, bx, bz, nx, nz, lungo]);
       continue;
     }
@@ -428,6 +460,10 @@ function costruisciEdificio(i, e, ctx) {
         const alto = muroTop - pr.y - PORTICO.alto;
         muro(gruppoMuro, _colMuro, daA ? ax : mx, daA ? az : mz, daA ? mx : bx, daA ? mz : bz, pr.y + PORTICO.alto, muroTop, seme + k, Math.max(1, Math.round(alto / 3)));
         if (t < 1) muro(gruppoMuro, _colMuro, daA ? mx : ax, daA ? mz : az, daA ? bx : mx, daA ? bz : mz, e.b, muroTop, seme + k, piani);
+        if (R) {
+          R.muro(facciata, _colMuro, daA ? ax : mx, daA ? az : mz, daA ? mx : bx, daA ? mz : bz, nx, nz, pr.y + PORTICO.alto, muroTop, seme + k, Math.max(1, Math.round(alto / 3)));
+          if (t < 1) R.muro(facciata, _colMuro, daA ? mx : ax, daA ? mz : az, daA ? bx : mx, daA ? bz : mz, nx, nz, e.b, muroTop, seme + k, piani);
+        }
         continue;
       }
     }
@@ -435,13 +471,21 @@ function costruisciEdificio(i, e, ctx) {
       const mx = (ax + bx) / 2 + nx * 6, mz = (az + bz) / 2 + nz * 6;
       const strada = stradaVicina(ctx.strade, mx, mz, 9);
       negozio = strada !== null && !strada.galleria && r[(k + 2) % 6] < 0.8;
+      if (negozio) {
+        // la luce arriva al massimo a meta' strada: le vetrine di fronte non si sovrappongono
+        finoNegozio = Math.min(3.4, Math.max(1.4, Math.abs((strada.x - (ax + bx) / 2) * nx + (strada.z - (az + bz) / 2) * nz)));
+      }
     }
     if (negozio) {
       _colNegozio.copy(_colMuro).lerp(BIANCO, 0.55);
       muro(gruppi.negozio, _colNegozio, ax, az, bx, bz, e.b, e.b + altezzaNegozio, seme + k, 1);
+      if (R) R.negozio(_colNegozio, ax, az, bx, bz, nx, nz, e.b, e.b + altezzaNegozio, seme + k);
+      else luceVetrina(gruppi.vetrine, ctx.terreno, ax, az, bx, bz, nx, nz, e.b, finoNegozio, seme + k);
       muro(gruppoMuro, _colMuro, ax, az, bx, bz, e.b + altezzaNegozio, muroTop, seme + k, Math.max(1, piani - 1));
+      if (R) R.muro(facciata, _colMuro, ax, az, bx, bz, nx, nz, e.b + altezzaNegozio, muroTop, seme + k, Math.max(1, piani - 1));
     } else {
       muro(gruppoMuro, _colMuro, ax, az, bx, bz, e.b, muroTop, seme + k, piani);
+      if (R) R.muro(facciata, _colMuro, ax, az, bx, bz, nx, nz, e.b, muroTop, seme + k, piani, { terra: true });
       // zoccolo in pietra (solo muri alti): fascia scura al piede
       if (facciata !== "capannone" && facciata !== "uffici" && facciata !== "pietra" && lungo > 2.5) {
         const o = 0.03;
@@ -457,6 +501,7 @@ function costruisciEdificio(i, e, ctx) {
     if (piatto && facciata !== "capannone") {
       if (zona === ZONA.STORICO || zona === ZONA.COMMERCIALE || e.k > 0 || profilo.famiglia === "mediterraneo") {
         const o = 0.28;
+        if (R) R.cimaPiatta("cornicione", _colMuro, ax, az, bx, bz, nx, nz, muroTop);
         _colDettaglio.copy(_colMuro).lerp(BIANCO, 0.45);
         // fascia del cornicione che sporge dal muro
         const cax = ax + nx * o, caz = az + nz * o, cbx = bx + nx * o, cbz = bz + nz * o;
@@ -469,6 +514,7 @@ function costruisciEdificio(i, e, ctx) {
         aggiungiVertice(gruppi.liscio, bx, muroTop - 0.55, bz, _colDettaglio, 0, 0, seme);
         aggiungiVertice(gruppi.liscio, cbx, muroTop - 0.55, cbz, _colDettaglio, 0, 0, seme);
       } else {
+        if (R) R.cimaPiatta("parapetto", _colMuro, ax, az, bx, bz, nx, nz, muroTop);
         _colDettaglio.copy(_colMuro).multiplyScalar(0.92);
         muro(gruppi.liscio, _colDettaglio, ax, az, bx, bz, muroTop, muroTop + 0.55, seme, 1);
       }
@@ -482,11 +528,12 @@ function costruisciEdificio(i, e, ctx) {
   if (e.vero && e.vero.alzata > 0 && e.k !== 2) {
     // tetto misurato (Locarno): due falde con l'altezza vera del colmo, su qualsiasi pianta
     const assi = assiDelTetto(e, null);
-    tettoAFalde(gruppoTegole, gruppi.liscio, false, e, assi, e.vero.alzata, 0.5, 0.25, coloreFalda, _colMuro, seme);
+    tettoAFalde(gruppoTegole, gruppi.liscio, false, e, assi, e.vero.alzata, 0.5, 0.25, coloreFalda, _colMuro, seme, R);
     if (r[1] < 0.7 && e.area > 40) {
       const t = (rnd() - 0.5) * 1.2 * assi.lunga, f = assi.meta * 0.3 * (rnd() < 0.5 ? 1 : -1);
       const x = assi.cx + assi.ux * t + assi.sx * f, z = assi.cz + assi.uz * t + assi.sz * f;
-      if (dentroPoligono(p, x, z)) scatola(det, x, e.h + e.vero.alzata * 0.7 - 0.4, z, 0.6, 1.6, 0.6, Math.atan2(assi.uz, assi.ux), new THREE.Color(0xa9a396));
+      if (dentroPoligono(p, x, z)) scatola(det, x, e.h + e.vero.alzata * 0.7 - 0.4, z, 0.6, 1.6, 0.6, Math.atan2(assi.uz, assi.ux), GRIGIO_CAMINO);
+      if (R && dentroPoligono(p, x, z)) R.comignolo(x, e.h + e.vero.alzata * 0.7 + 1.2, z, 0.6, Math.atan2(assi.uz, assi.ux), GRIGIO_CAMINO);
     }
   } else if (e.vero && e.k !== 2) {
     tettoPiatto(gruppi.piatto, e, _colTetto, seme);
@@ -499,11 +546,15 @@ function costruisciEdificio(i, e, ctx) {
   } else if (e.k === 1 && (punti !== 4 || e.r === 1)) {
     // chiese con abside, sacrestia, navate: due falde sulla pianta vera (prima: piramide o tetto piatto)
     const assi = assiDelTetto(e, ctx);
-    tettoAFalde(gruppoTegole, gruppi.liscio, false, e, assi, Math.min(assi.meta * 0.6, 4.2), 0.45, 0.3, coloreFalda, _colMuro, seme);
+    tettoAFalde(gruppoTegole, gruppi.liscio, false, e, assi, Math.min(assi.meta * 0.6, 4.2), 0.45, 0.3, coloreFalda, _colMuro, seme, R);
   } else if (spiovente && punti === 4) {
-    tettoADueFalde(gruppi, gruppoTegole, det, e, _colMuro, coloreFalda, seme, r, profilo, rnd);
+    tettoADueFalde(gruppi, gruppoTegole, det, e, _colMuro, coloreFalda, seme, r, profilo, rnd, R);
   } else if (spiovente && punti <= 8) {
     tettoAPunta(gruppoTegole, e, coloreFalda, Math.min(3.8, Math.sqrt(e.area) * 0.3), seme);
+    if (R) for (let k = 0; k < punti; k++) {      // tetto a padiglione senza sporto: canale di gronda su ogni lato
+      const j = (k + 1) % punti, dx = p[j * 2] - p[k * 2], dz = p[j * 2 + 1] - p[k * 2 + 1], l = Math.hypot(dx, dz) || 1;
+      R.gronda(p[k * 2], e.h, p[k * 2 + 1], p[j * 2], p[j * 2 + 1], verso * dz / l, -verso * dx / l, 0, 0, null, false);
+    }
   } else {
     const gruppoPiatto = facciata === "capannone" || facciata === "uffici" ? gruppi.lamiera : gruppi.piatto;
     tettoPiatto(gruppoPiatto, e, facciata === "capannone" ? _colMuro.clone().multiplyScalar(0.95) : _colTetto.clone().lerp(new THREE.Color(0x77787a), 0.8), seme);
@@ -513,7 +564,7 @@ function costruisciEdificio(i, e, ctx) {
   // ---- Balconi (dettagli che si vedono solo da vicino) ----
   if (e.k === 0 && !e.portici && piani >= 3 && facciata !== "capannone" && facciata !== "pietra" && facciata !== "uffici" && r[3] < profilo.balconi) {
     const lato = nmoduli.length > 0 ? nmoduli[Math.floor(rnd() * nmoduli.length)] : null;
-    if (lato) balconi(det, e, lato, piani, facciata, rnd, _colMuro);
+    if (lato) balconi(det, e, lato, piani, facciata, rnd, _colMuro, R, ctx.parapetti);
   }
 }
 
@@ -577,7 +628,7 @@ function tagliaSulColmo(punti, segno) {
 // Tetto a due falde su una pianta QUALSIASI (anche a L, con sporgenze): le due falde sono la pianta, allargata
 // della gronda, tagliata lungo il colmo. I timpani (i muri sotto le falde) seguono il tetto.
 //   gruppoTetto: dove vanno le falde; gruppoTimpano: dove vanno i timpani ("sassoUV" = con le UV della muratura)
-function tettoAFalde(gruppoTetto, gruppoTimpano, sassoUV, e, assi, alzata, gronda, sporto, colTetto, colMuro, seme) {
+function tettoAFalde(gruppoTetto, gruppoTimpano, sassoUV, e, assi, alzata, gronda, sporto, colTetto, colMuro, seme, R) {
   const p = e.p, n = p.length / 2;
   const pendenza = alzata / assi.meta;
   const obliqua = Math.sqrt(1 + pendenza * pendenza);
@@ -603,6 +654,7 @@ function tettoAFalde(gruppoTetto, gruppoTimpano, sassoUV, e, assi, alzata, grond
       }
     }
   }
+  if (R) bordiDelTetto(R, e, assi, allargata, function (b) { return quotaTetto(b) + 0.04; }, pendenza, gronda, sassoUV, colMuro, colTetto);
   // timpani: sopra ogni lato del muro, dalla gronda fino alla falda
   for (let k = 0; k < n; k++) {
     const j = (k + 1) % n;
@@ -628,6 +680,32 @@ function tettoAFalde(gruppoTetto, gruppoTimpano, sassoUV, e, assi, alzata, grond
       aggiungiVertice(gruppoTimpano, x0, e.h, z0, colMuro, u0, v(e.h), seme);
       aggiungiVertice(gruppoTimpano, x1, y1, z1, colMuro, u1, v(y1), seme);
       aggiungiVertice(gruppoTimpano, x0, y0, z0, colMuro, u0, v(y0), seme);
+    }
+  }
+}
+
+// Racconta al rilievo i bordi delle falde: quelli lungo il colmo sono gronde, quelli inclinati hanno la tavola sul timpano
+function bordiDelTetto(R, e, assi, allargata, quota, pendenza, gronda, pietra, colMuro, colTetto) {
+  const n = allargata.length, verso = Math.sign(superficie(e.p)) || 1;
+  const mondo = function (q) { return [assi.cx + assi.ux * q[0] + assi.sx * q[1], quota(q[1]), assi.cz + assi.uz * q[0] + assi.sz * q[1]]; };
+  for (let k = 0; k < n; k++) {
+    const A = allargata[k], B = allargata[(k + 1) % n], P = mondo(A), Q = mondo(B);
+    const dx = Q[0] - P[0], dz = Q[2] - P[2], l = Math.hypot(dx, dz);
+    if (l < 0.6) continue;
+    const nx = verso * dz / l, nz = -verso * dx / l;
+    if (Math.abs(B[1] - A[1]) < 0.04 * l && Math.abs(P[1] - Q[1]) < 0.06) {
+      // la gronda sporge in proporzione alla distanza dal colmo (come l'allargamento della pianta)
+      const fuori = Math.max(0, (nx * assi.sx + nz * assi.sz) * Math.sign(A[1]));
+      if (fuori < 0.9) continue;
+      const sporge = Math.abs(A[1]) * (1 - assi.meta / (assi.meta + gronda));
+      R.gronda(P[0], Math.min(P[1], Q[1]), P[2], Q[0], Q[2], nx, nz, sporge, pendenza, colMuro, pietra);
+      if (!pietra && Math.abs(A[1]) > assi.meta * 0.9) R.abbaini(P[0], P[1], P[2], Q[0], Q[2], nx, nz, pendenza, assi.meta + gronda, colMuro, colTetto);
+      continue;
+    }
+    const tagli = A[1] * B[1] < -0.01 ? [A, [A[0] + (B[0] - A[0]) * A[1] / (A[1] - B[1]), 0], B] : [A, B];
+    for (let t = 0; t + 1 < tagli.length; t++) {
+      const S = mondo(tagli[t]), T = mondo(tagli[t + 1]);
+      R.bordoFalda(S[0], S[1], S[2], T[0], T[1], T[2], nx, nz, pietra);
     }
   }
 }
@@ -681,6 +759,10 @@ function costruisciRustico(e, ctx, gruppi, det, r, rnd, seme) {
     aggiungiVertice(gruppoMuro, ax, base, az, _colMuro, u0, vDi(base), seme + k);
     aggiungiVertice(gruppoMuro, bx, altoB, bz, _colMuro, u1, vDi(altoB), seme + k);
     aggiungiVertice(gruppoMuro, ax, altoA, az, _colMuro, u0, vDi(altoA), seme + k);
+    if (ctx.rilievo && !rudere) {
+      ctx.rilievo.muro(sasso ? "rustico" : (r[0] < 0.6 ? "persiane" : "finestre"), _colMuro, ax, az, bx, bz, verso * (bz - az) / lungo, -verso * (bx - ax) / lungo,
+        Math.max(base, Math.min(suolo[k], suolo[j]) - 0.5), e.h, seme + k, quantiPiani, { piano: PIANO });
+    }
     // case intonacate: zoccolo di sasso al piede
     if (!sasso && lungo > 2) {
       const nx = verso * (bz - az) / lungo, nz = -verso * (bx - ax) / lungo, o = 0.04;
@@ -715,7 +797,7 @@ function costruisciRustico(e, ctx, gruppi, det, r, rnd, seme) {
     assi.meta *= 2;
   }
   tettoAFalde(coppi ? gruppi.tegole : gruppi.ardesia, sasso ? gruppi.sasso : gruppi.liscio, sasso, e, assi,
-    unaFalda ? Math.min(alzata, 1.8) : alzata, 0.32, 0.22, _colTetto, _colMuro, seme);
+    unaFalda ? Math.min(alzata, 1.8) : alzata, 0.32, 0.22, _colTetto, _colMuro, seme, ctx.rilievo);
 
   // ---- Comignolo di sasso (solo le case abitate, non le stalle) ----
   if (!unaFalda && e.area > 34 && r[3] < 0.62) {
@@ -732,14 +814,14 @@ function costruisciRustico(e, ctx, gruppi, det, r, rnd, seme) {
 }
 
 // Balconi: soletta + parapetto, nella campata centrale (moderni: lunghi; storici: piccoli in ferro battuto)
-function balconi(det, e, lato, piani, facciata, rnd, colMuro) {
+// "parapetti" = i pannelli di ferro dei balconi storici: vanno in un campo a parte, perche' da vicino al loro posto c'e' la ringhiera vera
+function balconi(det, e, lato, piani, facciata, rnd, colMuro, R, parapetti) {
   const [ax, az, bx, bz, nx, nz, lungo] = lato;
   const dx = (bx - ax) / lungo, dz = (bz - az) / lungo;
   const ang = Math.atan2(dz, dx);
   const largo = facciata === "moderno" ? Math.min(lungo - 1, 6) : 1.9;
   const quanti = facciata === "moderno" ? 1 : Math.max(1, Math.min(3, Math.floor(lungo / 7)));
   const soletta = new THREE.Color(0xcfcdc6);
-  const ferro = new THREE.Color(0x24282b);
   for (let q = 0; q < quanti; q++) {
     const t = quanti === 1 ? 0.5 : (q + 0.5) / quanti;
     const px = ax + dx * lungo * t, pz = az + dz * lungo * t;
@@ -747,14 +829,14 @@ function balconi(det, e, lato, piani, facciata, rnd, colMuro) {
       if (facciata !== "moderno" && rnd() < 0.25) continue;
       const y = e.b + piano * ((e.h - e.b) / piani) + 0.0;
       const profondo = facciata === "moderno" ? 1.4 : 0.8;
+      if (R) R.balcone(px, y, pz, dx, dz, nx, nz, largo, profondo, facciata === "moderno", colMuro);
       // soletta
       scatola(det, px + nx * profondo / 2, y - 0.08, pz + nz * profondo / 2, largo, 0.16, profondo, ang, facciata === "moderno" ? soletta : colMuro);
       // parapetto: tre lati in ferro (sottile) o pannello pieno (moderno)
       if (facciata === "moderno") {
         scatola(det, px + nx * (profondo - 0.04), y + 0.08, pz + nz * (profondo - 0.04), largo, 0.95, 0.06, ang, new THREE.Color(0x9fb0b8));
       } else {
-        scatola(det, px + nx * (profondo - 0.03), y + 0.08, pz + nz * (profondo - 0.03), largo, 0.9, 0.04, ang, ferro);
-        scatola(det, px + nx * (profondo - 0.03), y + 0.95, pz + nz * (profondo - 0.03), largo, 0.05, 0.07, ang, ferro);
+        if (parapetti) for (const [su, alto, spesso] of [[0.08, 0.9, 0.04], [0.95, 0.05, 0.07]]) parapetti.push([px + nx * (profondo - 0.03), y + su, pz + nz * (profondo - 0.03), largo, alto, spesso, ang, FERRO_BALCONI]);
       }
     }
   }
@@ -817,7 +899,7 @@ function tettoAPunta(gruppo, e, colore, altezzaPunta, seme) {
 }
 
 // Tetto a due falde con gronda (sporge 0.5 m), timpani, comignolo e (a volte) pannelli solari
-function tettoADueFalde(gruppi, gruppoTegole, det, e, colMuro, colTetto, seme, r, profilo, rnd) {
+function tettoADueFalde(gruppi, gruppoTegole, det, e, colMuro, colTetto, seme, r, profilo, rnd, R) {
   const p = e.p;
   let v = [[p[0], p[1]], [p[2], p[3]], [p[4], p[5]], [p[6], p[7]]];
   // il colmo va nel senso del lato lungo
@@ -844,6 +926,15 @@ function tettoADueFalde(gruppi, gruppoTegole, det, e, colMuro, colTetto, seme, r
   const mDA = [(d[0] + a[0]) / 2 - ux * T, colmo, (d[1] + a[1]) / 2 - uz * T];
   falda(gruppoTegole, colTetto, A, B, mBC, mDA, seme);
   falda(gruppoTegole, colTetto, D, C, mBC, mDA, seme);
+  if (R) {
+    const sale = (colmo - h + 0.25) / (corto / 2 + G);
+    for (const [P, Q, v] of [[A, B, -1], [D, C, 1]]) {
+      R.gronda(P[0], P[1], P[2], Q[0], Q[2], sx * v, sz * v, G, sale, colMuro, false);
+      R.abbaini(P[0], P[1], P[2], Q[0], Q[2], sx * v, sz * v, sale, corto / 2 + G, colMuro, colTetto);
+      R.bordoFalda(Q[0], Q[1], Q[2], mBC[0], mBC[1], mBC[2], ux, uz, false);
+      R.bordoFalda(P[0], P[1], P[2], mDA[0], mDA[1], mDA[2], -ux, -uz, false);
+    }
+  }
   // timpani (le due pareti triangolari) con lo stesso intonaco dei muri
   const b2 = [b[0], h, b[1]], c2 = [c[0], h, c[1]], d2 = [d[0], h, d[1]], a2 = [a[0], h, a[1]];
   const m1 = [mBC[0] - ux * T, colmo, mBC[2] - uz * T], m2 = [mDA[0] + ux * T, colmo, mDA[2] + uz * T];
@@ -858,6 +949,7 @@ function tettoADueFalde(gruppi, gruppoTegole, det, e, colMuro, colTetto, seme, r
     const cx = mDA[0] + (mBC[0] - mDA[0]) * t, cz = mDA[2] + (mBC[2] - mDA[2]) * t;
     scatola(det, cx, colmo - 0.6, cz, 0.55, 1.9, 0.55, Math.atan2(uz, ux), new THREE.Color(r[4] < 0.5 ? 0xa9a396 : 0x8b5a46));
     scatola(det, cx, colmo + 1.25, cz, 0.75, 0.12, 0.75, Math.atan2(uz, ux), new THREE.Color(0x6e6a64));
+    if (R) R.comignolo(cx, colmo + 1.37, cz, 0.55, Math.atan2(uz, ux), GRIGIO_CAMINO);
   }
   // pannelli solari sulla falda piu' rivolta a sud (z positivo = sud) nelle case moderne
   if (r[3] < 0.22 && corto > 5.5 && lungoLato > 6.5) {
@@ -907,6 +999,7 @@ export function aggiungiEdifici(edifici, scena, contesto) {
   for (const nome of Object.keys(materiali.facciate)) mappaMateriali[nome] = materiali.facciate[nome];
   mappaMateriali.liscio = materiali.liscio;
   mappaMateriali.sasso = materiali.sasso;
+  mappaMateriali.vetrine = materialeVetrine();
   for (const nome of Object.keys(materiali.tetti)) mappaMateriali[nome] = materiali.tetti[nome];
 
   // quali edifici stanno in ogni pezzo da 500 m (solo i numeri: costa pochissimo)
@@ -924,8 +1017,13 @@ export function aggiungiEdifici(edifici, scena, contesto) {
     pezzo.indici.push(i);
   }
 
+  const ctxRilievo = Object.assign({}, ctx, { parapetti: null });
   edifici.sistema = {
     scena: scena, ctx: ctx, materiali: materiali, mappaMateriali: mappaMateriali, daFare: Array.from(daFare.values()),
+    rilievo: creaRilievo(scena, contesto.ambiente, edifici, function (i, disegnatore) {
+      ctxRilievo.rilievo = disegnatore;
+      costruisciEdificio(i, edifici.lista[i], ctxRilievo);
+    }, function (x, z) { return ctx.terreno ? quotaTerreno(ctx.terreno, x, z) : -1e4; }),
     pezzi: [], dettagli: [], raggioVista: 8000, raggioDettaglio: 500, attesa: 0, ombre: true, areaOmbre: 40
   };
   return edifici.sistema;
@@ -936,10 +1034,11 @@ export function aggiungiEdifici(edifici, scena, contesto) {
 // (cosi' guidando non c'e' mai un fotogramma lungo). Ritorna true quando il pezzo e' finito.
 function costruisciPezzoEdifici(s, pezzo, scadenza) {
   const ctx = s.ctx;
-  if (!pezzo.lavoro) pezzo.lavoro = { prossimo: 0, pezzi: new Map(), dettagli: new Map() };
+  if (!pezzo.lavoro) pezzo.lavoro = { prossimo: 0, pezzi: new Map(), dettagli: new Map(), parapetti: [] };
   const lavoro = pezzo.lavoro;
   ctx.pezzi = lavoro.pezzi;
   ctx.dettagli = lavoro.dettagli;
+  ctx.parapetti = lavoro.parapetti;
   while (lavoro.prossimo < pezzo.indici.length) {
     const i = pezzo.indici[lavoro.prossimo];
     costruisciEdificio(i, ctx.edifici.lista[i], ctx);
@@ -947,6 +1046,7 @@ function costruisciPezzoEdifici(s, pezzo, scadenza) {
     if (performance.now() > scadenza && lavoro.prossimo < pezzo.indici.length) return false;
   }
   pezzo.lavoro = null;
+  s.rilievo.parapetti(pezzo.x + "," + pezzo.z, lavoro.parapetti);
 
   const sistema = new THREE.Group();
   for (const gruppi of ctx.pezzi.values()) {
@@ -963,7 +1063,7 @@ function costruisciPezzoEdifici(s, pezzo, scadenza) {
       liberaDopoCaricamento(geometria);
       const mesh = new THREE.Mesh(geometria, s.mappaMateriali[nome]);
       mesh.name = nome;
-      mesh.castShadow = true;
+      mesh.castShadow = nome !== "vetrine";
       mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;
       sistema.add(mesh);
@@ -1002,6 +1102,7 @@ function costruisciPezzoEdifici(s, pezzo, scadenza) {
 // Toglie un pezzo lontano: libera la memoria (anche quella della scheda video)
 function togliPezzoEdifici(s, pezzo) {
   s.scena.remove(pezzo.gruppo);
+  s.rilievo.togliParapetti(pezzo.x + "," + pezzo.z);
   for (const m of pezzo.gruppo.children) m.geometry.dispose();
   s.pezzi.splice(s.pezzi.indexOf(pezzo.gruppo), 1);
   for (const m of pezzo.dettagli) {
@@ -1047,6 +1148,7 @@ export function preparaEdificiVicini(edifici, x, z, raggio) {
   const s = edifici.sistema;
   if (!s) return;
   costruisciVicini(s, x, z, Math.min(raggio, raggioCostruzione(s)), Infinity);
+  s.rilievo.aggiorna(x, z, Infinity);
   s.attesa = 0;
 }
 
@@ -1057,6 +1159,8 @@ export function preparaEdificiVicini(edifici, x, z, raggio) {
 export function aggiornaEdifici(edifici, x, z, dt) {
   const s = edifici.sistema;
   if (!s) return;
+  // dt >= 0.5: strumenti di misura, si costruisce tutto subito (come alberi e natura)
+  if (s.rilievo.attivo) s.rilievo.aggiorna(x, z, dt >= 0.5 ? Infinity : s.rilievo.preset.ms);
   s.attesa -= dt;
   if (s.attesa > 0) return;
   // pochi millisecondi alla volta: guidando non si deve sentire. Se ne mancano ancora si riprova subito.
@@ -1069,6 +1173,7 @@ export function aggiornaEdifici(edifici, x, z, dt) {
     if (!g.visible) continue;
     const ombra = s.ombre && d < raggioOmbra;
     for (const m of g.children) {
+      if (m.name === "vetrine") { m.visible = d < 350 + PEZZO / 2 && statoScala.notte > 0.02; continue; }   // solo di notte
       m.castShadow = ombra;
       if (m.name === "liscio" || m.name === "negozio") m.visible = d < 1400 + PEZZO / 2;
     }
@@ -1088,6 +1193,10 @@ export function impostaEdifici(edifici, raggioVista, raggioDettaglio, ombre, are
   s.raggioDettaglio = raggioDettaglio;
   s.ombre = ombre;
   s.areaOmbre = areaOmbre || 40;
+  // la qualita' si riconosce dalla distanza dei dettagli (tabella QUALITA di impostazioni.js: 150, 320, 520, 800)
+  const chiave = raggioDettaglio < 200 ? "bassa" : (raggioDettaglio < 420 ? "media" : (raggioDettaglio < 650 ? "alta" : "ultra"));
+  s.rilievo.imposta(chiave, raggioDettaglio);
+  impostaArredo(chiave);
   s.attesa = 0;
 }
 

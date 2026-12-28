@@ -1,9 +1,13 @@
 // Opere stradali: gallerie vere (tubo con luci e portali), piloni sotto i ponti, paravalanghe e dighe.
 // Il terreno si vede solo da sopra: dentro la montagna si vede solo il tubo della galleria.
 
+import { vestiPBR } from "./grafica/pbr_libreria.js";
 import * as THREE from "three";
 import { aggiungiDettaglio } from "./superfici.js";
 import { quotaTerreno, dentroArea } from "./terreno.js";
+import { collegaEmissivo } from "./grafica/emissive_scala.js";
+import { chiazzeGalleria } from "./grafica/emissive.js";
+import { cuociLuci, luceCotta } from "./grafica/emissive_gallerie.js";
 
 const ALTEZZA_GALLERIA = 5;
 const OGNI_QUANTI_PUNTI_LUCE = 6;    // i punti delle strade sono ogni 4 m: una luce ogni 24 m
@@ -185,7 +189,7 @@ export function aggiungiOpere(strade, scena, terreno) {
         // pavimento: le due banchine tra l'asfalto e le pareti (prima li' non c'era niente: si vedeva il vuoto)
         const fine = ora.anello.length - 1;
         quad(tubo, prima.anello[0], ora.anello[0], prima.anello[fine], ora.anello[fine]);
-        if (i % OGNI_QUANTI_PUNTI_LUCE === 0) luci.push(ora.centro);
+        if (i % OGNI_QUANTI_PUNTI_LUCE === 0) luci.push({ x: ora.centro[0], y: ora.centro[1], z: ora.centro[2], suolo: ora.y, lungo: [p[i * 3] - p[i * 3 - 3], p[i * 3 + 1] - p[i * 3 - 2], p[i * 3 + 2] - p[i * 3 - 1]] });
         prima = ora;
       }
       // Portali solo dove la galleria finisce davvero (non al bordo della mappa)
@@ -212,12 +216,14 @@ export function aggiungiOpere(strade, scena, terreno) {
   const cemento = aggiungiDettaglio(new THREE.MeshStandardMaterial({ color: 0x9a988f, roughness: 0.94, metalness: 0, side: THREE.DoubleSide }), { macchie: 0.42, grana: 0.3, rugosita: 0.18, rilievo: 0.045, scalaRilievo: 5, nome: "portali" });
   const cementoChiaro = aggiungiDettaglio(new THREE.MeshStandardMaterial({ color: 0xbab7ae, roughness: 0.9, metalness: 0, side: THREE.DoubleSide }), { macchie: 0.3, grana: 0.22, rugosita: 0.15, rilievo: 0.03, scalaRilievo: 6, nome: "cornici" });
   const cementoInterno = aggiungiDettaglio(new THREE.MeshStandardMaterial({ color: 0x7e7d78, emissive: 0x24241f, roughness: 0.95, metalness: 0, side: THREE.DoubleSide }), { macchie: 0.35, grana: 0.25, rugosita: 0.1, rilievo: 0.03, scalaRilievo: 5, nome: "galleria_int" });   // un po' di luce propria: dentro non e' nero pesto
+  luceCotta(cementoInterno);
   for (const [posizioni, materiale] of [[tubo, cementoInterno], [portali, cemento], [cornici, cementoChiaro], [paravalanghe, cementoChiaro]]) {
     if (posizioni.length === 0) continue;
     const geometria = new THREE.BufferGeometry();
     geometria.setAttribute("position", new THREE.Float32BufferAttribute(posizioni, 3));
     geometria.computeVertexNormals();
     geometria.computeBoundingSphere();
+    if (posizioni === tubo) cuociLuci(geometria, luci);      // luce delle lampade precalcolata sulle pareti
     const mesh = new THREE.Mesh(geometria, materiale);
     mesh.receiveShadow = true;
     scena.add(mesh);
@@ -226,13 +232,15 @@ export function aggiungiOpere(strade, scena, terreno) {
   const matrice = new THREE.Matrix4();
   if (luci.length > 0) {
     const lampade = new THREE.InstancedMesh(new THREE.BoxGeometry(0.7, 0.1, 1.4),
-      new THREE.MeshBasicMaterial({ color: 0xfff0b8 }), luci.length);
+      collegaEmissivo(new THREE.MeshBasicMaterial(), "lampadaGalleria"), luci.length);
     luci.forEach(function (luce, i) {
-      matrice.makeTranslation(luce[0], luce[1], luce[2]);
+      // la plafoniera segue la strada (prima erano tutte girate verso nord)
+      matrice.makeRotationY(Math.atan2(luce.lungo[0], luce.lungo[2])).setPosition(luce.x, luce.y, luce.z);
       lampade.setMatrixAt(i, matrice);
     });
     lampade.computeBoundingSphere();
     scena.add(lampade);
+    scena.add(chiazzeGalleria(luci));      // luce sull'asfalto
   }
   if (piloni.length > 0) {
     const forma = new THREE.BoxGeometry(1.4, 1, 1.4);
@@ -380,7 +388,7 @@ export function aggiungiDighe(dighe, scena, terreno) {
   geometria.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   geometria.computeVertexNormals();
   geometria.computeBoundingSphere();
-  const mesh = new THREE.Mesh(geometria, new THREE.MeshStandardMaterial({ map: texturaCementoDiga(), roughness: 0.93, metalness: 0, side: THREE.DoubleSide }));
+  const mesh = new THREE.Mesh(geometria, vestiPBR(new THREE.MeshStandardMaterial({ map: texturaCementoDiga(), roughness: 0.93, metalness: 0, side: THREE.DoubleSide }), "cemento", { scala: 1.6, colature: 0.35, distanza: 90 }));
   mesh.receiveShadow = true;
   mesh.castShadow = true;
   scena.add(mesh);

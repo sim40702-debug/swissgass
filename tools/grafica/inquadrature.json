@@ -1,0 +1,349 @@
+{
+  "nota": "Inquadrature fisse per screenshot e misure (tools/grafica/misura.mjs). x, z = coordinate del gioco (metri dal centro della regione di Locarno, LV95 2704000/1114000); la moto va sulla strada piu' vicina. cam: dist/alt = distanza e altezza dalla moto, ang = gradi rispetto a 'dietro la moto' (0 = da dietro, 180 = da davanti), guardaAvanti/guardaAlt = punto guardato. Con cam.assoluto: dx,dy,dz = posizione della telecamera e gx,gy,gz = punto guardato, in metri dalla moto lungo gli assi del mondo (x est, y su, z sud).",
+  "inquadrature": [
+    {
+      "id": "piazza_giorno",
+      "nome": "Locarno, Piazza Grande (centro storico, giorno)",
+      "x": 804,
+      "z": -18,
+      "ora": 14,
+      "meteo": "sereno",
+      "cam": {
+        "dist": 10,
+        "alt": 3.0,
+        "ang": 25,
+        "guardaAvanti": 14,
+        "guardaAlt": 3.0
+      }
+    },
+    {
+      "id": "lungolago_tramonto",
+      "nome": "Lungolago di Locarno (lago, tramonto)",
+      "x": 1247,
+      "z": 70,
+      "ora": 18.4,
+      "meteo": "variabile",
+      "cam": {
+        "assoluto": true,
+        "dx": -9,
+        "dy": 3.2,
+        "dz": -7,
+        "gx": 40,
+        "gy": -1.5,
+        "gz": 6
+      }
+    },
+    {
+      "id": "stazione_notte",
+      "nome": "Stazione FFS di Locarno (notte)",
+      "x": 1188,
+      "z": -353,
+      "ora": 22.5,
+      "meteo": "sereno",
+      "cam": {
+        "dist": 11,
+        "alt": 3.5,
+        "ang": -25,
+        "guardaAvanti": 12,
+        "guardaAlt": 2.0
+      }
+    },
+    {
+      "id": "galleria",
+      "nome": "Galleria Mappo-Morettina (interno)",
+      "x": 1646,
+      "z": -1749,
+      "ora": 12.5,
+      "meteo": "sereno",
+      "cam": {
+        "dist": 6,
+        "alt": 2.0,
+        "ang": 8,
+        "guardaAvanti": 30,
+        "guardaAlt": 1.5
+      }
+    },
+    {
+      "id": "a13_pioggia",
+      "nome": "A13 a Tenero (pioggia intensa, asfalto bagnato)",
+      "x": 5756,
+      "z": -381,
+      "ora": 16,
+      "meteo": "pioggia_intensa",
+      "attesa": 25,
+      "cam": {
+        "dist": 9,
+        "alt": 2.6,
+        "ang": 12,
+        "guardaAvanti": 25,
+        "guardaAlt": 1.2
+      }
+    },
+    {
+      "id": "diga_verzasca",
+      "nome": "Diga di Contra e Lago di Vogorno (mattino)",
+      "x": 4800,
+      "z": -3100,
+      "ora": 10,
+      "meteo": "sereno",
+      "cam": {
+        "dist": 14,
+        "alt": 6,
+        "ang": 60,
+        "guardaAvanti": 30,
+        "guardaAlt": 0
+      }
+    },
+    {
+      "id": "valle_nebbia",
+      "nome": "Valle Verzasca, Lavertezzo (bosco e rustici, nebbia al mattino)",
+      "x": 3938,
+      "z": -10048,
+      "ora": 7.5,
+      "meteo": "nebbia",
+      "attesa": 20,
+      "cam": {
+        "dist": 10,
+        "alt": 3.5,
+        "ang": -20,
+        "guardaAvanti": 20,
+        "guardaAlt": 2.5
+      }
+    },
+    {
+      "id": "panorama",
+      "nome": "Panorama su Locarno e il lago da Via Eco, in collina (pomeriggio)",
+      "x": 551,
+      "z": -1102,
+      "ora": 16.5,
+      "meteo": "sereno",
+      "cam": {
+        "assoluto": true,
+        "dx": -6,
+        "dy": 22,
+        "dz": -30,
+        "gx": 150,
+        "gy": -110,
+        "gz": 900
+      }
+    },
+    {
+      "id": "galleria_profonda",
+      "nome": "Galleria Mappo-Morettina, in profondita' sotto Locarno",
+      "x": 777,
+      "z": -973,
+      "ora": 12.5,
+      "meteo": "sereno",
+      "cam": {
+        "dist": 6,
+        "alt": 2.2,
+        "ang": 0,
+        "guardaAvanti": 4,
+        "guardaAlt": 1.2
+      }
+    },
+    {
+      "id": "galleria_uscita",
+      "nome": "Galleria della A2 a Biasca, a 90 m dall'uscita",
+      "x": 11091,
+      "z": 2721,
+      "ora": 14,
+      "meteo": "sereno",
+      "cam": {
+        "dist": 6,
+        "alt": 2.2,
+        "ang": 0,
+        "guardaAvanti": 4,
+        "guardaAlt": 1.2
+      }
+    },
+    {
+      "id": "viale_vicino",
+      "nome": "Viale alberato del lungolago, sotto i platani (da vicino)",
+      "x": 1247,
+      "z": 70,
+      "ora": 11,
+      "meteo": "sereno",
+      "cam": {
+        "assoluto": true,
+        "dx": -22,
+        "dy": 1.7,
+        "dz": -9,
+        "gx": -6,
+        "gy": 3.6,
+        "gz": 0
+      }
+    },
+    {
+      "id": "bosco_vicino",
+      "nome": "Bosco sopra il Lago di Vogorno, controluce (da vicino)",
+      "x": 4800,
+      "z": -3100,
+      "ora": 9,
+      "meteo": "sereno",
+      "cam": {
+        "dist": 9,
+        "alt": 1.7,
+        "ang": 215,
+        "guardaAvanti": -12,
+        "guardaAlt": 3.2
+      }
+    },
+    {
+      "id": "prato_vicino",
+      "nome": "Prato e versante di bosco a Lavertezzo (da vicino)",
+      "x": 3938,
+      "z": -10048,
+      "ora": 13,
+      "meteo": "sereno",
+      "cam": {
+        "dist": 8,
+        "alt": 1.5,
+        "ang": -70,
+        "guardaAvanti": 6,
+        "guardaAlt": 1.2
+      }
+    },
+    {
+      "id": "semaforo_crepuscolo",
+      "nome": "Semafori e lampioni vicino alla stazione, al crepuscolo",
+      "x": 1200,
+      "z": -131,
+      "ora": 18.9,
+      "meteo": "sereno",
+      "cam": {
+        "dist": 9,
+        "alt": 3,
+        "ang": 15,
+        "guardaAvanti": 14,
+        "guardaAlt": 1.8
+      }
+    },
+    {
+      "id": "lampioni_notte",
+      "nome": "Via con lampioni a Solduno (notte)",
+      "x": 437,
+      "z": 253,
+      "ora": 22.5,
+      "meteo": "sereno",
+      "cam": {
+        "dist": 9,
+        "alt": 3,
+        "ang": 15,
+        "guardaAvanti": 14,
+        "guardaAlt": 1.8
+      }
+    },
+    {
+      "id": "vetrine_notte",
+      "nome": "Via del centro con vetrine e insegne (notte)",
+      "x": 1151,
+      "z": -281,
+      "ora": 22.5,
+      "meteo": "sereno",
+      "cam": {
+        "assoluto": true,
+        "dx": -3.5,
+        "dy": 2.2,
+        "dz": 9,
+        "gx": -10,
+        "gy": 1.4,
+        "gz": -5
+      }
+    },
+    {
+      "id": "riva_giorno",
+      "nome": "Lago Maggiore dalla riva di Locarno, case riflesse (sera, sole basso)",
+      "x": 1247,
+      "z": 70,
+      "ora": 17.2,
+      "meteo": "sereno",
+      "cam": {
+        "assoluto": true,
+        "dx": 30,
+        "dy": 4,
+        "dz": 20,
+        "gx": 60,
+        "gy": -4,
+        "gz": -40
+      }
+    },
+    {
+      "id": "strada_bagnata_notte",
+      "nome": "Stazione di Locarno di notte con la pioggia (pozzanghere e finestre accese)",
+      "x": 1188,
+      "z": -353,
+      "ora": 22.5,
+      "meteo": "pioggia_leggera",
+      "attesa": 25,
+      "cam": {
+        "dist": 11,
+        "alt": 3.5,
+        "ang": -25,
+        "guardaAvanti": 12,
+        "guardaAlt": 2.0
+      }
+    },
+    {
+      "id": "facciata_vicina",
+      "nome": "Facciata da vicino a Solduno: davanzali, persiane e balconi veri",
+      "x": 437,
+      "z": 253,
+      "ora": 11,
+      "meteo": "sereno",
+      "cam": {
+        "assoluto": true,
+        "dx": -9,
+        "dy": 3,
+        "dz": -8,
+        "gx": 6,
+        "gy": 5,
+        "gz": -22
+      }
+    },
+    {
+      "id": "raggi_bosco_mattino",
+      "nome": "Strada nel bosco a Golino al mattino, contro sole (raggi tra gli alberi)",
+      "x": -4545, "z": -765, "ora": 6.7, "meteo": "sereno", "attesa": 20,
+      "cam": { "assoluto": true, "dx": -9, "dy": 2.6, "dz": 1, "gx": 30, "gy": 9, "gz": 1 }
+    },
+    {
+      "id": "nebbia_valle",
+      "nome": "Panorama su Locarno e il lago con la nebbia (le fasce si vedrebbero qui)",
+      "x": 551, "z": -1102, "ora": 8.5, "meteo": "nebbia",
+      "cam": { "assoluto": true, "dx": -6, "dy": 22, "dz": -30, "gx": 150, "gy": -60, "gz": 900 }
+    },
+    {
+      "id": "controluce_tramonto",
+      "nome": "Lago Maggiore dal Gambarogno contro il sole basso (sera, foschia sul lago)",
+      "x": 1845, "z": 3703, "ora": 17.6, "meteo": "sereno",
+      "cam": { "assoluto": true, "dx": 7, "dy": 4, "dz": -2, "gx": -40, "gy": 6, "gz": -4 }
+    },
+    {
+      "id": "lampioni_nebbia",
+      "nome": "Via con lampioni a Solduno (notte, nebbia)",
+      "x": 437, "z": 253, "ora": 22.5, "meteo": "nebbia",
+      "cam": { "dist": 9, "alt": 3, "ang": 15, "guardaAvanti": 14, "guardaAlt": 1.8 }
+    },
+    {
+      "id": "valle_neve",
+      "nome": "Valle Verzasca, Lavertezzo sotto la neve intensa (giorno)",
+      "x": 3938,
+      "z": -10048,
+      "ora": 11,
+      "meteo": "neve_intensa",
+      "attesa": 45,
+      "cam": {"dist": 10, "alt": 3.5, "ang": -20, "guardaAvanti": 20, "guardaAlt": 2.5}
+    },
+    {
+      "id": "piazza_neve",
+      "nome": "Locarno, Piazza Grande con neve leggera (pomeriggio)",
+      "x": 804,
+      "z": -18,
+      "ora": 15,
+      "meteo": "neve_leggera",
+      "cam": {"dist": 10, "alt": 3.0, "ang": 25, "guardaAvanti": 14, "guardaAlt": 3.0},
+      "attesa": 45
+    }
+  ]
+}

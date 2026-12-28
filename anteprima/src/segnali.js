@@ -8,10 +8,15 @@
 // I cartelli stanno al bordo destro della strada, girati verso chi arriva; le posizioni di stop, precedenze e strisce
 // sono quelle vere di OpenStreetMap (agganciate alla strada piu' vicina).
 
+import { creaMaterialePBR } from "./grafica/pbr_libreria.js";
 import * as THREE from "three";
 import { unisci, aBordoStrada } from "./dettagli.js";
 import { zonaQui, ZONA, dentroEdificio } from "./edifici.js";
 import { sullAsfalto } from "./strade.js";
+import { campoFisso } from "./grafica/istanze_campo.js";
+import { pellicola } from "./grafica/emissive_cartelli.js";
+import { registraRicco } from "./grafica/arredo_lod.js";
+import { paloRicco } from "./grafica/arredo_forme.js";
 
 function tela(w, h) {
   const c = document.createElement("canvas");
@@ -162,12 +167,13 @@ function texPedoni() {
 }
 
 function matSegnale(tex) {
-  return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45, metalness: 0.15, alphaTest: 0.5, side: THREE.FrontSide });
+  return pellicola(creaMaterialePBR("cartello", { map: tex, roughness: 0.45, metalness: 0.15, alphaTest: 0.5, side: THREE.FrontSide }));
 }
 
 // Il retro del cartello: stessa sagoma, grigio lamiera (il disegno si vede solo davanti)
 function matRetro(tex) {
-  return new THREE.MeshStandardMaterial({ map: tex, color: 0x000000, emissive: 0x6f7378, emissiveIntensity: 0.55, roughness: 0.6, metalness: 0.3, alphaTest: 0.5, side: THREE.FrontSide });
+  // (prima il grigio era una luce propria: di notte il retro dei cartelli brillava al buio)
+  return pellicola(creaMaterialePBR("cartello", { map: tex, roughness: 0.6, metalness: 0.3, alphaTest: 0.5, side: THREE.FrontSide }), 0x8a8e93);
 }
 
 // Pannello: la faccia guarda -z (verso chi arriva) e sta DAVANTI al palo; il palo resta dietro.
@@ -188,28 +194,22 @@ function palo(altezza) {
   return unisci([[g, 0x8d9096]]);
 }
 
-function istanze(oggetti, forma, materiale, scena, ombra) {
-  if (oggetti.length === 0) return;
-  const celle = new Map();
-  for (const o of oggetti) {
-    const k = Math.floor(o.x / 400) + "," + Math.floor(o.z / 400);
-    let l = celle.get(k);
-    if (!l) { l = []; celle.set(k, l); }
-    l.push(o);
-  }
-  const q = new THREE.Quaternion(), asse = new THREE.Vector3(0, 1, 0), uno = new THREE.Vector3(1, 1, 1), mat = new THREE.Matrix4(), pos = new THREE.Vector3();
-  for (const lista of celle.values()) {
-    const m = new THREE.InstancedMesh(forma, materiale, lista.length);
-    for (let i = 0; i < lista.length; i++) {
-      q.setFromAxisAngle(asse, lista[i].angolo);
-      mat.compose(pos.set(lista[i].x, lista[i].y, lista[i].z), q, uno);
-      m.setMatrixAt(i, mat);
-    }
-    m.castShadow = ombra !== false;
-    m.receiveShadow = true;
-    m.computeBoundingSphere();
-    scena.add(m);
-  }
+// Cartelli di un tipo: pannello e retro insieme (stesse posizioni, due chiamate). I pali di TUTTI i cartelli sono un campo solo.
+const VISTA_CARTELLI = 320;     // metri (preset Alta): oltre, un cartello e' alto 2 punti
+function cartelli(nome, oggetti, larg, alt, y, tex, scena) {
+  campoFisso(oggetti, {
+    nome: "cartello " + nome, genitore: scena, lato: 80, posti: 16,
+    livelli: [
+      { forma: pannello(larg, alt, y), materiale: matSegnale(tex), a: VISTA_CARTELLI },
+      { forma: retro(larg, alt, y), materiale: matRetro(tex), a: VISTA_CARTELLI }
+    ]
+  });
+}
+function pali(oggetti, scena) {
+  registraRicco(campoFisso(oggetti, {
+    nome: "pali dei cartelli", genitore: scena, lato: 80, ombra: true, tinta: 0.08,
+    livelli: [{ forma: paloRicco(0.035, 1), materiale: creaMaterialePBR("acciaio", { vertexColors: true, roughness: 0.45, metalness: 0.5 }), a: -1000 }, { forma: palo(1), materiale: creaMaterialePBR("acciaio", { color: 0x8d9096, roughness: 0.5, metalness: 0.4 }), a: VISTA_CARTELLI }]
+  }), VISTA_CARTELLI, 0.7);
 }
 
 // Segni sull'asfalto: linea di arresto (STOP) e denti di squalo (precedenza)
@@ -252,7 +252,7 @@ function segniAsfalto(punti, scena) {
   g.setAttribute("position", new THREE.Float32BufferAttribute(posizioni, 3));
   g.computeVertexNormals();
   g.computeBoundingSphere();
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xf4f4f0, roughness: 0.6, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 }));
+  const m = new THREE.Mesh(g, creaMaterialePBR("verniceStrada", { color: 0xf4f4f0, roughness: 0.6, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 }));
   m.receiveShadow = true;
   m.matrixAutoUpdate = false;
   scena.add(m);
@@ -283,10 +283,10 @@ export function creaSegnali(scena, terreno, strade, ctx, dettagli) {
     [stop, texStop(), 0.9, 0.9, 2.3, 2.5, "stop"],
     [cedere, texCedere(), 0.95, 0.95, 2.3, 2.5, "cedere"]
   ];
+  const tuttiPali = [];
   for (const [lista, tex, larg, alt, y, h, nome] of pannelli) {
-    istanze(dritti(lista), palo(h), new THREE.MeshStandardMaterial({ color: 0x8d9096, roughness: 0.5, metalness: 0.4 }), scena);
-    istanze(dritti(lista), pannello(larg, alt, y), matSegnale(tex), scena, false);
-    istanze(dritti(lista), retro(larg, alt, y), matRetro(tex), scena, false);
+    for (const q of lista) tuttiPali.push({ x: q.x, y: q.y, z: q.z, angolo: q.angolo, sy: h });
+    cartelli(nome, dritti(lista), larg, alt, y, tex, scena);
     ris[nome] = lista.length;
   }
   void forma;
@@ -366,7 +366,6 @@ export function creaSegnali(scena, terreno, strade, ctx, dettagli) {
       }
     }
   }
-  const pal = new THREE.MeshStandardMaterial({ color: 0x8d9096, roughness: 0.5, metalness: 0.4 });
   const gruppi = [
     [diamanti, texPrecedenza(), 0.8, 0.8, 2.3, 2.6, "precedenza"],
     [limiti, texLimite(50, false), 0.7, 0.7, 2.3, 2.6, "limite50"],
@@ -378,11 +377,11 @@ export function creaSegnali(scena, terreno, strade, ctx, dettagli) {
     // mai sull'asfalto (per esempio di una strada laterale) e mai dentro un edificio
     const lista = tutti.filter((o) => !sullAsfalto(strade, o.x, o.z, 0.3) && !dentroEdificio(ctx.edifici, o.x, o.z, o.y + 1));
     if (lista.length === 0) continue;
-    istanze(lista, palo(h), pal, scena);
-    istanze(lista, pannello(larg, alt, y + (nome === "zona30" ? -0.12 : 0)), matSegnale(tex), scena, false);
-    istanze(lista, retro(larg, alt, y + (nome === "zona30" ? -0.12 : 0)), matRetro(tex), scena, false);
+    for (const q of lista) tuttiPali.push({ x: q.x, y: q.y, z: q.z, angolo: q.angolo, sy: h });
+    cartelli(nome, lista, larg, alt, y + (nome === "zona30" ? -0.12 : 0), tex, scena);
     ris[nome] = (ris[nome] || 0) + lista.length;
   }
+  pali(tuttiPali, scena);
   void texPedoni;
   return ris;
 }

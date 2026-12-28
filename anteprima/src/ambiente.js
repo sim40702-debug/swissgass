@@ -11,14 +11,21 @@ const DECLINAZIONE = 14 * Math.PI / 180;    // sole di fine estate / inizio autu
 // Quanto e' "notte" e valori per ogni altezza del sole (gradi sull'orizzonte)
 // el = altezza, poi: colore del sole, intensita', cielo emisfero, terra emisfero, intensita' emisfero,
 // nebbia, esposizione, riflessi
+// volta = per quanto si moltiplica il cielo disegnato (il modello Sky di giorno e' cosi' chiaro che a schermo diventava bianco);
+// buio = blu della notte, sommato (da solo Sky di notte e' grigio-marrone). Riguardano solo quello che si vede.
+// caldo = quanto il cielo attorno al sole vira al dorato (0-1), col sole basso; orlo = chiarore del crepuscolo all'orizzonte, in parti
+// del colore della nebbia (Sky si spegne di colpo a -2,3 gradi: senza, i monti nella foschia erano piu' chiari del cielo).
+// La luce indiretta (grafica/pbr_ambiente.js) ha il suo cielo e non cambia.
 const PUNTI = [
-  { el: -18, sole: 0x7f98d8, ints: 0.28, cielo: 0x1b2a4a, terra: 0x0c1018, hemi: 0.55, nebbia: 0x0a1222, espo: 1.55, env: 0.22 },
-  { el: -6, sole: 0x8aa2e0, ints: 0.3, cielo: 0x2c3a62, terra: 0x151a22, hemi: 0.6, nebbia: 0x25304e, espo: 1.5, env: 0.25 },
-  { el: -1, sole: 0xff8a50, ints: 0.9, cielo: 0x6b6a8a, terra: 0x3a3030, hemi: 0.75, nebbia: 0xc58a78, espo: 1.3, env: 0.3 },
-  { el: 5, sole: 0xffb070, ints: 1.7, cielo: 0xa6b4d0, terra: 0x55503a, hemi: 0.95, nebbia: 0xe2b494, espo: 1.2, env: 0.34 },
-  { el: 15, sole: 0xffdcb0, ints: 2.7, cielo: 0xcfe0f6, terra: 0x586338, hemi: 0.95, nebbia: 0xb9d0e8, espo: 1.15, env: 0.36 },
-  { el: 40, sole: 0xfff0d8, ints: 3.0, cielo: 0xd2e6ff, terra: 0x4a5a3a, hemi: 1.0, nebbia: 0xa9c8e8, espo: 1.0, env: 0.42 },
-  { el: 70, sole: 0xfff4e2, ints: 3.1, cielo: 0xd6e8ff, terra: 0x4a5a3a, hemi: 1.02, nebbia: 0xa4c4e6, espo: 0.98, env: 0.42 }
+  { el: -18, sole: 0x7f98d8, ints: 0.28, cielo: 0x1b2a4a, terra: 0x0c1018, hemi: 0.55, nebbia: 0x0a1222, espo: 1.55, env: 0.22, volta: [0.1, 0.14, 0.26], buio: [0.01, 0.016, 0.032], caldo: 0, orlo: 0 },
+  { el: -6, sole: 0x8aa2e0, ints: 0.3, cielo: 0x2c3a62, terra: 0x151a22, hemi: 0.6, nebbia: 0x25304e, espo: 1.5, env: 0.25, volta: [0.35, 0.4, 0.6], buio: [0.016, 0.024, 0.05], caldo: 0, orlo: 0.45 },
+  { el: -3.5, sole: 0xc59698, ints: 0.6, cielo: 0x4c5276, terra: 0x282529, hemi: 0.675, nebbia: 0x4f4a56, espo: 1.4, env: 0.275, volta: [0.42, 0.5, 0.7], buio: [0.028, 0.034, 0.058], caldo: 0.6, orlo: 0.8 },   // meta' strada per l'occhio (i colori si mescolano in lineare): il buio non accelera
+  { el: -1, sole: 0xff8a50, ints: 0.9, cielo: 0x6b6a8a, terra: 0x3a3030, hemi: 0.75, nebbia: 0xb0866c, espo: 1.3, env: 0.3, volta: [0.72, 0.72, 0.78], buio: [0.035, 0.036, 0.046], caldo: 1, orlo: 0.5 },
+  { el: 5, sole: 0xffb070, ints: 1.7, cielo: 0xa6b4d0, terra: 0x55503a, hemi: 0.95, nebbia: 0xe0b88e, espo: 1.2, env: 0.34, volta: [0.93, 0.91, 0.89], buio: [0, 0, 0], caldo: 1, orlo: 0 },
+  { el: 9, sole: 0xffc28a, ints: 2.1, cielo: 0xb7c7e0, terra: 0x565639, hemi: 0.95, nebbia: 0xd9c8b0, espo: 1.12, env: 0.348, volta: [0.8, 0.79, 0.82], buio: [0, 0, 0], caldo: 0.9, orlo: 0 },   // senza questo punto tra arancio e azzurro la foschia passava dal malva
+  { el: 15, sole: 0xffdcb0, ints: 2.7, cielo: 0xcfe0f6, terra: 0x5c5d3e, hemi: 0.95, nebbia: 0xcdd0d0, espo: 1.02, env: 0.36, volta: [0.58, 0.61, 0.67], buio: [0, 0, 0], caldo: 0.65, orlo: 0 },
+  { el: 40, sole: 0xfff0d8, ints: 3.0, cielo: 0xd2e6ff, terra: 0x52563f, hemi: 1.0, nebbia: 0xa9c8e8, espo: 0.86, env: 0.42, volta: [0.5, 0.56, 0.63], buio: [0, 0, 0], caldo: 0, orlo: 0 },
+  { el: 70, sole: 0xfff4e2, ints: 3.1, cielo: 0xd6e8ff, terra: 0x52563f, hemi: 1.02, nebbia: 0xa4c4e6, espo: 0.84, env: 0.42, volta: [0.5, 0.56, 0.63], buio: [0, 0, 0], caldo: 0, orlo: 0 }
 ];
 
 // Condizioni atmosferiche. nuvole = copertura, nebbia = quanta visibilita' resta, sole = quanta luce diretta,
@@ -33,6 +40,23 @@ const METEO = {
   neve_leggera: { nome: "Neve leggera", nuvole: 0.9, nebbia: 0.5, sole: 0.28, grigio: 0.65, pioggia: 0, neve: 0.35 },
   neve_intensa: { nome: "Neve intensa", nuvole: 1.0, nebbia: 0.25, sole: 0.1, grigio: 0.8, pioggia: 0, neve: 1 }
 };
+
+// Aria: foschia che la luce attraversa (grafica/volumetrica.js; in Bassa resta solo la nebbia di scena qui sotto).
+// bruma = densita' in basso, sul lago e nei fondovalle (1/m: 0.001 = a 1 km resta il 37%), alta = metri in cui si dirada
+const BRUMA = {
+  sereno: { bruma: 0.00025, alta: 35 },
+  variabile: { bruma: 0.0004, alta: 38 },
+  nuvoloso: { bruma: 0.0006, alta: 45 },
+  nebbia: { bruma: 0.0045, alta: 70 },
+  pioggia_leggera: { bruma: 0.001, alta: 55 },
+  pioggia_intensa: { bruma: 0.0018, alta: 70 },
+  neve_leggera: { bruma: 0.0012, alta: 60 },
+  neve_intensa: { bruma: 0.0028, alta: 80 }
+};
+const VELO = 0.45;              // velo generale, in parti della visibilita' (0.45 = a quella distanza passa il 64%)
+const ALTEZZA_VELO = 500;       // m in cui si dirada salendo dal lago
+const QUOTA_LAGO = 193;         // m
+const BRUMA_MATTINO = 0.0022;   // in piu' col sole basso, a cielo aperto (la sera la meta')
 export const ELENCO_METEO = Object.keys(METEO).map(function (k) { return { chiave: k, nome: METEO[k].nome }; })
   .concat([{ chiave: "auto", nome: "Automatico" }]);
 
@@ -125,6 +149,16 @@ export function creaAmbiente(scena, disegnatore, sole, hemi, telecamera) {
   cielo.material.uniforms.rayleigh.value = 1.2;
   cielo.material.uniforms.mieCoefficient.value = 0.004;
   cielo.material.uniforms.mieDirectionalG.value = 0.8;
+  // cielo che si vede: luminosita' e tinta per ora e meteo (volta), blu della notte piu' chiaro all'orizzonte (buio)
+  const volta = { value: new THREE.Color(1, 1, 1) }, buio = { value: new THREE.Color(0, 0, 0) };
+  cielo.material.uniforms.uVolta = volta;
+  cielo.material.uniforms.uBuio = buio;
+  cielo.material.uniforms.uCaldo = { value: 0 };
+  cielo.material.uniforms.uSpento = { value: 0 };
+  cielo.material.uniforms.uOrlo = { value: new THREE.Color(0, 0, 0) };
+  cielo.material.fragmentShader = cielo.material.fragmentShader
+    .replace("uniform vec3 up;", "uniform vec3 up;\n\t\tuniform vec3 uVolta;\n\t\tuniform vec3 uBuio;\n\t\tuniform float uCaldo;\n\t\tuniform vec3 uOrlo;\n\t\tuniform float uSpento;")
+    .replace("gl_FragColor = vec4( retColor, 1.0 );", "float versoSole = max( cosTheta, 0.0 );\n\t\t\tretColor *= mix( vec3( 1.0 ), vec3( 0.98, 0.74, 0.46 ), uCaldo * versoSole * versoSole * versoSole );\n\t\t\tretColor = mix( retColor, vec3( dot( retColor, vec3( 0.2126, 0.7152, 0.0722 ) ) ), uSpento );\n\t\t\tgl_FragColor = vec4( retColor * uVolta + uBuio * ( 1.0 - 0.6 * sqrt( clamp( direction.y, 0.0, 1.0 ) ) ) + uOrlo * exp( -5.0 * max( direction.y, 0.0 ) ), 1.0 );");
   scena.add(cielo);
 
   // Stelle: 1400 punti su una sfera, visibili solo di notte
@@ -144,9 +178,25 @@ export function creaAmbiente(scena, disegnatore, sole, hemi, telecamera) {
   const geoStelle = new THREE.BufferGeometry();
   geoStelle.setAttribute("position", new THREE.Float32BufferAttribute(posStelle, 3));
   geoStelle.setAttribute("color", new THREE.Float32BufferAttribute(colStelle, 3));
+  // ogni stella e' un dischetto sfumato (non un quadrato a bordo netto: l'antialiasing e la nitidezza lo deformavano a crocetta)
+  const latoStella = 16, datiStella = new Uint8Array(latoStella * latoStella * 4);
+  for (let y = 0; y < latoStella; y++) {
+    for (let x = 0; x < latoStella; x++) {
+      const dx = (x + 0.5) / latoStella * 2 - 1, dy = (y + 0.5) / latoStella * 2 - 1, d2 = dx * dx + dy * dy;
+      const a = Math.max(0, Math.exp(-d2 * 3.2) - 0.04) / 0.96 * Math.max(0, 1 - d2);
+      const i = (y * latoStella + x) * 4;
+      datiStella[i] = datiStella[i + 1] = datiStella[i + 2] = 255; datiStella[i + 3] = Math.round(a * 255);
+    }
+  }
+  const texStella = new THREE.DataTexture(datiStella, latoStella, latoStella, THREE.RGBAFormat);
+  texStella.magFilter = THREE.LinearFilter; texStella.minFilter = THREE.LinearFilter; texStella.needsUpdate = true;
   const matStelle = new THREE.PointsMaterial({
-    size: 2.2, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0, fog: false, depthWrite: false
+    size: 4, map: texStella, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0, fog: false, depthWrite: false
   });
+  // sul fondo della profondita': la sfera e' a 4800 m, ma i monti lontani devono coprirla
+  matStelle.onBeforeCompile = function (shader) {
+    shader.vertexShader = shader.vertexShader.replace("#include <fog_vertex>", "gl_Position.z = gl_Position.w;\n#include <fog_vertex>");
+  };
   const stelle = new THREE.Points(geoStelle, matStelle);
   stelle.frustumCulled = false;
   stelle.renderOrder = -1;
@@ -164,6 +214,7 @@ export function creaAmbiente(scena, disegnatore, sole, hemi, telecamera) {
   cl.fillStyle = gl;
   cl.fillRect(0, 0, 128, 128);
   const matLuna = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(telaLuna), transparent: true, fog: false, depthWrite: false, opacity: 0 });
+  matLuna.onBeforeCompile = matStelle.onBeforeCompile;   // anche la luna sta dietro ai monti (e' a 4500 m)
   const luna = new THREE.Sprite(matLuna);
   luna.scale.setScalar(520);
   luna.renderOrder = -1;
@@ -213,6 +264,10 @@ export function creaAmbiente(scena, disegnatore, sole, hemi, telecamera) {
     sporco: true,
     // valori calcolati (altri moduli li leggono)
     colore: { nebbia: new THREE.Color(), sole: new THREE.Color() },
+    nebbiaVicina: null,       // inizio della nebbia di scena in parti della visibilita' (null = 0.18; lo cambia volumetrica.js)
+    // foschia: densita' (1/m) e altezze (m) del velo generale e della bruma; luce = quanto sole diretto la attraversa,
+    // cielo = quanto si vela il cielo, ombra = quanto resta chiara dove il sole non arriva, verso = da dove viene la luce (sole o luna)
+    aria: { velo: 0, altezzaVelo: ALTEZZA_VELO, quotaBase: QUOTA_LAGO, bruma: 0, altezzaBruma: 35, cielo: 0, luce: 1, ombra: 1, verso: new THREE.Vector3(0, 1, 0) },
     elevazione: 30,
     uniformiNuvole: uniformiNuvole,
     osservatori: []           // funzioni chiamate ad ogni fotogramma (lampioni, ecc.)
@@ -243,7 +298,7 @@ const _c = new THREE.Color();
 const _v = new THREE.Vector3();
 
 function punto(elevazione, chiave) {
-  // interpolazione tra i punti chiave in base all'altezza del sole
+  // interpolazione tra i punti chiave in base all'altezza del sole (numero, colore esadecimale o terna lineare)
   let i = 0;
   while (i < PUNTI.length - 2 && elevazione > PUNTI[i + 1].el) i++;
   const p0 = PUNTI[i];
@@ -252,8 +307,13 @@ function punto(elevazione, chiave) {
   if (typeof p0[chiave] === "number" && chiave !== "sole" && chiave !== "cielo" && chiave !== "terra" && chiave !== "nebbia") {
     return p0[chiave] + (p1[chiave] - p0[chiave]) * t;
   }
-  _a.setHex(p0[chiave]);
-  _b.setHex(p1[chiave]);
+  if (Array.isArray(p0[chiave])) {
+    _a.fromArray(p0[chiave]);
+    _b.fromArray(p1[chiave]);
+  } else {
+    _a.setHex(p0[chiave]);
+    _b.setHex(p1[chiave]);
+  }
   return _c.copy(_a).lerp(_b, t);
 }
 
@@ -281,7 +341,9 @@ export function aggiornaAmbiente(amb, dt, posizioneCamera) {
   amb.uniformi.notte.value = notte;
 
   // luce principale: sole di giorno, luna di notte
-  let intensita = punto(elevazione, "ints") * (0.35 + 0.65 * meteo.sole);
+  // a -3 gradi la luce cambia direzione (dal sole alla luna): ci arriva spenta e riparte, cosi' il cambio non si vede
+  const cambio = Math.min(1, Math.abs(elevazione + 3) / 5);
+  const intensita = punto(elevazione, "ints") * (0.35 + 0.65 * meteo.sole) * cambio * cambio * (3 - 2 * cambio);
   amb.colore.sole.copy(punto(elevazione, "sole"));
   const direzione = amb.direzioneLuce;
   if (elevazione > -3) {
@@ -300,16 +362,18 @@ export function aggiornaAmbiente(amb, dt, posizioneCamera) {
   amb.hemi.color.copy(punto(elevazione, "cielo")).lerp(_a.setHex(0x9aa3ad), grigio * 0.6);
   amb.hemi.groundColor.copy(punto(elevazione, "terra"));
   amb.hemi.intensity = punto(elevazione, "hemi") * (1 + grigio * 0.15);
-  amb.colore.nebbia.copy(punto(elevazione, "nebbia")).lerp(_a.setHex(0xa8b0b8).multiplyScalar(1 - notte * 0.85), grigio * 0.7);
+  amb.colore.nebbia.copy(punto(elevazione, "nebbia")).lerp(_a.setHex(0xa8b0b8).multiplyScalar(1 - notte * 0.85), grigio * 0.7).multiplyScalar(1 - 0.28 * grigio * (1 - notte));
   amb.disegnatore.toneMappingExposure = punto(elevazione, "espo");
   amb.scena.environmentIntensity = punto(elevazione, "env") * (1 - notte * 0.4) * (1 - 0.5 * meteo.grigio);
 
   // nebbia: colore e distanza
   const dist = amb.visibilita * meteo.nebbia;
   amb.scena.fog.color.copy(amb.colore.nebbia);
-  amb.scena.fog.near = dist * 0.18;
+  amb.scena.fog.near = dist * (amb.nebbiaVicina === null ? 0.18 : amb.nebbiaVicina);
   amb.scena.fog.far = dist;
   amb.scena.background = amb.colore.nebbia;
+
+  aggiornaAria(amb, dist, meteo, notte, elevazione, kMix);
 
   // cielo (scattering): torbido con meteo cattivo
   const u = amb.cielo.material.uniforms;
@@ -318,6 +382,12 @@ export function aggiornaAmbiente(amb, dt, posizioneCamera) {
   u.rayleigh.value = 1.1 + grigio * 0.9 + (1 - notte) * 0.2;
   u.mieCoefficient.value = 0.004 + grigio * 0.02;
   u.mieDirectionalG.value = 0.8;
+  u.uSpento.value = grigio * 0.75;     // col brutto tempo il cielo perde l'azzurro (in Bassa non c'e' la foschia a velarlo)
+  const volta = u.uVolta.value.copy(punto(elevazione, "volta"));
+  volta.lerp(_a.setScalar(volta.r * 0.2126 + volta.g * 0.7152 + volta.b * 0.0722), grigio * 0.7);
+  u.uCaldo.value = punto(elevazione, "caldo") * (1 - 0.7 * grigio);
+  u.uOrlo.value.copy(amb.colore.nebbia).multiplyScalar(punto(elevazione, "orlo"));
+  u.uBuio.value.copy(punto(elevazione, "buio")).multiplyScalar(1 - 0.35 * grigio);
 
   // posizioni dipendenti dalla telecamera
   amb.cielo.position.copy(posizioneCamera);
@@ -326,6 +396,7 @@ export function aggiornaAmbiente(amb, dt, posizioneCamera) {
   // luna: nel cielo opposta al sole (solo quando il sole e' basso)
   const lunaDir = _v.set(-amb.direzioneSole.x, Math.max(0.25, -amb.direzioneSole.y + 0.15), -amb.direzioneSole.z).normalize();
   amb.luna.position.copy(posizioneCamera).addScaledVector(lunaDir, 4500);
+  amb.aria.verso.copy(elevazione > -4 ? amb.direzioneSole : lunaDir);
   amb.luna.material.opacity = Math.max(0, notte - 0.25) / 0.75 * (amb.meteoAttivo === "nebbia" ? 0.3 : 1);
 
   // nuvole
@@ -342,6 +413,24 @@ export function aggiornaAmbiente(amb, dt, posizioneCamera) {
     un.uColoreScuro.value.copy(un.uColoreChiaro.value).multiplyScalar(0.62 - grigio * 0.18).lerp(amb.colore.nebbia, 0.15);
   }
   for (const f of amb.osservatori) f(amb);
+}
+
+// Foschia: solo numeri (nessun programma da ricompilare). "sfuma" = transizione del meteo di questo fotogramma (1 = subito)
+function aggiornaAria(amb, dist, meteo, notte, elevazione, sfuma) {
+  const a = amb.aria, voluta = BRUMA[amb.meteoAttivo] || BRUMA.sereno;
+  if (!a.meteo) a.meteo = { bruma: voluta.bruma, alta: voluta.alta };
+  a.meteo.bruma += (voluta.bruma - a.meteo.bruma) * sfuma;
+  a.meteo.alta += (voluta.alta - a.meteo.alta) * sfuma;
+  // sole basso: bruma sui prati e sul lago; massima tra 5 e 8 gradi, sparisce sopra i 34 e di notte si dirada
+  const sale = Math.min(1, Math.max(0, (elevazione + 8) / 13)), scende = Math.min(1, Math.max(0, (34 - elevazione) / 26));
+  const ora = sale * sale * (3 - 2 * sale) * scende * scende * (3 - 2 * scende) * (amb.ora < 12 ? 1 : 0.5);
+  a.velo = VELO / dist * (1 + 0.6 * ora * (1 - meteo.grigio));
+  a.bruma = a.meteo.bruma + BRUMA_MATTINO * ora * (1 - meteo.grigio) + 0.0003 * notte;
+  a.altezzaBruma = a.meteo.alta + 25 * ora;
+  a.cielo = (1 - meteo.nebbia) * (1 - meteo.nebbia);
+  // al passaggio tra sole e luna (-4 gradi) la luce diffusa e' zero: il cambio di direzione non si vede
+  a.luce = meteo.sole * Math.min(1, Math.abs(elevazione + 4) / 4);
+  a.ombra = 1 - 0.5 * meteo.sole * (1 - 0.6 * notte);
 }
 
 // Ombre che seguono la moto (il sole sta sulla direzione della luce).

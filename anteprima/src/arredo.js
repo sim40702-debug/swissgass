@@ -3,12 +3,20 @@
 //  - panchine, cestini e pensiline dell'autobus lungo i marciapiedi dei quartieri abitati;
 //  - cartelli di localita' (con il nome del paese) e limite di velocita' all'ingresso dei paesi;
 //  - cartelli "attenzione pedoni" davanti alle strisce pedonali.
-// Tutto e' "instanced" (una sola chiamata per tipo) e si vede solo entro una certa distanza dalla moto.
+// Ogni tipo e' un campo di istanze (grafica/istanze_campo.js): una chiamata per tipo, solo quello che sta vicino e dentro
+// l'inquadratura, e in fondo si dissolve.
 
+import { creaMaterialePBR } from "./grafica/pbr_libreria.js";
 import * as THREE from "three";
 import { unisci, aBordoStrada } from "./dettagli.js";
 import { zonaQui, ZONA } from "./edifici.js";
 import { pesoLocarno } from "./locarno.js";
+import { campoFisso } from "./grafica/istanze_campo.js";
+import { collegaEmissivo, statoScala } from "./grafica/emissive_scala.js";
+import { aggiungiLampade } from "./grafica/emissive.js";
+import { pellicola } from "./grafica/emissive_cartelli.js";
+import { registraRicco } from "./grafica/arredo_lod.js";
+import { panchinaRicca, cestinoRicco, pensilinaRicca } from "./grafica/arredo_forme.js";
 
 function casuale(seme) {
   let s = seme >>> 0;
@@ -151,38 +159,27 @@ function formaPalo(altezza) {
   return g;
 }
 
-export function matrici(oggetti, forma, materiale, scena, ombra) {
-  if (oggetti.length === 0) return null;
-  // celle da 400 m: la scheda video scarta quelle fuori dallo schermo (e fuori dalle ombre)
-  const celle = new Map();
-  for (const o of oggetti) {
-    const k = Math.floor(o.x / 400) + "," + Math.floor(o.z / 400);
-    let l = celle.get(k);
-    if (!l) { l = []; celle.set(k, l); }
-    l.push(o);
-  }
-  const gruppo = new THREE.Group();
-  const mat = new THREE.Matrix4();
-  const q = new THREE.Quaternion();
-  const asse = new THREE.Vector3(0, 1, 0);
-  const uno = new THREE.Vector3();
-  const pos = new THREE.Vector3();
-  for (const lista of celle.values()) {
-    const m = new THREE.InstancedMesh(forma, materiale, lista.length);
-    for (let i = 0; i < lista.length; i++) {
-      const o = lista[i];
-      q.setFromAxisAngle(asse, o.angolo);
-      uno.set(o.s || 1, o.s || 1, o.s || 1);
-      mat.compose(pos.set(o.x, o.y, o.z), q, uno);
-      m.setMatrixAt(i, mat);
-    }
-    m.castShadow = ombra !== false;
-    m.receiveShadow = true;
-    m.computeBoundingSphere();
-    gruppo.add(m);
-  }
-  scena.add(gruppo);
-  return gruppo;
+// Fin dove si vede ogni tipo (metri, preset Alta: gli altri preset li moltiplicano, vedi grafica/istanze.js).
+// Regola: sparisce quando e' alto meno di 3-4 punti dello schermo.
+const VISTA = { testa: 1500, panchina: 230, cestino: 200, pensilina: 480, cartello: 320, paese: 420, arredo: 300 };
+
+// Copie di una forma: oggetti = [{ x, y, z, angolo, s }]. Ritorna il campo (o null se non ce ne sono)
+// opzioni.ricca = [forma, materiale, fattore]: la forma dettagliata che si vede da vicino (grafica/arredo_lod.js; mai in Bassa)
+export function matrici(oggetti, forma, materiale, scena, ombra, opzioni) {
+  const a = (opzioni && opzioni.a) || VISTA.arredo, ricca = opzioni && opzioni.ricca;
+  const semplice = { forma: forma, materiale: materiale, da: 0, a: a };
+  const campo = campoFisso(oggetti, Object.assign({
+    nome: "arredo", genitore: scena, ombra: ombra !== false, lato: 80, tinta: 0.07,
+    livelli: ricca ? [{ forma: ricca[0], materiale: ricca[1], a: -1000 }, semplice] : [semplice]
+  }, opzioni || {}));
+  return ricca ? registraRicco(campo, a, ricca[2]) : campo;
+}
+
+// Direzione della strada nel punto agganciato, con la pendenza vera
+function direzioneStrada(strade, s) {
+  const via = strade.lista[s.indice], i = s.segmento, p = via && via.p;
+  if (!p || !(i + 5 < p.length)) return [s.dirX, 0, s.dirZ];
+  return [p[i + 3] - p[i], p[i + 4] - p[i + 1], p[i + 5] - p[i + 2]];
 }
 
 export function aggiungiArredoUrbano(scena, terreno, strade, ctx, lampioni, dettagli, formaTesta) {
@@ -190,20 +187,23 @@ export function aggiungiArredoUrbano(scena, terreno, strade, ctx, lampioni, dett
   const risultato = { panchine: 0, cestini: 0, pensiline: 0, cartelli: 0 };
 
   // ---- Lampioni accesi di notte ----
-  const matTesta = new THREE.MeshStandardMaterial({ color: 0x35383d, emissive: 0xffd9a0, emissiveIntensity: 0, roughness: 0.4 });
+  const matTesta = collegaEmissivo(creaMaterialePBR("metalloVerniciato", { color: 0x35383d, roughness: 0.4 }), "lampione");
   matTesta.fog = true;
-  matrici(lampioni, formaTesta, matTesta, scena, false);
+  matrici(lampioni, formaTesta, matTesta, scena, false, { nome: "lampade", a: VISTA.testa, tinta: 0, lato: 200 });
 
-  // alone (puntini luminosi) all'altezza della lampada e macchia di luce sulla strada
+  // chiazza di luce a terra (e riserva di luci vere) sotto ogni lampada, inclinata come la strada: grafica/emissive.js
+  // Alone a puntini all'altezza della lampada: tiene visibili i lampioni lontani, piu' piccoli di un punto dello schermo
   const alone = texturaAlone();
   const punti = [];
-  const macchie = [];
+  const lampade = [];
   for (const l of lampioni) {
     // la lampada e' 1.35 m davanti al palo, nella direzione del braccio
     const bx = l.x - Math.sin(l.angolo) * 1.35, bz = l.z - Math.cos(l.angolo) * 1.35;
     punti.push(bx, l.y + 6.0, bz);
-    macchie.push({ x: bx, y: l.y + 0.1, z: bz, angolo: 0, s: 1 });
+    const s = l.strada;
+    lampade.push({ x: bx, y: l.y + 5.96, z: bz, suolo: s ? s.y : l.y, lungo: s ? direzioneStrada(strade, s) : undefined });
   }
+  aggiungiLampade(scena, "lampione", lampade);
   if (punti.length > 0) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(punti, 3));
@@ -214,21 +214,12 @@ export function aggiungiArredoUrbano(scena, terreno, strade, ctx, lampioni, dett
     const nuvola = new THREE.Points(geo, matAlone);
     nuvola.frustumCulled = false;
     scena.add(nuvola);
-    const piano = new THREE.PlaneGeometry(15, 15);
-    piano.rotateX(-Math.PI / 2);
-    const matMacchia = new THREE.MeshBasicMaterial({
-      map: alone, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffb862,
-      polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, fog: false
-    });
-    const pozze = matrici(macchie, piano, matMacchia, scena, false);
-    if (pozze) for (const m of pozze.children) m.receiveShadow = false;
     amb.osservatori.push(function () {
       const n = amb.uniformi.notte.value;
-      matTesta.emissiveIntensity = n * 6;
-      matAlone.opacity = n * 0.85;
-      matMacchia.opacity = n * (0.55 + 0.35 * amb.uniformi.bagnato.value);   // l'asfalto bagnato riflette di piu'
+      // con la catena l'alone lo fa il bagliore: qui resta un puntino stretto. In Bassa come prima
+      matAlone.opacity = n * (statoScala.bassa ? 0.85 : 0.6);
+      matAlone.size = statoScala.bassa ? 5.5 : 1.7;
       nuvola.visible = n > 0.02;
-      if (pozze) pozze.visible = n > 0.02;
     });
   }
 
@@ -269,15 +260,15 @@ export function aggiungiArredoUrbano(scena, terreno, strade, ctx, lampioni, dett
       }
     }
   }
-  matrici(panchine, formaPanchina(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.1 }), scena);
-  matrici(cestini, formaCestino(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 }), scena);
-  matrici(pensiline, formaPensilina(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.3 }), scena);
+  matrici(panchine, formaPanchina(), creaMaterialePBR("legnoMobile", { vertexColors: true, roughness: 0.7, metalness: 0.1 }), scena, true, { nome: "panchine", a: VISTA.panchina, ricca: [panchinaRicca(), creaMaterialePBR("legnoMobile", { vertexColors: true, roughness: 0.62, metalness: 0.1 })] });
+  matrici(cestini, formaCestino(), creaMaterialePBR("metalloVerniciato", { vertexColors: true, roughness: 0.6, metalness: 0.2 }), scena, true, { nome: "cestini", a: VISTA.cestino, ricca: [cestinoRicco(), creaMaterialePBR("metalloVerniciato", { vertexColors: true, roughness: 0.5, metalness: 0.2 })] });
+  matrici(pensiline, formaPensilina(), creaMaterialePBR("metalloVerniciato", { vertexColors: true, roughness: 0.4, metalness: 0.3 }), scena, true, { nome: "pensiline", a: VISTA.pensilina, raggioForma: 4, ricca: [pensilinaRicca(), creaMaterialePBR("metalloVerniciato", { vertexColors: true, roughness: 0.4, metalness: 0.3 }), 1.4] });
   risultato.panchine = panchine.length;
   risultato.cestini = cestini.length;
   risultato.pensiline = pensiline.length;
 
   // ---- Cartelli: pedoni davanti alle strisce ----
-  const matPedoni = new THREE.MeshStandardMaterial({ map: texturaPedoni(), roughness: 0.5, metalness: 0.1 });
+  const matPedoni = pellicola(creaMaterialePBR("cartello", { map: texturaPedoni(), roughness: 0.5, metalness: 0.1 }));
   const palo = unisci([[formaPalo(2.3), 0x8d9096]]);
   const pannello = new THREE.PlaneGeometry(0.55, 0.55);
   pannello.translate(0, 2.15, 0.03);
@@ -285,23 +276,28 @@ export function aggiungiArredoUrbano(scena, terreno, strade, ctx, lampioni, dett
     const o = aBordoStrada(strade, terreno, dettagli.strisce[i], dettagli.strisce[i + 1], 0.9);
     cartelliPedoni.push(o);
   }
-  matrici(cartelliPedoni, palo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.4 }), scena);
-  // il pannello guarda verso chi arriva: ruoto di 180 gradi (aBordoStrada guarda verso -z)
-  const panPed = matrici(cartelliPedoni.map(function (o) { return { x: o.x, y: o.y, z: o.z, angolo: o.angolo + Math.PI }; }), pannello, matPedoni, scena, false);
+  // il pannello guarda verso chi arriva: girato di 180 gradi (aBordoStrada guarda verso -z)
+  pannello.rotateY(Math.PI);
+  const ferroPali = creaMaterialePBR("acciaio", { vertexColors: true, roughness: 0.5, metalness: 0.4 });
+  campoFisso(cartelliPedoni, {
+    nome: "cartelli pedoni", genitore: scena, lato: 80,
+    livelli: [{ forma: palo, materiale: ferroPali, a: VISTA.cartello, ombra: true }, { forma: pannello, materiale: matPedoni, a: VISTA.cartello }]
+  });
   risultato.cartelli += cartelliPedoni.length;
 
   // ---- Ingresso dei paesi: cartello con il nome + limite 50 ----
-  const matLimite = new THREE.MeshStandardMaterial({ map: texturaLimite(), roughness: 0.5 });
+  const matLimite = creaMaterialePBR("cartello", { map: texturaLimite(), roughness: 0.5 });
   const formaLimite = new THREE.CircleGeometry(0.33, 20);
   formaLimite.translate(0, 2.4, 0.03);
   const paloCartello = unisci([[formaPalo(2.8), 0x8d9096]]);
   const luoghi = ctx.luoghi.lista;
+  const paliPaesi = [];
+  const pannelloNome = new THREE.PlaneGeometry(1.5, 0.56);
+  pannelloNome.translate(0, 1.5, 0.03);
   const marcati = new Set();
   for (const luogo of luoghi) {
     const entrata = luogo.t === "city" ? 650 : (luogo.t === "town" ? 500 : 380);
-    const matNome = new THREE.MeshStandardMaterial({ map: texturaCartello(luogo.n, "#f3c614", "#1f2326", "#1f2326"), roughness: 0.5 });
-    const pannelloNome = new THREE.PlaneGeometry(1.5, 0.56);
-    pannelloNome.translate(0, 1.5, 0.03);
+    const matNome = pellicola(creaMaterialePBR("cartello", { map: texturaCartello(luogo.n, "#f3c614", "#1f2326", "#1f2326"), roughness: 0.5 }));
     const oggetti = [];
     for (let si = 0; si < strade.lista.length; si++) {
       const strada = strade.lista[si];
@@ -329,10 +325,11 @@ export function aggiungiArredoUrbano(scena, terreno, strade, ctx, lampioni, dett
       }
     }
     if (oggetti.length === 0) continue;
-    matrici(oggetti.filter(function (o) { return !o.limite; }), pannelloNome, matNome, scena, false);
-    matrici(oggetti.filter(function (o) { return !o.limite; }), paloCartello, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.4 }), scena);
+    for (const o of oggetti) paliPaesi.push(o);
+    campoFisso(oggetti, { nome: "paese " + luogo.n, genitore: scena, posti: 8, livelli: [{ forma: pannelloNome, materiale: matNome, a: VISTA.paese }] });
     risultato.cartelli += oggetti.length;
   }
+  matrici(paliPaesi, paloCartello, creaMaterialePBR("acciaio", { vertexColors: true, roughness: 0.5, metalness: 0.4 }), scena, true, { nome: "pali dei paesi", a: VISTA.paese });
   return risultato;
 }
 

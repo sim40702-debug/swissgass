@@ -1,7 +1,10 @@
 // Acqua: materiale con onde (mappa delle normali disegnata dal codice, che scorre) e riflessi del cielo.
 // Lo stesso materiale serve per il lago, i fiumi e gli stagni.
+// Dalla qualita' Media le superfici piane (lago, bacini) riflettono anche la scena: grafica/riflessi_*.js.
 
 import * as THREE from "three";
+import { agganciaRiflesso } from "./grafica/riflessi_glsl.js";
+import { GLSL_RIVA, uniformiRiva } from "./grafica/riflessi_riva.js";
 
 // Mappa delle normali che si ripete senza giunture: somma di onde con frequenze intere
 function texturaOnde(lato) {
@@ -44,6 +47,47 @@ function texturaOnde(lato) {
 
 let NORMALI = null;
 
+// Riflesso planare dell'acqua (grafica/riflessi_glsl.js). Fresnel e' quello di three.js (F0 = 0,04, quasi quello dell'acqua).
+//  - larghezza: vicino il riflesso e' nitido e lo muovono le onde; lontano le onde sono piu' piccole di un punto dello
+//    schermo e al loro posto il riflesso si allarga (soprattutto in verticale, come sull'acqua vera)
+//  - dopo: dove riflette tanto l'acqua non e' piu' trasparente (di striscio non si vede il fondo)
+//  - prima: acqua calma. Con uno specchio vero le onde di prima (alte e tutte uguali) spezzavano l'immagine: qui sono piu'
+//    basse, con chiazze di vento e chiazze quasi ferme (centinaia di metri) e un'increspatura fine vicino. Il colore proprio
+//    dell'acqua e' piu' scuro, perche' la luce che si vede sull'acqua e' soprattutto riflessa
+//  - riva (solo il lago, grafica/riflessi_riva.js): maschera morbida 0-1. Da terra verso l'acqua: niente (si vede la ghiaia del
+//    terreno), un filo di schiuma che va e viene, acqua bassa trasparente, acqua aperta. Gli scalini del terreno (da 4 m) restano fuori
+const RIFLESSO = {
+  testa: GLSL_RIVA + `
+  float acquaR = 1.0;`,
+  uniformi: uniformiRiva,
+  prima: `
+  float rivaR = rivaAcqua(-vViewPosition * mat3(viewMatrix));
+  {
+    // il contorno segue anche un disegno piu' fine (sassi, piccole lingue d'acqua) e il respiro lento delle onde
+    float rotto = texture2D(normalMap, vMondoXZ * 0.045).x * 0.6 + texture2D(normalMap, vMondoXZ * 0.21).y * 0.4 - 0.5;
+    float m = rivaR + (rotto * 0.16 + sin(uTempoOnde * 0.7 + vMondoXZ.x * 0.05 + vMondoXZ.y * 0.07) * 0.008) * (1.0 - smoothstep(0.93, 1.0, rivaR));
+    acquaR = smoothstep(0.735, 0.765, m);
+    float vento = smoothstep(0.3, 0.75, texture2D(normalMap, vMondoXZ * 0.0019 + 0.31).x * 0.6 + texture2D(normalMap, vMondoXZ * 0.0083).y * 0.4);
+    vec2 fine = (texture2D(normalMap, vMondoXZ * uScalaOnde * 6.7 + uTempoOnde * uVelocita * vec2(-1.9, 1.3)).xy * 2.0 - 1.0) * (1.0 - smoothstep(12.0, 70.0, length(vViewPosition)));
+    normal = normalize(mix(nonPerturbedNormal, normal, mix(0.13, 0.4, vento) * acquaR) + (viewMatrix * vec4(fine.x, 0.0, fine.y, 0.0)).xyz * mix(0.012, 0.05, vento) * acquaR);
+    diffuseColor.rgb *= vec3(0.34, 0.42, 0.42);
+    if (rivaR < 0.999) {
+      float bassa = 1.0 - smoothstep(0.75, 0.985, m);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.055, 0.085, 0.07), bassa);        // acqua bassa: verde sporco e trasparente
+      diffuseColor.a *= mix(1.0, 0.45, bassa);
+      float schiuma = smoothstep(0.735, 0.75, m) * (1.0 - smoothstep(0.75, 0.785, m)) * smoothstep(0.42, 0.6, texture2D(normalMap, vMondoXZ * 0.33 + uTempoOnde * 0.01).x);
+      diffuseColor = mix(diffuseColor, vec4(0.55, 0.57, 0.56, 0.75), schiuma * 0.6);
+      // prima dell'acqua il foglio sparisce: la ghiaia bagnata e' del terreno
+      diffuseColor.a *= acquaR;
+      roughnessFactor = mix(0.5, roughnessFactor, acquaR);
+    }
+  }`,
+  larghezza: "mix(material.roughness * material.roughness, mix(0.006, 0.05, smoothstep(15.0, 500.0, length(vViewPosition))), acquaR)",
+  dopo: `
+          float fresnelR = pow(1.0 - saturate(dot(geometryNormal, geometryViewDir)), 5.0);
+          diffuseColor.a = mix(diffuseColor.a, 1.0, fresnelR * acquaR);`
+};
+
 // opzioni: colore, opacita', scala (metri per ripetizione della mappa), velocita'
 export function creaMaterialeAcqua(ambiente, opzioni) {
   const o = Object.assign({ colore: 0x2a6489, opacita: 1, scala: 18, velocita: 0.02 }, opzioni || {});
@@ -76,5 +120,8 @@ export function creaMaterialeAcqua(ambiente, opzioni) {
         }`);
   };
   m.customProgramCacheKey = function () { return "acqua-onde"; };
-  return m;
+  // un disegno solo: con DoubleSide + trasparenza three.js disegna tutto due volte (e l'acqua e' un foglio, non un volume)
+  m.forceSinglePass = true;
+  m.userData.acqua = true;
+  return agganciaRiflesso(m, "acqua", RIFLESSO);
 }

@@ -1133,3 +1133,8 @@ body.caricando #barraMeteo { visibility: hidden; }
   color: #1f2933;
   font-size: 12px;
 }
+
+/* Effetti grafici: elenco richiudibile nel menu Impostazioni */
+#menuEffetti { margin: 6px 0 10px; }
+#menuEffetti summary { cursor: pointer; min-height: 36px; display: flex; align-items: center; font-size: 14px; color: var(--testo); }
+#menuEffetti[open] summary { margin-bottom: 2px; }

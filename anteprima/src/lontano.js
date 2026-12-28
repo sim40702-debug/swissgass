@@ -16,6 +16,7 @@
 // regione e viene scaricato con la regione (cambio regione = nuova pagina).
 // Non cambia niente vicino alla moto. Nei profili senza "lontano" (Bassa) non viene disegnato nulla.
 
+import { rendiPBR } from "./grafica/pbr_shader.js";
 import * as THREE from "three";
 
 const CELLA_M = 250;
@@ -105,7 +106,19 @@ export function aggiungiLontano(scena, edifici, strade) {
 
   if (celle.length > 0) {
     const geometria = new THREE.BoxGeometry(1, 1, 1);
-    const materiale = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    const materiale = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88, metalness: 0 });
+    // sagome a oltre un chilometro: file di finestre finche' si distinguono (poi il loro grigio medio) e tetti di cotto o di ghiaia
+    rendiPBR(materiale, { nome: "sagome", macchie: 0.12, codice: function () {
+      return `
+      {
+        float muroL = 1.0 - smoothstep(0.3, 0.6, abs(normalize(vPbrNor).y));
+        vec2 fL = vec2(pianoP.x / 3.2, vPbrPos.y / 3.1), qL = fract(fL);
+        float nitido = 1.0 - smoothstep(0.35, 0.9, max(fwidth(fL.x), fwidth(fL.y)));
+        float finestra = step(0.32, qL.x) * step(qL.x, 0.7) * step(0.3, qL.y) * step(qL.y, 0.82);
+        diffuseColor.rgb *= 1.0 - mix(0.12, finestra * 0.62, nitido) * muroL;
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * mix(vec3(0.62, 0.34, 0.25), vec3(0.66, 0.65, 0.63), step(0.5, macA.a)), 1.0 - muroL);
+      }`;
+    } });
     const mesh = new THREE.InstancedMesh(geometria, materiale, celle.length);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.frustumCulled = false;       // le istanze sono in tutta la regione: il riquadro unico non servirebbe

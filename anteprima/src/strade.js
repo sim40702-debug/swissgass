@@ -1,13 +1,16 @@
 // Strade: legge le strade OpenStreetMap preparate dal passo 7,
 // le disegna come nastri di asfalto e permette di sapere "su che strada sono".
 
+import { creaMaterialePBR } from "./grafica/pbr_libreria.js";
 import { aggiungiDettaglio } from "./superfici.js";
 import { calcolaIncroci, costruisciIncroci, frecceStrada } from "./incroci.js";
+import { creaCampo, preparaOggetti, dissolviNastro, parametri } from "./grafica/istanze_campo.js";
+import { nuoveBarriere, tendi, vestiGuardrail, mettiBarriere, togliBarriere, preparaBarriere } from "./grafica/arredo_barriere.js";
 import * as THREE from "three";
 import { quotaTerreno } from "./terreno.js";
 import { aggiungiMeteo } from "./meteo_shader.js";
 import { liberaDopoCaricamento } from "./memoria.js";
-import { texturaSasso } from "./facciate.js";
+import { texturaSasso, murodiSasso } from "./facciate.js";
 import { correggiQuoteStrade, appoggiaPiazze, terrenoSottoPiazze, registraMarciapiedi, pesoLocarno, inPiazza, pavimentatoLocarno, piazzaSotto, marciapiedeSotto, viaPedonaleSotto } from "./locarno.js";
 
 export const CELLA = 40;   // griglia di ricerca: celle da 40 x 40 m
@@ -1224,7 +1227,7 @@ function aggiungiNastro(p, larghezza, alzata, posizioni, indici, tratteggio) {
   }
 }
 
-const materialiNastri = new Map();
+const materialiNastri = new Map(), FERRO = new Set([0x4b5157, 0xc9ccd0]);
 
 function creaMesh(posizioni, indici, colore, spostamento) {
   const geometria = new THREE.BufferGeometry();
@@ -1235,7 +1238,8 @@ function creaMesh(posizioni, indici, colore, spostamento) {
   const chiave = colore + "," + spostamento;
   let materiale = materialiNastri.get(chiave);
   if (!materiale) {
-    materiale = new THREE.MeshLambertMaterial({
+    // ferro (ringhiere e guardrail) oppure cemento (cordoli, muri, pile)
+    materiale = creaMaterialePBR(FERRO.has(colore) ? "zincato" : "cemento", {
       color: colore,
       side: THREE.DoubleSide,
       polygonOffset: true,
@@ -1318,6 +1322,13 @@ function aggiungiParapetti(strada, opere) {
         prossimo = q.d + 2;
         opere.montanti.push(q.x + q.nx * 0.17, q.y + 0.2, q.z + q.nz * 0.17);
       }
+      // da vicino: mancorrente tondo e bacchette sopra le stesse fasce (grafica/arredo_barriere.js)
+      for (let k = 0; k + 1 < fila.length; k++) {
+        const a = fila[k], b = fila[k + 1], l = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.round(l / 2));
+        if (l < 0.3) continue;
+        const P = function (t) { return [a.x + a.nx * 0.17 + (b.x + b.nx * 0.17 - a.x - a.nx * 0.17) * t, a.y + (b.y - a.y) * t, a.z + a.nz * 0.17 + (b.z + b.nz * 0.17 - a.z - a.nz * 0.17) * t]; };
+        for (let j = 0; j < n; j++) tendi(opere.barriere, "ringhieraPonte", ...P(j / n), ...P((j + 1) / n), a.nx, a.nz);
+      }
     }
   }
 }
@@ -1372,6 +1383,14 @@ function aggiungiBarriere(barriere, scena) {
   const mesh = creaMesh(pos, ind, 0xb9b7b0, 0);
   mesh.castShadow = true;
   scena.add(mesh);
+  // da vicino: elementi veri da circa 6 m con il piede e i giunti
+  const ricche = nuoveBarriere();
+  for (const linea of barriere) for (let i = 0; i + 5 < linea.length; i += 3) {
+    const ax = linea[i], ay = linea[i + 1], az = linea[i + 2], bx = linea[i + 3], by = linea[i + 4], bz = linea[i + 5], l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(l / 6));
+    if (l < 0.3) continue;
+    for (let k = 0; k < n; k++) tendi(ricche, "jersey", ax + (bx - ax) * k / n, ay + (by - ay) * k / n - 0.05, az + (bz - az) * k / n, ax + (bx - ax) * (k + 1) / n, ay + (by - ay) * (k + 1) / n - 0.05, az + (bz - az) * (k + 1) / n, -(bz - az) / l, (bx - ax) / l);
+  }
+  mettiBarriere(scena, "jersey", ricche);
 }
 
 // Muri di sostegno: dove il terreno a lato sta piu' in basso dell'asfalto (tornanti, strade a mezza costa) un muro
@@ -1441,11 +1460,13 @@ function aggiungiMuri(strada, terreno, muri, strade, colore) {
 const TIPI_CON_GUARDRAIL = ["motorway", "trunk", "primary", "secondary", "tertiary", "unclassified",
   "motorway_link", "trunk_link", "primary_link", "secondary_link", "tertiary_link"];
 
-function aggiungiGuardrail(strada, terreno, nastro, paletti) {
+function aggiungiGuardrail(strada, terreno, nastro, paletti, barriere) {
   const p = strada.p;
   const punti = p.length / 3;
   for (const lato of [-1, 1]) {
     let prima = null;   // ultimo punto con guardrail
+    let fila = [], fuori = [];   // il tratto in corso, per il nastro a doppia onda che si vede da vicino
+    const chiudi = function () { if (fila.length > 1) vestiGuardrail(barriere, fila, fuori); fila = []; fuori = []; };
     for (let i = 0; i < punti; i++) {
       const a = Math.max(i - 1, 0) * 3;
       const b = Math.min(i + 1, punti - 1) * 3;
@@ -1467,10 +1488,13 @@ function aggiungiGuardrail(strada, terreno, nastro, paletti) {
         }
         paletti.push(x, y, z);
         prima = { x: x, y: y, z: z };
+        fila.push(prima); fuori.push([-dz * lato, dx * lato]);
       } else {
         prima = null;
+        chiudi();
       }
     }
+    chiudi();
   }
 }
 
@@ -1901,9 +1925,10 @@ let zonaQuiLocale = function () { return 1; };
 
 // Rotonde: isola centrale erbosa con cordolo (la strada ad anello e' gia' nei dati OSM con junction=roundabout)
 function aggiungiRotonde(strade, scena) {
-  const erba = new THREE.MeshStandardMaterial({ color: 0x5f8f3d, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
-  const cordolo = new THREE.MeshStandardMaterial({ color: 0xd8d5cd, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
+  const erba = creaMaterialePBR("prato", { color: 0x5f8f3d, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
+  const cordolo = creaMaterialePBR("pietra", { color: 0xd8d5cd, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
   let quante = 0;
+  const isole = [], anelliCordolo = [];
   // Una rotonda in OpenStreetMap e' spesso spezzata in piu' pezzi (archi): si ricompongono gli anelli unendo i pezzi
   // che si toccano ai capi. L'isola si disegna SOLO per un anello chiuso e rotondo, al suo centro: un arco da solo
   // non ha un centro (prima ogni arco aveva il suo "cerchio verde", che finiva in mezzo alla strada).
@@ -1945,14 +1970,30 @@ function aggiungiRotonde(strade, scena) {
     if (dentro !== null && !dentro.galleria) interno = Math.min(interno, dentro.distanza - dentro.larghezza / 2 - 0.45);
     // le rotonde enormi (piazze) restano con il terreno vero al centro: un disco verde di 50 m sarebbe finto
     if (interno < 1.5 || interno > 22) continue;
-    const isola = new THREE.Mesh(new THREE.CircleGeometry(interno, 28).rotateX(-Math.PI / 2), erba);
-    isola.position.set(cx, cy + 0.16, cz);
-    isola.receiveShadow = true;
-    const anello = new THREE.Mesh(new THREE.RingGeometry(interno, interno + 0.45, 28).rotateX(-Math.PI / 2), cordolo);
-    anello.position.set(cx, cy + 0.17, cz);
-    anello.receiveShadow = true;
-    scena.add(isola, anello);
+    isole.push(new THREE.CircleGeometry(interno, 28).rotateX(-Math.PI / 2).translate(cx, cy + 0.16, cz));
+    anelliCordolo.push(new THREE.RingGeometry(interno, interno + 0.45, 28).rotateX(-Math.PI / 2).translate(cx, cy + 0.17, cz));
     quante++;
+  }
+  // tutte le isole in una forma sola e tutti i cordoli in un'altra: due chiamate invece di due per rotonda
+  for (const [forme, materiale] of [[isole, erba], [anelliCordolo, cordolo]]) {
+    if (forme.length === 0) continue;
+    const pos = [], uv = [], ind = [];
+    for (const f of forme) {
+      const base = pos.length / 3;
+      for (const v of f.attributes.position.array) pos.push(v);
+      for (const v of f.attributes.uv.array) uv.push(v);
+      for (const i of f.index.array) ind.push(i + base);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(ind);
+    g.computeVertexNormals();
+    g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, materiale);
+    m.receiveShadow = true;
+    m.matrixAutoUpdate = false;
+    scena.add(m);
   }
   return quante;
 }
@@ -2024,7 +2065,7 @@ function materialeTombino() {
     mappa.colorSpace = THREE.SRGBColorSpace;
     mappa.anisotropy = 4;
   }
-  return new THREE.MeshStandardMaterial({ color: 0xffffff, map: mappa, roughness: 0.6, metalness: 0.15, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
+  return creaMaterialePBR("ghisa", { color: 0xffffff, map: mappa, roughness: 0.6, metalness: 0.15, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
 }
 
 export function aggiungiStrade(strade, scena, terreno, contesto) {
@@ -2061,7 +2102,7 @@ export function aggiungiStrade(strade, scena, terreno, contesto) {
   const cementoMuri = aggiungiDettaglio(new THREE.MeshStandardMaterial({ color: 0xb3aea3, roughness: 0.93, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), { macchie: 0.38, grana: 0.28, rugosita: 0.2, rilievo: 0.05, scalaRilievo: 4.5, nome: "muro" });
   const cementoPonti = aggiungiDettaglio(new THREE.MeshStandardMaterial({ color: 0xaaa79e, roughness: 0.92, metalness: 0, side: THREE.DoubleSide }), { macchie: 0.35, grana: 0.28, rugosita: 0.15, rilievo: 0.03, scalaRilievo: 6, nome: "parapetto" });
   // muratura di sasso: muri di sostegno, muretti e parapetti dei ponti di sasso
-  const sassoMateriale = new THREE.MeshStandardMaterial({ map: texturaSasso(anisotropia), roughness: 0.96, metalness: 0, vertexColors: true, side: THREE.DoubleSide });
+  const sassoMateriale = murodiSasso(new THREE.MeshStandardMaterial({ map: texturaSasso(anisotropia), roughness: 0.96, metalness: 0, vertexColors: true, side: THREE.DoubleSide }));
 
   if (ctx.ambiente) {
     aggiungiMeteo(asfaltoMateriale, ctx.ambiente, { neve: 0.5, bagnato: 1, pozzanghere: true });   // la strada resta leggibile anche con la neve
@@ -2077,6 +2118,8 @@ export function aggiungiStrade(strade, scena, terreno, contesto) {
   aggiungiDettaglio(asfaltoMateriale, { macchie: 0.26, grana: 0.26, rugosita: 0.3, rilievo: 0.02, scalaRilievo: 16, nome: "asfalto" });
   aggiungiDettaglio(galleriaMateriale, { macchie: 0.4, grana: 0.25, rugosita: 0.25, rilievo: 0.015, scalaRilievo: 16, nome: "galleria" });
   aggiungiDettaglio(marciapiedeMateriale, { macchie: 0.22, grana: 0.16, rugosita: 0.2, rilievo: 0.012, scalaRilievo: 12, nome: "marciapiede" });
+  aggiungiDettaglio(selciatoMateriale, { macchie: 0.26, grana: 0.14, rugosita: 0.2, rilievo: 0.03, scalaRilievo: 9, nome: "selciato" });
+  aggiungiDettaglio(sterratoMateriale, { macchie: 0.3, grana: 0.3, rugosita: 0.1, rilievo: 0.03, scalaRilievo: 8, nome: "sterrato" });
 
   // Marciapiedi: serve sapere dove la citta' e' fitta e dove ci sono muri
   let marciapiedi = false;
@@ -2165,13 +2208,39 @@ export function aggiungiStrade(strade, scena, terreno, contesto) {
   const forma_tombino = new THREE.CylinderGeometry(0.33, 0.33, 0.02, 10);
   const forma_caditoia = new THREE.BoxGeometry(0.34, 0.02, 0.6);
   const mat_tombino = materialeTombino();
-  const mat_caditoia = new THREE.MeshStandardMaterial({ color: 0x33363a, roughness: 0.5, metalness: 0.55, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
-  const materialeMontanti = new THREE.MeshStandardMaterial({ color: 0x4b5157, roughness: 0.55, metalness: 0.6 });
-  const materialePaletti = new THREE.MeshStandardMaterial({ color: 0x8d9096, roughness: 0.5, metalness: 0.6 });
+  const mat_caditoia = creaMaterialePBR("ghisa", { color: 0x33363a, roughness: 0.5, metalness: 0.55, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
+  const materialeMontanti = creaMaterialePBR("zincato", { color: 0x4b5157, roughness: 0.55, metalness: 0.6 });
+  const materialePaletti = creaMaterialePBR("zincato", { color: 0x8d9096, roughness: 0.5, metalness: 0.6 });
   const formaMontante = new THREE.BoxGeometry(0.07, 0.9, 0.07);
   formaMontante.translate(0, 0.45, 0);
   const formaPaletto = new THREE.BoxGeometry(0.12, 0.8, 0.12);
   formaPaletto.translate(0, 0.4, 0);
+
+  // Oggetti ripetuti lungo la strada: un campo di istanze per tipo per TUTTA la regione (una chiamata invece di una per
+  // chilometro). Ogni pezzo di strada ci mette i suoi quando si costruisce e li toglie quando si butta.
+  const campoStrada = function (nome, forma, materiale, a) {
+    return creaCampo({ nome: nome, genitore: scena, posti: 256, livelli: [{ forma: forma, materiale: materiale, da: 0, a: a }] });
+  };
+  const campi = {
+    montanti: campoStrada("montanti dei ponti", formaMontante, materialeMontanti, 280),
+    paletti: campoStrada("paletti dei guardrail", formaPaletto, materialePaletti, 280),
+    tombini: campoStrada("tombini", forma_tombino, mat_tombino, 130),
+    caditoie: campoStrada("caditoie", forma_caditoia, mat_caditoia, 130)
+  };
+  strade.campi = campi;
+  preparaBarriere(scena, ["nastro", "paloC", "terminale", "ringhieraPonte"]);
+  // lista = [x, y, z, x, y, z, ...] (passo 3) oppure [x, y, z, angolo, ...] (passo 4)
+  const metti = function (campo, chiave, lista, passo) {
+    if (lista.length === 0) return;
+    const oggetti = [];
+    for (let i = 0; i < lista.length; i += passo) oggetti.push({ x: lista[i], y: lista[i + 1], z: lista[i + 2], angolo: passo === 4 ? lista[i + 3] : 0 });
+    const d = preparaOggetti(oggetti, 60, 0.06);
+    campo.aggiungi(chiave, d.mat, d.col, d.blocchi, 1);
+  };
+  // Fin dove si disegna ogni parte della strada (metri, preset Alta): oltre e' piu' sottile di un punto dello schermo.
+  // Le parti sottili si dissolvono in fondo; asfalto e muri restano fino al limite delle strade.
+  const VISTA = new Map([[righeMateriale, 1100], [marciapiedeMateriale, 1500], [banchinaMateriale, 1300], [cementoPonti, 1700], [sassoMateriale, 2600]]);
+  for (const m of [righeMateriale, marciapiedeMateriale, banchinaMateriale]) dissolviNastro(m, VISTA.get(m));
 
   // Il lavoro si puo' fare a rate: ci si ferma quando l'orologio passa "scadenza" e si riprende alla chiamata
   // dopo (guidando non c'e' mai un fotogramma lungo). Ritorna true quando il pezzo e' finito.
@@ -2185,7 +2254,8 @@ export function aggiungiStrade(strade, scena, terreno, contesto) {
         // opere di sasso e dei ponti: muri di sostegno, muretti, parapetti, cordoli, ringhiere
         opere: {
           sasso: nuovoNastro(), cemento: { posizioni: [], indici: [] }, ringhiere: { posizioni: [], indici: [] }, montanti: [],
-          grigio: new THREE.Color(0.9, 0.89, 0.87), strade: strade, indice: -1
+          grigio: new THREE.Color(0.9, 0.89, 0.87), strade: strade, indice: -1,
+          barriere: nuoveBarriere()                // moduli ricchi di guardrail e ringhiere (campi di istanze, solo da vicino)
         },
         tombini: [], caditoie: [],
         gruppo: pezzo.pre || nuovoGruppo()
@@ -2235,7 +2305,7 @@ export function aggiungiStrade(strade, scena, terreno, contesto) {
       } else if (!strada.g && terreno && stradina) {
         aggiungiMuretti(strada, terreno, opere);
       } else if (!strada.g && terreno && TIPI_CON_GUARDRAIL.includes(strada.t)) {
-        aggiungiGuardrail(strada, terreno, guardrail, paletti);
+        aggiungiGuardrail(strada, terreno, guardrail, paletti, opere.barriere);
       }
       if (!strada.g && !strada.b && terreno) {
         if (stradaVeloce(strada)) aggiungiMuri(strada, terreno, muri, strade);
@@ -2256,64 +2326,37 @@ export function aggiungiStrade(strade, scena, terreno, contesto) {
       cordoli.castShadow = true;
       insieme.add(cordoli);
     }
-    if (opere.ringhiere.posizioni.length > 0) insieme.add(creaMesh(opere.ringhiere.posizioni, opere.ringhiere.indici, 0x4b5157, 0));
-    if (opere.montanti.length > 0) {
-      const montanti = new THREE.InstancedMesh(formaMontante, materialeMontanti, opere.montanti.length / 3);
-      const m4 = new THREE.Matrix4();
-      for (let i = 0; i < opere.montanti.length; i += 3) {
-        m4.makeTranslation(opere.montanti[i], opere.montanti[i + 1], opere.montanti[i + 2]);
-        montanti.setMatrixAt(i / 3, m4);
-      }
-      montanti.computeBoundingSphere();
-      insieme.add(montanti);
+    if (opere.ringhiere.posizioni.length > 0) {
+      const ringhiere = creaMesh(opere.ringhiere.posizioni, opere.ringhiere.indici, 0x4b5157, 0);
+      VISTA.set(dissolviNastro(ringhiere.material, 700), 700);
+      insieme.add(ringhiere);
     }
     {
       const murature = meshDa(opere.sasso, sassoMateriale, true);
       if (murature) { murature.castShadow = true; insieme.add(murature); }
     }
-    if (guardrail.posizioni.length > 0) insieme.add(creaMesh(guardrail.posizioni, guardrail.indici, 0xc9ccd0, 0));
+    if (guardrail.posizioni.length > 0) {
+      const lame = creaMesh(guardrail.posizioni, guardrail.indici, 0xc9ccd0, 0);
+      VISTA.set(dissolviNastro(lame.material, 1000), 1000);
+      insieme.add(lame);
+    }
     if (muri.posizioni.length > 0) {
       const muro = creaMesh(muri.posizioni, muri.indici, 0x9a968d, 0);
       muro.material = cementoMuri;
       muro.castShadow = true;
       insieme.add(muro);
     }
-    // Paletti del guardrail: tutti insieme in una "InstancedMesh" (veloce)
-    if (paletti.length > 0) {
-      const istanze = new THREE.InstancedMesh(formaPaletto, materialePaletti, paletti.length / 3);
-      const matrice = new THREE.Matrix4();
-      for (let i = 0; i < paletti.length; i += 3) {
-        matrice.makeTranslation(paletti[i], paletti[i + 1], paletti[i + 2]);
-        istanze.setMatrixAt(i / 3, matrice);
-      }
-      istanze.computeBoundingSphere();
-      insieme.add(istanze);
-    }
-    // tombini di ghisa e caditoie del pezzo: forme e materiali in comune a tutti i pezzi
-    if (tombini.length > 0) {
-      const ist = new THREE.InstancedMesh(forma_tombino, mat_tombino, tombini.length / 3);
-      const m4 = new THREE.Matrix4();
-      for (let i = 0; i < tombini.length; i += 3) { m4.makeTranslation(tombini[i], tombini[i + 1], tombini[i + 2]); ist.setMatrixAt(i / 3, m4); }
-      ist.receiveShadow = true;
-      ist.computeBoundingSphere();
-      insieme.add(ist);
-    }
-    if (caditoie.length > 0) {
-      const ist = new THREE.InstancedMesh(forma_caditoia, mat_caditoia, caditoie.length / 4);
-      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), asseY = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), unita = new THREE.Vector3(1, 1, 1);
-      for (let i = 0; i < caditoie.length; i += 4) {
-        q.setFromAxisAngle(asseY, caditoie[i + 3]);
-        m4.compose(pos.set(caditoie[i], caditoie[i + 1], caditoie[i + 2]), q, unita);
-        ist.setMatrixAt(i / 4, m4);
-      }
-      ist.receiveShadow = true;
-      ist.computeBoundingSphere();
-      insieme.add(ist);
-    }
+    // montanti, paletti, tombini di ghisa e caditoie: nei campi della regione (vedi sopra)
+    metti(campi.montanti, pezzo.chiave, opere.montanti, 3);
+    metti(campi.paletti, pezzo.chiave, paletti, 3);
+    mettiBarriere(scena, pezzo.chiave, opere.barriere);
+    metti(campi.tombini, pezzo.chiave, tombini, 3);
+    metti(campi.caditoie, pezzo.chiave, caditoie, 4);
     for (const [dati, materiale, ricevi] of [[gruppo.asfalto, asfaltoMateriale, true], [gruppo.selciato, selciatoMateriale, true], [gruppo.sterrato, sterratoMateriale, true], [gruppo.gallerie, galleriaMateriale, true], [gruppo.marciapiedi, marciapiedeMateriale, true], [gruppo.banchine, banchinaMateriale, true], [gruppo.righe, righeMateriale, true]]) {
       const mesh = meshDa(dati, materiale, ricevi);
       if (mesh) insieme.add(mesh);
     }
+    for (const m of insieme.children) m.userData.fino = VISTA.get(m.material) || Infinity;
     scena.add(insieme);
     pezzo.gruppo = insieme;
     pezzo.lavoro = null;
@@ -2325,7 +2368,9 @@ export function aggiungiStrade(strade, scena, terreno, contesto) {
     return true;
   };
 
-  strade.disegno = { scena: scena, pezzi: Array.from(pezzi.values()), costruisci: costruisci, raggio: 3500, attesa: 0 };
+  let numeroPezzo = 0;
+  for (const v of pezzi.values()) v.chiave = numeroPezzo++;
+  strade.disegno = { scena: scena, campi: campi, pezzi: Array.from(pezzi.values()), costruisci: costruisci, raggio: 3500, attesa: 0 };
 
   aggiungiIncroci(strade, asfaltoMateriale, scena);
   aggiungiRotonde(strade, scena);
@@ -2348,13 +2393,13 @@ function costruisciStradeVicine(d, x, z, raggio, millisecondi) {
       else if (pezzo.lavoro) pezzo.lavoro = null;   // cominciato ma ormai lontano: si lascia perdere
     } else if (distanza > d.raggio + MARGINE_TOGLI_STRADE) {
       d.scena.remove(pezzo.gruppo);
-      for (const m of pezzo.gruppo.children) {
-        // le forme dei paletti sono in comune a tutti i pezzi: quelle non si buttano
-        if (m.isInstancedMesh) m.dispose();
-        else m.geometry.dispose();
-      }
+      for (const m of pezzo.gruppo.children) m.geometry.dispose();
+      for (const c of Object.values(d.campi)) c.togli(pezzo.chiave);
+      togliBarriere(pezzo.chiave);
       pezzo.gruppo = null;
     }
+    // parti sottili di un pezzo lontano: non si disegnano (margine: qui si passa quattro volte al secondo)
+    if (pezzo.gruppo !== null) for (const m of pezzo.gruppo.children) m.visible = distanza < m.userData.fino * parametri.distanza + 20;
   }
   vicini.sort(function (a, b) { return a[0] - b[0]; });
   let fatti = 0;

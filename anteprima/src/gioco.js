@@ -2,7 +2,6 @@
 // File principale: crea la scena, carica i dati e fa girare il gioco.
 
 import * as THREE from "three";
-import { Sky } from "three/addons/objects/Sky.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { caricaModelli3D, materialiMoto } from "./modelli3d.js";
 import { caricaTerreno, aggiungiTerreno, quotaTerreno, aggiornaTerreno, preparaTerrenoVicino } from "./terreno.js";
@@ -20,6 +19,7 @@ import { caricaUsoSuolo, creaMascheraUso } from "./uso_suolo.js";
 import { creaPrecipitazioni } from "./precipitazioni.js";
 import { creaBenchmark, inMarkdown } from "./benchmark.js";
 import { creaPostprocesso } from "./postprocesso.js";
+import { creaGrafica } from "./grafica/indice.js";
 import { caricaFotoHD, uniformiHD, eventiStreaming } from "./terreno_hd.js";
 import { creaErba, aggiornaErba } from "./erba.js";
 import { creaParticelle, aggiornaParticelle } from "./particelle.js";
@@ -57,7 +57,7 @@ disegnatore.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 disegnatore.setSize(window.innerWidth, window.innerHeight);
 document.body.appendChild(disegnatore.domElement);
 
-// Colori come al cinema (tone mapping); i riflessi vengono dal cielo vero (vedi aggiornaRiflessi)
+// Colori come al cinema (tone mapping); i riflessi vengono dalla mappa d'ambiente di grafica/pbr_ambiente.js
 disegnatore.toneMapping = THREE.ACESFilmicToneMapping;
 disegnatore.toneMappingExposure = 1.15;
 const generatore = new THREE.PMREMGenerator(disegnatore);
@@ -88,8 +88,18 @@ sole.shadow.normalBias = 0.05;
 // Ora del giorno, cielo con stelle e luna, nuvole, nebbia e meteo
 const ambiente = creaAmbiente(scena, disegnatore, sole, emisfero, telecamera);
 
-// Post-elaborazione (HDR, anti-aliasing, bagliore, colori): vedi postprocesso.js
-const post = creaPostprocesso(disegnatore);
+// Gruppi del mondo: grafica/gallerie.js li spegne quando la telecamera e' dentro una galleria e fuori non si vede niente.
+// Sulla scena vera restano luci, moto, particelle, pioggia, segni delle gomme.
+const gruppi = { esterno: new THREE.Group(), strade: new THREE.Group(), opere: new THREE.Group() };
+for (const nome of Object.keys(gruppi)) {
+  const gruppo = gruppi[nome];
+  gruppo.name = nome;
+  gruppo.matrixAutoUpdate = false;
+  // spento = nemmeno il giro delle posizioni di tutti i suoi oggetti
+  gruppo.updateMatrixWorld = function (forza) { if (gruppo.visible) THREE.Group.prototype.updateMatrixWorld.call(gruppo, forza); };
+  scena.add(gruppo);
+}
+gruppi.esterno.add(ambiente.cielo, ambiente.stelle, ambiente.luna, ambiente.nuvole);
 
 // Fumo delle gomme, polvere e spruzzi dietro la moto
 const particelle = creaParticelle(scena);
@@ -103,31 +113,13 @@ faro.castShadow = false;
 scena.add(faro);
 scena.add(faro.target);
 
-// Riflessi: la scena (metalli della moto, vetri) riflette il cielo vero. Si rifa' quando cambia l'ora.
-let ultimaOraRiflessi = -99;
-let ultimoMeteoRiflessi = "";
-function aggiornaRiflessi(forza) {
-  const cambio = Math.abs(ambiente.ora - ultimaOraRiflessi) > 0.6 && Math.abs(ambiente.ora - ultimaOraRiflessi) < 23.4;
-  if (!forza && !cambio && ultimoMeteoRiflessi === ambiente.meteo) return;
-  ultimaOraRiflessi = ambiente.ora;
-  ultimoMeteoRiflessi = ambiente.meteo;
-  const piccola = new THREE.Scene();
-  const cieloPiccolo = new Sky();
-  cieloPiccolo.scale.setScalar(900);
-  const u = cieloPiccolo.material.uniforms;
-  const o = ambiente.cielo.material.uniforms;
-  u.sunPosition.value.copy(o.sunPosition.value);
-  u.turbidity.value = o.turbidity.value;
-  u.rayleigh.value = o.rayleigh.value;
-  u.mieCoefficient.value = o.mieCoefficient.value;
-  u.mieDirectionalG.value = o.mieDirectionalG.value;
-  piccola.add(cieloPiccolo);
-  const vecchio = scena.environment;
-  scena.environment = generatore.fromScene(piccola, 0.02, 1, 5000).texture;
-  if (vecchio && vecchio !== scena.environment) vecchio.dispose();
-  cieloPiccolo.geometry.dispose();
-  cieloPiccolo.material.dispose();
-}
+// Grafica: i sei moduli di src/grafica/ (istanze, materiali PBR, riflessi planari, bagliore, luce volumetrica, colore)
+// e la catena unica di post-elaborazione (HDR, bagliore, tone mapping, colori, sRGB, antialiasing): vedi docs/GRAFICA.md
+const grafica = creaGrafica({ disegnatore: disegnatore, scena: scena, gruppi: gruppi, telecamera: telecamera, ambiente: ambiente, sole: sole, emisfero: emisfero, faro: faro });
+const post = creaPostprocesso(disegnatore, grafica);
+
+// Riflessi: la mappa d'ambiente (cielo, nuvole, montagne, suolo) la fa e la tiene aggiornata grafica/pbr_ambiente.js
+// (tramite grafica.aggiorna): qui resta solo quella neutra iniziale, usata finche' il mondo non e' pronto.
 
 // Moto e piloti: riflettono il cielo piu' forte del resto del mondo (scena.environmentIntensity e' basso per non lavare
 // asfalto e prati). Ogni materiale riceve il cielo come envMap proprio, con la sua intensita'.
@@ -328,12 +320,12 @@ async function avvia() {
     const strade = await caricaStrade(await caricaLocarno());   // dettaglio reale: solo se la regione contiene Locarno
     adattaTerreno(terreno, strade);   // il terreno segue le strade (prima di disegnarlo)
     await caricaFotoHD();   // foto aeree di dettaglio (facoltative: terreno_hd.js)
-    const terrenoMesh = aggiungiTerreno(terreno, scena, disegnatore, ambiente);
-    await aggiungiSfondo(scena, terreno, regioni);   // montagne lontane delle regioni vicine
+    const terrenoMesh = aggiungiTerreno(terreno, gruppi.esterno, disegnatore, ambiente);
+    await aggiungiSfondo(gruppi.esterno, terreno, regioni);   // montagne lontane delle regioni vicine
 
     await mostraStato("Fiumi e torrenti...");
     const acquaDati = await caricaAcqua();
-    aggiungiAcqua(acquaDati, scena, terreno, ambiente);
+    aggiungiAcqua(acquaDati, gruppi.esterno, terreno, ambiente);
 
     await mostraStato("Caricamento degli edifici (OpenStreetMap)...");
     const edifici = await caricaEdifici();
@@ -342,11 +334,11 @@ async function avvia() {
     const dettagli = await caricaDettagli();
     const luoghi = creaLuoghi(dettagli.localita);
     await mostraStato("Costruzione delle citta': facciate, tetti, quartieri...");
-    aggiungiEdifici(edifici, scena, { ambiente: ambiente, luoghi: luoghi, strade: strade, terreno: terreno, notte: ambiente.uniformi.notte, anisotropia: disegnatore.capabilities.getMaxAnisotropy() });
-    aggiungiStrade(strade, scena, terreno, { edifici: edifici, luoghi: luoghi, ambiente: ambiente });
-    const lontano = aggiungiLontano(scena, edifici, strade);   // sagome delle citta' e strade principali oltre i dettagli (lontano.js)
-    aggiungiOpere(strade, scena, terreno);
-    aggiungiLocarno(scena, terreno, strade, ambiente);
+    aggiungiEdifici(edifici, gruppi.esterno, { ambiente: ambiente, luoghi: luoghi, strade: strade, terreno: terreno, notte: ambiente.uniformi.notte, anisotropia: disegnatore.capabilities.getMaxAnisotropy() });
+    aggiungiStrade(strade, gruppi.strade, terreno, { edifici: edifici, luoghi: luoghi, ambiente: ambiente });
+    const lontano = aggiungiLontano(gruppi.esterno, edifici, strade);   // sagome delle citta' e strade principali oltre i dettagli (lontano.js)
+    aggiungiOpere(strade, gruppi.opere, terreno);
+    aggiungiLocarno(gruppi.esterno, terreno, strade, ambiente);
     // Terreno, strade ed edifici si costruiscono a pezzi vicino alla moto: dopo uno spostamento improvviso
     // (partenza, tasto R, scelta sulla mappa) si prepara subito quello che sta attorno al punto di arrivo
     const preparaVicinanze = function (x, z) {
@@ -354,19 +346,19 @@ async function avvia() {
       preparaStradeVicine(strade, x, z, 1500);
       preparaEdificiVicini(edifici, x, z, 1200);
     };
-    aggiungiDighe(await caricaDighe(), scena, terreno);   // la diga della Verzasca
+    aggiungiDighe(await caricaDighe(), gruppi.esterno, terreno);   // la diga della Verzasca
 
     await mostraStato("Treni, funicolari e teleferiche...");
     const trasporti = await caricaTrasporti();
-    const mobili = aggiungiTrasporti(trasporti, scena, strade.locarno);
+    const mobili = aggiungiTrasporti(trasporti, gruppi.esterno, strade.locarno);
 
     await mostraStato("Segnaletica, lampioni e arredo urbano...");
-    aggiungiDettagli(dettagli, scena, terreno, strade, { edifici: edifici, luoghi: luoghi, ambiente: ambiente });
+    aggiungiDettagli(dettagli, gruppi.esterno, terreno, strade, { edifici: edifici, luoghi: luoghi, ambiente: ambiente });
     const mappa = preparaMinimappa({ usoSuolo: usoSuolo, strade: strade, terreno: terreno, localita: dettagli.localita, trasporti: trasporti, edifici: edifici, luoghi: luoghi, acqua: acquaDati, ambiente: ambiente, zone: zone });
 
     await mostraStato("Preparazione dei boschi e del verde urbano...");
-    const erba = creaErba(scena, terreno, strade, edifici, ambiente);
-    const alberi = creaAlberi(scena, terreno, strade, edifici, await caricaAlberiSingoli(), { luoghi: luoghi, ambiente: ambiente });
+    const erba = creaErba(gruppi.esterno, terreno, strade, edifici, ambiente);
+    const alberi = creaAlberi(gruppi.esterno, terreno, strade, edifici, await caricaAlberiSingoli(), { luoghi: luoghi, ambiente: ambiente });
 
     await caricaModelli3D(function (nome) {
       mostraStato("Moto 3D: " + nome + "...");
@@ -410,13 +402,19 @@ async function avvia() {
     preparaVicinanze(moto.x, moto.z);
 
     // Impostazioni e test delle prestazioni
-    const mondo = { lontano: lontano, erba: erba, disegnatore: disegnatore, telecamera: telecamera, scena: scena, alberi: alberi, terrenoMesh: terrenoMesh, sole: sole, ambiente: ambiente, edifici: edifici, strade: strade, riflessi: aggiornaRiflessi, precipitazioni: precipitazioni, post: post };
+    const mondo = { lontano: lontano, erba: erba, disegnatore: disegnatore, telecamera: telecamera, scena: scena, alberi: alberi, terrenoMesh: terrenoMesh, sole: sole, ambiente: ambiente, edifici: edifici, strade: strade, riflessi: function () {}, precipitazioni: precipitazioni, post: post, grafica: grafica };
     // foto di dettaglio facoltative (pacchetto a parte): si scaricano in secondo piano solo con i profili che le usano
     mondo.richiediFotoHD = function () {
       richiediFotoHD(regioni, async function () {
         if (await caricaFotoHD()) applicaQualita(qualitaSalvata(), mondo);
       });
     };
+    // i moduli grafici ricevono il mondo caricato (una volta), prima di compilare i programmi della scheda video
+    grafica.prepara({
+      terreno: terreno, terrenoMesh: terrenoMesh, strade: strade, edifici: edifici, luoghi: luoghi, dettagli: dettagli, alberi: alberi,
+      erba: erba, lontano: lontano, trasporti: trasporti, mobili: mobili, acqua: acquaDati, usoSuolo: usoSuolo, moto: moto,
+      precipitazioni: precipitazioni, particelle: particelle, regioni: regioni
+    });
     applicaQualita(qualitaSalvata(), mondo);
     const test = creaTest();
     const bench = creaBenchmark({
@@ -424,7 +422,7 @@ async function avvia() {
       strade: strade, terreno: terreno, versione: VERSIONE, qualita: qualitaSalvata,
       mettiSullaStrada: function (m, x, z) { mettiSullaStrada(m, strade, x, z); },
       preparaVicino: function (x, z) { preparaVicinanze(x, z); },
-      riflessi: aggiornaRiflessi, alberi: alberi
+      riflessi: function () {}, alberi: alberi
     });
     window.__mrw = window.__mrw || {};
     window.__mrw.tempi = { js: [], render: [] };
@@ -461,6 +459,9 @@ async function avvia() {
     window.__mrw.terreno = terreno;
     window.__mrw.strade = strade;
     window.__mrw.alberi = alberi;
+    window.__mrw.grafica = grafica;
+    window.__mrw.post = post;
+    window.__mrw.mondo = mondo;
     preparaMenu(mondo, function () {
       avviaTest(test);
     }, function () {
@@ -478,7 +479,6 @@ async function avvia() {
       mettiSullaStrada(m, strade, x, z);
       preparaVicinanze(m.x, m.z);
     });
-    aggiornaRiflessi(true);
     // Mappa di tutto il cantone (tasto K o pulsante "Ticino"): scegli una partenza in qualsiasi regione
     preparaCantone(regioni, moto, terreno);
     const elAvvisoRegione = document.getElementById("avvisoRegione");
@@ -498,7 +498,9 @@ async function avvia() {
       precipitazioni.uniformi.uInt.value = 1;
       disegnatore.compile(scena, telecamera);
       riflessiMoto();
-      post.disegna(scena, telecamera, 0, 0);   // un fotogramma vero: compila anche i programmi delle ombre
+      disegnatore.info.reset();
+      grafica.aggiorna({ dt: 0.016, tempo: 0, telecamera: telecamera, moto: moto, ambiente: ambiente, scena: scena, x: telecamera.position.x, z: telecamera.position.z });
+      post.disegna(scena, telecamera, 0, 0, { direzioneSole: ambiente.direzioneSole, grigio: 0, dt: 0.016 });   // un fotogramma vero: compila anche i programmi delle ombre
       precipitazioni.pioggia.visible = pv;
       precipitazioni.neve.visible = nv;
     }
@@ -527,6 +529,8 @@ async function avvia() {
         mettiSullaStrada(moto, strade, moto.x, moto.z);
         richiestaReset = false;
       }
+      // attorno a che punto si costruisce il mondo; in galleria (grafica/gallerie.js) niente, o attorno all'uscita
+      let cantiere = null;
       if (bench.attivo) {
         // benchmark: la moto sta ferma e la telecamera gira intorno al punto da misurare
         bench.aggiorna(vero);
@@ -540,9 +544,12 @@ async function avvia() {
         aggiornaTerreno(terrenoMesh, punto.x, punto.z, vero);
       } else {
         aggiornaMoto(moto, tasti, dt, terreno, strade, edifici);
-        aggiornaAlberi(alberi, moto.x, moto.z, dt);
-        aggiornaErba(erba, moto.x, moto.z, dt);
-        aggiornaTerreno(terrenoMesh, moto.x, moto.z, vero);
+        cantiere = grafica.gallerie.cantiere(moto, moto.x, moto.z);
+        if (!cantiere.sospeso) {
+          aggiornaAlberi(alberi, cantiere.x, cantiere.z, dt);
+          aggiornaErba(erba, cantiere.x, cantiere.z, dt);
+          aggiornaTerreno(terrenoMesh, cantiere.x, cantiere.z, vero);
+        }
         aggiornaTelecamera(moto, terreno, edifici, dt);
       }
       // ora del giorno, cielo, nuvole; il sole (e le sue ombre) segue la moto
@@ -551,15 +558,24 @@ async function avvia() {
       aggiornaAmbiente(ambiente, vero, telecamera.position);
       precipitazioni.aggiorna(telecamera, window.innerHeight * disegnatore.getPixelRatio());
       posizionaLuce(ambiente, moto.x, moto.y, moto.z, -Math.sin(moto.angolo), -Math.cos(moto.angolo));
-      aggiornaRiflessi(false);
       riflessiMoto();
-      aggiornaEdifici(edifici, bench.attivo ? bench.x : telecamera.position.x, bench.attivo ? bench.z : telecamera.position.z, vero, ambiente);
-      aggiornaLontano(lontano, edifici, bench.attivo ? bench.x : telecamera.position.x, bench.attivo ? bench.z : telecamera.position.z, vero);
-      aggiornaLocarno(strade.locarno, bench.attivo ? bench.x : telecamera.position.x, bench.attivo ? bench.z : telecamera.position.z, vero);
+      const sospeso = cantiere !== null && cantiere.sospeso;
+      const versoUscita = cantiere !== null && cantiere.uscita !== null;
+      const mondoX = bench.attivo ? bench.x : (versoUscita ? cantiere.x : telecamera.position.x);
+      const mondoZ = bench.attivo ? bench.z : (versoUscita ? cantiere.z : telecamera.position.z);
+      if (!sospeso) {
+        aggiornaEdifici(edifici, mondoX, mondoZ, vero, ambiente);
+        aggiornaLontano(lontano, edifici, mondoX, mondoZ, vero);
+        aggiornaLocarno(strade.locarno, mondoX, mondoZ, vero);
+      }
+      // le strade seguono sempre la telecamera (quella della galleria e' sotto le ruote), ma sospesi bastano quelle vicine
+      const raggioStrade = strade.disegno.raggio;
+      if (sospeso) strade.disegno.raggio = Math.min(raggioStrade, grafica.gallerie.preset.raggioStrade);
       aggiornaStrade(strade, bench.attivo ? bench.x : telecamera.position.x, bench.attivo ? bench.z : telecamera.position.z, vero);
+      strade.disegno.raggio = raggioStrade;
       aggiornaFaro(moto);
       tempoGioco = tempoGioco + vero;
-      aggiornaTrasporti(mobili, tempoGioco);
+      if (!sospeso) aggiornaTrasporti(mobili, tempoGioco);
       aggiornaSuono(moto, test.attivo);
       // Fiammelle allo scarico del 450 a ogni scoppio (ogni volta un po' diverse)
       const fiamme = moto.modello.userData.fiamme;
@@ -614,7 +630,14 @@ async function avvia() {
       // Con una mappa grande aperta (N, K) il mondo 3D e' coperto: non lo si disegna, cosi' tutta la
       // potenza va alla mappa e la si sposta senza scatti
       const coperto = elMappaGrande.style.display === "block" || elMappaCantone.style.display === "block";
-      if (!coperto) post.disegna(scena, telecamera, ambiente.uniformi.notte.value, tempoGioco, { direzioneSole: ambiente.direzioneSole, grigio: ambiente.mix ? ambiente.mix.grigio : 0 });
+      if (!coperto) {
+        disegnatore.info.reset();   // i contatori valgono per tutto il fotogramma (riflessioni, scena, passaggi della catena)
+        grafica.aggiorna({
+          dt: vero, tempo: tempoGioco, telecamera: telecamera, moto: moto, ambiente: ambiente, scena: scena,
+          x: mondoX, z: mondoZ, catena: post.attivo
+        });
+        post.disegna(scena, telecamera, ambiente.uniformi.notte.value, tempoGioco, { direzioneSole: ambiente.direzioneSole, grigio: ambiente.mix ? ambiente.mix.grigio : 0, dt: vero });
+      }
       // tempi CPU (JavaScript) del fotogramma: aggiornamenti, e invio dei disegni alla scheda video (per le prove automatiche)
       const tm = window.__mrw && window.__mrw.tempi;
       if (tm && tm.js.length < 3000) { tm.js.push(prima - inizioFotogramma); tm.render.push(performance.now() - prima); }

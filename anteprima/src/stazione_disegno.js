@@ -5,12 +5,19 @@
 // balaustra, tettoie d'acciaio, galleria sulla piazza, ingresso FART, linea aerea, treni, bus, magazzino merci.
 // Tutto finisce in poche mesh (una per materiale): "grandi" si vede da lontano, "fini" solo da vicino.
 
+import { vestiPBR, creaMaterialePBR } from "./grafica/pbr_libreria.js";
+import { aggiungiDettaglio } from "./superfici.js";
 import * as THREE from "three";
 import { aggiungiMeteo } from "./meteo_shader.js";
 import { liberaDopoCaricamento } from "./memoria.js";
 import { quotaTerreno } from "./terreno.js";
 import { piazzaSotto } from "./locarno.js";
 import { EDIFICIO, telaio, sulBinario, metriDaX } from "./stazione.js";
+import { concatena } from "./grafica/pbr_shader.js";
+import { collegaEmissivo } from "./grafica/emissive_scala.js";
+import { aggiungiLampade } from "./grafica/emissive.js";
+
+const LIVREA = 0x5a5a5a;      // fiancate dipinte: non sono pannelli luminosi (vedi "tavola")
 
 // --- Raccoglitore di facce (colore per vertice) -----------------------------------------------------------------------
 const colori = new Map();
@@ -426,6 +433,9 @@ function tettoie(F, L, st) {
         const a = P(x - dx * 0.75 - dz * lato, z - dz * 0.75 + dx * lato), b = P(x + dx * 0.75 - dz * lato, z + dz * 0.75 + dx * lato);
         L.sbarra([a[0], y - 0.18, a[1]], [b[0], y - 0.18, b[1]], 0.13, 0xffffff, 0.08);
       }
+      // una chiazza ogni due plafoniere: il marciapiede risulta illuminato in modo continuo
+      const c = P(x, z), q = k % 2 === 0 ? sopra(st, c[0], c[1]) : null;
+      if (q) st.lampade.push({ x: c[0], y: y - 0.2, z: c[1], suolo: q.y, lungo: [dx, 0, dz], forza: 0.6 });
     }
   };
   lungo(1187, -352, 1359, -342.7, 209.36, 4.2, false);
@@ -732,6 +742,7 @@ function arredo(F, T, S, st, orologi) {
   for (const [x, z, h] of [[1204, -327.4, 4.5], [1222, -324.4, 4.5], [1243, -323.6, 4.5], [1262, -322.6, 4.5], [1295.6, -396.5, 9], [1330, -394.2, 9], [1368, -390, 9], [1402, -386, 9], [1438, -384, 9], [1400, -374, 9]]) {
     const s = sopra(st, x + st.dx, z + st.dz); if (!s) continue;
     F.tubo(x + st.dx, s.y - 0.1, s.y + h, z + st.dz, 0.09, 0.06, 0x9a9da0, 6); F.tubo(x + st.dx, s.y + h, s.y + h + 0.14, z + st.dz, 0.14, 0.5, 0x8d9195, 10); st.luci.tubo(x + st.dx, s.y + h - 0.06, s.y + h, z + st.dz, 0.4, 0.4, 0xffffff, 10);
+    st.lampade.push({ x: x + st.dx, y: s.y + h - 0.06, z: z + st.dz, suolo: s.y });
   }
 }
 
@@ -746,8 +757,8 @@ function treni(F, T, V, st) {
     for (const o of [-m, m]) {
       const u0 = (a + l) / (2 * l), u1 = (b + l) / (2 * l), q = RIQUADRI[c.tipo], w = q[2] - q[0];
       // la fiancata si legge da sinistra a destra da entrambe le parti
-      if (o > 0) T.figura(P(a, 0.3, o), P(b, 0.3, o), P(b, 3.3, o), P(a, 3.3, o), [q[0] + w * u0, q[1], q[0] + w * u1, q[3]]);
-      else T.figura(P(b, 0.3, o), P(a, 0.3, o), P(a, 3.3, o), P(b, 3.3, o), [q[0] + w * (1 - u1), q[1], q[0] + w * (1 - u0), q[3]]);
+      if (o > 0) T.figura(P(a, 0.3, o), P(b, 0.3, o), P(b, 3.3, o), P(a, 3.3, o), [q[0] + w * u0, q[1], q[0] + w * u1, q[3]], LIVREA);
+      else T.figura(P(b, 0.3, o), P(a, 0.3, o), P(a, 3.3, o), P(b, 3.3, o), [q[0] + w * (1 - u1), q[1], q[0] + w * (1 - u0), q[3]], LIVREA);
     }
     for (let k = 0; k + 1 < profilo.length; k++) F.quad(P(a, profilo[k][1], profilo[k][0]), P(b, profilo[k][1], profilo[k][0]), P(b, profilo[k + 1][1], profilo[k + 1][0]), P(a, profilo[k + 1][1], profilo[k + 1][0]), k === 0 || k === 5 ? spalla : tetto);
     F.quad(P(a, 0.3, -m), P(b, 0.3, -m), P(b, 0.3, m), P(a, 0.3, m), 0x222428);
@@ -788,14 +799,14 @@ function autobus(F, T, V, st) {
     const pezzi = fart ? [[-c.lungo / 2, 0.2, 0, 0.45], [1.2, c.lungo / 2, 0.52, 1]] : [[-c.lungo / 2, c.lungo / 2, 0, 1]];
     const q = RIQUADRI[n], w = q[2] - q[0];
     for (const [a, b, u0, u1] of pezzi) {
-      T.figura(P(a, 0.32, m), P(b, 0.32, m), P(b, 3, m), P(a, 3, m), [q[0] + w * u0, q[1], q[0] + w * u1, q[3]]);
-      T.figura(P(b, 0.32, -m), P(a, 0.32, -m), P(a, 3, -m), P(b, 3, -m), [q[0] + w * (1 - u1), q[1], q[0] + w * (1 - u0), q[3]]);
+      T.figura(P(a, 0.32, m), P(b, 0.32, m), P(b, 3, m), P(a, 3, m), [q[0] + w * u0, q[1], q[0] + w * u1, q[3]], LIVREA);
+      T.figura(P(b, 0.32, -m), P(a, 0.32, -m), P(a, 3, -m), P(b, 3, -m), [q[0] + w * (1 - u1), q[1], q[0] + w * (1 - u0), q[3]], LIVREA);
       F.quad(P(a, 3, -m), P(b, 3, -m), P(b, 3.06, m * 0.96), P(a, 3.06, m * 0.96), tetto); F.quad(P(a, 0.32, -m), P(b, 0.32, -m), P(b, 0.32, m), P(a, 0.32, m), 0x1b1d20);
       for (const s of [a, b]) F.quad(P(s, 0.32, -m), P(s, 0.32, m), P(s, 3, m), P(s, 3, -m), fart ? 0x1f6fc4 : 0xf7c600);
       const x = P((a + b) / 2, 0, 0); F.scatola(x[0], y + 3.05, y + 3.28, x[2], c.ux, c.uz, (b - a) * 0.55, 1.7, tetto);
     }
     const f = c.lungo / 2 + 0.02, k = RIQUADRI[fart ? "musoFart" : "musoPosta"];
-    T.figura(P(f, 0.32, m), P(f, 0.32, -m), P(f, 3, -m), P(f, 3, m), k);
+    T.figura(P(f, 0.32, m), P(f, 0.32, -m), P(f, 3, -m), P(f, 3, m), k, LIVREA);
     V.quad(P(-c.lungo / 2 - 0.02, 1.55, -1.05), P(-c.lungo / 2 - 0.02, 1.55, 1.05), P(-c.lungo / 2 - 0.02, 2.7, 1.05), P(-c.lungo / 2 - 0.02, 2.7, -1.05), 0xffffff);
     for (const o of [-1, 1]) F.sbarra(P(-c.lungo / 2 - 0.03, 0.8, o), P(-c.lungo / 2 - 0.03, 1.2, o), 0.14, 0xb5161c);
     if (fart) F.prisma([P(0.1, 0, -1.15), P(1.3, 0, -1.15), P(1.3, 0, 1.15), P(0.1, 0, 1.15)].flatMap(function (v) { return [v[0], v[2]]; }), y + 0.4, y + 2.95, 0x5d6063);
@@ -858,6 +869,7 @@ function verde(F, T, st, terreno) {
     for (let k = 0; k < 20; k++) { const w = caso() * 6.283, r = 0.5 + caso() * 1.2; F.tubo(a[0] + Math.cos(w) * r, g.y + 0.35, g.y + 0.7 + caso() * 0.5, a[1] + Math.sin(w) * r, 0.32, 0.1, k % 3 ? 0x47702f : 0x6b8f3d, 6); }
     F.tubo(a[0], g.y, g.y + 6, a[1], 0.09, 0.06, 0x9a9da0, 6);
     for (const o of [-0.7, 0.7]) { F.sbarra([a[0], g.y + 5.9, a[1]], [a[0] + o, g.y + 6, a[1]], 0.05, 0x9a9da0); st.luci.tubo(a[0] + o, g.y + 5.8, g.y + 6.05, a[1], 0.2, 0.24, 0xffffff, 8); }
+    st.lampade.push({ x: a[0], y: g.y + 5.8, z: a[1], suolo: g.y });
   }
   // cedro: tronco e palchi orizzontali larghi, piu' stretti verso la cima (misurato: cima a 234,6 m)
   const cx = 1329.4 + st.dx, cz = -331.6 + st.dz, cy = quotaTerreno(terreno, cx, cz), alto = 234.4 - cy;
@@ -892,6 +904,7 @@ export function aggiungiStazione(scena, loc, terreno, ambiente) {
   const grandi = new THREE.Group(), fini = new THREE.Group();
   const muri = new Forma(), dettagli = new Forma(), vetri = new Forma(), scritte = new Forma(), lucide = new Forma(), segni = new Forma(), traverse = [], fili = [], orologi = [];
   st.luci = new Forma();
+  st.lampade = [];      // { x, y, z, suolo, forza }: chiazze di luce e luci vere (grafica/emissive.js)
 
   edificio(muri, vetri, scritte, st, orologi);
   tettoie(muri, st.luci, st);
@@ -916,15 +929,22 @@ export function aggiungiStazione(scena, loc, terreno, ambiente) {
 
   const opaco = function (nome, ruvido, extra) {
     const m = new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true, roughness: ruvido, metalness: 0, side: THREE.DoubleSide }, extra || {}));
+    if (nome === "segni") aggiungiDettaglio(m, { macchie: 0.08, grana: 0.1, rugosita: 0.1, rilievo: 0, nome: "arresto" });
+    else vestiPBR(m, nome === "muri" ? "intonaco" : "metalloVerniciato", nome === "muri" ? {} : { proiezione: "pareti" });
     if (ambiente) aggiungiMeteo(m, ambiente, { neve: nome === "muri" ? 0.8 : 0, bagnato: 0.7 });
     return m;
   };
-  // i vetri di notte si accendono: "notte" di ambiente.js cambia solo l'intensita'
-  const vetro = new THREE.MeshStandardMaterial({ color: 0x2b3942, roughness: 0.12, metalness: 0.35, side: THREE.DoubleSide, emissive: 0xffd9a0, emissiveIntensity: 0 });
-  const luce = new THREE.MeshStandardMaterial({ color: 0xe9ebea, roughness: 0.6, side: THREE.DoubleSide, emissive: 0xfff2dc, emissiveIntensity: 0.15 });
-  const tavola = new THREE.MeshStandardMaterial({ map: mappa, roughness: 0.5, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: mappa, emissiveIntensity: 0.08 });
+  // vetri, neon e tavole si accendono secondo la scala comune (grafica/emissive_scala.js)
+  const vetro = collegaEmissivo(creaMaterialePBR("vetro", { color: 0x2b3942, roughness: 0.12, metalness: 0.35, side: THREE.DoubleSide }), "vetroStazione");
+  const luce = collegaEmissivo(creaMaterialePBR("plastica", { color: 0xe9ebea, roughness: 0.6, side: THREE.DoubleSide }), "neonPensilina");
+  const tavola = collegaEmissivo(creaMaterialePBR("cartello", { map: mappa, roughness: 0.5, side: THREE.DoubleSide, emissiveMap: mappa }), "schermo");
+  // il colore dei vertici dice quanto si illumina: cartelli e orologi tutto, fiancate di treni e bus (LIVREA) solo un riflesso
+  concatena(tavola, function () { return "|tavole-stazione"; }, function (shader) {
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nattribute vec3 color;\nvarying float vQuanto;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvQuanto = color.r;");
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vQuanto;").replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vQuanto;");
+  });
   grandi.add(muri.mesh(opaco("muri", 0.85), true), vetri.mesh(vetro), scritte.mesh(tavola), st.luci.mesh(luce));
-  fini.add(dettagli.mesh(opaco("dettagli", 0.75), true), lucide.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.8, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 })), segni.mesh(opaco("segni", 0.8, { polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })));
+  fini.add(dettagli.mesh(opaco("dettagli", 0.75), true), lucide.mesh(creaMaterialePBR("acciaio", { vertexColors: true, roughness: 0.28, metalness: 0.8, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 })), segni.mesh(opaco("segni", 0.8, { polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })));
 
   const linee = new THREE.BufferGeometry();
   linee.setAttribute("position", new THREE.Float32BufferAttribute(fili, 3));
@@ -948,16 +968,16 @@ export function aggiungiStazione(scena, loc, terreno, ambiente) {
   const traversa = new THREE.BoxGeometry(0.25, 0.2, 2.6);
   traversa.translate(0, 0.05, 0);
   // (il pietrisco e' disegnato con polygonOffset: senza lo stesso scarto da lontano coprirebbe traverse e rotaie)
-  copie(traversa, new THREE.MeshStandardMaterial({ roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }), traverse, function (o, i) { return o.cemento ? col.setHex(0x97938a).multiplyScalar(0.9 + (i * 7 % 10) / 60) : col.setHex(0x5b4a3b).multiplyScalar(0.8 + (i * 13 % 17) / 34); });
+  copie(traversa, creaMaterialePBR("legnoMobile", { roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }), traverse, function (o, i) { return o.cemento ? col.setHex(0x97938a).multiplyScalar(0.9 + (i * 7 % 10) / 60) : col.setHex(0x5b4a3b).multiplyScalar(0.8 + (i * 13 % 17) / 34); });
   const COLORI = [0xd9dadb, 0x1b1d20, 0x8d9195, 0xa81c20, 0x24406e, 0x4d5257, 0xe9e9e6];
   const auto = [];
   for (const a of st.arredo.auto) { const s = sopra(st, a.x, a.z, 204.5); if (s) auto.push({ x: a.x, y: s.y + 0.02, z: a.z, angolo: Math.atan2(-a.uz, a.ux), s: a.s, colore: a.colore }); }
   const forma = formaAuto().mesh(new THREE.MeshBasicMaterial()).geometry;
-  copie(forma, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.25, side: THREE.DoubleSide }), auto, function (o) { return col.setHex(COLORI[o.colore]); }).castShadow = true;
+  copie(forma, creaMaterialePBR("carrozzeria", { vertexColors: true, roughness: 0.35, metalness: 0.25, side: THREE.DoubleSide }), auto, function (o) { return col.setHex(COLORI[o.colore]); }).castShadow = true;
 
   // lancette
   st.lancette = [];
-  const nero = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.6, side: THREE.DoubleSide });
+  const nero = creaMaterialePBR("metalloVerniciato", { color: 0x111111, roughness: 0.6, side: THREE.DoubleSide });
   for (const o of orologi) for (const v of o.due ? [1, -1] : [1]) for (const [lungo, largo, tipo] of [[0.55, 0.13, "ore"], [0.85, 0.09, "minuti"]]) {
     const g = new THREE.PlaneGeometry(largo * o.r, (lungo + 0.18) * o.r);
     g.translate(0, (lungo - 0.18) / 2 * o.r, 0);
@@ -969,6 +989,7 @@ export function aggiungiStazione(scena, loc, terreno, ambiente) {
     st.lancette.push({ m: m, tipo: tipo });
   }
   scena.add(grandi, fini);
+  aggiungiLampade(scena, "neonPensilina", st.lampade);
   st.centro = [1330 + st.dx, -355 + st.dz];
   st.disegno = { grandi: grandi, fini: fini, vetro: vetro, luce: luce, tavola: tavola, ambiente: ambiente };
   return st.disegno;
@@ -982,10 +1003,6 @@ export function aggiornaStazione(loc, x, z) {
   d.grandi.visible = lontano < 2200;
   d.fini.visible = lontano < 700;
   if (!d.ambiente) return;
-  const notte = d.ambiente.uniformi.notte.value;
-  d.vetro.emissiveIntensity = notte * 0.85;
-  d.luce.emissiveIntensity = 0.15 + notte * 2.6;
-  d.tavola.emissiveIntensity = 0.08 + notte * 0.5;
   const ora = d.ambiente.ora || 0;
   for (const l of st.lancette) l.m.rotation.z = -(l.tipo === "ore" ? ora / 12 : ora % 1) * Math.PI * 2;
 }

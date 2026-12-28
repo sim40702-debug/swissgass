@@ -1,6 +1,7 @@
 // Dettagli delle strade da OpenStreetMap: semafori, stop, precedenze, lampioni,
 // strisce pedonali (gialle, come in Svizzera) e nomi delle localita'.
 
+import { creaMaterialePBR } from "./grafica/pbr_libreria.js";
 import * as THREE from "three";
 import { quotaTerreno } from "./terreno.js";
 import { stradaVicina, stradaSotto, sullAsfalto, distanzaIncrocio } from "./strade.js";
@@ -8,6 +9,10 @@ import { aggiungiArredoUrbano } from "./arredo.js";
 import { creaSegnali } from "./segnali.js";
 import { aggiungiDettaglio } from "./superfici.js";
 import { aggiungiMeteo } from "./meteo_shader.js";
+import { formaLuciSemaforo, materialeLuciSemaforo } from "./grafica/emissive_semafori.js";
+import { campoFisso } from "./grafica/istanze_campo.js";
+import { registraRicco } from "./grafica/arredo_lod.js";
+import { lampioneRicco, semaforoRicco } from "./grafica/arredo_forme.js";
 import { lineaArresto, lineaPrecedenza } from "./incroci.js";
 
 export async function caricaDettagli() {
@@ -71,13 +76,7 @@ function formaSemaforo() {
   const scatola = new THREE.BoxGeometry(0.32, 0.95, 0.25);
   scatola.translate(0, 3.0, 0);
   const parti = [[palo(3.5), 0x3b3d40], [scatola, 0x1c1c1c]];
-  const luci = [0xe8322c, 0xf2b31b, 0x2fbf4a];
-  for (let i = 0; i < 3; i++) {
-    const luce = new THREE.CircleGeometry(0.09, 10);
-    luce.rotateY(Math.PI);
-    luce.translate(0, 3.3 - i * 0.3, -0.13);
-    parti.push([luce, luci[i]]);
-  }
+  // le tre lenti sono una forma a parte che si accende (grafica/emissive_semafori.js)
   return unisci(parti);
 }
 
@@ -103,40 +102,14 @@ function formaPrecedenza() {
   return unisci([[palo(2.2), 0x8d9096], [bordo, 0xc8171e], [interno, 0xffffff]]);
 }
 
-const MATERIALE = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.35 });
+const MATERIALE = creaMaterialePBR("acciaio", { vertexColors: true, roughness: 0.55, metalness: 0.35 });
 
-// Mette tante copie di una forma (posizione + rotazione) in una sola InstancedMesh
-function istanze(forma, oggetti, scena, materiale, ombra) {
-  if (oggetti.length === 0) return null;
-  // divisi in celle da 400 m: cosi' la scheda video scarta quelle fuori dallo schermo (e fuori dalle ombre)
-  const celle = new Map();
-  for (const o of oggetti) {
-    const k = Math.floor(o.x / 400) + "," + Math.floor(o.z / 400);
-    let l = celle.get(k);
-    if (!l) { l = []; celle.set(k, l); }
-    l.push(o);
-  }
-  const rotazione = new THREE.Quaternion();
-  const asse = new THREE.Vector3(0, 1, 0);
-  const uno = new THREE.Vector3(1, 1, 1);
-  const matrice = new THREE.Matrix4();
-  const pos = new THREE.Vector3();
-  let ultimo = null;
-  for (const lista of celle.values()) {
-    const mesh = new THREE.InstancedMesh(forma, materiale || MATERIALE, lista.length);
-    mesh.castShadow = ombra !== false;
-    mesh.receiveShadow = true;
-    for (let i = 0; i < lista.length; i++) {
-      const o = lista[i];
-      rotazione.setFromAxisAngle(asse, o.angolo);
-      matrice.compose(pos.set(o.x, o.y, o.z), rotazione, uno);
-      mesh.setMatrixAt(i, matrice);
-    }
-    mesh.computeBoundingSphere();
-    scena.add(mesh);
-    ultimo = mesh;
-  }
-  return ultimo;
+// Mette tante copie di una forma (posizione + rotazione) in un campo di istanze: una chiamata, visibile fino ad "a" metri
+function istanze(forma, oggetti, scena, materiale, ombra, a, nome) {
+  return campoFisso(oggetti, {
+    nome: nome || "dettagli", genitore: scena, ombra: ombra !== false, lato: 80, tinta: 0.06, raggioForma: 4,
+    livelli: [{ forma: forma, materiale: materiale || MATERIALE, da: 0, a: a || 500 }]
+  });
 }
 
 // Il punto OSM di un cartello e' spesso SULLA strada: lo sposto sul bordo destro,
@@ -236,48 +209,6 @@ function disegnaLineeArresto(scena, strade, contesto, liste) {
   return quante;
 }
 
-// Pozze di luce dei lampioni: di notte un alone caldo sull'asfalto sotto ogni lampione (decalcomania additiva, un solo disegno).
-// Non sono luci vere (i lampioni sono centinaia): servono a far vedere dove la luce cade e a dare ritmo alla strada.
-function aggiungiPozzeDiLuce(lampioni, scena, ambiente) {
-  const lista = lampioni.filter(function (l) { return l.strada; });
-  if (lista.length === 0) return;
-  const tela = document.createElement("canvas");
-  tela.width = tela.height = 128;
-  const g = tela.getContext("2d");
-  const grad = g.createRadialGradient(64, 64, 2, 64, 64, 64);
-  grad.addColorStop(0, "rgba(255,226,170,1)");
-  grad.addColorStop(0.35, "rgba(255,200,130,0.55)");
-  grad.addColorStop(1, "rgba(255,180,100,0)");
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 128, 128);
-  const tex = new THREE.CanvasTexture(tela);
-  const mat = new THREE.MeshBasicMaterial({
-    map: tex, color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
-    polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7, fog: false
-  });
-  const forma = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-  const ist = new THREE.InstancedMesh(forma, mat, lista.length);
-  const m = new THREE.Matrix4();
-  const raggio = 9;
-  lista.forEach(function (l, i) {
-    const s = l.strada;
-    const destra = [-s.dirZ, s.dirX];
-    const dist = s.larghezza / 2 + 0.6;
-    const px = l.x - destra[0] * dist * 0.5, pz = l.z - destra[1] * dist * 0.5;
-    m.makeScale(raggio * 2, 1, raggio * 2).setPosition(px, s.y + 0.07, pz);
-    ist.setMatrixAt(i, m);
-  });
-  ist.frustumCulled = false;
-  ist.renderOrder = 2;
-  ist.visible = false;
-  scena.add(ist);
-  ambiente.osservatori.push(function (a) {
-    const n = a.uniformi.notte.value;
-    ist.visible = n > 0.04;
-    mat.opacity = Math.min(1, n * 1.1) * (1 - a.uniformi.bagnato.value * 0.15) * 0.42;
-  });
-}
-
 export function aggiungiDettagli(dettagli, scena, terreno, strade, contesto) {
   const lampioni = coppie(dettagli.lampioni).map(([x, z]) => aBordoStrada(strade, terreno, x, z, 0.6));
   const semafori = coppie(dettagli.semafori).map(([x, z]) => aBordoStrada(strade, terreno, x, z, 0.8, true));
@@ -289,13 +220,22 @@ export function aggiungiDettagli(dettagli, scena, terreno, strade, contesto) {
   // I lampioni girano il braccio verso il centro della strada
   for (const l of lampioni) l.angolo = l.angolo - Math.PI / 2;
 
-  istanze(formaLampione(), lampioni, scena);
-  if (contesto && contesto.ambiente) aggiungiPozzeDiLuce(lampioni, scena, contesto.ambiente);
+  registraRicco(campoFisso(lampioni, {
+    nome: "lampioni", genitore: scena, ombra: true, lato: 80, tinta: 0.06, raggioForma: 4,
+    livelli: [{ forma: lampioneRicco(), materiale: creaMaterialePBR("acciaio", { vertexColors: true, roughness: 0.5, metalness: 0.4 }), a: -1000 }, { forma: formaLampione(), materiale: MATERIALE, a: 700 }]
+  }), 700, 1.2);
   if (contesto) {
     aggiungiArredoUrbano(scena, terreno, strade, contesto, lampioni, dettagli, testaLampione());
     creaSegnali(scena, terreno, strade, contesto, dettagli);
   }
-  istanze(formaSemaforo(), semafori, scena);
+  registraRicco(campoFisso(semafori, {
+    nome: "semafori", genitore: scena, ombra: true, lato: 80, raggioForma: 4,
+    livelli: [
+      { forma: semaforoRicco(), materiale: creaMaterialePBR("metalloVerniciato", { vertexColors: true, roughness: 0.5, metalness: 0.3 }), a: -1000 },
+      { forma: formaSemaforo(), materiale: creaMaterialePBR("metalloVerniciato", { vertexColors: true, roughness: 0.55, metalness: 0.35 }), a: 450 },
+      { forma: formaLuciSemaforo(3.3, 0.3, 0.1, -0.132), materiale: materialeLuciSemaforo(contesto.ambiente), a: 450, ombra: false }
+    ]
+  }), 450, 1.2, [[0, 450]]);
   // STOP e precedenze: li disegna segnali.js (forme e segni giusti per la Svizzera)
   if (!contesto) {
     istanze(formaStop(), stop, scena);
@@ -328,9 +268,14 @@ export function aggiungiDettagli(dettagli, scena, terreno, strade, contesto) {
     const geometria = new THREE.BufferGeometry();
     geometria.setAttribute("position", new THREE.Float32BufferAttribute(posizioni, 3));
     geometria.computeVertexNormals();
-    scena.add(new THREE.Mesh(geometria, new THREE.MeshLambertMaterial({
-      color: 0xf2c200, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6
-    })));
+    const giallo = new THREE.MeshStandardMaterial({
+      color: 0xf2c200, roughness: 0.65, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6
+    });
+    aggiungiDettaglio(giallo, { macchie: 0.08, grana: 0.12, rugosita: 0.1, rilievo: 0, nome: "arresto" });
+    if (contesto && contesto.ambiente) aggiungiMeteo(giallo, contesto.ambiente, { neve: 0, bagnato: 0.2 });
+    const strisce = new THREE.Mesh(geometria, giallo);
+    strisce.receiveShadow = true;
+    scena.add(strisce);
   }
 
   return {
