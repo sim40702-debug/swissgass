@@ -39,10 +39,10 @@ illumina **una volta sola**, senza ridisegni.
 
 | Livello | Fin dove (albero di 14 m) | Triangoli per albero |
 |---|---|---|
-| ricco | 25 m | 3 000 - 11 700 |
-| medio | 62 m | 600 - 2 300 |
-| semplice | 132 m | 180 - 640 |
-| immagine | 1900 m, sempre più rade da 280 m | 2 |
+| ricco | 29 m | 3 000 - 11 700 |
+| medio | 64 m | 600 - 2 300 |
+| semplice | 122 m | 180 - 640 |
+| immagine | 1900 m, sempre più rade da 250 m | 2 |
 | macchia (20 alberi insieme) | da 1180 a 10 500 m | 2 |
 | ombra vicina / lontana | 110 m, forme proprie | 60 - 200 |
 
@@ -58,13 +58,17 @@ Per le prove: `SG_VERDE=dettaglio=0.7,erba=40,ombre=60 ./foto.sh …` cambia i v
 Profilo Ultra portatile, senza foschia, 28 dicembre 2026. Punti a 640x360 con scala 0,67 (430x240 interni); quelli delle ombre non
 dipendono dallo schermo. Il tempo su una grafica Intel **non è misurato**: qui il disegno lo fa il processore.
 
+Le altre righe sono di prima degli ultimi ritocchi (chiome porose, distanze 29/64/122 m, erba dei parchi). A metà dei ritocchi
+`bosco_orselina` a 1280x720 dava 640 000 triangoli e 9,5 milioni di punti nelle ombre; poi le distanze sono state accorciate e non è
+stata rimisurata.
+
 | Scena | Triangoli in vista | Triangoli nelle ombre | Punti provati / colorati | Punti nelle ombre |
 |---|---|---|---|---|
 | bosco_orselina (la più pesante) | 587 000 | 217 000 | 109 000 / 47 000 | 11,6 milioni |
 | diga_verzasca | 397 000 | 96 000 | 114 000 / 51 000 | 3,0 milioni |
 | valle_neve | 372 000 | 42 000 | 96 000 / 39 000 | 0,5 milioni |
 | lampioni_notte | 239 000 | 14 000 | 6 000 / 4 000 | 1,9 milioni |
-| viale_vicino | 183 000 | 6 000 | 35 000 / 18 000 | 0,4 milioni |
+| viale_vicino (rimisurata alla fine, 960x540) | 283 000 | 6 000 | 90 000 / 54 000 | 0,4 milioni |
 | riva_giorno | 148 000 | 12 000 | 23 000 / 13 000 | 1,3 milioni |
 
 Nella vista ogni punto coperto dal verde si prova in media due volte e si illumina una. **Il costo maggiore sono le prime due cascate
