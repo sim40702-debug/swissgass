@@ -81,3 +81,15 @@ In `volumetrica.js`:
 - Il colore della foschia è `ambiente.colore.nebbia` e quello della luce è `sole.color x sole.intensity`: cambiando quelli segue da sola.
 - Una trasparenza che non scrive la profondità (fumo, vetri) prende la foschia di quello che ha dietro. Davanti al cielo con la nebbia si nota.
 - Le superfici non sono in ombra dietro i monti (la mappa delle ombre copre 55 m): lo è solo l'aria.
+
+## Misure
+
+960 x 540, grafica software, effetto acceso e spento alternati fotogramma per fotogramma nella stessa pagina (mediana di 30 coppie):
+
+| | Media | Alta |
+|---|---|---|
+| `lampioni_notte` | 1254 -> 1273 ms (+1,5%) | 1564 -> 1617 ms (+3,4%) |
+| `panorama` | 1564 -> 1583 ms (+1,2%) | 1918 -> 1963 ms (+2,3%) |
+| `valle_nebbia` | 759 -> 760 ms (+0,1%) | 1112 -> 1161 ms (+4,4%) |
+
+Disegni: +2 (+3 col sole davanti). Triangoli: uguali. Bassa: stessi disegni, triangoli e memoria di prima.
