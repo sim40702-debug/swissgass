@@ -22,6 +22,13 @@ env:
   CARGO_INCREMENTAL: "0"
 
 jobs:
+  stile:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup component add rustfmt && cargo fmt --all --check
+        working-directory: rust
+
   prove:
     strategy:
       fail-fast: false
@@ -43,11 +50,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
-      - name: Stile
-        if: runner.os == 'Linux'
-        run: |
-          rustup component add rustfmt clippy
-          cargo fmt --all --check
       - name: Clippy
         run: |
           rustup component add clippy
@@ -80,6 +82,8 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq mold clang
           pip install --break-system-packages numpy pillow
+          # estrai.mjs esegue il codice della 0.18.0, che vuole three
+          (cd anteprima && npm ci --ignore-scripts)
       - name: Locarno e orizzonte
         if: steps.salvati.outputs.cache-hit != 'true'
         env:
