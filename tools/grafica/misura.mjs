@@ -5,6 +5,7 @@
 // Scrive <cartella>/<qualita>/<id>.jpg (FORMATO=png per PNG) e <cartella>/misure_<qualita>.json (+ .md).
 //
 // Variabili: RADICE_APP=<cartella anteprima> (per misurare un worktree), UI=1 (lascia l'interfaccia nello screenshot),
+//            EFFETTI=1 (dopo la misura spegne un effetto alla volta dal menu e ne scrive il costo),
 //            FOTOGRAMMI=24 (fotogrammi misurati), ATTESA_MAX=90 (secondi massimi di assestamento per inquadratura).
 //
 // ATTENZIONE: qui la scheda video e' emulata dal processore (SwiftShader). FPS e millisecondi servono SOLO per
@@ -225,6 +226,32 @@ for (const inq of inquadrature) {
   if (process.env.FORMATO === "png") await pagina.screenshot({ path: path.join(uscita, qualita, inq.id + ".png"), timeout: 600000 });
   else await pagina.screenshot({ path: path.join(uscita, qualita, inq.id + ".jpg"), type: "jpeg", quality: 90, timeout: 600000 });
   const r = { id: inq.id, nome: inq.nome, ora: inq.ora, meteo: inq.meteo, ...misura, posa, costruzione_forzata: forzata, assestamento_s: +((Date.now() - tInizio) / 1000).toFixed(0) };
+  // 5) EFFETTI=1: costo di ogni effetto, spegnendolo dal menu (acceso, spento, acceso: la media dei due "acceso" contro "spento")
+  if (process.env.EFFETTI) {
+    // tempo medio per fotogramma contato sul contatore del gioco (non su requestAnimationFrame: lo usano anche le attese di Playwright)
+    const mediana = (n) => pagina.evaluate(async (n) => {
+      const m = window.__mrw;
+      const aspetta = (f) => new Promise((fine) => { const v = () => { if (m.fotogrammi >= f) fine(); else setTimeout(v, 4); }; v(); });
+      await aspetta(m.fotogrammi + 1);
+      const f0 = m.fotogrammi, t0 = performance.now();
+      await aspetta(f0 + n);
+      return (performance.now() - t0) / (m.fotogrammi - f0);
+    }, n);
+    const caselle = await pagina.evaluate(() => [...document.querySelectorAll("#sceltaEffetti input")].map((c, i) => ({ i: i, nome: c.parentElement.textContent.trim(), attivo: c.checked })));
+    const premi = async (i) => { await pagina.evaluate((k) => document.querySelectorAll("#sceltaEffetti input")[k].click(), i); await fotogrammiDopo(6); };
+    r.costo_effetti = [];
+    for (const c of caselle) {
+      if (!c.attivo) continue;
+      const a1 = await mediana(N_FOTOGRAMMI);
+      await premi(c.i);
+      const spento = await mediana(N_FOTOGRAMMI);
+      await premi(c.i);
+      const a2 = await mediana(N_FOTOGRAMMI);
+      const acceso = (a1 + a2) / 2;
+      r.costo_effetti.push({ effetto: c.nome, acceso_ms: +acceso.toFixed(1), spento_ms: +spento.toFixed(1), costo_percento: +((acceso / Math.max(1, spento) - 1) * 100).toFixed(1) });
+      console.log("    " + c.nome.padEnd(58), (acceso.toFixed(0) + " ms acceso").padStart(16), (spento.toFixed(0) + " ms spento").padStart(16), ((acceso / Math.max(1, spento) - 1) * 100).toFixed(1).padStart(7) + " %");
+    }
+  }
   risultati.push(r);
   console.log(inq.id.padEnd(22), (r.fps + " FPS").padStart(10), (r.ms_fotogramma + " ms").padStart(10), (r.chiamate + " disegni").padStart(13), (Math.round(r.triangoli / 1000) + "k tri").padStart(10), (r.gpu.totale_MB + " MB GPU").padStart(14), " cpu js " + r.ms_cpu_js + " ms");
 }
