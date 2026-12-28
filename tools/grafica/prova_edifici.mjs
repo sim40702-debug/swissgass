@@ -189,7 +189,7 @@ async function provaBrowser() {
     const con = await conta();
     await accendi(false); await fotogrammi(3); const senza = await conta(); await accendi(true); await fotogrammi(3);
     controlla(i.id, con.nuovi > 0 && con.disegni - senza.disegni <= LIMITI.disegni && con.tri - senza.tri <= LIMITI.triangoli,
-      "+" + (con.disegni - senza.disegni) + " disegni (da " + senza.disegni + "), +" + Math.round((con.tri - senza.tri) / 1000) + "k triangoli (da " + Math.round(senza.tri / 1000) + "k)");
+      (con.disegni - senza.disegni) + " disegni in piu' (da " + senza.disegni + "), +" + Math.round((con.tri - senza.tri) / 1000) + "k triangoli (da " + Math.round(senza.tri / 1000) + "k)");
     programmi = (await conta()).programmi;
   }
   // tornando alla prima posa non si compila piu' niente

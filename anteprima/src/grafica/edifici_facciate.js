@@ -295,10 +295,13 @@ export function creaDisegnatore(raccolta, contesto) {
     if (alzata < 2 || lungo < 7 || sale < 0.35 || a01(11) > 0.4) return;
     const largo = 1.35, alto = Math.min(1.25, alzata * 0.5), n = Math.min(4, Math.floor(lungo / 4.2));
     const dentro = fondo * 0.3, y = py + dentro * sale, lungoIndietro = Math.min(fondo - dentro - 0.2, alto * 1.45 / sale);
+    // il colore della falda si moltiplica per la foto dei coppi o delle piode (facciate.js): qui la foto non c'e', si usa la sua media
+    const grigia = Math.max(colTetto.r, colTetto.g, colTetto.b) - Math.min(colTetto.r, colTetto.g, colTetto.b) < 0.02 && colTetto.r > 0.7;
+    const tetto = grigia ? _w.setRGB(0.114, 0.109, 0.105).multiply(colTetto) : _w.setRGB(0.34, 0.105, 0.056).multiply(colTetto);
     for (let k = 0; k < n; k++) {
       const s = (k + 0.5) / n, x = px + (qx - px) * s - nx * dentro, z = pz + (qz - pz) * s - nz * dentro;
       if (contesto.coperto(x, z, d.casa) > y) continue;
-      for (const [campo, col] of [["abbaini", colMuro], ["tettucci", colTetto]]) {
+      for (const [campo, col] of [["abbaini", colMuro], ["tettucci", tetto]]) {
         raccolta.metti(campo, x, y, z, nz * largo, 0, -nx * largo, 0, alto, 0, nx * lungoIndietro, 0, nz * lungoIndietro, col);
       }
     }
