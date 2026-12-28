@@ -88,6 +88,7 @@ export function creaPrecipitazioni(scena, ambiente) {
       void main() {
         float d = length(gl_PointCoord - 0.5) * 2.0;
         float a = (1.0 - smoothstep(0.35, 1.0, d)) * vAlfa;
+        if (a < 0.02) discard;       // gli angoli vuoti del fiocco non devono contare nella profondita'
         gl_FragColor = vec4(uLuce, a * 0.9);
       }`
   });
@@ -116,11 +117,14 @@ export function creaPrecipitazioni(scena, ambiente) {
     uniformi.uScala.value = schermoAltezza / (2 * Math.tan(telecamera.fov * Math.PI / 360));
     // colore: la luce del cielo (di notte scuro)
     const luce = 0.35 + 0.65 * (1 - ambiente.uniformi.notte.value);
-    uniformi.uLuce.value.copy(ambiente.colore.nebbia).lerp(new THREE.Color(1, 1, 1), 0.45).multiplyScalar(luce);
+    uniformi.uLuce.value.copy(ambiente.colore.nebbia).lerp(new THREE.Color(1, 1, 1), ambiente.nebbiaVicina !== null ? 0.3 : 0.45).multiplyScalar(luce);   // (con la foschia il cielo dietro e' velato: gocce un po' meno bianche)
     // vento: piu' forte con la perturbazione
     uniformi.uVento.value.set(1.2 + ambiente.pioggia * 2.5, 0.5);
     sistema.pioggia.visible = ambiente.pioggia > 0.01;
     sistema.neve.visible = ambiente.neve > 0.01;
+    // foschia (grafica/volumetrica.js): la catena la calcola dalla distanza di ogni punto. Gocce e fiocchi devono dire la loro,
+    // se no prendono quella dello sfondo e davanti al cielo spariscono. In Bassa resta com'era.
+    matPioggia.depthWrite = matNeve.depthWrite = ambiente.nebbiaVicina !== null;
     // intensita': quante gocce fra quelle disponibili
     uniformi.uInt.value = Math.max(ambiente.pioggia, ambiente.neve);
   };
