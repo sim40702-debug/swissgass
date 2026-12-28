@@ -13,8 +13,9 @@ fn trema(p: vec2<f32>) -> f32 { return fract(52.9829189 * fract(dot(p, vec2(0.06
 fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let dim = vec2<f32>(textureDimensions(schermo));
     let qui = textureSampleLevel(schermo, lineare, in.uv, 0.0);
-    let px = vec2<i32>(in.uv * par.interna);
-    var v = textureLoad(moto, px, 0).xy * par.forza;
+    // l'immagine dei movimenti è piena, ma usata solo in un angolo: si legge sfumata, se no i bordi vengono a scalini
+    let scala = par.interna / vec2<f32>(textureDimensions(moto));
+    var v = textureSampleLevel(moto, lineare, in.uv * scala, 0.0).xy * par.forza;
     let lunga = length(v * dim);
     if lunga < 1.2 { return qui; }
     // mai più del 4 % dello schermo: a 200 km/h la strada deve restare leggibile
@@ -28,7 +29,7 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
         let q = in.uv + v * u;
         if any(q < vec2(0.0)) || any(q > vec2(1.0)) { continue; }
         // chi è fermo (la moto) non si spalma sullo sfondo che corre
-        let vq = length(textureLoad(moto, vec2<i32>(q * par.interna), 0).xy * dim) * par.forza;
+        let vq = length(textureSampleLevel(moto, lineare, q * scala, 0.0).xy * dim) * par.forza;
         let w = clamp(vq / max(lunga, 1.0) * 1.5, 0.0, 1.0);
         somma += min(textureSampleLevel(schermo, lineare, q, 0.0).rgb, vec3(80.0)) * w;
         pesi += w;

@@ -377,8 +377,13 @@ fn illumina(s_in: Punto) -> vec3<f32> {
     if s.vernice > 0.0 {
         let nvg = max(dot(s.ng, s.v), 1e-3);
         let fc = (0.04 + 0.96 * pow(1.0 - nvg, 5.0)) * s.vernice;
-        let rg = reflect(-s.v, s.ng);
+        var rg = reflect(-s.v, s.ng);
         var lucido = riflesso(s.p, rg, 0.05);
+        // l'asfalto bagnato non è uno specchio: allunga i riflessi in verticale
+        if s.vernice > 0.25 && s.ng.y > 0.7 {
+            let mosso = (1.0 - s.vernice) * 0.5 + 0.035;
+            rg = normalize(rg + vec3(0.0, (puntini(s.pixel.xy + 31.0) - 0.35) * mosso, 0.0) + (s.n - s.ng) * mosso);
+        }
         if s.vernice > 0.25 { lucido = riflesso_schermo(s.p, rg, lucido, s.pixel.xy, 0.05 + (1.0 - s.vernice) * 0.3); }
         c = c * (1.0 - fc) + lucido * fc * mix(chiuso, 1.0, 0.3);
     }

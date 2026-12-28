@@ -58,3 +58,13 @@ In `crates/sg_grafica/caratteri/`, file originali non modificati, licenza SIL Op
 |---|---|---|
 | `InterDisplay-Bold.otf` | Inter Display Bold | The Inter Project Authors, https://github.com/rsms/inter |
 | `LiberationSerif-Bold.ttf` | Liberation Serif Bold | Red Hat e Google, https://github.com/liberationfonts/liberation-fonts |
+
+<!-- natura -->
+## Natura (nessuna risorsa esterna)
+
+Foglie, rametti, fronde, erbe, fiori e immagini degli alberi lontani (`risorse/natura.sgn`) sono disegnati dal programma
+`strumenti/sg_natura`: contorni, nervature e colori sono calcolati, non ci sono fotografie né modelli di altri. Le cortecce, la roccia
+e il muschio usano i materiali CC0 della tabella qui sopra.
+
+Per rifare il file: `cargo run --release -p sg_natura -- crea risorse/natura.sgn` (circa un minuto).
+<!-- fine natura -->

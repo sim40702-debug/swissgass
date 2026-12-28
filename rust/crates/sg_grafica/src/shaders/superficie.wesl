@@ -1,5 +1,5 @@
 // Superficie generica del mondo.
-import package::shaders::mondo::{amb, satura, quota, rumore4, luci_accese, esposizione, caso2};
+import package::shaders::mondo::{amb, satura, quota, rumore4, rumore4_livello, luci_accese, esposizione, caso2, leggi_vicina};
 import package::shaders::luce::{Punto, punto_nuovo, colore_finale, bagna};
 import package::shaders::strati::{leggi, leggi_vario, mescola, terna};
 import bevy_pbr::render::{forward_io::VertexOutput, mesh_view_bindings::view};
@@ -10,6 +10,14 @@ import bevy_pbr::render::{forward_io::VertexOutput, mesh_view_bindings::view};
 fn s_piazza(p: vec2<f32>) -> vec2<f32> {
     let a = vec2(0.956, -0.292);
     return vec2(dot(p, a), dot(p, vec2(-a.y, a.x)));
+}
+
+/// Quanta neve c'è (come in `suolo.wesl`, che vuole altre immagini: qui non servono).
+fn quanta_neve(m: vec2<f32>, n: vec3<f32>, y: f32) -> f32 {
+    let mosso = (rumore4_livello(m / 170.0, 0.0).x - 0.5) * 420.0;
+    let fissa = smoothstep(-60.0, 220.0, y - amb.nuvole.w + mosso);
+    let fresca = amb.suolo.z * smoothstep(-90.0, 60.0, y - amb.suolo.w + mosso * 0.25);
+    return max(fissa, fresca) * smoothstep(0.35, 0.7, n.y);
 }
 
 @fragment
@@ -45,7 +53,33 @@ fn fragment(in: VertexOutput, @builtin(front_facing) davanti: bool) -> @location
     s.ruvido = m.ruvido;
     s.ao = m.ao * in.color.a;
     let su = satura(s.ng.y * 2.0 - 0.6);
-    bagna(&s, amb.suolo.x * mix(0.35, 1.0, su), dati.y);
+    let y = quota(s.p);
+    let mm = s.p.xz + amb.origine.xz;
+    // sotto un tetto non piove e non nevica
+    let sopra = leggi_vicina(s.p);
+    let aperto = 1.0 - satura((sopra.z - 0.8 - y) * 2.0) * smoothstep(0.45, 0.2, sopra.y);
+    bagna(&s, amb.suolo.x * mix(0.35, 1.0, su) * mix(0.15, 1.0, aperto), dati.y);
+    let pozze = amb.suolo.y * aperto * satura(s.ng.y * 30.0 - 29.0);
+    if pozze > 0.05 {
+        // l'acqua riempie prima i giunti tra le pietre, poi gli avvallamenti
+        let conca = rumore4_livello(mm / 23.0, 0.0).y * 0.6 + rumore4_livello(mm / 6.1, 0.0).x * 0.25 + (1.0 - m.altezza) * 0.3;
+        let livello = 1.02 - pozze * 0.48;
+        let a = smoothstep(livello, livello + 0.06, conca);
+        s.colore *= mix(1.0, 0.6, a);
+        s.ruvido = mix(s.ruvido, 0.05, a);
+        s.vernice = mix(s.vernice, 1.0, a);
+        s.n = normalize(mix(s.n, vec3(0.0, 1.0, 0.0), a));
+    }
+    let neve = quanta_neve(mm, s.ng, y) * aperto;
+    if neve > 0.01 {
+        // calpestata: a macchie si vede sotto
+        let r = rumore4_livello(mm / 9.7, 0.0);
+        let q = satura(neve * 1.35 - 0.12 + (r.y - 0.5) * 0.6 * (1.4 - neve) + (r.z - 0.5) * 0.25 - m.altezza * 0.15);
+        s.colore = mix(s.colore, vec3(0.80, 0.83, 0.88) * mix(0.86, 1.0, r.x), q);
+        s.ruvido = mix(s.ruvido, 0.75, q);
+        s.vernice *= 1.0 - q;
+        s.n = normalize(mix(s.n, s.ng + vec3(r.y - 0.5, 0.0, r.z - 0.5) * 0.25, q));
+    }
     if in.uv_b.y >= 10.0 {
         // si accende con i lampioni: il parametro dice quante centinaia di cd/m2
         s.luce_propria = in.color.rgb * ((in.uv_b.y - 10.0) * 100.0 * luci_accese() * esposizione());

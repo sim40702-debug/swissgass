@@ -177,6 +177,16 @@ impl Magazzino {
         chiave(&self.0.tasselli).entry(id).or_insert(letto).clone()
     }
 
+    /// Il tassello senza tenerlo in memoria: per le mappe, che ne guardano molti e lontani una volta sola.
+    pub fn tassello_di_passaggio(&self, id: IdTassello) -> Option<Arc<TasselloVivo>> {
+        if let Some(t) = self.in_memoria(id) {
+            return Some(t);
+        }
+        let i = *self.0.padrone.get(&id)?;
+        let t = self.0.regioni[i].pacchetto.tassello(id).ok()?;
+        Some(Arc::new(TasselloVivo::nuovo(id, t, i)))
+    }
+
     /// Solo se è già in memoria (thread principale).
     pub fn in_memoria(&self, id: IdTassello) -> Option<Arc<TasselloVivo>> {
         chiave(&self.0.tasselli).get(&id).cloned().flatten()

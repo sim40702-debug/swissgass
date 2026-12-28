@@ -51,7 +51,7 @@ fn vertex(@location(0) q: vec3<f32>) -> Esce {
     var lato_q = cross(asse, dir);
     lato_q = lato_q / max(length(lato_q), 1e-3);
     let pixel = d * 2.0 / (view.clip_from_view[1][1] * view.main_pass_viewport.w);
-    let vero = select(0.0011, 0.0042 * vario, neve);
+    let vero = select(0.0015, 0.0075 * vario, neve);
     let largo = max(vero, pixel * 0.62);
     let corto = select(lunga * 0.5, max(lunga * 0.5, largo), neve);
     p += lato_q * q.y * largo + asse * q.z * (corto + select(0.0, largo, neve));

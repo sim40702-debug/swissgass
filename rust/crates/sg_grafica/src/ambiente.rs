@@ -385,9 +385,9 @@ const EV_GALLERIA: f32 = 6.2;
 /// Esposizione (EV a ISO 100) secondo l'altezza del sole in gradi, a cielo sereno.
 pub fn ev_da_elevazione(el: f32) -> f32 {
     const PUNTI: [(f32, f32); 9] = [
-        (-18.0, 3.1),
-        (-8.0, 3.6),
-        (-4.0, 6.2),
+        (-18.0, 2.3),
+        (-8.0, 3.0),
+        (-4.0, 5.9),
         (-1.0, 8.9),
         (3.0, 10.9),
         (8.0, 11.9),

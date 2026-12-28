@@ -7,7 +7,7 @@ use bevy::light::{CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLi
 use bevy::post_process::bloom::Bloom;
 use bevy::prelude::*;
 use bevy::window::{MonitorSelection, PresentMode, PrimaryWindow, WindowMode};
-use sg_dati::impostazioni::{Impostazioni, Scala};
+use sg_dati::impostazioni::Scala;
 use sg_grafica::ambiente::{Ambiente, Meteo};
 use sg_grafica::effetti::EffettiAccesi;
 use sg_grafica::finale::Finale;
@@ -19,8 +19,7 @@ use sg_mondo::luci::LuciVere;
 use std::time::{Duration, Instant};
 
 /// Le scelte di chi gioca. Chi le cambia non deve fare altro: qui si vede che sono cambiate e si applicano.
-#[derive(Resource, Clone, Debug, Default)]
-pub struct Scelte(pub Impostazioni);
+pub use sg_ui::Scelte;
 
 /// Vero nelle fotografie: niente risoluzione dinamica, niente salvataggi.
 #[derive(Resource, Default)]
@@ -88,7 +87,13 @@ fn applica(
 }
 
 /// Ora, meteo e stagione scelti (solo quando cambiano nelle impostazioni).
-fn momento(scelte: Res<Scelte>, prova: Res<Prova>, mut amb: ResMut<Ambiente>, mut prima: Local<Option<(f32, String, bool, bool, u32)>>) {
+fn momento(
+    scelte: Res<Scelte>,
+    prova: Res<Prova>,
+    pausa: Res<sg_ui::Pausa>,
+    mut amb: ResMut<Ambiente>,
+    mut prima: Local<Option<(f32, String, bool, bool, u32)>>,
+) {
     if prova.0 {
         return;
     }
@@ -104,9 +109,10 @@ fn momento(scelte: Res<Scelte>, prova: Res<Prova>, mut amb: ResMut<Ambiente>, mu
     amb.ciclo = p.ciclo;
     amb.realistico = p.realistico;
     amb.giorno = if p.mese == 8 { 235.0 } else { (p.mese as f32 - 0.5) * 30.44 };
-    let all_inizio = prima.is_none();
+    // all'avvio, e quando si sceglie dal menu a gioco fermo, si vede subito com'è
+    let subito = prima.is_none() || pausa.0;
     *prima = Some(ora);
-    if all_inizio {
+    if subito {
         amb.a_regime();
     }
 }
@@ -264,6 +270,7 @@ impl Plugin for QualitaPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Scelte>()
             .init_resource::<Prova>()
+            .init_resource::<sg_ui::Pausa>()
             .init_resource::<Dinamica>()
             .add_systems(PreUpdate, (applica, momento, finestra))
             .add_systems(Last, (dinamica, salva, limita).chain());

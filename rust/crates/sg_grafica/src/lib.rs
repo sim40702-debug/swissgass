@@ -16,6 +16,7 @@ pub mod nuvole;
 pub mod regole;
 pub mod shader;
 pub mod temporale;
+pub mod verde;
 
 use bevy::prelude::*;
 
@@ -28,6 +29,7 @@ impl Plugin for GraficaPlugin {
             comune::ComunePlugin,
             nuvole::NuvolePlugin,
             materiali::MaterialiPlugin,
+            verde::VerdePlugin,
             case::CasePlugin,
             temporale::TemporalePlugin,
             finale::FinalePlugin,

@@ -26,6 +26,8 @@ pub struct Opzioni {
     pub attesa: u32,
     /// Profilo ed effetti con cui fotografare.
     pub scelte: sg_dati::impostazioni::Impostazioni,
+    /// Con gli strumenti di guida sopra la scena.
+    pub strumenti: bool,
 }
 
 #[derive(Deserialize, Clone, Debug, Default)]
@@ -191,11 +193,13 @@ pub fn gira(
     mag: Res<Magazzino>,
     mut inq: ResMut<Inquadratura>,
     mondo: Res<Mondo>,
-    (mappe, acque, veicolo, case): (
+    (mappe, acque, veicolo, case, verde, conti): (
         Res<MappeVive>,
         Res<sg_mondo::acque::Acque>,
         Res<crate::veicolo::VeicoloPronto>,
         Res<sg_mondo::case::Case>,
+        Res<sg_mondo::verde::VerdeVivo>,
+        Res<sg_grafica::verde::ContiVerde>,
     ),
     mut tmp: Query<(&mut Temporale, &mut Camera)>,
     (mut detto, mut vista): (Local<f32>, ResMut<Vista>),
@@ -220,6 +224,8 @@ pub fn gira(
         // le scene con la neve della 0.18.0 sono in pianura: lì il meteo realistico era spento
         amb.realistico = !s.meteo.starts_with("neve");
         guida.attiva = false;
+        // ogni foto comincia con una moto intera: niente ferite della scena di prima
+        guida.sim = sg_fisica::Simulatore::new(sg_fisica::IdVeicolo::Sm450, 1);
         let Some(q) = metti_su_strada(&mut guida, &mut suolo, &mag, s.x, s.z) else {
             error!("{}: nessuna strada vicina", s.id);
             r.attuale += 1;
@@ -265,7 +271,7 @@ pub fn gira(
     }
     r.contati += 1;
     // il mondo e le mappe devono essere pronti, poi l'upscaling si riempie
-    let pronto = mondo.pronto() && mappe.pronte() && acque.pronte() && veicolo.0 && case.pronte();
+    let pronto = mondo.pronto() && mappe.pronte() && acque.pronte() && veicolo.0 && case.pronte() && verde.pronto();
     if !pronto && r.contati < 20_000 {
         r.contati = 2;
         nuvole.subito = 2;
@@ -277,13 +283,14 @@ pub fn gira(
         if ora - *detto > 5.0 {
             *detto = ora;
             println!(
-                "{ora:.0} s: {} pezzi in corso, {} da fare, mappe {}, acque {}, veicolo {}, case {}",
+                "{ora:.0} s: {} pezzi in corso, {} da fare, mappe {}, acque {}, veicolo {}, case {}, {}",
                 mondo.in_corso,
                 mondo.mancanti,
                 mappe.stato(),
                 acque.pronte(),
                 veicolo.0,
-                case.pronte()
+                case.pronte(),
+                verde.stato()
             );
         }
         std::thread::sleep(std::time::Duration::from_millis(5));
@@ -345,6 +352,11 @@ pub fn gira(
     }
     if r.contati > attesa {
         r.in_corso = true;
+        if std::env::var("SG_CONTI").is_ok()
+            && let Ok(c) = conti.0.lock()
+        {
+            println!("{}: {:?}", s.id, *c);
+        }
         let percorso = r.cartella.join(format!("{}.png", s.id));
         scatta(&mut commands, &p, percorso);
     }

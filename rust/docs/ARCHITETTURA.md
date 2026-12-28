@@ -1,7 +1,25 @@
 # Architettura della versione Rust
 
-Le dipendenze vanno in una sola direzione: `sg_dati` ← `sg_fisica` ← `sg_mondo` ← `sg_grafica` ← `sg_ui`/`sg_audio` ← `sg_gioco`.
-I primi due non conoscono Bevy: si compilano in pochi secondi e si provano senza scheda video.
+Le dipendenze vanno in una sola direzione:
+
+```
+sg_dati ← sg_fisica ← sg_audio ─────────────┐
+   ↑                                        ├─ sg_gioco (il programma)
+sg_forme ← sg_grafica ← sg_mondo ← sg_ui ───┘
+```
+
+| Crate | Che cosa fa | Bevy |
+|---|---|---|
+| `sg_dati` | coordinate, formato dei pacchetti, impostazioni salvate | no |
+| `sg_fisica` | moto, auto, contatto con il suolo, danni | no |
+| `sg_forme` | geometrie dai dati: strade, terreno, case, piante, arredo | no |
+| `sg_audio` | motori, gomme, vento, natura, calcolati al momento | no |
+| `sg_grafica` | cielo, luce, materiali, nuvole, foschia, effetti, upscaling, colore finale, regole dei profili | sì |
+| `sg_mondo` | caricamento a tasselli, livelli di dettaglio, mappe d'ombra, lampioni, percorsi | sì |
+| `sg_ui` | strumenti, menu, mappe, garage | sì |
+| `sg_gioco` | mette tutto insieme; fotografie, benchmark | sì |
+
+Quelli senza Bevy si compilano in pochi secondi e si provano senza scheda video.
 
 ## Coordinate
 
@@ -23,6 +41,16 @@ per costruzione, e il gioco non deve rifare i conti a ogni avvio.
 
 `sg_fisica` chiede il suolo attraverso il tratto `Suolo`; l'implementazione vera legge le stesse quote da cui si disegna il mondo.
 
-## Chi possiede cosa
+## Un fotogramma
 
-Vedi `docs/STATO.md`.
+1. `Update`: comandi, fisica a 120 Hz, telecamera, particelle, suono.
+2. `PostUpdate`: posizione dell'occhio (`SeguiOcchio`), ambiente (`AggiornaAmbiente`: sole, meteo, esposizione), mappe d'ombra,
+   pezzi di mondo da costruire o togliere.
+3. Scheda video, a risoluzione interna: profondità e movimenti → ombre a cascata → oggetti opachi (luce, occlusione, contatto e
+   riflessi nello stesso programma) → copia per chi legge ciò che ha dietro → acqua e trasparenze → foschia.
+4. A risoluzione piena: upscaling temporale → sfocatura di movimento → bagliore → colore finale → interfaccia.
+
+## Luce
+
+Unità fisiche: lux, candele, cd/m². Tutto è già moltiplicato per l'esposizione prima di arrivare agli shader. Il modello è uno
+solo (`shaders/luce.wesl`): chi scrive un materiale riempie un `Punto` e chiama `colore_finale`.
