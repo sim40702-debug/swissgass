@@ -598,7 +598,9 @@ impl Lavoro<'_> {
                 continue;
             }
             self.opera(0.0, 1400.0, true, |_, b, _| {
-                b.prisma(&c, y0, y1, &fianco, Some(&sopra), Some(&sotto));
+                b.prisma(&c, y0, y1, &fianco, Some(&sopra), None);
+                b.cielo = 0.45;
+                b.prisma(&c, y0, y0 + 0.002, &fianco, None, Some(&sotto));
             });
         }
         // colonne e mensole
@@ -608,6 +610,7 @@ impl Lavoro<'_> {
             // gruppi di 35 m: il dettaglio solo per le colonne vicine
             let mie: Vec<_> = colonne.iter().filter(|c| (((c.centro[0] - 1175.0) / 35.0) as i32).clamp(0, 5) == k / 2).collect();
             self.opera(if vicino { 0.0 } else { 70.0 }, if vicino { 70.0 } else { 900.0 }, true, |io, b, _| {
+                b.cielo = 0.5;
                 for c in &mie {
                     let [x, y0, z] = c.centro;
                     let y1 = y0 as f32 + c.misure[2];
@@ -671,6 +674,7 @@ impl Lavoro<'_> {
             let d = (c - a) / l;
             let n = (l / passo).round() as i32;
             self.opera(0.0, 650.0, false, |io, b, _| {
+                b.cielo = 0.5;
                 b.sbarra(io.p(x0, y, z0), io.p(x1, y, z1), 0.18, 0.26, &ferro);
                 for k in 0..n {
                     let q = a + d * (f64::from(k) + 0.5) * l / f64::from(n);
@@ -688,6 +692,7 @@ impl Lavoro<'_> {
             }
         }
         self.opera(0.0, 240.0, false, |io, b, _| {
+            b.cielo = 0.5;
             // correnti del soffitto e lamelle della galleria, si vedono da sotto
             for o in [-1.9f64, 1.9] {
                 for k in 0..4 {
@@ -993,6 +998,7 @@ impl Lavoro<'_> {
         let settore = |k: usize, n: usize| [Faccia::SettoreA, Faccia::SettoreB, Faccia::SettoreC][(k / n).min(2)];
         let mut orologi = Vec::new();
         self.opera(0.0, 210.0, false, |io, b, _| {
+            b.cielo = 0.55;
             for (k, c) in ghisa.iter().enumerate() {
                 let q = io.p(c.centro[0], 0.0, c.centro[2]);
                 let p = |dx: f32, y: f32, dz: f32| Vec3::new(q.x + dx, y, q.z + dz);
@@ -1267,6 +1273,8 @@ impl Lavoro<'_> {
         // ascensori e cabine d'attesa di vetro
         let (ascensori, cabine) = (self.st.ascensori.clone(), self.st.cabine.clone());
         self.opera(0.0, 600.0, true, |io, b, g| {
+            b.cielo = 0.6;
+            g.cielo = 0.6;
             for q in &ascensori {
                 let y = 205.55f32;
                 let c = io.p(q[0], 0.0, q[1]);

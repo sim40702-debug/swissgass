@@ -26,9 +26,10 @@ fn lancetta(q: vec2<f32>, giro: f32, lunga: f32, larga: f32, px: f32) -> f32 {
 
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) davanti: bool) -> @location(0) vec4<f32> {
+    // il numero è uguale nei tre vertici ma l'interpolazione lo sporca di un niente: si guarda un poco sopra
     let segno = in.uv_b.y;
-    let tinta = segno > 0.0 && segno < 10.0 && fract(segno) > 0.25;
-    let modo = select(select(i32(segno), 10, segno >= 10.0), 11, segno < 0.0);
+    let tinta = segno > 0.0 && segno < 9.9 && fract(segno + 0.05) > 0.3;
+    let modo = select(select(i32(segno + 0.05), 10, segno >= 9.9), 11, segno < -0.05);
     let tag = mesh_functions::get_tag(in.instance_index);
     var s = punto_nuovo();
     s.p = in.world_position.xyz;
@@ -73,7 +74,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) davanti: bool) -> @location
                 s.colore = mix(s.colore, vec3(0.01), nera);
             }
             let schermo = s.colore;
-            s.luce_propria = pow(schermo, vec3(1.25)) * (mix(420.0, 130.0, buio) * espo);
+            s.luce_propria = pow(schermo, vec3(1.25)) * (mix(2200.0, 16.0, buio) * espo);
         }
         s.riflettanza = 0.4;
     } else if modo == 6 {
@@ -114,7 +115,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) davanti: bool) -> @location
             let y = fract(in.uv.y / 3.6);
             let c = mix(vec3(0.75, 0.55, 0.34), vec3(1.0, 0.86, 0.66), smoothstep(0.2, 0.85, y));
             let nv = satura(dot(s.ng, s.v));
-            s.luce_propria = c * (0.55 + 0.45 * rumore4(in.uv * 0.09).x) * (75.0 * buio * espo * (0.3 + 0.7 * nv));
+            s.luce_propria = c * (0.55 + 0.45 * rumore4(in.uv * 0.09).x) * (7.0 * buio * espo * (0.3 + 0.7 * nv));
         } else if tinta {
             let y = in.uv.y;
             let z = in.uv.x;
@@ -126,7 +127,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) davanti: bool) -> @location
             c = mix(c, vec3(0.10, 0.13, 0.25), sedile);
             c *= mix(0.45, 1.0, smoothstep(0.9, 1.7, y));
             let nv = satura(dot(s.ng, s.v));
-            s.luce_propria = c * (mix(30.0, 42.0, buio) * espo * (0.25 + 0.75 * nv));
+            s.luce_propria = c * (mix(60.0, 8.0, buio) * espo * (0.25 + 0.75 * nv));
         }
     } else {
         s.colore = m.colore * in.color.rgb;

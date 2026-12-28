@@ -286,16 +286,17 @@ pub fn auto(b: &mut Banco, tipo: Auto, liv: u8) {
         }
         let porte = if tipo == Auto::Furgone { vec![-0.32, 0.9] } else { vec![0.22, 1.12] };
         for z in &porte {
-            montante(b, *z, *z + 0.03, 0.07, if tipo == Auto::Furgone { &vern } else { &nero });
-        }
-        if tipo == Auto::Furgone {
-            // vano di carico cieco
-            for lato in [-1.0f32, 1.0] {
-                let q = [orlo(-0.3, lato, 0), orlo(2.18, lato, 0), orlo(2.18, lato, 2), orlo(-0.3, lato, 2)].map(|p| p + v(lato * 0.004, 0.0, 0.0));
-                let q = if lato > 0.0 { [q[1], q[0], q[3], q[2]] } else { q };
-                b.quadro(q, &vern);
+            if tipo != Auto::Furgone {
+                montante(b, *z, *z + 0.03, 0.07, &nero);
             }
         }
+    }
+    if tipo == Auto::Furgone {
+        // vano di carico cieco: lamiera su tutto il giro, vetro solo nel portellone
+        let mut zf: Vec<f32> = zc.iter().copied().filter(|z| *z > -0.26 && *z < 2.24).collect();
+        zf.insert(0, -0.28);
+        zf.push(2.25);
+        b.guscio(zf.iter().map(|z| vetrata(*z, 0.007)).collect(), &vern, 0.8);
     }
     // ruote
     for z in [zf, zr] {
@@ -304,7 +305,7 @@ pub fn auto(b: &mut Banco, tipo: Auto, liv: u8) {
         }
     }
     // fanali, calandra, targhe, specchi, fessure
-    let fanale = opaco(0xe8ecee).con(modo::SPECCHIO);
+    let fanale = vernice(0xc3cbd0);
     let rosso = vernice(0x7c0c12);
     for l in [-1.0f32, 1.0] {
         let y = curva(cofano, davanti + 0.1) - 0.09;
@@ -552,7 +553,7 @@ pub fn bus(b: &mut Banco, snodato: bool, liv: u8) {
     if liv < 2 {
         b.cassa(v(-0.012, 0.95, zf - 0.02), v(0.012, 2.52, zf), 0.0, &gomma(0x111213));
         for l in [-1.0f32, 1.0] {
-            b.cassa(v(l * 0.72, 0.62, zf - 0.02), v(l * 1.02, 0.82, zf + 0.05), 0.02, &opaco(0xe9edf0).con(modo::SPECCHIO));
+            b.cassa(v(l * 0.72, 0.62, zf - 0.02), v(l * 1.02, 0.82, zf + 0.05), 0.02, &vernice(0xd3dade));
             b.asta(v(l * 0.1, 0.97, zf - 0.03), v(l * 0.85, 1.25, zf - 0.035), 0.012, 6, &gomma(0x101112));
             b.curva(&[v(l * 1.2, 2.6, zf + 0.05), v(l * 1.38, 2.62, zf - 0.2), v(l * 1.4, 2.4, zf - 0.28)], 0.018, 8, &gomma(0x15171a));
             b.cassa(v(l * 1.4 - 0.1, 1.95, zf - 0.32), v(l * 1.4 + 0.1, 2.42, zf - 0.22), 0.03, &gomma(0x15171a));
@@ -768,7 +769,7 @@ fn testa_treno(b: &mut Banco, a: f32, l: f32, sez: &[(f32, f32); 12], muso: &Pen
         r
     };
     b.guscio(striscia(0, 3), muso, 0.5);
-    b.guscio(striscia(3, 6), &finestrini(), 0.5);
+    b.guscio(striscia(3, 6), &vetro_scuro(), 0.5);
     b.guscio(striscia(6, n - 1), spalla, 0.5);
     // montanti del parabrezza e finestrino laterale
     for lato in [-1.0f32, 1.0] {

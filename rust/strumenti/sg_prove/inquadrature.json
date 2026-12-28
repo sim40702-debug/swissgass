@@ -140,18 +140,18 @@
   {
    "id": "stazione_piazza",
    "nome": "Stazione di Locarno, la piazza e l'edificio",
-   "x": 1201.62,
-   "z": -310.76,
+   "x": 1190.55,
+   "z": -305.36,
    "ora": 10.5,
    "meteo": "sereno",
    "cam": {
     "assoluto": true,
-    "dx": 5.38,
-    "dy": 2.18,
-    "dz": 10.76,
-    "gx": 38.38,
-    "gy": 5.58,
-    "gz": -21.24
+    "dx": -0.55,
+    "dy": 2.11,
+    "dz": -1.14,
+    "gx": 47.45,
+    "gy": 5.21,
+    "gz": -27.64
    }
   },
   {

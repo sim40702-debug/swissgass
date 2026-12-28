@@ -70,6 +70,8 @@ pub struct Banco {
     m: Affine3A,
     /// Vicino a terra la luce arriva meno: oscura i vertici bassi (quota del suolo).
     pub terra: Option<f32>,
+    /// Quanto cielo arriva a questi pezzi (1 = aperto): sotto una tettoia la mappa della luce non lo sa.
+    pub cielo: f32,
     /// Versione per la distanza: chi costruisce salta i particolari.
     pub semplice: bool,
 }
@@ -82,11 +84,11 @@ impl Default for Banco {
 
 impl Banco {
     pub fn nuovo() -> Self {
-        Self { f: Forma::default(), m: Affine3A::IDENTITY, terra: Some(0.0), semplice: false }
+        Self { f: Forma::default(), m: Affine3A::IDENTITY, terra: Some(0.0), semplice: false, cielo: 1.0 }
     }
     /// Banco per geometrie grandi già in coordinate del tassello.
     pub fn grande() -> Self {
-        Self { f: Forma::default(), m: Affine3A::IDENTITY, terra: None, semplice: false }
+        Self { f: Forma::default(), m: Affine3A::IDENTITY, terra: None, semplice: false, cielo: 1.0 }
     }
 
     /// Posa dei pezzi spostati e girati (angolo attorno a y, 0 = verso -z).
@@ -103,7 +105,7 @@ impl Banco {
     pub fn v(&mut self, p: Vec3, n: Vec3, uv: Vec2, pen: &Pennello, ao: f32) -> u32 {
         let q = self.m.transform_point3(p);
         let n = self.m.transform_vector3(n).normalize_or(Vec3::Y);
-        let mut ao = ao;
+        let mut ao = ao * self.cielo;
         if let Some(t) = self.terra {
             let h = ((q.y - t) / 0.3).clamp(0.0, 1.0);
             ao *= 0.5 + 0.5 * h * (2.0 - h);
