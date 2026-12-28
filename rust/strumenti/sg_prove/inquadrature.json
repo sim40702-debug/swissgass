@@ -308,17 +308,17 @@
   },
   {
    "id": "prato_orselina",
-   "nome": "Prati e giardini a Orselina",
-   "x": 780,
-   "z": -1010,
+   "nome": "Giardini e siepi a Orselina, da Via Eco",
+   "x": 551,
+   "z": -1102,
    "ora": 11,
    "meteo": "sereno",
    "cam": {
     "dist": 7,
-    "alt": 1.6,
-    "ang": -50,
-    "guardaAvanti": 10,
-    "guardaAlt": 1.0
+    "alt": 1.8,
+    "ang": 165,
+    "guardaAvanti": -10,
+    "guardaAlt": 1.6
    }
   },
   {
@@ -351,6 +351,23 @@
     "ang": -70,
     "guardaAvanti": -4,
     "guardaAlt": 0.1
+   }
+  },
+  {
+   "id": "corteccia_platano",
+   "nome": "Corteccia di un platano del lungolago, da un metro e mezzo",
+   "x": 1247,
+   "z": 70,
+   "ora": 15,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 3.6,
+    "dy": 0.45,
+    "dz": -18.1,
+    "gx": 2.36,
+    "gy": 0.3,
+    "gz": -19.8
    }
   }
  ]

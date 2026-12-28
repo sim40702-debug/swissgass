@@ -1,4 +1,4 @@
-//! Conta le piante attorno a un punto e quanto costa metterle: `verde CARTELLA_DATI X Z`.
+//! Conta le piante attorno a un punto, quanto costa metterle e se qualcuna è fuori posto: `verde CARTELLA_DATI X Z [RAGGIO]`.
 use sg_dati::coord::IdTassello;
 use sg_forme::piante::Specie;
 use sg_grafica::verde::Mazzo;
@@ -65,6 +65,22 @@ fn main() {
     };
     let id = IdTassello::che_contiene(x, z);
     let _ = mag.vicinato(id);
+    // con una quarta cifra: gli alberi entro quel raggio, uno per uno
+    let raggio = n(3, 0.0);
+    if raggio > 0.0 {
+        if let Some(r) = mag.regione_di(id)
+            && let Some((s, i, t, _)) = r.rete.piu_vicina(x, z, 60.0)
+        {
+            let (a, b) = r.rete.segmento(s, i);
+            println!("strada a {}", a.lerp(b, t));
+        }
+        for (f, p) in posti::alberi(&mag, id).iter().flat_map(|m| m.piante()) {
+            if (p.x - x).hypot(p.z - z) < raggio {
+                println!("{} a {:.2} {:.2} {:.2}", nomi[f as usize], p.x, p.y, p.z);
+            }
+        }
+        return;
+    }
     let t = Instant::now();
     let v = (0..9)
         .map(|k| posti::alberi(&mag, IdTassello::new(id.ix + k % 3 - 1, id.iz + k / 3 - 1)))

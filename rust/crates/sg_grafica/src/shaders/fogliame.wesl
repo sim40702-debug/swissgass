@@ -121,7 +121,7 @@ fn sole_su_foglia(s: Punto, l: vec3<f32>, e: vec3<f32>) -> vec3<f32> {
     let nh = satura(dot(s.n, normalize(l + s.v)));
     let a = s.ruvido * s.ruvido;
     let d = (nh * a * a - nh) * nh + 1.0;
-    let lucido = 0.035 * a * a / (PI * d * d) * 0.5 * satura(nl * 2.0);
+    let lucido = 0.035 * a * a / (PI * d * d) * 0.14 * satura(nl * 2.0) * s.ao;
     return (s.colore / PI * davanti + s.passa / PI * attraversa + vec3(lucido)) * e;
 }
 

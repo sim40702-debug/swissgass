@@ -254,8 +254,17 @@ fn modo(r: Rametto) -> Modo {
     }
 }
 
-/// Un germoglio diritto con le foglie alterne.
-fn germoglio(d: &mut Disegno, m: &Modo, r: Rametto, a: Vec3, dir: Vec3, lungo: f32, c: &mut Caso) {
+/// Un germoglio diritto con le foglie alterne, dal punto `da` (0-1) in poi.
+fn germoglio(
+    d: &mut Disegno,
+    m: &Modo,
+    r: Rametto,
+    a: Vec3,
+    dir: Vec3,
+    lungo: f32,
+    da: f32,
+    c: &mut Caso,
+) {
     let curva = sfera(c) * 0.22;
     let asse = |t: f32| {
         a + dir * (lungo * t)
@@ -274,10 +283,10 @@ fn germoglio(d: &mut Disegno, m: &Modo, r: Rametto, a: Vec3, dir: Vec3, lungo: f
             m.legno,
         );
     }
-    let n = (lungo / m.ogni).max(3.0) as usize;
+    let n = (lungo * (1.0 - da) / m.ogni).max(3.0) as usize;
     let mut lato = c.capita(0.5);
     for i in 0..=n {
-        let t = 0.10 + 0.90 * i as f32 / n as f32;
+        let t = da + (1.0 - da) * i as f32 / n as f32;
         let p = asse(t);
         let avanti = (asse((t + 0.05).min(1.05)) - asse(t - 0.05)).normalize_or(dir);
         let traverso = Vec3::new(avanti.y, -avanti.x, 0.0).normalize_or(Vec3::X)
@@ -319,11 +328,27 @@ fn ramo(
     livelli: usize,
     c: &mut Caso,
 ) {
-    germoglio(d, m, r, a, dir, lungo, c);
+    // in una fronda le foglie stanno in punta ai rametti: tra un rametto e l'altro resta aria, e da lontano il contorno
+    // è frastagliato invece di sembrare una foglia sola enorme
+    germoglio(
+        d,
+        m,
+        r,
+        a,
+        dir,
+        lungo,
+        [0.10, 0.32, 0.72][livelli.min(2)],
+        c,
+    );
     if livelli == 0 {
         return;
     }
-    let n = ((lungo * m.lati) as usize).clamp(2, 16);
+    let fronda = livelli >= 2;
+    let n = if fronda {
+        9
+    } else {
+        ((lungo * m.lati) as usize).clamp(2, 16)
+    };
     let mut lato = c.capita(0.5);
     for i in 0..n {
         let t = 0.08 + 0.74 * (i as f32 + c.uno() * 0.5) / n as f32;
@@ -332,7 +357,13 @@ fn ramo(
         let ang = c.tra(0.55, 0.98);
         let verso = (dir * ang.cos() + traverso * ang.sin() + Vec3::Z * c.tra(-0.35, 0.35))
             .normalize_or(dir);
-        let l = lungo * (0.66 - 0.32 * t) * c.tra(0.62, 1.22);
+        let l = lungo
+            * if fronda {
+                0.56 - 0.26 * t
+            } else {
+                0.66 - 0.32 * t
+            }
+            * c.tra(0.62, 1.22);
         ramo(
             d,
             m,
