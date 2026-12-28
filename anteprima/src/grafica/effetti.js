@@ -11,6 +11,7 @@ export const EFFETTI = [
   { id: "dissolvenza", nome: "Oggetti lontani: livelli di dettaglio e dissolvenza", modulo: "istanze" },
   { id: "gallerie", nome: "In galleria non si disegna il mondo esterno (piu' veloce)", modulo: "gallerie" },
   { id: "dettaglioMateriali", nome: "Materiali: rilievo, usura e sporco", modulo: "pbr" },
+  { id: "rilievo", nome: "Edifici e arredo: rilievo vero da vicino", modulo: "edifici" },
   { id: "riflessi", nome: "Riflessi su acqua e asfalto bagnato", modulo: "riflessi" },
   { id: "bagliore", nome: "Bagliore delle luci", modulo: "bagliore" },
   { id: "volumetrica", nome: "Raggi di luce e foschia", modulo: "volumetrica" },
