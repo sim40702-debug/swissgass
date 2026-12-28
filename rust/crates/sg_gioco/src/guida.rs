@@ -42,8 +42,12 @@ pub struct SuoloVivo {
 
 impl Default for SuoloVivo {
     fn default() -> Self {
+        let mut suolo = SuoloMondo::new();
+        // il mondo è uno solo: la regola di appoggio di Locarno (la moto sta sull'asfalto che si vede) vale dappertutto.
+        // Nella 0.18.0 fuori da Locarno le ruote in salita stavano a scala, con salti fino a due metri.
+        suolo.imposta_appoggio_preciso(true);
         Self {
-            suolo: SuoloMondo::new(),
+            suolo,
             caricati: HashSet::new(),
             regioni: HashMap::new(),
             lavori: Vec::new(),

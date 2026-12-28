@@ -115,6 +115,8 @@ pub struct Magazzino(Arc<Dentro>);
 
 struct Dentro {
     scaffali: Vec<Scaffale>,
+    /// [`VICINA`] e [`LONTANA`]; le prove le accorciano con la variabile `SG_REGIONI=vicina,lontana` (metri).
+    distanze: (f64, f64),
     /// Quale regione possiede un tassello: prima il cuore, poi il margine.
     padrone: RwLock<HashMap<IdTassello, usize>>,
     vive: RwLock<Arc<Vec<Arc<RegioneViva>>>>,
@@ -148,6 +150,12 @@ fn rettangolo(ids: impl Iterator<Item = IdTassello>) -> Option<[f64; 4]> {
         let q = [x, x + LATO_TASSELLO, z, z + LATO_TASSELLO];
         Some(r.map_or(q, |r| [r[0].min(q[0]), r[1].max(q[1]), r[2].min(q[2]), r[3].max(q[3])]))
     })
+}
+
+fn distanze() -> Option<(f64, f64)> {
+    let v = std::env::var("SG_REGIONI").ok()?;
+    let (a, b) = v.split_once(',')?;
+    Some((a.parse().ok()?, b.parse().ok()?))
 }
 
 fn padroni(scaffali: &[Scaffale]) -> HashMap<IdTassello, usize> {
@@ -214,6 +222,7 @@ impl Magazzino {
         (
             Self(Arc::new(Dentro {
                 padrone: RwLock::new(padroni(&scaffali)),
+                distanze: distanze().unwrap_or((VICINA, LONTANA)),
                 scaffali,
                 vive: RwLock::default(),
                 cestino: Mutex::default(),
@@ -261,13 +270,13 @@ impl Magazzino {
                     mancano += 1;
                     occupato = true;
                 }
-                Stato::Chiusa if d < VICINA => {
+                Stato::Chiusa if d < self.0.distanze.0 => {
                     mancano += 1;
                     if prossima.is_none_or(|p| d < p.0) {
                         prossima = Some((d, i));
                     }
                 }
-                Stato::Viva if d > LONTANA => {
+                Stato::Viva if d > self.0.distanze.1 => {
                     *stato = Stato::Chiusa;
                     v.push(Lavoro::Libera(i));
                 }
@@ -613,5 +622,107 @@ impl Vicinato {
                     && sg_forme::forma::dentro(&e.contorno, p)
             })
         })
+    }
+}
+
+#[cfg(test)]
+mod prove {
+    use super::*;
+    use sg_dati::pacchetto::scrivi;
+    use std::path::PathBuf;
+
+    /// Due regioni finte da 2 x 2 km affiancate, con 1 km di margine: A a ovest, B a est.
+    fn cartella(nome: &str) -> PathBuf {
+        let c = std::env::temp_dir().join(format!("sg_magazzino_{nome}_{}", std::process::id()));
+        std::fs::create_dir_all(&c).unwrap();
+        for (n, x) in [("a", 0), ("b", 4)] {
+            let tasselli: Vec<_> = (0..8 * 8)
+                .map(|k| {
+                    let (dx, dz) = (k % 8 - 2, k / 8 - 2);
+                    let cuore = (0..4).contains(&dx) && (0..4).contains(&dz);
+                    (IdTassello::new(x + dx, dz), cuore, Tassello::default())
+                })
+                .collect();
+            let r = Regione {
+                id: n.into(),
+                ..Default::default()
+            };
+            scrivi(&c.join(format!("{n}.sgr")), &r, &tasselli).unwrap();
+        }
+        c
+    }
+
+    #[test]
+    fn ogni_tassello_ha_un_padrone_solo() {
+        let c = cartella("padroni");
+        let (m, errori) = Magazzino::apri(&c);
+        // manca solo l'orizzonte
+        assert_eq!((m.scaffali().len(), errori.len()), (2, 1));
+        assert!(m.regioni().is_empty(), "all'apertura si leggono solo gli indici");
+        assert_eq!(m.scaffali()[1].cuore, [2000.0, 4000.0, 0.0, 2000.0]);
+        assert_eq!(m.scaffali()[1].area, [1000.0, 5000.0, -1000.0, 3000.0]);
+        // il cuore di B è di B anche dove A ha il margine, e viceversa
+        assert_eq!(m.padrone(IdTassello::new(3, 1)), Some(0));
+        assert_eq!(m.padrone(IdTassello::new(4, 1)), Some(1));
+        assert_eq!(m.padrone(IdTassello::new(-2, 1)), Some(0));
+        assert_eq!(m.padrone(IdTassello::new(30, 1)), None);
+        let area = |v: &[[f64; 4]]| v.iter().map(|r| (r[1] - r[0]) * (r[3] - r[2])).sum::<f64>();
+        let (a, b) = (m.proprieta(0), m.proprieta(1));
+        // insieme coprono tutto una volta sola: 6 x 4 km
+        assert_eq!(area(&a) + area(&b), 24e6);
+        for r in &a {
+            for q in &b {
+                assert!(r[1] <= q[0] || r[0] >= q[1] || r[3] <= q[2] || r[2] >= q[3], "{r:?} {q:?}");
+            }
+        }
+        std::fs::remove_dir_all(&c).unwrap();
+    }
+
+    #[test]
+    fn le_regioni_vanno_e_vengono() {
+        let c = cartella("vita");
+        let (m, _) = Magazzino::apri(&c);
+        let segui = |x: f64| {
+            for l in m.da_fare(x, 1000.0) {
+                m.esegui(l);
+            }
+        };
+        // da lontano niente, poi la più vicina per prima, una alla volta
+        segui(-20_000.0);
+        assert_eq!((m.regioni().len(), m.in_arrivo()), (0, 0));
+        assert_eq!(m.da_fare(-8000.0, 1000.0), [Lavoro::Carica(0)]);
+        assert_eq!(m.in_arrivo(), 1);
+        assert!(m.da_fare(-8000.0, 1000.0).is_empty(), "una regione in arrivo non si chiede due volte");
+        m.esegui(Lavoro::Carica(0));
+        segui(-6000.0);
+        segui(-6000.0);
+        assert_eq!((m.regioni().len(), m.in_arrivo()), (2, 0));
+        let prima = m.generazione();
+        // tra le due distanze non cambia niente, oltre si libera
+        segui(-12_000.0);
+        assert_eq!((m.regioni().len(), m.generazione()), (2, prima));
+        let tenuta = m.regioni()[1].clone();
+        segui(-15_000.0);
+        assert_eq!(m.regioni().len(), 1);
+        assert_eq!(Arc::strong_count(&tenuta), 2, "chi la usa ancora non se la vede togliere");
+        assert!(!m.viva(IdTassello::new(5, 1)) && m.esiste(IdTassello::new(5, 1)));
+        std::fs::remove_dir_all(&c).unwrap();
+    }
+
+    #[test]
+    fn un_pacchetto_rovinato_lascia_il_posto_alla_vicina() {
+        let c = cartella("guasto");
+        let f = c.join("b.sgr");
+        let mut byte = std::fs::read(&f).unwrap();
+        // il blocco della regione è il primo dopo l'indice
+        let indice = u32::from_le_bytes([byte[8], byte[9], byte[10], byte[11]]) as usize;
+        byte[44 + indice + 3] ^= 0xff;
+        std::fs::write(&f, byte).unwrap();
+        let (m, _) = Magazzino::apri(&c);
+        assert!(m.carica(1).is_none());
+        assert_eq!(m.padrone(IdTassello::new(4, 1)), Some(0));
+        assert_eq!(m.padrone(IdTassello::new(8, 1)), None);
+        assert!(m.da_fare(5000.0, 1000.0).iter().all(|l| *l == Lavoro::Carica(0)));
+        std::fs::remove_dir_all(&c).unwrap();
     }
 }
