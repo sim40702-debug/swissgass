@@ -47,10 +47,23 @@ struct TasselloSuolo {
     edifici: Edifici,
 }
 
+/// Una regione già preparata: prepararla dura decine di millesimi di secondo e si può fare in un altro thread, metterla nel
+/// mondo è immediato.
+pub struct RegionePronta(Box<RegioneSuolo>);
+
+impl RegionePronta {
+    pub fn nuova(r: &Regione) -> Self {
+        Self(Box::new(RegioneSuolo::nuova(r)))
+    }
+}
+
+/// Un tassello già preparato, come [`RegionePronta`].
+pub struct TasselloPronto(TasselloSuolo);
+
 /// Implementazione vera di [`Suolo`].
 #[derive(Default)]
 pub struct SuoloMondo {
-    regioni: Vec<Option<RegioneSuolo>>,
+    regioni: Vec<Option<RegionePronta>>,
     tasselli: HashMap<IdTassello, TasselloSuolo>,
     griglia: Option<GrigliaTerreno>,
     edifici_liberi: Option<Edifici>,
@@ -74,15 +87,8 @@ fn facce<'a>(
     })
 }
 
-impl SuoloMondo {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    // --------------------------------------------------------------------------------------- caricamento
-
-    /// Aggiunge una regione e ritorna il suo numero (quello di [`IdStrada`]).
-    pub fn carica_regione(&mut self, r: &Regione) -> u16 {
+impl RegioneSuolo {
+    fn nuova(r: &Regione) -> Self {
         // pacchetti senza area: vale ovunque
         let area = if r.area[1] > r.area[0] {
             r.area
@@ -94,7 +100,7 @@ impl SuoloMondo {
                 f64::INFINITY,
             ]
         };
-        let nuova = RegioneSuolo {
+        Self {
             cuore: r.cuore,
             area,
             livello_lago: r.livello_lago,
@@ -113,22 +119,12 @@ impl SuoloMondo {
                 .iter()
                 .map(|p: &Piazza| (p.nome.clone(), p.superficie))
                 .collect(),
-        };
-        let libero = self.regioni.iter().position(Option::is_none);
-        let n = libero.unwrap_or(self.regioni.len());
-        if n == self.regioni.len() {
-            self.regioni.push(None);
-        }
-        self.regioni[n] = Some(nuova);
-        n as u16
-    }
-    pub fn scarica_regione(&mut self, numero: u16) {
-        if let Some(r) = self.regioni.get_mut(usize::from(numero)) {
-            *r = None;
         }
     }
+}
 
-    pub fn carica_tassello(&mut self, id: IdTassello, t: &Tassello) {
+impl TasselloPronto {
+    pub fn nuovo(id: IdTassello, t: &Tassello) -> Self {
         let (x0, z0) = id.angolo();
         let edifici = t
             .edifici
@@ -148,13 +144,43 @@ impl SuoloMondo {
                     .collect(),
             })
             .collect();
-        self.tasselli.insert(
-            id,
-            TasselloSuolo {
-                quote: t.quote.clone(),
-                edifici: Edifici::new(edifici),
-            },
-        );
+        Self(TasselloSuolo {
+            quote: t.quote.clone(),
+            edifici: Edifici::new(edifici),
+        })
+    }
+}
+
+impl SuoloMondo {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    // --------------------------------------------------------------------------------------- caricamento
+
+    /// Aggiunge una regione e ritorna il suo numero (quello di [`IdStrada`]).
+    pub fn carica_regione(&mut self, r: &Regione) -> u16 {
+        self.metti_regione(RegionePronta::nuova(r))
+    }
+    pub fn metti_regione(&mut self, nuova: RegionePronta) -> u16 {
+        let libero = self.regioni.iter().position(Option::is_none);
+        let n = libero.unwrap_or(self.regioni.len());
+        if n == self.regioni.len() {
+            self.regioni.push(None);
+        }
+        self.regioni[n] = Some(nuova);
+        n as u16
+    }
+    /// Toglie una regione e la ritorna: liberarla può durare qualche millesimo di secondo, si può fare altrove.
+    pub fn scarica_regione(&mut self, numero: u16) -> Option<RegionePronta> {
+        self.regioni.get_mut(usize::from(numero))?.take()
+    }
+
+    pub fn carica_tassello(&mut self, id: IdTassello, t: &Tassello) {
+        self.metti_tassello(id, TasselloPronto::nuovo(id, t));
+    }
+    pub fn metti_tassello(&mut self, id: IdTassello, t: TasselloPronto) {
+        self.tasselli.insert(id, t.0);
     }
     pub fn scarica_tassello(&mut self, id: IdTassello) {
         self.tasselli.remove(&id);
@@ -214,7 +240,7 @@ impl SuoloMondo {
             self.regioni
                 .iter()
                 .enumerate()
-                .filter_map(|(n, r)| r.as_ref().map(|r| (n as u16, r)))
+                .filter_map(|(n, r)| r.as_ref().map(|r| (n as u16, &*r.0)))
         };
         presenti()
             .find(|(_, r)| contiene(&r.cuore, x, z))
@@ -223,7 +249,12 @@ impl SuoloMondo {
 
     /// Nome della strada, piazza o via ("" se non ne ha).
     pub fn nome(&self, id: IdStrada) -> &str {
-        let regione = |n: u16| self.regioni.get(usize::from(n)).and_then(Option::as_ref);
+        let regione = |n: u16| {
+            self.regioni
+                .get(usize::from(n))
+                .and_then(Option::as_ref)
+                .map(|r| &r.0)
+        };
         match id {
             IdStrada::Nessuna | IdStrada::Marciapiede => "",
             IdStrada::Strada { regione: n, indice } => {

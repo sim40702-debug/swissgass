@@ -8,6 +8,7 @@
 # I file di lavoro (circa 700 MB) stanno in una cartella provvisoria e vengono cancellati alla fine, anche se qualcosa va storto.
 #   USCITA=<cartella>        dove mettere il .sgr (se manca: rust/dati)
 #   LAVORO=<cartella>        dove creare la cartella provvisoria (se manca: rust/dati)
+#   SG_CONVERTI=<programma>  sg_converti gia' costruito (se manca lo costruisce)
 #   CARGO_TARGET_DIR, JOBS   come sempre per cargo
 set -euo pipefail
 
@@ -51,8 +52,11 @@ echo "== Estraggo con il codice della 0.18.0"
 node --no-warnings "$qui/estrai/estrai.mjs" "$dati" "$lavoro/intermedi"
 
 echo "== Converto e verifico"
-(cd "$rust" && cargo build --release -p sg_converti ${JOBS:+-j "$JOBS"})
-programma="${CARGO_TARGET_DIR:-$rust/target}/release/sg_converti"
+programma="${SG_CONVERTI:-}"
+if [[ -z "$programma" ]]; then
+  (cd "$rust" && cargo build --release -p sg_converti ${JOBS:+-j "$JOBS"})
+  programma="${CARGO_TARGET_DIR:-$rust/target}/release/sg_converti"
+fi
 "$programma" converti "$dati" "$lavoro/intermedi" "$uscita/$id.sgr"
 "$programma" verifica "$uscita/$id.sgr"
 echo "== Fatto: $uscita/$id.sgr"

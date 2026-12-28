@@ -18,13 +18,11 @@ use sg_dati::coord::{IdTassello, LATO_TASSELLO};
 use sg_forme::edifici::casa::{Luce, Uscita};
 use sg_forme::edifici::gruppo::{Dettaglio, Fonte, Mondo, costruisci};
 use sg_forme::edifici::guscio::Guscio;
-use sg_forme::edifici::luoghi::Paesi;
 use sg_forme::edifici::tetto::Livello;
 use sg_grafica::ambiente::{Ambiente, AmbienteGpu, luci_accese};
 use sg_grafica::case::{MaterialiCase, a_mesh};
 use sg_grafica::regole::Regole;
 use std::collections::HashMap;
-use std::sync::Arc;
 
 /// Lato dei gruppi e distanza a cui finisce ogni livello: gli stessi numeri di `case.wesl`.
 const LATI: [f64; 4] = [62.5, 125.0, 1000.0, 4000.0];
@@ -59,7 +57,6 @@ struct Gruppo {
 #[derive(Resource, Default)]
 pub struct Case {
     gruppi: HashMap<Chiave, Gruppo>,
-    paesi: Option<Arc<Vec<Paesi>>>,
     mancanti: Option<usize>,
     nevica: bool,
     /// Vetrine arrivate e non ancora nella mappa della luce a terra.
@@ -94,15 +91,18 @@ fn distanza(k: Chiave, o: DVec3) -> f64 {
     d(o.x, a.x).hypot(d(o.z, a.y))
 }
 
-/// Il gruppo tocca almeno un tassello con dei dati?
-fn esiste(mag: &Magazzino, k: Chiave) -> bool {
+/// Il gruppo tocca almeno un tassello con dei dati, e la sua regione è caricata? `None` = non c'è niente.
+fn esiste(mag: &Magazzino, k: Chiave) -> Option<bool> {
     let a = origine(k);
     let t = IdTassello::che_contiene(a.x + 0.1, a.y + 0.1);
     let largo = (LATI[k.0 as usize] / LATO_TASSELLO).ceil() as i32;
-    (0..largo * largo).any(|i| mag.esiste(IdTassello::new(t.ix + i % largo, t.iz + i / largo)))
+    (0..largo * largo)
+        .map(|i| IdTassello::new(t.ix + i % largo, t.iz + i / largo))
+        .find(|id| mag.esiste(*id))
+        .map(|id| mag.viva(id))
 }
 
-fn lavora(mag: &Magazzino, paesi: &[Paesi], k: Chiave) -> Uscita {
+fn lavora(mag: &Magazzino, k: Chiave) -> Uscita {
     let o = origine(k);
     let lato = LATI[k.0 as usize];
     let primo = IdTassello::che_contiene(o.x + 0.1, o.y + 0.1);
@@ -110,14 +110,6 @@ fn lavora(mag: &Magazzino, paesi: &[Paesi], k: Chiave) -> Uscita {
         .flat_map(|z| (0..8).map(move |x| IdTassello::new(primo.ix + x, primo.iz + z)))
         .find_map(|id| mag.regione_di(id))
     else {
-        return Uscita::default();
-    };
-    let regione = mag
-        .regioni()
-        .iter()
-        .position(|r| Arc::ptr_eq(r, &reg))
-        .unwrap_or(0);
-    let Some(paesi) = paesi.get(regione) else {
         return Uscita::default();
     };
     let sagome = k.0 == 3;
@@ -157,7 +149,7 @@ fn lavora(mag: &Magazzino, paesi: &[Paesi], k: Chiave) -> Uscita {
         terreno: &terreno,
         rete: &reg.rete,
         urbano: &reg.regione.urbano,
-        paesi,
+        paesi: &reg.paesi,
     };
     let dettaglio = match k.0 {
         0 => Dettaglio::Casa(Livello::Vicino),
@@ -168,7 +160,7 @@ fn lavora(mag: &Magazzino, paesi: &[Paesi], k: Chiave) -> Uscita {
     costruisci(&m, o, lato, dettaglio)
 }
 
-/// I gruppi che servono, con la loro urgenza.
+/// I gruppi che servono, con la loro urgenza. Quelli di una regione non ancora caricata arriveranno con lei.
 fn elenca(mag: &Magazzino, case: &Case, o: DVec3) -> Vec<(Chiave, f64)> {
     let mut v = Vec::new();
     for (l, lato) in LATI.iter().enumerate() {
@@ -188,12 +180,7 @@ fn elenca(mag: &Magazzino, case: &Case, o: DVec3) -> Vec<(Chiave, f64)> {
                 if d > massimo + resta {
                     continue;
                 }
-                let a = origine(k);
-                let t = IdTassello::che_contiene(a.x + 0.1, a.y + 0.1);
-                let largo = (lato / LATO_TASSELLO).ceil() as i32;
-                if !(0..largo * largo)
-                    .any(|i| mag.esiste(IdTassello::new(t.ix + i % largo, t.iz + i / largo)))
-                {
+                if esiste(mag, k) != Some(true) {
                     continue;
                 }
                 // prima i livelli larghi vicini, poi i dettagli: subito qualcosa da vedere
@@ -224,17 +211,6 @@ fn aggiorna(
     case.scala = (f64::from(regole.case) / PASSO_SCALA)
         .round()
         .clamp(1.0, 200.0) as u32;
-    let paesi = case
-        .paesi
-        .get_or_insert_with(|| {
-            Arc::new(
-                mag.regioni()
-                    .iter()
-                    .map(|r| Paesi::nuovi(&r.regione.localita))
-                    .collect(),
-            )
-        })
-        .clone();
     // 1. lavori finiti
     let (mut finiti, mut in_corso) = (0, 0);
     for (k, g) in &mut case.gruppi {
@@ -341,7 +317,7 @@ fn aggiorna(
     // 2. che cosa serve
     let mut voglie = elenca(&mag, case, occhio.0);
     voglie.sort_by(|a, b| a.1.total_cmp(&b.1));
-    let mut mancanti = 0;
+    let mut mancanti = mag.in_arrivo();
     for (k, _) in &voglie {
         if case.gruppi.contains_key(k) {
             continue;
@@ -351,7 +327,7 @@ fn aggiorna(
             continue;
         }
         in_corso += 1;
-        let (m, p, q) = (mag.clone(), paesi.clone(), *k);
+        let (m, q) = (mag.clone(), *k);
         case.gruppi.insert(
             *k,
             Gruppo {
@@ -360,7 +336,7 @@ fn aggiorna(
                 muri: None,
                 vetri: None,
                 luci: Vec::new(),
-                lavoro: Some(AsyncComputeTaskPool::get().spawn(async move { lavora(&m, &p, q) })),
+                lavoro: Some(AsyncComputeTaskPool::get().spawn(async move { lavora(&m, q) })),
                 pronto: false,
                 tag: u32::MAX,
             },
@@ -408,7 +384,7 @@ fn aggiorna(
                 match case.gruppi.get(&sotto) {
                     Some(s) => s.pronto,
                     // fuori dai dati non c'è niente da aspettare
-                    None => !esiste(&mag, sotto),
+                    None => esiste(&mag, sotto).is_none(),
                 }
             };
             // almeno un gruppo vero, e nessuno che manca

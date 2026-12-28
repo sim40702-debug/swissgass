@@ -272,7 +272,7 @@ pub fn gira(
         let q = match trovata {
             Some(q) => q,
             // senza dati si fotografa solo il cielo: serve a regolare nuvole e luce in pochi secondi
-            None if mag.regioni().is_empty() => sg_fisica::PuntoStrada {
+            None if mag.vuoto() => sg_fisica::PuntoStrada {
                 posizione: [s.x, 205.0, s.z],
                 direzione: [0.0, -1.0],
             },

@@ -10,6 +10,7 @@ pub mod mappe;
 pub mod orizzonte;
 pub mod percorso;
 pub mod pezzi;
+pub mod regioni;
 pub mod spazio;
 pub mod verde;
 pub mod verde_posti;
@@ -25,6 +26,7 @@ impl Plugin for MondoPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins((
             spazio::SpazioPlugin,
+            regioni::RegioniPlugin,
             pezzi::PezziPlugin,
             mappe::MappePlugin,
             orizzonte::OrizzontePlugin,

@@ -149,9 +149,11 @@ pub struct Carte {
     pub cantone: Option<Arc<super::cantone::Cantone>>,
     lavoro: Option<Task<Pronte>>,
     chiesto: bool,
+    /// Regioni caricate quando si è fatto l'atlante.
+    generazione: u32,
 }
 
-type Pronte = (Arc<Atlante>, Result<Arc<super::cantone::Cantone>, String>);
+type Pronte = (Arc<Atlante>, Option<Result<Arc<super::cantone::Cantone>, String>>);
 
 impl Carte {
     fn di(&self, q: Quale) -> Option<Arc<dyn Carta>> {
@@ -169,27 +171,44 @@ pub(crate) fn prepara_carte(
     mag: Option<Res<sg_mondo::Magazzino>>,
     risorse: Res<super::CartellaRisorse>,
     mut carte: ResMut<Carte>,
+    stato: Option<ResMut<StatoMappa>>,
 ) {
-    if !carte.chiesto {
-        let Some(mag) = mag else { return };
-        let (mag, dove) = (mag.clone(), risorse.0.clone());
-        carte.chiesto = true;
-        carte.lavoro = Some(AsyncComputeTaskPool::get().spawn(async move {
-            let c = super::cantone::Cantone::leggi(&dove, mag.clone()).map(Arc::new);
-            let a = Atlante::nuovo(mag, |x, z| c.as_ref().ok().and_then(|c| c.lago(x, z)));
-            (Arc::new(a), c)
-        }));
+    let Some(mag) = mag else { return };
+    let carte = &mut *carte;
+    if let Some(l) = &mut carte.lavoro {
+        if let Some((a, c)) = block_on(poll_once(l)) {
+            carte.lavoro = None;
+            carte.atlante = Some(a);
+            match c {
+                Some(Ok(c)) => carte.cantone = Some(c),
+                Some(Err(e)) => error!("mappa del cantone: {e}"),
+                None => {}
+            }
+            // ciò che è già disegnato non ha le regioni nuove
+            if let Some(mut s) = stato {
+                s.foto = None;
+                s.insieme = None;
+            }
+        }
         return;
     }
-    let Some(l) = &mut carte.lavoro else { return };
-    if let Some((a, c)) = block_on(poll_once(l)) {
-        carte.lavoro = None;
-        carte.atlante = Some(a);
-        match c {
-            Ok(c) => carte.cantone = Some(c),
-            Err(e) => error!("mappa del cantone: {e}"),
-        }
+    // si aspetta che siano arrivate tutte: rifarlo a ogni regione sarebbe lavoro buttato
+    let nuova = mag.generazione();
+    let serve = !carte.chiesto || carte.generazione != nuova;
+    if !serve || mag.in_arrivo() > 0 || (mag.regioni().is_empty() && !mag.vuoto()) {
+        return;
     }
+    let (mag, dove) = (mag.clone(), risorse.0.clone());
+    let (prima, cantone) = (carte.atlante.clone(), carte.cantone.clone());
+    let leggi = !carte.chiesto;
+    carte.chiesto = true;
+    carte.generazione = nuova;
+    carte.lavoro = Some(AsyncComputeTaskPool::get().spawn(async move {
+        let c = leggi.then(|| super::cantone::Cantone::leggi(&dove, mag.clone()).map(Arc::new));
+        let k = c.as_ref().and_then(|c| c.as_ref().ok()).cloned().or(cantone);
+        let a = Atlante::nuovo(mag, prima.as_deref(), |x, z| k.as_ref().and_then(|c| c.lago(x, z)));
+        (Arc::new(a), c)
+    }));
 }
 
 /// Un'immagine già disegnata e cosa mostra.

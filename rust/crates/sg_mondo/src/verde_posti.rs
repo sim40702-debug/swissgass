@@ -1313,17 +1313,9 @@ pub fn erba(mag: &Magazzino, ix: i32, iz: i32) -> Option<Mazzo> {
 pub fn macchie_lontane(mag: &Magazzino, ix: i32, iz: i32) -> Option<Mazzo> {
     let (ax, az) = (ix as f64 * LATO_MACCHIE, iz as f64 * LATO_MACCHIE);
     let (cx, cz) = (ax + LATO_MACCHIE * 0.5, az + LATO_MACCHIE * 0.5);
-    let regioni = mag.regioni();
-    let dentro = regioni.iter().find(|r| {
-        let a = r.regione.area;
-        cx >= a[0] && cx < a[1] && cz >= a[2] && cz < a[3]
-    });
-    let orizzonte = mag.orizzonte();
-    let o = match (&dentro, &orizzonte) {
-        (Some(r), _) => &r.regione.lontano,
-        (None, Some(o)) => &**o,
-        _ => return None,
-    };
+    let larga = mag.larga();
+    let dentro = larga.regione(cx, cz);
+    let o = larga.maglia(cx, cz)?;
     if o.bosco.is_empty() {
         return None;
     }

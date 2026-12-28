@@ -46,6 +46,8 @@ pub struct VerdeVivo {
     posti: HashMap<Chiave, Stato>,
     mancanti: usize,
     in_corso: usize,
+    /// Generazione delle regioni all'ultimo giro.
+    regioni: u32,
     visto: bool,
     /// Dove si è deciso l'ultima volta che cosa serve.
     deciso: Option<bevy::math::DVec3>,
@@ -100,7 +102,9 @@ fn aggiorna(
     let o = occhio.0;
     let vivo = &mut *vivo;
     // fermi e senza lavori: niente da decidere (i conti si rifanno ogni 3 m)
-    if vivo.in_corso == 0
+    let regioni = std::mem::replace(&mut vivo.regioni, mag.generazione());
+    if regioni == vivo.regioni
+        && vivo.in_corso == 0
         && vivo.mancanti == 0
         && vivo.deciso.is_some_and(|d| d.distance(o) < 3.0)
         && !q.is_changed()
@@ -133,7 +137,7 @@ fn aggiorna(
     // 2. che cosa serve: più piccolo il numero, prima si fa
     servono.clear();
     attorno(o.x, o.z, LATO_TASSELLO, q.alberi as f64, |ix, iz, d| {
-        if mag.esiste(IdTassello::new(ix, iz)) {
+        if mag.viva(IdTassello::new(ix, iz)) {
             servono.insert((Che::Alberi, ix, iz), d);
         }
     });
@@ -149,6 +153,12 @@ fn aggiorna(
         if d > da {
             servono.insert((Che::Macchie, ix, iz), 600.0 + d * 0.3);
         }
+    });
+    // dove la regione sta ancora arrivando si aspetta: se no lì resterebbe il vuoto
+    servono.retain(|k, _| {
+        let l = k.0.lato();
+        let id = IdTassello::che_contiene((k.1 as f64 + 0.5) * l, (k.2 as f64 + 0.5) * l);
+        !mag.esiste(id) || mag.viva(id)
     });
     // 3. via ciò che è lontano (con un margine: non si rifà avanti e indietro)
     vivo.posti.retain(|k, s| {
@@ -175,7 +185,7 @@ fn aggiorna(
         .map(|(k, d)| (*k, *d))
         .collect();
     da_fare.sort_by(|a, b| a.1.total_cmp(&b.1));
-    vivo.mancanti = da_fare.len();
+    vivo.mancanti = da_fare.len() + mag.in_arrivo();
     for (k, _) in da_fare {
         if in_corso >= raggi.lavori {
             break;
