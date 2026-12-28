@@ -128,7 +128,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
             t.colore = mix(vec3(0.07, 0.066, 0.062), vec3(0.15, 0.145, 0.14), alto) * (0.7 + ghisa.colore.r * 0.6);
             t.colore *= mix(0.25, 1.0, smoothstep(0.0, 0.035, abs(r - 0.86)));
             t.ruvido = mix(0.6, 0.38, alto);
-            metallo = 0.75;
+            metallo = 0.35;
         } else {
             // caditoia: griglia
             let e = max(abs(q.x), abs(q.y));
@@ -137,7 +137,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
             let pieno = max(1.0 - sbarra, telaio);
             t.colore = mix(vec3(0.006), vec3(0.12, 0.115, 0.11), pieno);
             t.ruvido = 0.5;
-            metallo = 0.7 * pieno;
+            metallo = 0.25 * pieno;
         }
     } else if mezza < 40.0 && asfalto {
         let corsie = max(f32(cod & 15u), 1.0);

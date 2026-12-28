@@ -211,3 +211,32 @@ impl Plugin for ArredoPlugin {
         .add_systems(Update, consegna);
     }
 }
+
+#[cfg(test)]
+mod prove {
+    use sg_forme::arredo::{self as a, opere};
+
+    /// I numeri scritti sia in Rust sia negli shader sono gli stessi.
+    #[test]
+    fn shader_e_geometria_d_accordo() {
+        let ciclo = include_str!("shaders/arredo_ciclo.wesl");
+        for (nome, v) in [
+            ("CICLO", a::CICLO),
+            ("VERDE", a::VERDE),
+            ("GIALLO", a::GIALLO),
+            ("ROSSO_GIALLO", a::ROSSO_GIALLO),
+        ] {
+            let riga = format!("const {nome}: f32 = {v:?};");
+            assert!(ciclo.contains(&riga), "manca `{riga}`");
+        }
+        let strada = include_str!("shaders/strada.wesl");
+        for riga in [
+            format!("var e = {:?};", opere::FONDO),
+            format!("e += {:?} *", opere::CANDELE),
+            format!("round(lungo / {:?})", opere::PASSO_LAMPADE),
+            format!("lat, {:?})", opere::ALTA - 0.3),
+        ] {
+            assert!(strada.contains(&riga), "in strada.wesl manca `{riga}`");
+        }
+    }
+}

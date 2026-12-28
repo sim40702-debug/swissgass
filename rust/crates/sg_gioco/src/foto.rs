@@ -693,7 +693,11 @@ struct Anteprima;
 #[derive(Resource, Default)]
 struct DaRimettere(Option<(Entity, Entity, u8)>);
 
-fn rimetti(mut r: ResMut<DaRimettere>, anteprime: Query<Entity, With<Anteprima>>, mut commands: Commands) {
+fn rimetti(
+    mut r: ResMut<DaRimettere>,
+    anteprime: Query<Entity, With<Anteprima>>,
+    mut commands: Commands,
+) {
     let Some((occhio, schermo, n)) = r.0 else {
         return;
     };

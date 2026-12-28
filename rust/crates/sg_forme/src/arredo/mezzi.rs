@@ -632,7 +632,8 @@ fn finestrini() -> Pennello {
         .con(modo::VETRO + modo::TINTA)
 }
 
-/// Vetro con una luce calda dietro (di notte): `Tessuto` = locale chiuso, gli altri strati = vettura.
+/// Vetro con una luce calda dietro (di notte): `Tessuto` = locale chiuso, `AsfaltoVecchio` = parabrezza di un bus
+/// (corridoio in profondità), gli altri strati = vettura vista di fianco.
 pub fn porta_tinta(strato: Strato) -> Pennello {
     Pennello::nuovo(strato)
         .tinto([0.012, 0.016, 0.02])
@@ -667,6 +668,12 @@ fn finestra(b: &mut Banco, x: f32, z: [f32; 2], y: [f32; 2], liv: u8, pen: &Penn
             b.sbarra(q(a.0, a.1, 0.003), q(c.0, c.1, 0.003), 0.022, 0.022, &g);
         }
     }
+}
+
+/// Quanto arretra la fronte di un bus alla quota `y`: dritta fino al cruscotto, poi inclinata.
+fn inclina(y: f32) -> f32 {
+    let t = ((y - 0.95) / 2.1).max(0.0);
+    0.34 * t.powf(1.4)
 }
 
 /// Bus. `snodato` = 17.8 m in due casse con il soffietto, se no 12 m. Le porte stanno a destra (+x).
@@ -762,9 +769,25 @@ pub fn bus(b: &mut Banco, snodato: bool, liv: u8) {
             s.extend(altra);
             s
         };
-        b.guscio(zs.iter().map(|z| sezione(*z)).collect(), &corpo, 0.8);
+        let piega = |p: Vec3| {
+            if muso {
+                p + Vec3::Z * inclina(p.y) * ((z0 + 0.95 - p.z) / 0.95).clamp(0.0, 1.0)
+            } else {
+                p
+            }
+        };
+        b.guscio(
+            zs.iter()
+                .map(|z| sezione(*z).into_iter().map(piega).collect())
+                .collect(),
+            &corpo,
+            0.8,
+        );
         // chiusure
         for (z, verso) in [(*z0, -1.0f32), (*z1, 1.0)] {
+            if muso && verso < 0.0 {
+                continue; // davanti c'è la fronte bombata
+            }
             let w = if (verso < 0.0 && muso) || (verso > 0.0 && coda) {
                 m - 0.16
             } else {
@@ -807,7 +830,7 @@ pub fn bus(b: &mut Banco, snodato: bool, liv: u8) {
                     }
                 }
             }
-            let mut z = z0 + 0.3;
+            let mut z = z0 + if muso { 0.98 } else { 0.3 };
             let fine = z1 - 0.25;
             while z < fine - 0.5 {
                 let mut e = (z + 1.42).min(fine);
@@ -821,6 +844,16 @@ pub fn bus(b: &mut Banco, snodato: bool, liv: u8) {
                 }
                 finestra(b, x, [z, e - 0.05], [1.28, 2.62], liv, &v_int);
                 z = e;
+            }
+            // vetri incollati: fra un finestrino e l'altro è nero
+            if liv < 2 {
+                let k = |z: f32, y: f32| v(x + l * 0.002, y, z);
+                let (a, c) = (z0 + if muso { 0.95 } else { 0.2 }, z1 - 0.2);
+                let p = [k(a, 1.22), k(c, 1.22), k(c, 2.68), k(a, 2.68)];
+                b.quadro(
+                    if l > 0.0 { [p[1], p[0], p[3], p[2]] } else { p },
+                    &gomma(0x15171a),
+                );
             }
             // fascia
             let mut q = *z0 + 0.17;
@@ -877,71 +910,133 @@ pub fn bus(b: &mut Banco, snodato: bool, liv: u8) {
             &corpo,
         );
     }
-    // parabrezza, indicatore, fari, specchi, lunotto
+    // fronte bombata: carrozzeria sotto, parabrezza alto e indicatore in un solo vetro scuro
     let zf = -lungo / 2.0;
-    let q = [
-        v(1.05, 0.95, zf - 0.006),
-        v(-1.05, 0.95, zf - 0.006),
-        v(-1.05, 2.52, zf - 0.006),
-        v(1.05, 2.52, zf - 0.006),
-    ];
-    b.quadro(q, &finestrini());
-    let n = b.f.uv.len();
-    for (k, c) in q.iter().enumerate() {
-        b.f.uv[n - 4 + k] = [c.x, c.y];
-    }
-    b.quadro(
-        [
-            v(1.05, 2.55, zf - 0.006),
-            v(-1.05, 2.55, zf - 0.006),
-            v(-1.05, 2.95, zf - 0.006),
-            v(1.05, 2.95, zf - 0.006),
-        ],
-        &vetro_scuro(),
+    let mezza = m - 0.16;
+    let fronte = |x: f32, y: f32, fuori: f32| {
+        let t = x / mezza;
+        v(x, y, zf + inclina(y) - 0.13 * (1.0 - t * t) - fuori)
+    };
+    let passi = [10, 4, 2][liv.min(2) as usize];
+    let pezza = |b: &mut Banco, w: f32, quote: &[f32], fuori: f32, pen: &Pennello, vetro: bool| {
+        for y in quote.windows(2) {
+            for k in 0..passi {
+                let x = |k: usize| w - 2.0 * w * k as f32 / passi as f32;
+                let q = [
+                    fronte(x(k), y[0], fuori),
+                    fronte(x(k + 1), y[0], fuori),
+                    fronte(x(k + 1), y[1], fuori),
+                    fronte(x(k), y[1], fuori),
+                ];
+                b.quadro(q, pen);
+                // normali della superficie curva, non della faccetta
+                let n = b.f.uv.len();
+                for (j, p) in q.iter().enumerate() {
+                    let c = 2.0 * 0.13 * p.x / (mezza * mezza);
+                    let i = (inclina(p.y + 0.05) - inclina(p.y - 0.05)) / 0.1;
+                    b.f.normali[n - 4 + j] = v(c, i, -1.0).normalize().into();
+                    if vetro {
+                        b.f.uv[n - 4 + j] = [p.x, p.y];
+                    }
+                }
+            }
+        }
+    };
+    pezza(
+        b,
+        mezza,
+        &[0.32, 0.6, 1.0, 1.6, 2.3, 3.0],
+        0.0,
+        &corpo,
+        false,
     );
-    b.manifesto(0.0, [2.6, 2.9], 1.3, zf - 0.01, led, modo::LUMINOSO);
+    pezza(
+        b,
+        1.08,
+        &[0.98, 1.6, 2.3, 2.97],
+        0.005,
+        &gomma(0x101214),
+        false,
+    );
+    pezza(
+        b,
+        1.03,
+        &[1.03, 1.6, 2.3, 2.5],
+        0.01,
+        &porta_tinta(Strato::AsfaltoVecchio),
+        true,
+    );
+    // l'indicatore sta dietro il vetro, dritto
     b.manifesto(
         0.0,
-        [0.5, 0.62],
+        [2.6, 2.9],
+        1.3,
+        fronte(0.0, 2.6, 0.02).z,
+        led,
+        modo::LUMINOSO,
+    );
+    b.manifesto(
+        0.0,
+        [0.44, 0.56],
         0.42,
-        zf - 0.008,
+        fronte(0.0, 0.5, 0.012).z,
         Faccia::Targa3,
         modo::STAMPA,
     );
+    // fari: di notte i mezzi in servizio li tengono accesi
+    let bianca = Pennello::nuovo(Strato::Bianco)
+        .tinto([1.0, 0.96, 0.88])
+        .con(crate::lampioni::acceso(45.0));
+    let rossa = Pennello::nuovo(Strato::Bianco)
+        .tinto([1.0, 0.03, 0.02])
+        .con(crate::lampioni::acceso(5.0));
+    for l in [-1.0f32, 1.0] {
+        let p = |x: f32, y: f32, f: f32| fronte(l * x, y, f);
+        let lato = |q: [Vec3; 4]| if l > 0.0 { [q[1], q[0], q[3], q[2]] } else { q };
+        // gruppo ottico nero con due luci e la striscia
+        let gruppo = |b: &mut Banco, x: [f32; 2], y: [f32; 2], f: f32, pen: &Pennello| {
+            b.quadro(
+                lato([
+                    p(x[0], y[0], f),
+                    p(x[1], y[0], f),
+                    p(x[1], y[1], f),
+                    p(x[0], y[1], f),
+                ]),
+                pen,
+            );
+        };
+        gruppo(b, [0.58, 1.06], [0.62, 0.84], 0.008, &gomma(0x0e1012));
+        gruppo(b, [0.64, 0.78], [0.66, 0.76], 0.014, &bianca);
+        gruppo(b, [0.86, 1.0], [0.66, 0.76], 0.014, &bianca);
+        gruppo(b, [0.62, 1.03], [0.8, 0.82], 0.014, &bianca);
+    }
     if liv < 2 {
-        b.cassa(
-            v(-0.012, 0.95, zf - 0.02),
-            v(0.012, 2.52, zf),
-            0.0,
-            &gomma(0x111213),
+        // fascia bassa del paraurti
+        pezza(
+            b,
+            mezza - 0.02,
+            &[0.33, 0.42],
+            0.006,
+            &gomma(0x1a1c1f),
+            false,
         );
         for l in [-1.0f32, 1.0] {
-            b.cassa(
-                v(l * 0.72, 0.62, zf - 0.02),
-                v(l * 1.02, 0.82, zf + 0.05),
-                0.02,
-                &vernice(0xd3dade),
-            );
-            b.asta(
-                v(l * 0.1, 0.97, zf - 0.03),
-                v(l * 0.85, 1.25, zf - 0.035),
-                0.012,
-                6,
-                &gomma(0x101112),
-            );
+            let giu = fronte(l * 0.1, 1.06, 0.02);
+            let su = fronte(l * 0.82, 1.42, 0.022);
+            b.asta(giu, su, 0.012, 6, &gomma(0x101112));
             b.curva(
                 &[
-                    v(l * 1.2, 2.6, zf + 0.05),
-                    v(l * 1.38, 2.62, zf - 0.2),
-                    v(l * 1.4, 2.4, zf - 0.28),
+                    v(l * 1.14, 2.75, zf + 0.3),
+                    v(l * 1.36, 2.74, zf - 0.02),
+                    v(l * 1.4, 2.5, zf - 0.12),
                 ],
-                0.018,
+                0.022,
                 8,
                 &gomma(0x15171a),
             );
             b.cassa(
-                v(l * 1.4 - 0.1, 1.95, zf - 0.32),
-                v(l * 1.4 + 0.1, 2.42, zf - 0.22),
+                v(l * 1.4 - 0.1, 2.02, zf - 0.17),
+                v(l * 1.4 + 0.1, 2.52, zf - 0.07),
                 0.03,
                 &gomma(0x15171a),
             );
@@ -955,7 +1050,7 @@ pub fn bus(b: &mut Banco, snodato: bool, liv: u8) {
                 v(-0.95, 2.6, -0.005),
                 v(0.95, 2.6, -0.005),
             ],
-            &vetro_scuro(),
+            &finestrini(),
         );
         for l in [-1.0f32, 1.0] {
             b.cassa(
@@ -964,6 +1059,28 @@ pub fn bus(b: &mut Banco, snodato: bool, liv: u8) {
                 0.01,
                 &vernice(0x8c1016),
             );
+            let (a, c) = (l * 1.04 + 0.04, l * 1.04 - 0.04);
+            b.quadro(
+                [
+                    v(a, 0.86, -0.024),
+                    v(c, 0.86, -0.024),
+                    v(c, 1.08, -0.024),
+                    v(a, 1.08, -0.024),
+                ],
+                &rossa,
+            );
+        }
+        if liv < 2 {
+            // griglia del motore
+            for k in 0..5 {
+                let y = 0.92 + k as f32 * 0.09;
+                b.cassa(
+                    v(-0.75, y, -0.015),
+                    v(0.75, y + 0.05, 0.01),
+                    0.0,
+                    &gomma(0x1b1d20),
+                );
+            }
         }
         b.manifesto(0.0, [0.7, 0.82], 0.5, -0.006, Faccia::Targa3, modo::STAMPA);
     });

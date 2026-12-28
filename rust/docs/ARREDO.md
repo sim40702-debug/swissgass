@@ -38,3 +38,15 @@ Locarno, gallerie, ferrovie, funivie.
   vista con stazione, opere e oggetti (la tavola si salva con `SG_TAVOLA=file cargo test -p sg_grafica --lib tavola`).
 - `… --example arredo_posti -- regione.sgr oggetti.json x z raggio` conta e scrive gli oggetti.
 - `SG_CONTI=1 ./foto.sh …` scrive copie, geometrie diverse e triangoli dell'inquadratura.
+
+## Che cosa è inventato
+
+Nei dati ci sono semafori, segnali, strisce, panchine, cestini, fontane, 223 lampioni e la stazione. Il resto (bici,
+bar, cassette, armadietti, cartelloni, i 6 lampioni del piazzale dei bus in `stazione::PIAZZALE`) è messo con regole
+fisse, sempre uguale. Tavolini, chioschi e pensiline non hanno urti.
+
+## Costo
+
+Conti di `SG_CONTI` nella vista principale (le ombre non sono contate). Caso peggiore, il posteggio della stazione:
+203 mila triangoli di oggetti e 144 mila di opere col profilo `ultra_portatile`, 292 e 156 mila con quello normale.
+Di solito, in città, 8-36 mila di oggetti e 3-71 mila di opere. Il tempo sulla scheda video non è mai stato misurato.

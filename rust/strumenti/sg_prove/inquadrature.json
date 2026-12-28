@@ -1,6 +1,141 @@
 {
- "nota": "Inquadrature nuove della versione Rust: stesso formato di tools/grafica/inquadrature.json.",
  "inquadrature": [
+  {
+   "id": "piazzale_bus_notte",
+   "nome": "Piazzale dei bus alla stazione di notte",
+   "x": 1215.37,
+   "z": -395.42,
+   "ora": 22.5,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 7.63,
+    "dy": 0.45,
+    "dz": 17.62,
+    "gx": -4.37,
+    "gy": -0.55,
+    "gz": 24.22
+   }
+  },
+  {
+   "id": "funicolare",
+   "nome": "Funicolare Locarno-Orselina",
+   "x": 972.2,
+   "z": -269.4,
+   "ora": 15,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 37.8,
+    "dy": -0.32,
+    "dz": 29.4,
+    "gx": -22.2,
+    "gy": 2.68,
+    "gz": -60.6
+   }
+  },
+  {
+   "id": "bici_vicine",
+   "nome": "Bici nella rastrelliera",
+   "x": 1038.84,
+   "z": 130.91,
+   "ora": 11,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 2.33,
+    "dy": 1.35,
+    "dz": -0.67,
+    "gx": 4.76,
+    "gy": 0.35,
+    "gz": -2.98
+   }
+  },
+  {
+   "id": "tavolino_vicino",
+   "nome": "Tavolino di un bar in Piazza Grande a due metri",
+   "x": 840.27,
+   "z": -25.75,
+   "ora": 11,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": -4.31,
+    "dy": 1.94,
+    "dz": -18.32,
+    "gx": -3.36,
+    "gy": 1.34,
+    "gz": -20.83
+   }
+  },
+  {
+   "id": "segnale_vicino",
+   "nome": "Segnale di passaggio pedonale da vicino",
+   "x": 935.56,
+   "z": 122.44,
+   "ora": 10,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": -0.6,
+    "dy": 1.74,
+    "dz": -1.93,
+    "gx": -4.01,
+    "gy": 2.04,
+    "gz": -2.16
+   }
+  },
+  {
+   "id": "fontana",
+   "nome": "Fontana nei giardini",
+   "x": 953.48,
+   "z": 10.21,
+   "ora": 11,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 14.82,
+    "dy": 1.91,
+    "dz": -3.9,
+    "gx": 20.52,
+    "gy": 0.91,
+    "gz": -2.01
+   }
+  },
+  {
+   "id": "fermata",
+   "nome": "Fermata del bus con la pensilina",
+   "x": 1111.05,
+   "z": -441.51,
+   "ora": 16,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": -0.01,
+    "dy": 1.93,
+    "dz": -0.03,
+    "gx": -1.47,
+    "gy": 1.63,
+    "gz": 6.51
+   }
+  },
+  {
+   "id": "portale_a13",
+   "nome": "Portali delle gallerie dell'A13 verso Ascona",
+   "x": 89.83,
+   "z": 522.16,
+   "ora": 14,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": -1.83,
+    "dy": 2.14,
+    "dz": -0.16,
+    "gx": 16.17,
+    "gy": 2.34,
+    "gz": -25.16
+   }
+  },
   {
    "id": "incrocio_orelli",
    "nome": "Incrocio con i semafori in Via Orelli",
@@ -480,17 +615,17 @@
   },
   {
    "id": "prato_orselina",
-   "nome": "Prati e giardini a Orselina",
-   "x": 780,
-   "z": -1010,
+   "nome": "Giardini e siepi a Orselina, da Via Eco",
+   "x": 551,
+   "z": -1102,
    "ora": 11,
    "meteo": "sereno",
    "cam": {
     "dist": 7,
-    "alt": 1.6,
-    "ang": -50,
-    "guardaAvanti": 10,
-    "guardaAlt": 1.0
+    "alt": 1.8,
+    "ang": 165,
+    "guardaAvanti": -10,
+    "guardaAlt": 1.6
    }
   },
   {
@@ -692,6 +827,152 @@
    }
   },
     { "id": "foto_moto_sera", "x": 1200, "z": -131, "ora": 21.6, "meteo": "sereno", "cam": { "dist": 3.4, "alt": 0.75, "ang": 215, "guardaAvanti": 0.1, "guardaAlt": 0.75 } },
-    { "id": "foto_moto_giorno", "x": 1247, "z": 70, "ora": 17.4, "meteo": "sereno", "cam": { "dist": 3.4, "alt": 0.8, "ang": 150, "guardaAvanti": 0.1, "guardaAlt": 0.75 } }
+    { "id": "foto_moto_giorno", "x": 1247, "z": 70, "ora": 17.4, "meteo": "sereno", "cam": { "dist": 3.4, "alt": 0.8, "ang": 150, "guardaAvanti": 0.1, "guardaAlt": 0.75 } },
+  {
+   "id": "corteccia_platano",
+   "nome": "Corteccia di un platano del lungolago, da un metro e mezzo",
+   "x": 1247,
+   "z": 70,
+   "ora": 15,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 3.6,
+    "dy": 0.45,
+    "dz": -18.1,
+    "gx": 2.36,
+    "gy": 0.3,
+    "gz": -19.8
+   }
+  },
+  {
+   "id": "castello",
+   "nome": "Castello Visconteo",
+   "x": 590,
+   "z": 200,
+   "ora": 10.5,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": -22,
+    "dy": 7,
+    "dz": 26,
+    "gx": 26,
+    "gy": 10,
+    "gz": -34
+   }
+  },
+  {
+   "id": "sasso",
+   "nome": "Santuario della Madonna del Sasso dall'alto",
+   "x": 770,
+   "z": -100,
+   "ora": 10,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": -40,
+    "dy": 150,
+    "dz": -390,
+    "gx": -115,
+    "gy": 152,
+    "gz": -548
+   }
+  },
+  {
+   "id": "sasso_lungolago",
+   "nome": "La Madonna del Sasso dalla città",
+   "x": 804,
+   "z": -18,
+   "ora": 10.5,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 30,
+    "dy": 26,
+    "dz": 40,
+    "gx": -140,
+    "gy": 165,
+    "gz": -630
+   }
+  },
+  {
+   "id": "sant_antonio",
+   "nome": "Collegiata di Sant'Antonio",
+   "x": 480,
+   "z": -60,
+   "ora": 15,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 26,
+    "dy": 9,
+    "dz": 16,
+    "gx": -30,
+    "gy": 10,
+    "gz": 12
+   }
+  },
+  {
+   "id": "torre_comune",
+   "nome": "Torre del Comune da Piazza Grande",
+   "x": 790,
+   "z": -10,
+   "ora": 15,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": -8,
+    "dy": 2,
+    "dz": 10,
+    "gx": -70,
+    "gy": 17,
+    "gz": -8
+   }
+  },
+  {
+   "id": "maggia",
+   "nome": "La Maggia e il delta dall'alto",
+   "x": 437,
+   "z": 253,
+   "ora": 15,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": -300,
+    "dy": 160,
+    "dz": 200,
+    "gx": 300,
+    "gy": -160,
+    "gz": 1500
+   }
+  },
+  {
+   "id": "veicolo_casco",
+   "nome": "Vista dal casco, senza mondo",
+   "x": 1247,
+   "z": 70,
+   "ora": 15,
+   "meteo": "sereno",
+   "moto": {
+    "kmh": 0,
+    "secondi": 0.7,
+    "vista": "casco"
+   }
+  },
+  {
+   "id": "veicolo_casco_corsa",
+   "nome": "Vista dal casco in corsa, senza mondo",
+   "x": 1247,
+   "z": 70,
+   "ora": 15,
+   "meteo": "sereno",
+   "moto": {
+    "kmh": 60,
+    "secondi": 0.7,
+    "gas": 0.5,
+    "vista": "casco"
+   }
+  }
  ]
 }

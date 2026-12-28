@@ -254,8 +254,17 @@ fn modo(r: Rametto) -> Modo {
     }
 }
 
-/// Un germoglio diritto con le foglie alterne.
-fn germoglio(d: &mut Disegno, m: &Modo, r: Rametto, a: Vec3, dir: Vec3, lungo: f32, c: &mut Caso) {
+/// Un germoglio diritto con le foglie alterne, dal punto `da` (0-1) in poi.
+fn germoglio(
+    d: &mut Disegno,
+    m: &Modo,
+    r: Rametto,
+    a: Vec3,
+    dir: Vec3,
+    lungo: f32,
+    da: f32,
+    c: &mut Caso,
+) {
     let curva = sfera(c) * 0.22;
     let asse = |t: f32| {
         a + dir * (lungo * t)
@@ -274,10 +283,10 @@ fn germoglio(d: &mut Disegno, m: &Modo, r: Rametto, a: Vec3, dir: Vec3, lungo: f
             m.legno,
         );
     }
-    let n = (lungo / m.ogni).max(3.0) as usize;
+    let n = (lungo * (1.0 - da) / m.ogni).max(3.0) as usize;
     let mut lato = c.capita(0.5);
     for i in 0..=n {
-        let t = 0.10 + 0.90 * i as f32 / n as f32;
+        let t = da + (1.0 - da) * i as f32 / n as f32;
         let p = asse(t);
         let avanti = (asse((t + 0.05).min(1.05)) - asse(t - 0.05)).normalize_or(dir);
         let traverso = Vec3::new(avanti.y, -avanti.x, 0.0).normalize_or(Vec3::X)
@@ -319,11 +328,27 @@ fn ramo(
     livelli: usize,
     c: &mut Caso,
 ) {
-    germoglio(d, m, r, a, dir, lungo, c);
+    // in una fronda le foglie stanno in punta ai rametti: tra un rametto e l'altro resta aria, e da lontano il contorno
+    // è frastagliato invece di sembrare una foglia sola enorme
+    germoglio(
+        d,
+        m,
+        r,
+        a,
+        dir,
+        lungo,
+        [0.10, 0.32, 0.72][livelli.min(2)],
+        c,
+    );
     if livelli == 0 {
         return;
     }
-    let n = ((lungo * m.lati) as usize).clamp(2, 16);
+    let fronda = livelli >= 2;
+    let n = if fronda {
+        9
+    } else {
+        ((lungo * m.lati) as usize).clamp(2, 16)
+    };
     let mut lato = c.capita(0.5);
     for i in 0..n {
         let t = 0.08 + 0.74 * (i as f32 + c.uno() * 0.5) / n as f32;
@@ -332,7 +357,13 @@ fn ramo(
         let ang = c.tra(0.55, 0.98);
         let verso = (dir * ang.cos() + traverso * ang.sin() + Vec3::Z * c.tra(-0.35, 0.35))
             .normalize_or(dir);
-        let l = lungo * (0.66 - 0.32 * t) * c.tra(0.62, 1.22);
+        let l = lungo
+            * if fronda {
+                0.56 - 0.26 * t
+            } else {
+                0.66 - 0.32 * t
+            }
+            * c.tra(0.62, 1.22);
         ramo(
             d,
             m,
@@ -400,7 +431,12 @@ fn robinia(
 ) {
     let b = a + dir * lungo;
     d.legno(a, b, 0.004, 0.0015, [0.045, 0.036, 0.027]);
-    let n = (lungo / 0.050) as usize;
+    let n = (lungo
+        / if r == Rametto::RobiniaFronda {
+            0.085
+        } else {
+            0.050
+        }) as usize;
     let mut l = 1.0;
     for i in 0..=n {
         let t = 0.08 + 0.92 * i as f32 / n.max(1) as f32;
@@ -784,18 +820,14 @@ pub fn disegna(r: Rametto) -> (Quadro, Quadro) {
             }
         }
         Rametto::Spiga => {
-            for k in 0..3 {
-                let x = c.tra(-0.12, 0.12);
+            for k in 0..2 {
+                let x = c.tra(-0.2, 0.2);
                 let a = Vec3::new(x * l, 0.0, 0.0);
-                let b = Vec3::new(
-                    (x + c.tra(-0.18, 0.18)) * l,
-                    h * (0.97 - 0.12 * k as f32),
-                    0.0,
-                );
-                d.legno(a, b, 0.0011, 0.0007, [0.10, 0.10, 0.04]);
+                let b = Vec3::new((x + c.tra(-0.2, 0.2)) * l, h * (0.97 - 0.2 * k as f32), 0.0);
+                d.legno(a, b, 0.0008, 0.0005, [0.065, 0.075, 0.032]);
                 let dir = (b - a).normalize_or(Vec3::Y);
-                for i in 0..46 {
-                    let t = 0.70 + 0.30 * i as f32 / 46.0;
+                for i in 0..26 {
+                    let t = 0.78 + 0.22 * i as f32 / 26.0;
                     let s = if i % 2 == 0 { 1.0 } else { -1.0 };
                     let v = (dir + Vec3::X * s * c.tra(0.2, 0.75)).normalize_or(dir);
                     let tinta = Tinta {
@@ -807,8 +839,8 @@ pub fn disegna(r: Rametto) -> (Quadro, Quadro) {
                         a.lerp(b, t),
                         v,
                         Vec3::Z,
-                        c.tra(0.010, 0.020) * (1.25 - t * 0.6),
-                        0.0032,
+                        c.tra(0.008, 0.015) * (1.25 - t * 0.6),
+                        0.0024,
                         0.0,
                         0.0,
                         &tinta,
@@ -865,8 +897,16 @@ pub fn disegna(r: Rametto) -> (Quadro, Quadro) {
             }
         }
         _ => {
-            let m = modo(r);
+            let mut m = modo(r);
             let fronda = h > 1.2;
+            if fronda {
+                // più rada: la massa la fanno tante carte una dietro l'altra
+                m.ogni *= if r == Rametto::CastagnoFronda || r == Rametto::BetullaFronda {
+                    1.35
+                } else {
+                    1.9
+                };
+            }
             ramo(
                 &mut d,
                 &m,

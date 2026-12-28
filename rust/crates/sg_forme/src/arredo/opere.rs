@@ -20,8 +20,8 @@ pub const ALTA: f64 = 5.0;
 /// Una lampada ogni tanti metri di strada, al centro della volta (gli stessi numeri di `strada.wesl`).
 pub const PASSO_LAMPADE: f64 = 12.0;
 /// Candele di una lampada e luce diffusa di fondo (lux).
-const CANDELE: f32 = 1700.0;
-const FONDO: f32 = 80.0;
+pub const CANDELE: f32 = 1700.0;
+pub const FONDO: f32 = 80.0;
 
 struct Qui<'a> {
     rete: &'a Rete,
@@ -478,6 +478,17 @@ fn portale(
             c.p.y + f64::from(h),
         )
     };
+    // soletta ai piedi della facciata: il terreno è bucato fino a qui e accanto alla strada resterebbe il vuoto
+    b.verso(
+        [
+            p(-largo_s, -0.1, -2.0),
+            p(largo_d, -0.1, -2.0),
+            p(largo_d, -0.3, 8.0),
+            p(-largo_s, -0.3, 8.0),
+        ],
+        Vec3::Y,
+        &cemento,
+    );
     let z = sezione(m, alta);
     let mut arco: Vec<(f32, f32)> = z.clone();
     arco[0].1 = -0.3;

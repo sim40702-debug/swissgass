@@ -17,9 +17,10 @@ use bevy::tasks::{AsyncComputeTaskPool, Task, block_on, poll_once};
 use sg_dati::coord::{IdTassello, LATO_TASSELLO};
 use sg_forme::edifici::casa::{Luce, Uscita};
 use sg_forme::edifici::gruppo::{Dettaglio, Fonte, Mondo, costruisci};
+use sg_forme::edifici::guscio::Guscio;
 use sg_forme::edifici::luoghi::Paesi;
 use sg_forme::edifici::tetto::Livello;
-use sg_grafica::ambiente::{Ambiente, luci_accese};
+use sg_grafica::ambiente::{Ambiente, AmbienteGpu, luci_accese};
 use sg_grafica::case::{MaterialiCase, a_mesh};
 use sg_grafica::regole::Regole;
 use std::collections::HashMap;
@@ -44,6 +45,9 @@ const BIT_SCALA: u32 = 18;
 type Chiave = (u8, i32, i32);
 
 struct Gruppo {
+    /// Geometria della neve, tenuta da parte finché non nevica.
+    neve: Option<Guscio>,
+    bianco: Option<Entity>,
     muri: Option<Entity>,
     vetri: Option<Entity>,
     luci: Vec<(DVec3, Luce)>,
@@ -57,6 +61,7 @@ pub struct Case {
     gruppi: HashMap<Chiave, Gruppo>,
     paesi: Option<Arc<Vec<Paesi>>>,
     mancanti: Option<usize>,
+    nevica: bool,
     /// Vetrine arrivate e non ancora nella mappa della luce a terra.
     luci_nuove: bool,
     /// `Regole::case` in passi di [`PASSO_SCALA`]: viaggia nel `MeshTag`, così lo shader usa lo stesso numero.
@@ -209,7 +214,7 @@ fn aggiorna(
     radice: Res<Radice>,
     mut case: ResMut<Case>,
     mut forme: ResMut<Assets<Mesh>>,
-    (regole, mut lampioni): (Res<Regole>, ResMut<Lampioni>),
+    (regole, mut lampioni, gpu): (Res<Regole>, ResMut<Lampioni>, Res<AmbienteGpu>),
     mut visibili: Query<&mut Visibility>,
 ) {
     let (Some(mag), Some(mat)) = (mag, mat) else {
@@ -272,6 +277,7 @@ fn aggiorna(
             MeshTag::new(k.0 as u32),
         );
         g.tag = k.0 as u32;
+        g.neve = (!u.neve.vuoto()).then_some(u.neve);
         if !u.muri.vuoto() {
             let mut e = commands.spawn((
                 Triangoli(k.0, u.muri.triangoli()),
@@ -298,6 +304,40 @@ fn aggiorna(
             );
         }
     }
+    // la neve sulle sporgenze va alla scheda video solo se può esserci: nevica o si è molto in alto
+    let nevica = gpu.suolo.z > 0.01 || occhio.0.y as f32 > gpu.nuvole.w - 300.0;
+    if nevica != case.nevica {
+        case.nevica = nevica;
+        for g in case.gruppi.values() {
+            if let Some(e) = g.bianco
+                && let Ok(mut v) = visibili.get_mut(e)
+            {
+                v.set_if_neq(if nevica {
+                    Visibility::Inherited
+                } else {
+                    Visibility::Hidden
+                });
+            }
+        }
+    }
+    if nevica {
+        for (k, g) in &mut case.gruppi {
+            let Some(n) = g.neve.take() else { continue };
+            let o = origine(*k);
+            let (cella, scarto) = posto(DVec3::new(o.x, 0.0, o.y));
+            let e = commands.spawn((
+                Triangoli(k.0, n.triangoli()),
+                Mesh3d(forme.add(a_mesh(n))),
+                MeshMaterial3d(mat.muri.clone()),
+                Transform::from_translation(scarto),
+                cella,
+                ChildOf(radice.0),
+                MeshTag::new(g.tag),
+                NotShadowCaster,
+            ));
+            g.bianco = Some(e.id());
+        }
+    }
     // 2. che cosa serve
     let mut voglie = elenca(&mag, case, occhio.0);
     voglie.sort_by(|a, b| a.1.total_cmp(&b.1));
@@ -315,6 +355,8 @@ fn aggiorna(
         case.gruppi.insert(
             *k,
             Gruppo {
+                neve: None,
+                bianco: None,
                 muri: None,
                 vetri: None,
                 luci: Vec::new(),
@@ -335,7 +377,7 @@ fn aggiorna(
     case.gruppi.retain(|k, g| {
         let tieni = servono.contains(k);
         if !tieni {
-            for e in [g.muri, g.vetri].into_iter().flatten() {
+            for e in [g.muri, g.vetri, g.bianco].into_iter().flatten() {
                 commands.entity(e).despawn();
             }
             if k.0 == 1 {
@@ -386,7 +428,7 @@ fn aggiorna(
     for (k, tag) in nuovi {
         if let Some(g) = case.gruppi.get_mut(&k) {
             g.tag = tag;
-            for e in [g.muri, g.vetri].into_iter().flatten() {
+            for e in [g.muri, g.vetri, g.bianco].into_iter().flatten() {
                 commands.entity(e).insert(MeshTag::new(tag));
             }
         }
@@ -402,7 +444,10 @@ fn aggiorna(
         let quanti = if k.0 == 1 { 4 } else { 16 };
         let tutto = g.tag >> 2 & 0xffff == (1 << quanti) - 1
             && lontano < case.fine(k.0 as usize - 1) * 0.92;
-        for e in [g.muri, g.vetri].into_iter().flatten() {
+        for e in [g.muri, g.vetri, g.bianco.filter(|_| nevica)]
+            .into_iter()
+            .flatten()
+        {
             if let Ok(mut v) = visibili.get_mut(e) {
                 v.set_if_neq(if tutto {
                     Visibility::Hidden

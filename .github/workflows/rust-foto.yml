@@ -39,7 +39,7 @@ jobs:
         with:
           path: |
             rust/dati
-            rust/risorse/materiali.sgm
+            rust/risorse/materiali*.sgm
           key: mondo-${{ hashFiles('rust/crates/sg_dati/src/**', 'rust/strumenti/sg_converti/src/**', 'rust/strumenti/estrai/**', 'rust/strumenti/converti_regione.sh', 'rust/strumenti/sg_materiali/**', 'rust/crates/sg_forme/src/strato.rs') }}
           restore-keys: mondo-
           enableCrossOsArchive: true
@@ -92,6 +92,33 @@ jobs:
         if: always()
         with:
           name: foto-${{ steps.scatta.outputs.nome }}
+          path: foto
+          retention-days: 5
+
+  # Il gioco vero, in una finestra finta, che guida da solo per Locarno: deve arrivare in fondo e scrivere il rapporto
+  finestra:
+    needs: costruisci
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: gioco
+          path: porta
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mesa-vulkan-drivers libasound2t64 libudev1 libwayland-client0 libxkbcommon0 libxkbcommon-x11-0 libx11-6 libx11-xcb1 libxcursor1 libxi6 libxrandr2 xvfb
+          chmod +x porta/swissgass; mkdir -p foto
+          export SG_DATI=$PWD/porta/dati SG_RISORSE=$PWD/porta/risorse SG_CARTELLA=$PWD/foto RUST_LOG=warn NO_COLOR=1
+          # il più leggero possibile: qui conta che arrivi in fondo, non quanto ci mette
+          echo '{"grafica":{"profilo":"bassa","scala":{"fissa":0.5}}}' > foto/impostazioni.json
+          timeout 2400 xvfb-run -s "-screen 0 640x360x24" porta/swissgass --benchmark > foto/registro.txt 2>&1 || echo "esito $?"
+          tail -20 foto/registro.txt; cat foto/benchmark_*.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: foto-benchmark
           path: foto
           retention-days: 5
 

@@ -24,7 +24,7 @@ fn satura(x: f32) -> f32 { return clamp(x, 0.0, 1.0); }
 fn copertura(q: vec2<f32>) -> f32 {
     let n = textureSampleLevel(rumore, camp, q, 3.0).x * 0.62 + textureSampleLevel(rumore, camp, q * 1.7 + 0.37, 3.5).y * 0.38;
     let soglia = 1.0 - amb.nuvole.x * 0.78;
-    return smoothstep(soglia - 0.03, soglia + 0.14, n);
+    return smoothstep(soglia - 0.06, soglia + 0.12, n);
 }
 
 // densità (0-1) nel punto p del mondo: sbuffi tondi che superano una soglia. La soglia si alza verso la cima e fuori dalle
@@ -35,9 +35,9 @@ fn densita(p: vec3<f32>, fine: bool) -> f32 {
     let q = (p.xz + amb.nuvole.yz) / 9000.0;
     let c = copertura(q);
     if c <= 0.02 { return 0.0; }
-    let alto = mix(0.22, 1.0, c);
+    let alto = mix(0.14, 1.0, c * c);
     let soglia = mix(0.80, 0.42 - 0.16 * satura(amb.nuvole.x * 1.6 - 0.8), c) + 0.34 * smoothstep(alto * 0.25, alto, h) + 0.4 * smoothstep(0.05, 0.0, h);
-    let r = vec3(p.x + amb.nuvole.y * 1.15, p.y, p.z + amb.nuvole.z * 1.15);
+    let r = vec3(p.x + amb.nuvole.y * 1.15, p.y * 1.8, p.z + amb.nuvole.z * 1.15);
     var w = textureSampleLevel(rumore3, camp, r / 3300.0, 0.0).r;
     if w + 0.32 < soglia { return 0.0; }
     w = w * 0.62 + textureSampleLevel(rumore3, camp, r / 1370.0 + 0.17, 0.0).r * 0.38;
@@ -140,7 +140,7 @@ fn principale(@builtin(global_invocation_id) id: vec3<u32>) {
         let grana = textureSampleLevel(rumore, camp, vec2(r.x / 31000.0, r.y / 5200.0) + storta * 0.30 + fibra * 0.05, 1.0).y;
         let velo = textureSampleLevel(rumore, camp, r / 61000.0 + 0.43, 1.0).x;
         let zona = smoothstep(0.48, 0.80, textureSampleLevel(rumore, camp, r / 143000.0 + 0.21, 0.0).x);
-        var a = (smoothstep(0.40, 0.95, velo) * 0.35 + smoothstep(0.45, 1.0, fibra * 0.62 + grana * 0.42) * 0.65) * zona * 0.42 * (1.0 - amb.nuvole.x * 0.5);
+        var a = (smoothstep(0.40, 0.95, velo) * 0.35 + smoothstep(0.45, 1.0, fibra * 0.62 + grana * 0.42) * 0.65) * zona * 0.27 * (1.0 - amb.nuvole.x * 0.5);
         a *= exp(-tc / 38000.0);
         let g = 0.6;
         let fase = 0.35 + 0.9 * (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * cos_s, 1.5) * 0.25;

@@ -20,7 +20,7 @@ fn vertex(v: Entra) -> Fuori {
     o.position = q.clip;
     o.p = vec4(q.p, 1.0);
     @if(MOTION_VECTOR_PREPASS)
-    o.prima = mesh_functions::mesh_position_local_to_world(mesh_functions::get_previous_world_from_local(v.istanza), vec4(v.posizione, 1.0));
+    o.prima = mesh_functions::mesh_position_local_to_world(mesh_functions::get_previous_world_from_local(v.istanza), vec4(v.posizione, 1.0)) - vec4(0.0, q.giu, 0.0, 0.0);
     @else
     o.prima = o.p;
     o.dati = v.dati;

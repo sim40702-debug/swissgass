@@ -4,13 +4,13 @@
 //! prova risoluzioni ed effetti uno alla volta, per sapere quanti millisecondi costa ognuno su questo computer.
 //! Il risultato è un file di testo (e uno JSON) nella cartella personale, da mandare a chi sviluppa.
 
-use crate::diagnosi::{memoria, passaggi, percentile};
+use crate::diagnosi::{memoria, memoria_video, passaggi, percentile};
 use crate::guida::{Guida, SuoloVivo, metti_su_strada};
 use crate::occhio::{Inquadratura, Vista};
 use crate::qualita::Scelte;
 use bevy::diagnostic::DiagnosticsStore;
 use bevy::prelude::*;
-use bevy::render::renderer::RenderAdapterInfo;
+use bevy::render::renderer::{RenderAdapterInfo, RenderDevice};
 use serde::Serialize;
 use sg_dati::impostazioni::{Effetto, Impostazioni, Profilo, Scala};
 use sg_grafica::ambiente::Ambiente;
@@ -73,6 +73,9 @@ struct Rapporto {
     processori: usize,
     finestra: [u32; 2],
     software: bool,
+    /// Secondi dall'avvio del programma a quando il mondo è pronto da guidare.
+    avvio_s: f32,
+    video_mb: Option<f32>,
     esiti: Vec<Esito>,
 }
 
@@ -83,6 +86,8 @@ pub(crate) struct InCorso {
     /// Secondi dall'inizio del passo; negativi = si aspetta che tutto sia caricato e stabile.
     tempo: f32,
     tempi: Vec<f32>,
+    /// Secondi veri passati dall'apertura del programma a quando si può guidare (solo se si parte da riga di comando).
+    avvio: Option<f32>,
     prima: Impostazioni,
     vista: Vista,
     esiti: Vec<Esito>,
@@ -186,7 +191,7 @@ fn gira(
     mut amb: ResMut<Ambiente>,
     (mut vista, mut inq): (ResMut<Vista>, ResMut<Inquadratura>),
     d: Res<DiagnosticsStore>,
-    scheda: Option<Res<RenderAdapterInfo>>,
+    (scheda, dispositivo): (Option<Res<RenderAdapterInfo>>, Option<Res<RenderDevice>>),
     finestre: Query<&Window>,
     mut esci: MessageWriter<AppExit>,
 ) {
@@ -200,6 +205,7 @@ fn gira(
             quale: 0,
             tempo: f32::NEG_INFINITY,
             tempi: Vec::new(),
+            avvio: None,
             prima: scelte.0.clone(),
             vista: *vista,
             esiti: Vec::new(),
@@ -213,7 +219,8 @@ fn gira(
         *vista = c.vista;
         guida.automatico = None;
         inq.segue = true;
-        let r = rapporto(&c, scheda.as_deref(), finestre.iter().next());
+        let video = dispositivo.as_ref().and_then(|d| memoria_video(d)).map(|v| v.0);
+        let r = rapporto(&c, scheda.as_deref(), video, finestre.iter().next(), b.poi_esci);
         match scrivi(&r) {
             Ok(f) => {
                 println!("{}", f.display());
@@ -254,8 +261,8 @@ fn gira(
             guida.sim.imposta_velocita(0.0);
         }
         c.tempo = if pronto { (c.tempo + dt.min(0.1)).min(0.0) } else { -1.5 };
-        if c.tempo >= 0.0 {
-            c.tempo = 0.0;
+        if pronto && c.avvio.is_none() {
+            c.avvio = Some(tempo.elapsed_secs());
         }
     } else {
         c.tempo += dt;
@@ -288,7 +295,7 @@ fn esito(p: &Passo, tempi: &mut [f32], d: &DiagnosticsStore) -> Esito {
     }
 }
 
-fn rapporto(c: &InCorso, scheda: Option<&RenderAdapterInfo>, f: Option<&Window>) -> Rapporto {
+fn rapporto(c: &InCorso, scheda: Option<&RenderAdapterInfo>, video: Option<f32>, f: Option<&Window>, da_riga: bool) -> Rapporto {
     let nome = scheda.map(|s| s.name.clone()).unwrap_or_default();
     Rapporto {
         versione: env!("CARGO_PKG_VERSION"),
@@ -299,6 +306,8 @@ fn rapporto(c: &InCorso, scheda: Option<&RenderAdapterInfo>, f: Option<&Window>)
         sistema: format!("{} {}", std::env::consts::OS, std::env::consts::ARCH),
         processori: std::thread::available_parallelism().map_or(0, usize::from),
         finestra: f.map(|f| [f.physical_width(), f.physical_height()]).unwrap_or_default(),
+        avvio_s: if da_riga { c.avvio.unwrap_or_default() } else { 0.0 },
+        video_mb: video,
         esiti: c.esiti.clone(),
     }
 }
@@ -309,6 +318,12 @@ fn in_testo(r: &Rapporto) -> String {
     let _ = writeln!(s, "Swissgass {}: {}", r.versione, r.tipo);
     let _ = writeln!(s, "scheda: {} ({})", r.scheda, r.driver);
     let _ = writeln!(s, "sistema: {}, {} processori, finestra {} x {}", r.sistema, r.processori, r.finestra[0], r.finestra[1]);
+    if r.avvio_s > 0.0 {
+        let _ = writeln!(s, "pronto da guidare dopo {:.1} s dall'avvio", r.avvio_s);
+    }
+    if let Some(v) = r.video_mb {
+        let _ = writeln!(s, "memoria della grafica: {v:.0} MB");
+    }
     if r.software {
         let _ = writeln!(s, "ATTENZIONE: disegna il processore, non una scheda video. Questi tempi non dicono niente del gioco vero.");
     }

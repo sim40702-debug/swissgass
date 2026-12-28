@@ -62,7 +62,7 @@ fn fragment(in: V) -> @location(0) vec4<f32> {
                         let v = leggi_vicina(p);
                         s *= smoothstep(v.x - 0.6, v.x + 1.4, quota(p));
                     }
-                    c += amb.luce.rgb * s * f_sole * densa * dt * passa;
+                    c += amb.luce.rgb * s * f_sole * densa * dt * passa * 0.7;
                 }
             }
             if faro {
