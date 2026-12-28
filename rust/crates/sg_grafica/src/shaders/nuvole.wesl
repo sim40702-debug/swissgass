@@ -27,26 +27,24 @@ fn copertura(q: vec2<f32>) -> f32 {
     return smoothstep(soglia - 0.06, soglia + 0.12, n);
 }
 
-// densità (0-1) nel punto p del mondo: sbuffi tondi che superano una soglia. La soglia si alza verso la cima e fuori dalle
-// zone coperte, così la base è piatta e i bordi sono sempre fatti di sbuffi, mai di una curva liscia.
+// densità (0-1) nel punto p del mondo. Ogni punto della mappa ha una cima: sotto la cima è pieno, la base è piatta e il
+// rumore scolpisce solo i bordi. Così una nuvola è un corpo solo, mai una pila di fette.
 fn densita(p: vec3<f32>, fine: bool) -> f32 {
     let h = (p.y - BASE) / (CIMA - BASE);
     if h <= 0.0 || h >= 1.0 { return 0.0; }
-    let q = (p.xz + amb.nuvole.yz) / 9000.0;
-    let c = copertura(q);
+    let c = copertura((p.xz + amb.nuvole.yz) / 9000.0);
     if c <= 0.02 { return 0.0; }
-    let alto = mix(0.14, 1.0, c * c);
-    let soglia = mix(0.80, 0.42 - 0.16 * satura(amb.nuvole.x * 1.6 - 0.8), c) + 0.34 * smoothstep(alto * 0.25, alto, h) + 0.4 * smoothstep(0.05, 0.0, h);
-    let r = vec3(p.x + amb.nuvole.y * 1.15, p.y * 1.8, p.z + amb.nuvole.z * 1.15);
-    var w = textureSampleLevel(rumore3, camp, r / 3300.0, 0.0).r;
-    if w + 0.32 < soglia { return 0.0; }
-    w = w * 0.62 + textureSampleLevel(rumore3, camp, r / 1370.0 + 0.17, 0.0).r * 0.38;
-    if fine {
-        let f = textureSampleLevel(rumore3, camp, r / 520.0 + 0.71, 0.0).g;
-        // in basso i bordi sono sfilacciati, in alto tondi
-        w += (mix(1.0 - f, f, satura(h * 7.0)) - 0.52) * 0.16;
-    }
-    return satura((w - soglia) / 0.19);
+    let r = vec3(p.x + amb.nuvole.y, p.y, p.z + amb.nuvole.z);
+    // torri: sbuffi larghi letti sempre alla stessa quota
+    let torre = textureSampleLevel(rumore3, camp, vec3(r.x / 5200.0, 0.31, r.z / 5200.0), 0.0).r * 0.65
+        + textureSampleLevel(rumore3, camp, vec3(r.x / 1900.0, 0.67, r.z / 1900.0), 0.0).r * 0.35;
+    let cima = c * smoothstep(0.22, 0.85, torre + 0.12 * amb.nuvole.x) * 0.95 - 0.05;
+    if cima + 0.22 < h { return 0.0; }
+    var w = textureSampleLevel(rumore3, camp, r / 1500.0, 0.0).r - 0.5;
+    if fine { w += (textureSampleLevel(rumore3, camp, r / 480.0 + 0.71, 0.0).g - 0.5) * 0.45; }
+    // la base resta quasi liscia, in alto i bordi sono tondi e gonfi
+    let bordo = cima - h + w * mix(0.12, 0.42, satura(h * 5.0));
+    return satura(bordo / 0.10) * smoothstep(0.0, 0.035, h + w * 0.03);
 }
 
 fn caso(p: vec2<u32>) -> f32 {
@@ -87,8 +85,8 @@ fn principale(@builtin(global_invocation_id) id: vec3<u32>) {
         // fase a due lobi: bordo argentato verso il sole, corpo morbido dalla parte opposta
         let g1 = 0.72;
         let g2 = -0.18;
-        let fase = (0.62 * (1.0 - g1 * g1) / pow(1.0 + g1 * g1 - 2.0 * g1 * cos_s, 1.5)
-            + 0.55 * (1.0 - g2 * g2) / pow(1.0 + g2 * g2 - 2.0 * g2 * cos_s, 1.5)) / (4.0 * PI);
+        let fase = min(0.45, (0.62 * (1.0 - g1 * g1) / pow(1.0 + g1 * g1 - 2.0 * g1 * cos_s, 1.5)
+            + 0.55 * (1.0 - g2 * g2) / pow(1.0 + g2 * g2 - 2.0 * g2 * cos_s, 1.5)) / (4.0 * PI));
         let sigma = 0.013;
         for (var i = 0u; i < n; i++) {
             let u = (f32(i) + trema) / f32(n);
