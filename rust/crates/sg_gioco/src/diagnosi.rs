@@ -4,7 +4,7 @@ use crate::qualita::{Dinamica, Scelte};
 use bevy::diagnostic::DiagnosticsStore;
 use bevy::prelude::*;
 use bevy::render::diagnostic::RenderDiagnosticsPlugin;
-use bevy::render::renderer::RenderAdapterInfo;
+use bevy::render::renderer::{RenderAdapterInfo, RenderDevice};
 use sg_grafica::effetti::Particelle;
 use sg_grafica::regole::Regole;
 use sg_mondo::Mondo;
@@ -84,6 +84,19 @@ pub fn memoria() -> Option<f32> {
     None
 }
 
+/// Memoria chiesta alla scheda video: (usata, riservata) in MB e le voci più grandi. `None` dove il sistema non lo dice.
+pub fn memoria_video(d: &RenderDevice) -> Option<(f32, f32, Vec<(String, f32)>)> {
+    let r = d.wgpu_device().generate_allocator_report()?;
+    let mb = |b: u64| b as f32 / 1e6;
+    let mut voci: std::collections::HashMap<String, u64> = std::collections::HashMap::new();
+    for a in &r.allocations {
+        *voci.entry(a.name.to_string()).or_default() += a.size;
+    }
+    let mut v: Vec<(String, f32)> = voci.into_iter().map(|(n, b)| (n, mb(b))).collect();
+    v.sort_by(|a, b| b.1.total_cmp(&a.1));
+    Some((mb(r.total_allocated_bytes), mb(r.total_reserved_bytes), v))
+}
+
 /// Tempi della scheda video per passaggio, in ms, dal più caro. Vuoto se la scheda non li sa misurare.
 pub fn passaggi(d: &DiagnosticsStore) -> Vec<(String, f32)> {
     let mut v: Vec<(String, f32)> = d
@@ -134,7 +147,7 @@ fn scrivi(
     dinamica: Res<Dinamica>,
     mondo: Res<Mondo>,
     part: Res<Particelle>,
-    scheda: Option<Res<RenderAdapterInfo>>,
+    (scheda, dispositivo): (Option<Res<RenderAdapterInfo>>, Option<Res<RenderDevice>>),
     _scelte: Res<Scelte>,
     mut testo: Query<(&mut Text, &mut Visibility), With<Pannello>>,
     finestre: Query<&Window>,
@@ -184,7 +197,13 @@ fn scrivi(
         }
     }
     if let Some(m) = memoria() {
-        let _ = writeln!(s, "memoria {m:.0} MB");
+        let _ = write!(s, "memoria {m:.0} MB");
+    }
+    match dispositivo.as_ref().and_then(|d| memoria_video(d)) {
+        Some((usata, riservata, _)) => {
+            let _ = writeln!(s, "   video {usata:.0} MB (riservati {riservata:.0})");
+        }
+        None => s.push('\n'),
     }
     let _ = write!(
         s,

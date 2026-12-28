@@ -38,6 +38,22 @@ fn main() {
         tempi.iter().fold(0.0, |a, b| f64::max(a, *b)),
         tutti.len()
     );
+    // con un sesto argomento: i lampioni di strada entro tanti metri dal punto
+    if a.len() > 5 {
+        for id in z.tasselli.keys() {
+            z.con(*id, |l| {
+                for q in l.lampioni {
+                    let d = (q.piede.x - n(2)).hypot(q.piede.z - n(3));
+                    if d < n(5) {
+                        println!(
+                            "lampione a {d:.1} m: piede {:.1?} lampada {:.1?} antico {}",
+                            q.piede, q.lampada, q.antico
+                        );
+                    }
+                }
+            });
+        }
+    }
     let v: Vec<String> = tutti
         .iter()
         .map(|o| {

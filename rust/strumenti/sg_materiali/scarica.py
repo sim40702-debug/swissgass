@@ -21,7 +21,7 @@ SCELTA = {
     "tegole_piane": ("clay_roof_tiles_03", 0.7, 0.9, 1.0, 0.0), "piode": ("roof_slates_02", 0.6, 1.0, 1.0, 0.0),
     "tetto_piatto": ("gravel_floor_02", 0.5, 1.0, 1.0, 0.0), "lamiera": ("box_profile_metal_sheet", 0.05, 1.0, 1.0, 0.0),
     "legno": ("weathered_planks", 1.0, 1.0, 1.0, 0.0), "legno_verniciato": ("weathered_planks", 0.1, 0.55, 0.8, 0.0),
-    "metallo": ("metal_plate", 0.2, 0.7, 1.0, 0.0), "ghiaia": ("floor_pebbles_01", 0.7, 1.15, 1.0, 0.0),
+    "metallo": ("blue_metal_plate", 0.05, 0.6, 1.0, 0.0), "ghiaia": ("floor_pebbles_01", 0.7, 1.15, 1.0, 0.0),
     "massicciata": ("gray_rocks", 0.8, 1.0, 1.0, 0.0), "terra": ("brown_mud_dry", 0.8, 1.0, 1.0, 0.0),
     "prato": ("forrest_ground_01", 0.9, 1.0, 1.0, 0.0), "prato_alto": ("leafy_grass", 0.7, 1.0, 1.0, 0.0),
     "sottobosco": ("forest_leaves_03", 0.9, 1.0, 1.0, 0.0), "muschio": ("forest_leaves_02", 0.6, 0.9, 1.0, 0.0),

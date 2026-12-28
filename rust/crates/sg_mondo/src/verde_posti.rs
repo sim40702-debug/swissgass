@@ -362,11 +362,12 @@ impl Suolo {
         let p = DVec2::new(x, z);
         self.rete().vicini(x, z, |s, i| {
             let st = &strade[s as usize];
-            if st.galleria {
-                return;
-            }
             let (a, b) = self.rete().segmento(s, i);
             let (t, d) = sul_segmento(p, a, b);
+            // sopra una galleria si pianta; all'imbocco, dove il terreno è ancora alla quota della strada, no
+            if st.galleria && y - (a.y + (b.y - a.y) * t) > 5.2 {
+                return;
+            }
             let bordo = d - st.larghezza_in(i as usize) as f64 * 0.5;
             // un ponte alto non impedisce niente a chi sta sotto… se è basso sì
             if bordo < m.0 && (a.y + (b.y - a.y) * t - y).abs() < 6.0 {

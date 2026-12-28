@@ -217,10 +217,11 @@ pub fn gira(
     ),
     mut tmp: Query<(&mut Temporale, &mut Camera)>,
     (mut detto, mut vista): (Local<f32>, ResMut<Vista>),
-    (compila, scala, mut sole): (
+    (compila, scala, mut sole, dispositivo): (
         Res<sg_grafica::comune::InCompilazione>,
         Res<crate::occhio::ScalaInterna>,
         Query<&mut DirectionalLight, With<crate::occhio::LuceDelCielo>>,
+        Option<Res<bevy::render::renderer::RenderDevice>>,
     ),
     mut esci: MessageWriter<AppExit>,
 
@@ -240,11 +241,23 @@ pub fn gira(
         guida.attiva = false;
         // ogni foto comincia con una moto intera: niente ferite della scena di prima
         guida.sim = sg_fisica::Simulatore::new(r.veicolo, 1);
-        let Some(q) = metti_su_strada(&mut guida, &mut suolo, &mag, s.x, s.z) else {
-            error!("{}: nessuna strada vicina", s.id);
-            r.attuale += 1;
-            return;
+        let trovata = metti_su_strada(&mut guida, &mut suolo, &mag, s.x, s.z);
+        let q = match trovata {
+            Some(q) => q,
+            // senza dati si fotografa solo il cielo: serve a regolare nuvole e luce in pochi secondi
+            None if mag.regioni().is_empty() => sg_fisica::PuntoStrada {
+                posizione: [s.x, 205.0, s.z],
+                direzione: [0.0, -1.0],
+            },
+            None => {
+                error!("{}: nessuna strada vicina", s.id);
+                r.attuale += 1;
+                return;
+            }
         };
+        if trovata.is_none() {
+            guida.sim.posiziona(q);
+        }
         let m = DVec3::from(q.posizione);
         let ang = guida.sim.veicolo().angolo;
         let c = &s.cam;
@@ -287,7 +300,9 @@ pub fn gira(
     r.contati += 1;
     // il mondo e le mappe devono essere pronti, poi l'upscaling si riempie
     let pronto = mondo.pronto() && mappe.pronte() && acque.pronte() && veicolo.0 && case.pronte() && arredo.pronto() && verde.pronto();
-    if !pronto && r.contati < 20_000 {
+    // una volta partiti non ci si ferma più: muovendosi c'è sempre qualcosa che arriva, come nel gioco
+    let in_corsa = s.moto.is_some() && r.contati > 6;
+    if !pronto && !in_corsa && r.contati < 20_000 {
         r.contati = 2;
         nuvole.subito = 2;
         // senza ombre finché si carica: con il disegno fatto dal processore costano più di tutto il resto
@@ -331,7 +346,7 @@ pub fn gira(
         esci.write(AppExit::error());
         return;
     }
-    if compila.quanti() > 0 && r.contati < 5000 {
+    if compila.quanti() > 0 && !in_corsa && r.contati < 5000 {
         r.contati = r.contati.min(5);
         nuvole.subito = 2;
         for (mut t, _) in &mut tmp {
@@ -390,6 +405,10 @@ pub fn gira(
         if r.contati > 10 {
             let ms = r.ottavo.elapsed().as_secs_f32() * 1000.0 / (r.contati - 8) as f32;
             println!("{}: {ms:.1} ms a fotogramma", s.id);
+            if let Some((usata, riservata, voci)) = dispositivo.as_ref().and_then(|d| crate::diagnosi::memoria_video(d)) {
+                let cosa: Vec<String> = voci.iter().take(14).map(|(n, m)| format!("{n} {m:.0}")).collect();
+                println!("{}: memoria video {usata:.0} MB (riservati {riservata:.0}): {}", s.id, cosa.join(", "));
+            }
         }
         r.in_corso = true;
         if std::env::var("SG_CONTI").is_ok()

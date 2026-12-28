@@ -95,6 +95,31 @@ jobs:
           path: foto
           retention-days: 5
 
+  # Il gioco vero, in una finestra finta, che guida da solo per Locarno: deve arrivare in fondo e scrivere il rapporto
+  finestra:
+    needs: costruisci
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: gioco
+          path: porta
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mesa-vulkan-drivers libasound2t64 libudev1 libwayland-client0 libxkbcommon0 libxkbcommon-x11-0 libx11-6 libx11-xcb1 libxcursor1 libxi6 libxrandr2 xvfb
+          chmod +x porta/swissgass; mkdir -p foto
+          export SG_DATI=$PWD/porta/dati SG_RISORSE=$PWD/porta/risorse SG_CARTELLA=$PWD/foto RUST_LOG=warn NO_COLOR=1
+          timeout 2400 xvfb-run -s "-screen 0 1280x720x24" porta/swissgass --benchmark > foto/registro.txt 2>&1 || echo "esito $?"
+          tail -20 foto/registro.txt; cat foto/benchmark_*.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: foto-benchmark
+          path: foto
+          retention-days: 5
+
   mac:
     if: needs.costruisci.outputs.mac != ''
     needs: costruisci

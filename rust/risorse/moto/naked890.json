@@ -1,0 +1,829 @@
+{
+ "nome": "MRW Naked 890",
+ "assi": "metri; +X destra, +Y su, -Z avanti; origine a terra a meta' del passo",
+ "passo": 1.42,
+ "raggio_davanti": 0.31,
+ "raggio_dietro": 0.32,
+ "larghezza_gomma_davanti": 0.12,
+ "larghezza_gomma_dietro": 0.18,
+ "perno_ruota_davanti": [
+  0.0,
+  0.31,
+  -0.71
+ ],
+ "perno_ruota_dietro": [
+  0.0,
+  0.32,
+  0.71
+ ],
+ "perno_forcellone": [
+  0.0,
+  0.425,
+  0.195
+ ],
+ "perno_sterzo": [
+  0.0,
+  0.8618,
+  -0.4086
+ ],
+ "asse_sterzo": [
+  0.0,
+  0.9063,
+  0.4226
+ ],
+ "inclinazione_sterzo_gradi": 25.0,
+ "sterzo_massimo_gradi": 36.0,
+ "corsa_forcella": 0.13,
+ "corsa_ruota_dietro": 0.13,
+ "mani": {
+  "sinistra": {
+   "centro": [
+    -0.355,
+    1.05,
+    -0.245
+   ],
+   "asse_verso_fuori": [
+    -0.9915,
+    -0.0198,
+    0.1289
+   ],
+   "polso": [
+    -0.3418,
+    1.0845,
+    -0.1694
+   ]
+  },
+  "destra": {
+   "centro": [
+    0.355,
+    1.05,
+    -0.245
+   ],
+   "asse_verso_fuori": [
+    0.9915,
+    -0.0198,
+    0.1289
+   ],
+   "polso": [
+    0.3418,
+    1.0845,
+    -0.1694
+   ]
+  }
+ },
+ "piedi": {
+  "sinistra": {
+   "pedana": [
+    -0.215,
+    0.385,
+    0.245
+   ],
+   "caviglia": [
+    -0.218,
+    0.502,
+    0.2579
+   ]
+  },
+  "destra": {
+   "pedana": [
+    0.215,
+    0.385,
+    0.245
+   ],
+   "caviglia": [
+    0.218,
+    0.502,
+    0.2579
+   ]
+  }
+ },
+ "sella": [
+  0.0,
+  0.835,
+  0.26
+ ],
+ "bacino": [
+  0.0,
+  0.94,
+  0.275
+ ],
+ "occhi": [
+  0.0,
+  1.5188,
+  -0.1576
+ ],
+ "faro": {
+  "centro": [
+   0.0,
+   0.85,
+   -0.59
+  ],
+  "direzione": [
+   0.0,
+   -0.03,
+   -0.9996
+  ]
+ },
+ "luce_stop": [
+  0.0,
+  0.925,
+  0.915
+ ],
+ "targa": [
+  0.0,
+  0.64,
+  1.04
+ ],
+ "frecce": {
+  "davanti": [
+   [
+    -0.185,
+    0.8,
+    -0.505
+   ],
+   [
+    0.185,
+    0.8,
+    -0.505
+   ]
+  ],
+  "dietro": [
+   [
+    -0.062,
+    0.745,
+    1.045
+   ],
+   [
+    0.062,
+    0.745,
+    1.045
+   ]
+  ]
+ },
+ "scarichi": [
+  {
+   "uscita": [
+    0.2162,
+    0.3816,
+    0.626
+   ],
+   "direzione": [
+    0.1503,
+    0.3422,
+    0.9275
+   ]
+  }
+ ],
+ "nodi": {
+  "telaio": {
+   "padre": "moto",
+   "perno": [
+    0,
+    0,
+    0
+   ]
+  },
+  "forcellone": {
+   "padre": "moto",
+   "perno": [
+    0.0,
+    0.425,
+    0.195
+   ]
+  },
+  "catena": {
+   "padre": "forcellone",
+   "perno": [
+    0.0,
+    0.425,
+    0.195
+   ]
+  },
+  "ruota_dietro": {
+   "padre": "forcellone",
+   "perno": [
+    0.0,
+    0.32,
+    0.71
+   ]
+  },
+  "sterzo": {
+   "padre": "moto",
+   "perno": [
+    0.0,
+    0.8618,
+    -0.4086
+   ]
+  },
+  "forcella_bassa": {
+   "padre": "sterzo",
+   "perno": [
+    0.0,
+    0.8618,
+    -0.4086
+   ]
+  },
+  "ruota_davanti": {
+   "padre": "forcella_bassa",
+   "perno": [
+    0.0,
+    0.31,
+    -0.71
+   ]
+  },
+  "silenziatore": {
+   "padre": "telaio",
+   "perno": [
+    0,
+    0,
+    0
+   ]
+  },
+  "portatarga": {
+   "padre": "telaio",
+   "perno": [
+    0,
+    0,
+    0
+   ]
+  },
+  "specchi": {
+   "padre": "sterzo",
+   "perno": [
+    0.0,
+    0.8618,
+    -0.4086
+   ]
+  }
+ },
+ "pilota": {
+  "modello": "pilota.glb",
+  "nota": "posa di riposo per questo veicolo: stesse ossa e lunghezze di sm450.json",
+  "ossa": {
+   "bacino": {
+    "padre": null,
+    "lunghezza": 0.055,
+    "inizio": [
+     -0.0,
+     0.94,
+     0.275
+    ],
+    "fine": [
+     0.0,
+     0.995,
+     0.2741
+    ],
+    "rotazione_mondo": [
+     0.0,
+     0.99997,
+     -0.00836,
+     0.0
+    ]
+   },
+   "colonna_1": {
+    "padre": "bacino",
+    "lunghezza": 0.1226,
+    "inizio": [
+     0.0,
+     0.995,
+     0.2741
+    ],
+    "fine": [
+     0.0,
+     1.1125,
+     0.2393
+    ],
+    "rotazione_mondo": [
+     0.0,
+     0.98967,
+     -0.14339,
+     0.0
+    ]
+   },
+   "colonna_2": {
+    "padre": "colonna_1",
+    "lunghezza": 0.1374,
+    "inizio": [
+     0.0,
+     1.1125,
+     0.2393
+    ],
+    "fine": [
+     0.0,
+     1.2292,
+     0.1667
+    ],
+    "rotazione_mondo": [
+     0.0,
+     0.96157,
+     -0.27457,
+     0.0
+    ]
+   },
+   "colonna_3": {
+    "padre": "colonna_2",
+    "lunghezza": 0.1985,
+    "inizio": [
+     0.0,
+     1.2292,
+     0.1667
+    ],
+    "fine": [
+     0.0,
+     1.3603,
+     0.0177
+    ],
+    "rotazione_mondo": [
+     0.0,
+     0.91119,
+     -0.41199,
+     0.0
+    ]
+   },
+   "collo": {
+    "padre": "colonna_3",
+    "lunghezza": 0.0952,
+    "inizio": [
+     0.0,
+     1.3603,
+     0.0177
+    ],
+    "fine": [
+     0.0,
+     1.4316,
+     -0.0454
+    ],
+    "rotazione_mondo": [
+     0.0,
+     0.93505,
+     -0.35451,
+     0.0
+    ]
+   },
+   "testa": {
+    "padre": "collo",
+    "lunghezza": 0.2228,
+    "inizio": [
+     0.0,
+     1.4316,
+     -0.0454
+    ],
+    "fine": [
+     0.0,
+     1.6479,
+     -0.099
+    ],
+    "rotazione_mondo": [
+     0.0,
+     0.99264,
+     -0.12113,
+     0.0
+    ]
+   },
+   "clavicola_s": {
+    "padre": "colonna_3",
+    "lunghezza": 0.1717,
+    "inizio": [
+     -0.028,
+     1.3225,
+     0.0163
+    ],
+    "fine": [
+     -0.198,
+     1.3052,
+     0.0335
+    ],
+    "rotazione_mondo": [
+     -0.25059,
+     0.28914,
+     0.69819,
+     0.60509
+    ]
+   },
+   "braccio_s": {
+    "padre": "clavicola_s",
+    "lunghezza": 0.295,
+    "inizio": [
+     -0.198,
+     1.3052,
+     0.0335
+    ],
+    "fine": [
+     -0.4811,
+     1.2296,
+     -0.0013
+    ],
+    "rotazione_mondo": [
+     0.71875,
+     -0.58018,
+     0.33409,
+     0.18753
+    ]
+   },
+   "avambraccio_s": {
+    "padre": "braccio_s",
+    "lunghezza": 0.262,
+    "inizio": [
+     -0.4811,
+     1.2296,
+     -0.0013
+    ],
+    "fine": [
+     -0.3418,
+     1.0845,
+     -0.1694
+    ],
+    "rotazione_mondo": [
+     0.5784,
+     -0.07674,
+     0.6651,
+     -0.46605
+    ]
+   },
+   "mano_s": {
+    "padre": "avambraccio_s",
+    "lunghezza": 0.0813,
+    "inizio": [
+     -0.3418,
+     1.0845,
+     -0.1694
+    ],
+    "fine": [
+     -0.3563,
+     1.0898,
+     -0.2491
+    ],
+    "rotazione_mondo": [
+     -0.63226,
+     0.39408,
+     -0.26038,
+     0.61412
+    ]
+   },
+   "coscia_s": {
+    "padre": "bacino",
+    "lunghezza": 0.445,
+    "inizio": [
+     -0.092,
+     0.9297,
+     0.2654
+    ],
+    "fine": [
+     -0.2963,
+     0.7605,
+     -0.0919
+    ],
+    "rotazione_mondo": [
+     0.09982,
+     -0.51303,
+     0.82464,
+     0.21636
+    ]
+   },
+   "stinco_s": {
+    "padre": "coscia_s",
+    "lunghezza": 0.442,
+    "inizio": [
+     -0.2963,
+     0.7605,
+     -0.0919
+    ],
+    "fine": [
+     -0.218,
+     0.502,
+     0.2579
+    ],
+    "rotazione_mondo": [
+     0.23721,
+     0.45501,
+     0.85802,
+     0.02247
+    ]
+   },
+   "piede_s": {
+    "padre": "stinco_s",
+    "lunghezza": 0.1586,
+    "inizio": [
+     -0.218,
+     0.502,
+     0.2579
+    ],
+    "fine": [
+     -0.226,
+     0.4048,
+     0.1329
+    ],
+    "rotazione_mondo": [
+     0.01109,
+     -0.43933,
+     0.89797,
+     0.02267
+    ]
+   },
+   "punta_s": {
+    "padre": "piede_s",
+    "lunghezza": 0.0703,
+    "inizio": [
+     -0.226,
+     0.4048,
+     0.1329
+    ],
+    "fine": [
+     -0.228,
+     0.3868,
+     0.065
+    ],
+    "rotazione_mondo": [
+     0.00867,
+     -0.6094,
+     0.79274,
+     0.01128
+    ]
+   },
+   "clavicola_d": {
+    "padre": "colonna_3",
+    "lunghezza": 0.1717,
+    "inizio": [
+     0.028,
+     1.3225,
+     0.0163
+    ],
+    "fine": [
+     0.198,
+     1.3052,
+     0.0335
+    ],
+    "rotazione_mondo": [
+     -0.25059,
+     -0.28914,
+     -0.69819,
+     0.60509
+    ]
+   },
+   "braccio_d": {
+    "padre": "clavicola_d",
+    "lunghezza": 0.295,
+    "inizio": [
+     0.198,
+     1.3052,
+     0.0335
+    ],
+    "fine": [
+     0.4811,
+     1.2296,
+     -0.0013
+    ],
+    "rotazione_mondo": [
+     0.71875,
+     0.58018,
+     -0.33409,
+     0.18753
+    ]
+   },
+   "avambraccio_d": {
+    "padre": "braccio_d",
+    "lunghezza": 0.262,
+    "inizio": [
+     0.4811,
+     1.2296,
+     -0.0013
+    ],
+    "fine": [
+     0.3418,
+     1.0845,
+     -0.1694
+    ],
+    "rotazione_mondo": [
+     -0.5784,
+     -0.07674,
+     0.6651,
+     0.46605
+    ]
+   },
+   "mano_d": {
+    "padre": "avambraccio_d",
+    "lunghezza": 0.0813,
+    "inizio": [
+     0.3418,
+     1.0845,
+     -0.1694
+    ],
+    "fine": [
+     0.3563,
+     1.0898,
+     -0.2491
+    ],
+    "rotazione_mondo": [
+     -0.63226,
+     -0.39408,
+     0.26038,
+     0.61412
+    ]
+   },
+   "coscia_d": {
+    "padre": "bacino",
+    "lunghezza": 0.445,
+    "inizio": [
+     0.092,
+     0.9297,
+     0.2654
+    ],
+    "fine": [
+     0.2963,
+     0.7605,
+     -0.0919
+    ],
+    "rotazione_mondo": [
+     -0.09982,
+     -0.51303,
+     0.82464,
+     -0.21636
+    ]
+   },
+   "stinco_d": {
+    "padre": "coscia_d",
+    "lunghezza": 0.442,
+    "inizio": [
+     0.2963,
+     0.7605,
+     -0.0919
+    ],
+    "fine": [
+     0.218,
+     0.502,
+     0.2579
+    ],
+    "rotazione_mondo": [
+     -0.23721,
+     0.45501,
+     0.85802,
+     -0.02247
+    ]
+   },
+   "piede_d": {
+    "padre": "stinco_d",
+    "lunghezza": 0.1586,
+    "inizio": [
+     0.218,
+     0.502,
+     0.2579
+    ],
+    "fine": [
+     0.226,
+     0.4048,
+     0.1329
+    ],
+    "rotazione_mondo": [
+     -0.01109,
+     -0.43933,
+     0.89797,
+     -0.02267
+    ]
+   },
+   "punta_d": {
+    "padre": "piede_d",
+    "lunghezza": 0.0703,
+    "inizio": [
+     0.226,
+     0.4048,
+     0.1329
+    ],
+    "fine": [
+     0.228,
+     0.3868,
+     0.065
+    ],
+    "rotazione_mondo": [
+     -0.00867,
+     -0.6094,
+     0.79274,
+     -0.01128
+    ]
+   }
+  }
+ },
+ "distanze_lod": [
+  12.0,
+  45.0
+ ],
+ "pignone": {
+  "centro": [
+   0.0,
+   0.432,
+   0.098
+  ],
+  "denti": 14
+ },
+ "corona": {
+  "denti": 42
+ },
+ "garage": {
+  "nota": "nella 0.18.0 il garage fa scegliere solo il veicolo; colori come in moto_modelli.js, voce per voce",
+  "colori": {
+   "telaio": [
+    "vernice_telaio"
+   ],
+   "carena": [
+    "vernice_carena"
+   ],
+   "grafica": [
+    "vernice_fascia",
+    "scritte",
+    "filo"
+   ],
+   "sella": [
+    "sella"
+   ],
+   "cerchi": [
+    "cerchio"
+   ],
+   "forcella": [
+    "oro_anodizzato"
+   ]
+  },
+  "pezzi_staccabili": {
+   "silenziatore": "scarico finale",
+   "specchi": "specchietti",
+   "portatarga": "portatarga con targa e frecce dietro",
+   "ruota_davanti": "ruota",
+   "ruota_dietro": "ruota"
+  }
+ },
+ "materiali": [
+  "acciaio",
+  "acciaio_scarico",
+  "alluminio",
+  "alluminio_fuso",
+  "alluminio_nero",
+  "alluminio_rosso",
+  "carbonio",
+  "catarifrangente",
+  "catena",
+  "catena_oro",
+  "cerchio",
+  "cromo",
+  "disco",
+  "display",
+  "filo",
+  "freccia",
+  "gomma",
+  "gomma_scritte",
+  "luce_anteriore",
+  "luce_stop",
+  "luce_targa",
+  "motore_nero",
+  "oro_anodizzato",
+  "plastica_fumo",
+  "plastica_grigia",
+  "plastica_nera",
+  "scritte",
+  "sella",
+  "specchio",
+  "targa",
+  "tubo_freno",
+  "vernice_carena",
+  "vernice_fascia",
+  "vernice_grafica",
+  "vernice_telaio",
+  "vetro_faro"
+ ],
+ "triangoli": {
+  "moto": {
+   "lod0": {
+    "telaio": 62134,
+    "forcellone": 2952,
+    "catena": 4756,
+    "ruota_dietro": 11779,
+    "sterzo": 13033,
+    "forcella_bassa": 5278,
+    "ruota_davanti": 16593,
+    "silenziatore": 1388,
+    "portatarga": 1452,
+    "specchi": 634
+   },
+   "lod1": {
+    "telaio": 10217,
+    "forcellone": 1316,
+    "catena": 128,
+    "ruota_dietro": 3926,
+    "sterzo": 2656,
+    "forcella_bassa": 1500,
+    "ruota_davanti": 4273,
+    "silenziatore": 506,
+    "portatarga": 232,
+    "specchi": 246
+   },
+   "lod2": {
+    "telaio": 2244,
+    "forcellone": 108,
+    "catena": 34,
+    "ruota_dietro": 2033,
+    "sterzo": 427,
+    "forcella_bassa": 370,
+    "ruota_davanti": 1577,
+    "silenziatore": 70,
+    "portatarga": 90
+   }
+  }
+ }
+}
