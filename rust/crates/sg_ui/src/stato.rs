@@ -245,7 +245,7 @@ pub enum StatoRegione {
     Scarico(u8),
     /// Cominciata e fermata: riprende da dove era.
     Ferma(u32),
-    /// Sul disco, pronta al prossimo avvio.
+    /// Sul disco e pronta.
     Arrivata,
     Errore(String),
 }
@@ -267,10 +267,7 @@ impl StatoRegione {
                 format!("Scaricamento fermo ({m} MB in tutto): riprende da dove era."),
                 Some(("Riprendi", true)),
             ),
-            Self::Arrivata => (
-                "Regione scaricata: la trovi al prossimo avvio del gioco.".into(),
-                None,
-            ),
+            Self::Arrivata => ("Regione scaricata: ora puoi partire da qui.".into(), None),
             Self::Errore(e) => (e.clone(), Some(("Riprova", true))),
         }
     }

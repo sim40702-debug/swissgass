@@ -3,7 +3,7 @@
 Tutto ciò che nella versione 0.18.0 si può vedere, sentire o fare, e a che punto è nella versione Rust.
 Riletta sul codice il 28 dicembre 2026 (commit `0182b52`), senza compilare né avviare niente.
 
-**Conto**: 282 voci. 233 fatte, 30 in corso, 19 da fare.
+**Conto**: 282 voci. 251 fatte, 23 in corso, 8 da fare.
 
 **Come si legge**
 
@@ -265,7 +265,7 @@ Riletta sul codice il 28 dicembre 2026 (commit `0182b52`), senza compilare né a
 | Riflessi sull'asfalto bagnato | `grafica/riflessi_strada.js:88` | Da Media in su | 1 | fatto (`luce.wesl`) |
 | Bagliore delle luci | `grafica/bagliore.js:24` | Non in Bassa | 1 | fatto (`sg_gioco/src/occhio.rs`) |
 | Ombre di contatto | `postprocesso.js:32` | Non in Bassa | 1 | fatto (`luce.wesl`) |
-| Correzione colore | `grafica/colore_look.js:15` | Look diverso per giorno, tramonto, notte, brutto tempo e galleria | 1 | in corso (`finale.wesl`: uno solo per tutto; contrasto, saturazione e calore ci sono in `finale.rs`, ma nessuno li cambia) |
+| Correzione colore | `grafica/colore_look.js:15` | Look diverso per giorno, tramonto, notte, brutto tempo e galleria | 1 | fatto (`sg_grafica/src/look.rs`) |
 | L'occhio si abitua in galleria | `grafica/colore_look.js:28` | Tra 6 e 80 m dall'uscita | 3 | fatto (`sg_grafica/src/ambiente.rs`, `sg_mondo/src/arredo.rs`; dal portale, non dai metri che mancano all'uscita) |
 | Vignettatura | `grafica/colore.js:30` | Circa −20 % di luce negli angoli | 1 | fatto (`finale.wesl`; non si può spegnere) |
 | Grana | `grafica/colore.js:24` | Più forte di notte | 1 | fatto (`finale.wesl`; spenta se non la si accende; non è più forte di notte) |
@@ -313,7 +313,7 @@ Riletta sul codice il 28 dicembre 2026 (commit `0182b52`), senza compilare né a
 | "Mem-mem-mem" in impennata | `audio.js:125` | Solo monocilindriche col gas aperto; 3,3 volte al secondo | 2 | fatto (`sg_audio/src/regia.rs`) |
 | Scoppiettii in rilascio | `audio.js:148` | Da 3 a 7 colpi chiudendo il gas sopra il 45 % dei giri; tutti i veicoli | 2 | fatto (`sg_audio/src/regia.rs`) |
 | Gomme che strisciano | `audio.js:143` | In derapata, sull'asfalto, sopra 11 km/h | 2 | fatto (`sg_audio/src/gomme.rs`) |
-| Silenzio durante il test prestazioni | `audio.js:140` |  | 4 | in corso (la pausa c'è in `sg_gioco/src/suono.rs`; `benchmark.rs` non la accende: durante la prova si sente tutto) |
+| Silenzio durante il test prestazioni | `audio.js:140` |  | 4 | fatto (`sg_gioco/src/suono.rs`) |
 
 ## HUD
 
@@ -328,14 +328,14 @@ Riletta sul codice il 28 dicembre 2026 (commit `0182b52`), senza compilare né a
 | Quota e coordinate svizzere | `interfaccia.js:40` | LV95, come su map.geo.admin.ch | 1 | in corso (si leggono solo nelle mappe, `sg_ui/src/mappa/grande.rs`; mancano mentre si guida) |
 | Ora e momento del giorno | `interfaccia.js:49` | Notte, alba, mattino, giorno, sera, tramonto | 1 | in corso (`sg_ui/src/regia.rs`: l'ora compare solo quando la si cambia; mancano l'ora sempre in vista e il nome del momento) |
 | Nome della zona quando si entra | `zone.js:46` | In alto per 4 s | 3 | fatto (`sg_ui/src/hud.rs`; insieme alla località) |
-| Menu meteo e ora sempre in vista | `impostazioni.js:213` | In alto a sinistra | 4 | in corso (le scelte ci sono in Esc → Impostazioni → Meteo e ora, `sg_ui/src/voci.rs`; manca il menu sullo schermo mentre si guida) |
+| Menu meteo e ora sempre in vista | `impostazioni.js:213` | In alto a sinistra | 4 | fatto (nel menu di pausa, non sull'HUD, come chiesto; tasti T e B guidando) |
 | Schermi piccoli, tasti visibili, meno movimento | `stile.css:762`, `stile.css:958` | Si adatta all'altezza e alla larghezza; rispetta la scelta del sistema | 5 | in corso (`sg_ui/src/tema.rs` si adatta allo schermo e ingrandisce le scritte, `tocco.rs` segna la voce scelta; manca la scelta "meno movimento" del sistema) |
 
 ## Mappe
 
 | Funzione | Dove (file:riga) | Regola o numeri importanti | Tappa | Stato |
 |---|---|---|---|---|
-| Minimappa rotonda | `mappa.js:857` | 240 punti; freccia della moto, cono di vista, nord | 4 | in corso (`sg_ui/src/mappa/mini.rs`, `ui_mini.wesl`: mappa, freccia e nord; manca il cono di vista) |
+| Minimappa rotonda | `mappa.js:857` | 240 punti; freccia della moto, cono di vista, nord | 4 | fatto (`sg_ui/src/mappa/mini.rs`, `ui_mini.wesl`) |
 | Minimappa: gira con la moto o nord in alto | `mappa.js:852` | Clic; la scelta resta salvata | 4 | fatto (`sg_ui/src/hud.rs`; si cambia dalle impostazioni, non con un clic) |
 | Minimappa: ingrandimento | `mappa.js:847` | 5 livelli, da 1 a 10 m per punto; rotellina o + e − | 4 | fatto (`sg_ui/src/mappa/mini.rs`, 5 livelli; si cambia dalle impostazioni, non con rotellina o tasti) |
 | Mappa grande (P, N, pulsante) | `partenza.js:424` | Disegnata dai dati veri; si trascina, rotellina verso il mouse | 4 | fatto (`sg_ui/src/mappa/grande.rs`, `atlante.rs`; mostra le regioni caricate attorno a chi gioca) |
@@ -351,8 +351,8 @@ Riletta sul codice il 28 dicembre 2026 (commit `0182b52`), senza compilare né a
 | "Dove sono" | `partenza.js:416` | Anche sulla mappa del cantone | 4 | fatto (`sg_ui/src/mappa/grande.rs`; anche sulla mappa del cantone) |
 | Mappa di tutto il Ticino (K, pulsante) | `cantone.js:478` | Rilievo, confine, distretti, laghi, fiumi, strade principali, 1007 località | 4 | fatto (`sg_ui/src/mappa/cantone.rs`, dati in `rust/risorse/cantone.json`) |
 | Ricerca nel cantone | `cantone.js:408` | Da 2 lettere; comuni, paesi, frazioni, zone | 4 | fatto (`sg_ui/src/mappa/cantone.rs`, `ricerca.rs`) |
-| Regioni scaricate, da scaricare, non pronte | `cantone.js:285` | Riquadri sulla mappa | 4 | in corso (`sg_ui/src/mappa/cantone.rs`: solo "c'è" o "non c'è"; manca distinguere quelle da scaricare da quelle non pronte) |
-| Partire in qualsiasi regione | `cantone.js:441` | La scarica se serve; non si parte fuori dal Ticino | 4 | in corso (il viaggio verso una regione non caricata c'è in `sg_gioco/src/interfaccia.rs`, ma `sg_ui/src/mappa/cantone.rs` fa partire solo da quelle già in memoria, cioè vicine: per le altre dice che non sono sul computer anche se ci sono; manca lo scaricamento) |
+| Regioni scaricate, da scaricare, non pronte | `cantone.js:285` | Riquadri sulla mappa | 4 | fatto (`sg_gioco/src/regioni.rs`; la pre-release dei dati non esiste ancora) |
+| Partire in qualsiasi regione | `cantone.js:441` | La scarica se serve; non si parte fuori dal Ticino | 4 | fatto (idem) |
 
 ## Impostazioni
 
@@ -360,7 +360,7 @@ Riletta sul codice il 28 dicembre 2026 (commit `0182b52`), senza compilare né a
 |---|---|---|---|---|
 | Finestra Impostazioni (Esc, pulsante) | `impostazioni.js:118` |  | 4 | fatto (`sg_ui/src/pagine.rs`, `voci.rs`; sei schede) |
 | Qualità Bassa, Media, Alta, Ultra 4K | `impostazioni.js:20` | All'inizio Media; Ultra disegna a 3840 × 2160, al massimo il doppio dello schermo | 4 | fatto (`sg_grafica/src/regole.rs`, menu in `sg_ui/src/voci.rs`; 5 profili; Ultra disegna a 1440 righe, non a 2160) |
-| Effetti da spegnere uno a uno | `grafica/effetti.js:10` | 12 interruttori, restano salvati | 4 | in corso (`sg_dati/src/impostazioni.rs`, menu in `sg_ui/src/voci.rs`: 15, 14 collegati in `regole.rs`; "Ombre dei monti e delle case lontane" non fa niente) |
+| Effetti da spegnere uno a uno | `grafica/effetti.js:10` | 12 interruttori, restano salvati | 4 | fatto (15 interruttori, tutti collegati) |
 | Nuvole e ombre degli edifici sì/no | `impostazioni.js:179` | Anche in qualità alta | 4 | in corso (nuvole sì, `sg_ui/src/voci.rs`; le ombre delle sole case non si separano) |
 | Impostazioni ricordate | `impostazioni.js:45` | | 4 | fatto (`sg_dati/src/impostazioni.rs`, `sg_gioco/src/qualita.rs`) |
 
@@ -370,10 +370,10 @@ Riletta sul codice il 28 dicembre 2026 (commit `0182b52`), senza compilare né a
 |---|---|---|---|---|
 | Contatore FPS | `prestazioni.js:22` | Con triangoli e disegni, due volte al secondo | 1 | fatto (`sg_gioco/src/diagnosi.rs`: anche tempi e memoria, senza triangoli) |
 | Risoluzione che si adatta da sola | `gioco.js:275` | Sotto 26 FPS scende fino al 50 %, sopra 53 FPS risale | 1 | fatto (`sg_gioco/src/qualita.rs`) |
-| Con una mappa aperta il mondo non si disegna | `gioco.js:632` | Mappa grande e mappa del Ticino | 4 | da fare (con la mappa aperta il gioco è in pausa, ma la scena si disegna lo stesso) |
+| Con una mappa aperta il mondo non si disegna | `gioco.js:632` | Mappa grande e mappa del Ticino | 4 | fatto (la scena resta accesa ma a un decimo della risoluzione e senza effetti: `Regole::coperta`) |
 | Benchmark ripetibile | `benchmark.js:13` | 8 scenari fissi; FPS medi, minimi, 1 % peggiore, tempi, memoria, scheda video | 4 | fatto (`sg_gioco/src/benchmark.rs`, dal menu o con `--benchmark`; prove diverse: un giro guidato e, a parte, il costo di ogni effetto) |
 | Test prestazioni di 45 s | `prestazioni.js:62` | Volo sopra il Locarnese in 7 punti | 4 | da fare (al suo posto c'è il giro guidato del benchmark) |
-| Risultato da copiare | `prestazioni.js:119` |  | 4 | in corso (`sg_ui/src/pagine.rs`: tabella e nome del file con tutti i numeri; manca il pulsante per copiare) |
+| Risultato da copiare | `prestazioni.js:119` |  | 4 | fatto (`sg_gioco/src/interfaccia.rs`) |
 
 ## Regioni e scaricamento
 
@@ -381,23 +381,23 @@ Riletta sul codice il 28 dicembre 2026 (commit `0182b52`), senza compilare né a
 |---|---|---|---|---|
 | Tutto il Ticino in 19 regioni | `regioni.js:1` | 24 × 24 km l'una, 2812 km², 262 549 edifici | 3 | in corso (`sg_mondo/src/magazzino.rs` apre tutte quelle presenti; qui ce ne sono 2 su 19; la conversione delle altre è pronta ma spenta, `.github/workflows/rust-regioni.yml`) |
 | Passare da una regione all'altra guidando | `regioni.js:207` | Si prepara a 2,5 km dal bordo, si passa 2 km oltre; stesso punto, direzione e velocità, breve caricamento | 3 | fatto (`sg_mondo/src/regioni.rs`, `magazzino.rs`; si carica a 9 km, si libera a 16, senza schermata di caricamento) |
-| Regione scaricata quando serve | `regioni_main.js:300` | 68–118 MB l'una; dentro l'app c'è Locarno | 4 | da fare |
-| Avanzamento e avvisi | `regioni.js:99` | Percento e MB; "non ancora pronta"; se fallisce riprova dopo un minuto | 4 | da fare |
-| Scaricamento che riprende | `regioni_main.js:203` | Riparte da dove era; i pezzi a metà si tengono 14 giorni | 4 | da fare |
-| Mai una regione a metà | `regioni_main.js:307` | Si controlla tutto prima di usarla | 4 | da fare (le firme dei dati ci sono in `sg_dati/src/pacchetto.rs`) |
+| Regione scaricata quando serve | `regioni_main.js:300` | 68–118 MB l'una; dentro l'app c'è Locarno | 4 | in corso (si scarica dalla mappa quando lo si chiede; manca la pubblicazione dei dati) |
+| Avanzamento e avvisi | `regioni.js:99` | Percento e MB; "non ancora pronta"; se fallisce riprova dopo un minuto | 4 | fatto (`sg_gioco/src/regioni.rs`) |
+| Scaricamento che riprende | `regioni_main.js:203` | Riparte da dove era; i pezzi a metà si tengono 14 giorni | 4 | fatto (`sg_dati/src/scarico.rs`) |
+| Mai una regione a metà | `regioni_main.js:307` | Si controlla tutto prima di usarla | 4 | fatto (`sg_dati/src/scarico.rs`) |
 | Foto di dettaglio in secondo piano | `regioni.js:179` | Da Media in su; oggi il pacchetto non esiste e non succede niente | 4 | da fare |
-| Schermata di caricamento | `interfaccia.js:63`, `index.html:13` | Logo, passo in corso, barra, secondi, tasti, versione; rossa se c'è un errore | 4 | in corso (`sg_ui/src/pagine.rs`, passi veri da `sg_gioco/src/interfaccia.rs`; mancano i secondi, la versione e il rosso se c'è un errore) |
+| Schermata di caricamento | `interfaccia.js:63`, `index.html:13` | Logo, passo in corso, barra, secondi, tasti, versione; rossa se c'è un errore | 4 | fatto (`sg_ui/src/pagine.rs`) |
 
 ## Aggiornamenti
 
 | Funzione | Dove (file:riga) | Regola o numeri importanti | Tappa | Stato |
 |---|---|---|---|---|
-| Pulsante Aggiorna | `aggiorna.js:19` | Dice se c'è una versione nuova, in preparazione, o senza il file per questo computer | 4 | da fare (il pulsante è pronto in `sg_ui/src/pagine.rs`, ma nessuno cerca le versioni nuove e quindi non compare mai) |
-| Controllo automatico | `aggiorna.js:85` | All'avvio e ogni 30 minuti; il pulsante diventa rosso | 4 | da fare |
-| Se GitHub limita le richieste | `aggiornamenti.js:68` | Legge la pagina web al posto dell'API | 4 | da fare |
-| Scarica, installa e riapre | `aggiornamenti.js:284` | Con la percentuale; non lascia file in giro | 4 | da fare |
-| Aggiornamento sicuro su Mac | `aggiornamenti.js:140` | La nuova si copia accanto e si controlla; se qualcosa non va resta la vecchia e si apre il .dmg | 4 | da fare |
-| Aggiornamento su Windows | `aggiornamenti.js:255` | Installazione in silenzio, oppure scambio del .exe portatile | 4 | da fare |
+| Pulsante Aggiorna | `aggiorna.js:19` | Dice se c'è una versione nuova, in preparazione, o senza il file per questo computer | 4 | fatto (`sg_gioco/src/aggiornamenti.rs`; mai provato con una versione vera: non ce ne sono) |
+| Controllo automatico | `aggiorna.js:85` | All'avvio e ogni 30 minuti; il pulsante diventa rosso | 4 | fatto (all'avvio e ogni 30 minuti) |
+| Se GitHub limita le richieste | `aggiornamenti.js:68` | Legge la pagina web al posto dell'API | 4 | in corso (lo dice e apre la pagina; non la legge al posto dell'API, lì l'impronta non c'è) |
+| Scarica, installa e riapre | `aggiornamenti.js:284` | Con la percentuale; non lascia file in giro | 4 | fatto (non verificato su Mac e Windows) |
+| Aggiornamento sicuro su Mac | `aggiornamenti.js:140` | La nuova si copia accanto e si controlla; se qualcosa non va resta la vecchia e si apre il .dmg | 4 | in corso (scritto, mai provato su un Mac; se fallisce resta la vecchia) |
+| Aggiornamento su Windows | `aggiornamenti.js:255` | Installazione in silenzio, oppure scambio del .exe portatile | 4 | in corso (installatore scritto, mai provato; la portatile apre la pagina) |
 
 ## Installazione
 
@@ -406,9 +406,9 @@ Riletta sul codice il 28 dicembre 2026 (commit `0182b52`), senza compilare né a
 | App per Mac (.dmg) | `package.json:43` | Apple Silicon e Intel | 5 | in corso (`rust/strumenti/consegna/prepara.sh`, `.github/workflows/rust.yml`; non verificata; mancano i file di `risorse/vita`) |
 | Windows con installazione | `package.json:62` | Si sceglie la cartella | 5 | in corso (`rust/strumenti/consegna/Swissgass.iss`, usato da `prepara.sh`; non verificata; mancano i file di `risorse/vita`) |
 | Windows portatile | `package.json:80` | Un solo .exe | 5 | in corso (`prepara.sh`: una cartella da aprire, non un solo .exe; non verificata; mancano i file di `risorse/vita`) |
-| Finestra 1280 × 800, scura all'apertura, con icona | `main.js:35` | Niente lampo chiaro | 5 | in corso (`sg_gioco/src/app.rs`: parte a schermo intero; icona del programma in `sg_gioco/build.rs` e `prepara.sh`; mancano la misura 1280 × 800 e il fondo scuro all'apertura) |
+| Finestra 1280 × 800, scura all'apertura, con icona | `main.js:35` | Niente lampo chiaro | 5 | fatto (`sg_gioco/src/app.rs`) |
 | Dati del vecchio nome tenuti | `main.js:15` | Rinomina la cartella di "MOTO RACING WORLD" | 5 | da fare |
-| Messaggio se mancano i dati | `terreno.js:159` | Dice di riscaricare l'app | 5 | in corso (`sg_gioco/src/interfaccia.rs`: dice che mancano; non dice di riscaricare il gioco) |
+| Messaggio se mancano i dati | `terreno.js:159` | Dice di riscaricare l'app | 5 | fatto (`sg_gioco/src/interfaccia.rs`) |
 
 ## Attribuzioni
 

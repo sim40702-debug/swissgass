@@ -276,6 +276,7 @@ fn pausa(
     attende: Res<Attende>,
     mappa: Res<StatoMappa>,
     foto: Res<StatoFoto>,
+    carico: Res<Avanzamento>,
     mut pausa: ResMut<Pausa>,
     mut digitando: ResMut<Digitando>,
     mut finestre: Query<&mut CursorOptions, With<PrimaryWindow>>,
@@ -284,7 +285,8 @@ fn pausa(
     pausa.set_if_neq(Pausa(fermo));
     let in_mappa = matches!(schermo.pagina(), Pagina::Mappa | Pagina::Cantone);
     digitando.set_if_neq(Digitando(attende.0.is_some() || (in_mappa && mappa.scrive)));
-    let si_vede = fermo && schermo.pagina() != Pagina::Caricamento && !foto.nascosto;
+    let carica = schermo.pagina() == Pagina::Caricamento && carico.errore.is_none();
+    let si_vede = fermo && !carica && !foto.nascosto;
     for mut c in &mut finestre {
         if c.visible != si_vede {
             c.visible = si_vede;

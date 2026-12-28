@@ -5,6 +5,7 @@ use crate::aggiornamenti::{PROGETTO, leggi};
 use bevy::prelude::*;
 use sg_dati::formato::VERSIONE_FORMATO;
 use sg_dati::scarico::{self, ErroreScarico, Manifesto, Voce};
+use sg_mondo::Magazzino;
 use sg_ui::{Avvisi, Regioni, Richiesta, StatoRegione};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -17,16 +18,16 @@ fn sito() -> String {
     format!("https://github.com/{PROGETTO}/releases/download/swissgass-rs-dati-v{VERSIONE_FORMATO}")
 }
 
-/// Le regioni scaricate stanno con le impostazioni, non nel programma: un aggiornamento non le cancella.
+/// Le regioni scaricate stanno nella cartella personale, mai nel programma: un aggiornamento non le cancella.
 pub fn cartella() -> PathBuf {
-    sg_dati::impostazioni::cartella().join("dati")
+    sg_dati::impostazioni::cartella().join("regioni")
 }
 
 enum Notizia {
     /// L'elenco, e per ogni regione se è già tutta sul disco o cominciata.
     Elenco(Result<Vec<(Voce, StatoRegione)>, String>),
     Avanza(String, u8),
-    Finita(String, Result<PathBuf, ErroreScarico>),
+    Finita(String, Result<(), ErroreScarico>),
 }
 
 #[derive(Resource)]
@@ -97,11 +98,17 @@ fn elenco(testo: &str, cartella: &Path) -> Result<Vec<(Voce, StatoRegione)>, Str
 }
 
 impl Lavori {
-    fn cerca(&self) {
+    fn cerca(&self, mag: Magazzino) {
         let manda = self.manda.clone();
         std::thread::spawn(move || {
             let r = match leggi(&format!("{}/manifesto.json", sito())) {
-                Ok((200, t)) => elenco(&t, &cartella()),
+                Ok((200, t)) => elenco(&t, &cartella()).inspect(|v| {
+                    for (voce, _) in v.iter().filter(|v| v.1 == StatoRegione::Arrivata) {
+                        if let Err(e) = mag.aggiungi(&cartella().join(&voce.nome)) {
+                            warn!("{e}");
+                        }
+                    }
+                }),
                 Ok((404, _)) => Err(
                     "Le altre regioni non si possono ancora scaricare: i dati non sono pubblicati."
                         .into(),
@@ -115,7 +122,7 @@ impl Lavori {
         });
     }
 
-    fn comincia(&mut self) {
+    fn comincia(&mut self, mag: &Magazzino) {
         if self.in_corso.is_some() || self.fila.is_empty() {
             return;
         }
@@ -125,7 +132,7 @@ impl Lavori {
         };
         let ferma = Arc::new(AtomicBool::new(false));
         self.in_corso = Some((id.clone(), ferma.clone()));
-        let manda = self.manda.clone();
+        let (manda, mag) = (self.manda.clone(), mag.clone());
         std::thread::spawn(move || {
             let mut prima = u8::MAX;
             let r = scarico::scarica(
@@ -142,6 +149,13 @@ impl Lavori {
                     !ferma.load(Ordering::Relaxed)
                 },
             );
+            // qui, non nel fotogramma: aprire un pacchetto vuol dire leggere il disco
+            let r = r.and_then(|f| {
+                mag.aggiungi(&f).map(|_| ()).map_err(|e| {
+                    warn!("{e}");
+                    ErroreScarico::Rovinato(voce.nome.clone())
+                })
+            });
             let _ = manda.send(Notizia::Finita(id, r));
         });
     }
@@ -149,16 +163,18 @@ impl Lavori {
 
 fn gira(
     mut l: ResMut<Lavori>,
+    mag: Option<Res<Magazzino>>,
     mut regioni: ResMut<Regioni>,
     mut richieste: MessageReader<Richiesta>,
     mut avvisi: ResMut<Avvisi>,
 ) {
+    let Some(mag) = mag else { return };
     for r in richieste.read() {
         match r {
             Richiesta::ElencoRegioni if !l.chiesto => {
                 l.chiesto = true;
                 regioni.nota = "Guardo quali regioni si possono scaricare…".into();
-                l.cerca();
+                l.cerca(mag.clone());
             }
             Richiesta::ScaricaRegione(id) if l.voci.contains_key(id) => {
                 let gia = l.fila.contains(id) || l.in_corso.as_ref().is_some_and(|c| c.0 == *id);
@@ -211,9 +227,9 @@ fn gira(
                 l.in_corso = None;
                 let m = l.voci.get(&id).map_or(0, |v| mega(v.byte));
                 let stato = match r {
-                    Ok(f) => {
-                        info!("regione scaricata: {}", f.display());
-                        avvisi.di("Regione scaricata: la trovi al prossimo avvio del gioco");
+                    Ok(()) => {
+                        info!("regione scaricata: {id}");
+                        avvisi.di("Regione scaricata: puoi partire da lì");
                         StatoRegione::Arrivata
                     }
                     Err(ErroreScarico::Fermato) => StatoRegione::Ferma(m),
@@ -226,7 +242,7 @@ fn gira(
             }
         }
     }
-    l.comincia();
+    l.comincia(&mag);
 }
 
 pub struct RegioniPlugin;

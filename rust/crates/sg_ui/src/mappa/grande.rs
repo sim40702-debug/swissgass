@@ -883,6 +883,7 @@ pub(crate) fn pannello(
     scelte: Res<Scelte>,
     regioni: Res<Regioni>,
     mut chiedi: MessageWriter<Richiesta>,
+    mut arrivate: Local<usize>,
     mut s: ResMut<StatoMappa>,
     elenco: Query<Entity, With<Elenco>>,
     scheda: Query<Entity, With<Scheletro>>,
@@ -894,8 +895,26 @@ pub(crate) fn pannello(
         chiedi.write(Richiesta::ElencoRegioni);
     }
     // lo scaricamento va avanti: cambia solo la scheda di una regione che manca
-    if regioni.is_changed() && s.scelto.as_ref().is_some_and(|x| x.1.manca.is_some()) {
-        s.rifai = true;
+    if regioni.is_changed() {
+        let n = regioni
+            .stati
+            .values()
+            .filter(|r| **r == StatoRegione::Arrivata)
+            .count();
+        if std::mem::replace(&mut *arrivate, n) != n {
+            // una regione in più: il suo riquadro diventa blu e da lì ora si parte
+            (s.foto, s.insieme, s.rifai) = (None, None, true);
+            let nuova = s.scelto.as_ref().and_then(|(p, t)| {
+                let carta = carte.di(s.quale)?;
+                Some((*p, carta.punto(p[0], p[1], &t.titolo)))
+            });
+            if nuova.is_some() {
+                s.scelto = nuova;
+            }
+        }
+        if s.scelto.as_ref().is_some_and(|x| x.1.manca.is_some()) {
+            s.rifai = true;
+        }
     }
     if !aperta(&schermo) || !s.rifai && !(scelte.is_changed() && s.livelli_aperti) {
         return;

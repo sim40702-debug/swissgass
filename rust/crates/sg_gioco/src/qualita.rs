@@ -291,6 +291,12 @@ fn dinamica(
     }
     let dt = tempo.delta_secs();
     if dt <= 0.0 || dt > 0.5 {
+        // troppo lento per misurare, ma piccolissima come durante il caricamento non deve restare
+        for (mut t, _) in &mut occhi {
+            if t.scala <= 0.1 {
+                t.scala = d.scala.clamp(0.3, 1.0);
+            }
+        }
         return;
     }
     d.media = if d.media == 0.0 {
