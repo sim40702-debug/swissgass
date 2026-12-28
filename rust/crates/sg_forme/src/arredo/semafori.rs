@@ -69,7 +69,10 @@ pub fn posti(rete: &Rete, id: Option<IdTassello>) -> Vec<Posto> {
             let st = &rete.regione.strade[strada as usize];
             let cum = &rete.progressive[strada as usize];
             let tot = cum[cum.len() - 1];
-            if st.galleria || st.riempimento || (st.senso_unico != 0 && f64::from(st.senso_unico) != verso) {
+            if st.galleria
+                || st.riempimento
+                || (st.senso_unico != 0 && f64::from(st.senso_unico) != verso)
+            {
                 return;
             }
             let passaggi = strisce(rete, strada, centro);
@@ -81,7 +84,9 @@ pub fn posti(rete: &Rete, id: Option<IdTassello>) -> Vec<Posto> {
                 }
                 let c = campiona_a(st, cum, s);
                 let d = c.a(verso * (c.mezza + 0.6));
-                if !rete.coperto(c.p.x, c.p.z, c.p.y, strada, 1.0, true) && !rete.coperto(d.x, d.y, c.p.y, strada, 0.2, true) {
+                if !rete.coperto(c.p.x, c.p.z, c.p.y, strada, 1.0, true)
+                    && !rete.coperto(d.x, d.y, c.p.y, strada, 0.2, true)
+                {
                     libero = true;
                 }
                 if libero {
@@ -111,11 +116,19 @@ pub fn posti(rete: &Rete, id: Option<IdTassello>) -> Vec<Posto> {
             let d = DVec2::new(c.lato.y, -c.lato.x);
             if v.iter().any(|o| {
                 let e = DVec2::new(o.linea.p.x, o.linea.p.z);
-                e.distance(qui) < 9.0 && DVec2::new(o.linea.lato.y, -o.linea.lato.x).dot(d) * o.verso * verso > 0.5
+                e.distance(qui) < 9.0
+                    && DVec2::new(o.linea.lato.y, -o.linea.lato.x).dot(d) * o.verso * verso > 0.5
             }) {
                 return;
             }
-            v.push(Posto { strada, linea: c, verso, unico: st.senso_unico != 0, pedoni, fase: fase(centro, d) });
+            v.push(Posto {
+                strada,
+                linea: c,
+                verso,
+                unico: st.senso_unico != 0,
+                pedoni,
+                fase: fase(centro, d),
+            });
         };
         match nodo {
             Some((c, n)) if c.distance(q) < 7.0 => {
@@ -125,10 +138,16 @@ pub fn posti(rete: &Rete, id: Option<IdTassello>) -> Vec<Posto> {
                 }
             }
             _ => {
-                let Some((s, i, t, _)) = rete.piu_vicina(q.x, q.y, 6.0) else { continue };
+                let Some((s, i, t, _)) = rete.piu_vicina(q.x, q.y, 6.0) else {
+                    continue;
+                };
                 let cum = &rete.progressive[s as usize];
                 let qui = cum[i as usize] + (cum[i as usize + 1] - cum[i as usize]) * t;
-                let passaggio = strisce(rete, s, q).into_iter().map(|k| k - qui).filter(|d| d.abs() < 16.0 && d.abs() > 0.5).min_by(|a, b| a.abs().total_cmp(&b.abs()));
+                let passaggio = strisce(rete, s, q)
+                    .into_iter()
+                    .map(|k| k - qui)
+                    .filter(|d| d.abs() < 16.0 && d.abs() > 0.5)
+                    .min_by(|a, b| a.abs().total_cmp(&b.abs()));
                 let st = &rete.regione.strade[s as usize];
                 let verso = if st.senso_unico != 0 {
                     f64::from(st.senso_unico)

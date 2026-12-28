@@ -120,7 +120,12 @@ impl Faccia {
     pub fn uv(self) -> [f32; 4] {
         let [x, y, l, a] = self.riquadro().map(|v| v as f32);
         let k = 1.0 / LATO as f32;
-        [(x + 1.0) * k, (y + 1.0) * k, (x + l - 1.0) * k, (y + a - 1.0) * k]
+        [
+            (x + 1.0) * k,
+            (y + 1.0) * k,
+            (x + l - 1.0) * k,
+            (y + a - 1.0) * k,
+        ]
     }
 }
 
@@ -135,7 +140,10 @@ mod prove {
             assert!(x + l <= LATO && y + h <= LATO, "{a:?}");
             for b in &Faccia::TUTTE[i + 1..] {
                 let [p, q, m, n] = b.riquadro();
-                assert!(x + l <= p || p + m <= x || y + h <= q || q + n <= y, "{a:?} {b:?}");
+                assert!(
+                    x + l <= p || p + m <= x || y + h <= q || q + n <= y,
+                    "{a:?} {b:?}"
+                );
             }
         }
     }

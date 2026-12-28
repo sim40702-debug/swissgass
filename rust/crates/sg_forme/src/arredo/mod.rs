@@ -143,20 +143,47 @@ impl Modello {
             M::Principale => s(&mut b, &[(Sagoma::Rombo(0.7), Faccia::Principale)]),
             M::Limite50 => s(&mut b, &[(Sagoma::Tondo(0.6), Faccia::Limite50)]),
             M::Zona30 => s(&mut b, &[(Sagoma::Quadrato(0.7), Faccia::Zona30)]),
-            M::CedereRotonda => s(&mut b, &[(Sagoma::Tondo(0.6), Faccia::Rotonda), (Sagoma::TriangoloGiu(0.9), Faccia::Cedere)]),
+            M::CedereRotonda => s(
+                &mut b,
+                &[
+                    (Sagoma::Tondo(0.6), Faccia::Rotonda),
+                    (Sagoma::TriangoloGiu(0.9), Faccia::Cedere),
+                ],
+            ),
             M::DivietoAccesso => s(&mut b, &[(Sagoma::Tondo(0.6), Faccia::DivietoAccesso)]),
             M::SensoUnico => s(&mut b, &[(Sagoma::Quadrato(0.5), Faccia::SensoUnico)]),
             M::Pedoni => s(&mut b, &[(Sagoma::Quadrato(0.5), Faccia::Pedoni)]),
-            M::TieniDestra => strada::segnale(&mut b, 1.35, &[(Sagoma::Tondo(0.6), Faccia::TieniDestra)], liv),
+            M::TieniDestra => strada::segnale(
+                &mut b,
+                1.35,
+                &[(Sagoma::Tondo(0.6), Faccia::TieniDestra)],
+                liv,
+            ),
             M::Parcheggio => s(&mut b, &[(Sagoma::Quadrato(0.5), Faccia::Parcheggio)]),
             M::DivietoSosta => s(&mut b, &[(Sagoma::Tondo(0.5), Faccia::DivietoSosta)]),
             M::SenzaUscita => s(&mut b, &[(Sagoma::Quadrato(0.5), Faccia::SenzaUscita)]),
             M::Bambini => s(&mut b, &[(Sagoma::Triangolo(0.9), Faccia::Bambini)]),
             M::SegnaleGalleria => s(&mut b, &[(Sagoma::Quadrato(0.7), Faccia::Galleria)]),
-            M::Direzioni0 => strada::direzioni(&mut b, &[Faccia::DirAutostrada, Faccia::DirBellinzona], liv),
-            M::Direzioni1 => strada::direzioni(&mut b, &[Faccia::DirAscona, Faccia::DirCentro, Faccia::DirPosteggi], liv),
-            M::Direzioni2 => strada::direzioni(&mut b, &[Faccia::DirAutostrada, Faccia::DirStazione, Faccia::DirLungolago], liv),
-            M::Direzioni3 => strada::direzioni(&mut b, &[Faccia::DirOrselina, Faccia::DirCentro], liv),
+            M::Direzioni0 => {
+                strada::direzioni(&mut b, &[Faccia::DirAutostrada, Faccia::DirBellinzona], liv)
+            }
+            M::Direzioni1 => strada::direzioni(
+                &mut b,
+                &[Faccia::DirAscona, Faccia::DirCentro, Faccia::DirPosteggi],
+                liv,
+            ),
+            M::Direzioni2 => strada::direzioni(
+                &mut b,
+                &[
+                    Faccia::DirAutostrada,
+                    Faccia::DirStazione,
+                    Faccia::DirLungolago,
+                ],
+                liv,
+            ),
+            M::Direzioni3 => {
+                strada::direzioni(&mut b, &[Faccia::DirOrselina, Faccia::DirCentro], liv)
+            }
             M::PaeseLocarno => strada::paese(&mut b, Faccia::PaeseLocarno, liv),
             M::PaeseMuralto => strada::paese(&mut b, Faccia::PaeseMuralto, liv),
             M::PaeseMinusio => strada::paese(&mut b, Faccia::PaeseMinusio, liv),
@@ -188,9 +215,15 @@ impl Modello {
             M::Ombrellone => citta::ombrellone(&mut b, liv, true),
             M::OmbrelloneChiuso => citta::ombrellone(&mut b, liv, false),
             M::Lavagna => citta::lavagna(&mut b, liv),
-            M::Cartellone0 => citta::cartellone(&mut b, liv, [Faccia::Manifesto0, Faccia::Manifesto1]),
-            M::Cartellone1 => citta::cartellone(&mut b, liv, [Faccia::Manifesto2, Faccia::Manifesto3]),
-            M::Cartellone2 => citta::cartellone(&mut b, liv, [Faccia::Manifesto4, Faccia::Manifesto6]),
+            M::Cartellone0 => {
+                citta::cartellone(&mut b, liv, [Faccia::Manifesto0, Faccia::Manifesto1])
+            }
+            M::Cartellone1 => {
+                citta::cartellone(&mut b, liv, [Faccia::Manifesto2, Faccia::Manifesto3])
+            }
+            M::Cartellone2 => {
+                citta::cartellone(&mut b, liv, [Faccia::Manifesto4, Faccia::Manifesto6])
+            }
             M::Totem => citta::totem(&mut b, liv),
             M::Colonnina => citta::colonnina(&mut b, liv),
             M::Parchimetro => citta::parchimetro(&mut b, liv),
@@ -213,7 +246,10 @@ impl Modello {
             M::Seggiola => mezzi::seggiola(&mut b, liv),
             M::Funicolare => mezzi::funicolare(&mut b, liv),
         }
-        Pezzi { solido: b.f, vetro: g.f }
+        Pezzi {
+            solido: b.f,
+            vetro: g.f,
+        }
     }
 }
 
@@ -235,7 +271,14 @@ pub struct Oggetto {
 
 impl Oggetto {
     pub fn nuovo(modello: Modello, p: DVec3, angolo: f32) -> Self {
-        Self { modello, p, angolo, pende: 0.0, tinta: 0xffffff, fase: 0.0 }
+        Self {
+            modello,
+            p,
+            angolo,
+            pende: 0.0,
+            tinta: 0xffffff,
+            fase: 0.0,
+        }
     }
     pub fn tinto(mut self, t: u32) -> Self {
         self.tinta = t;
@@ -243,7 +286,11 @@ impl Oggetto {
     }
     /// Il numero che lo shader legge per ogni copia: colore a 5-6-5 bit, fase a 16 bit.
     pub fn tag(&self) -> u32 {
-        let (r, g, b) = (self.tinta >> 16 & 255, self.tinta >> 8 & 255, self.tinta & 255);
+        let (r, g, b) = (
+            self.tinta >> 16 & 255,
+            self.tinta >> 8 & 255,
+            self.tinta & 255,
+        );
         let c = (r >> 3) << 11 | (g >> 2) << 5 | b >> 3;
         c | ((self.fase.rem_euclid(1.0) * 65535.0) as u32) << 16
     }
@@ -288,23 +335,31 @@ mod prove {
             let mut prima = usize::MAX;
             for liv in 0..3 {
                 let p = m.costruisci(liv);
-                p.solido.controlla().unwrap_or_else(|e| panic!("{m:?} {liv}: {e}"));
+                p.solido
+                    .controlla()
+                    .unwrap_or_else(|e| panic!("{m:?} {liv}: {e}"));
                 p.vetro.controlla().unwrap();
                 let f = &p.solido;
                 let mut storte = 0;
                 for t in f.indici.chunks(3) {
                     let [a, b, c] = [t[0], t[1], t[2]].map(|i| Vec3::from(f.posizioni[i as usize]));
                     let n = (b - a).cross(c - a);
-                    let k = [t[0], t[1], t[2]].map(|i| Vec3::from(f.normali[i as usize])).iter().sum::<Vec3>();
+                    let k = [t[0], t[1], t[2]]
+                        .map(|i| Vec3::from(f.normali[i as usize]))
+                        .iter()
+                        .sum::<Vec3>();
                     if n.length() > 1e-7 && n.normalize().dot(k.normalize_or_zero()) < -0.25 {
                         storte += 1;
                     }
                 }
                 // i fiori hanno le due facce con la normale del cespo
-                if !matches!(m, Modello::Fioriera | Modello::Vaso) {
-                    if storte * 60 > f.indici.len() / 3 {
-                        errori += &format!("{m:?} {liv}: {storte} facce al contrario su {}\n", f.indici.len() / 3);
-                    }
+                if !matches!(m, Modello::Fioriera | Modello::Vaso)
+                    && storte * 60 > f.indici.len() / 3
+                {
+                    errori += &format!(
+                        "{m:?} {liv}: {storte} facce al contrario su {}\n",
+                        f.indici.len() / 3
+                    );
                 }
                 let n = (f.indici.len() + p.vetro.indici.len()) / 3;
                 if n == 0 || n > prima || n > [16000, 5000, 1400][liv as usize] {

@@ -26,7 +26,9 @@ pub struct Luogo<'a> {
 /// I lati di un contorno, girati in modo che il fuori stia dalla parte di `(-dz, dx)`.
 pub fn facciate(contorno: &[DVec2]) -> impl Iterator<Item = (DVec2, DVec2)> + '_ {
     let n = contorno.len();
-    let area: f64 = (0..n).map(|i| contorno[i].perp_dot(contorno[(i + 1) % n])).sum();
+    let area: f64 = (0..n)
+        .map(|i| contorno[i].perp_dot(contorno[(i + 1) % n]))
+        .sum();
     (0..n).map(move |i| {
         let (a, b) = (contorno[i], contorno[(i + 1) % n]);
         // con area positiva in (x, z) il dentro sta dalla parte di (-dz, dx)
@@ -35,9 +37,13 @@ pub fn facciate(contorno: &[DVec2]) -> impl Iterator<Item = (DVec2, DVec2)> + '_
 }
 
 /// Colori delle bici, degli ombrelloni e delle auto (sRGB).
-const BICI: [u32; 7] = [0xa33a2c, 0x2f5f9a, 0x1c1d1f, 0x3f7f55, 0xc9c9c9, 0xd8d2c0, 0x6a3f7a];
+const BICI: [u32; 7] = [
+    0xa33a2c, 0x2f5f9a, 0x1c1d1f, 0x3f7f55, 0xc9c9c9, 0xd8d2c0, 0x6a3f7a,
+];
 const OMBRELLONI: [u32; 5] = [0xe9e2d0, 0xb0302a, 0x2f5d4a, 0xd8b66a, 0x2c4a7a];
-pub const AUTO: [u32; 7] = [0xd9dadb, 0x1b1d20, 0x8d9195, 0x9c1c20, 0x24406e, 0x4d5257, 0xe9e9e6];
+pub const AUTO: [u32; 7] = [
+    0xd9dadb, 0x1b1d20, 0x8d9195, 0x9c1c20, 0x24406e, 0x4d5257, 0xe9e9e6,
+];
 
 struct Posatore<'a> {
     l: &'a Luogo<'a>,
@@ -61,7 +67,12 @@ fn casella(p: DVec2) -> (i32, i32) {
 
 impl<'a> Posatore<'a> {
     fn nuovo(l: &'a Luogo<'a>) -> Self {
-        let mut p = Self { l, v: Vec::new(), occupati: HashMap::new(), pedonali: Vec::new() };
+        let mut p = Self {
+            l,
+            v: Vec::new(),
+            occupati: HashMap::new(),
+            pedonali: Vec::new(),
+        };
         for a in l.alberi {
             p.occupa(*a, 0.55);
         }
@@ -102,17 +113,25 @@ impl<'a> Posatore<'a> {
             }
         });
         // la curva dei raccordi agli incroci è asfalto anche lei
-        if let Some(k) = r.raccordi_per_tassello.get(&IdTassello::che_contiene(p.x, p.y)) {
+        if let Some(k) = r
+            .raccordi_per_tassello
+            .get(&IdTassello::che_contiene(p.x, p.y))
+        {
             for k in k {
                 let q = &r.raccordi[*k as usize];
                 let o = q.centro;
                 let v = DVec2::new(q.angolo.x, q.angolo.z);
-                if v.distance(p) < v.distance(o) && o.distance(p) > q.raggio && v.distance(p) < q.raggio * 2.0 {
+                if v.distance(p) < v.distance(o)
+                    && o.distance(p) > q.raggio
+                    && v.distance(p) < q.raggio * 2.0
+                {
                     let (t1, t2) = (DVec2::new(q.t1.x, q.t1.z), DVec2::new(q.t2.x, q.t2.z));
                     // dentro il triangolo tra l'angolo e le tangenze
                     let s = |a: DVec2, b: DVec2, c: DVec2| (b - a).perp_dot(c - a);
                     let (d1, d2, d3) = (s(v, t1, p), s(t1, t2, p), s(t2, v, p));
-                    if (d1 >= 0.0 && d2 >= 0.0 && d3 >= 0.0) || (d1 <= 0.0 && d2 <= 0.0 && d3 <= 0.0) {
+                    if (d1 >= 0.0 && d2 >= 0.0 && d3 >= 0.0)
+                        || (d1 <= 0.0 && d2 <= 0.0 && d3 <= 0.0)
+                    {
                         m = m.min(q.raggio - o.distance(p));
                     }
                 }
@@ -142,9 +161,18 @@ impl<'a> Posatore<'a> {
             let (a, b) = self.l.rete.segmento(s, i);
             let y = a.y + (b.y - a.y) * k;
             let fuori = d - f64::from(st.larghezza_in(i as usize)) / 2.0;
-            let lato = DVec2::new(b.x - a.x, b.z - a.z).perp_dot(p - DVec2::new(a.x, a.z)).signum();
+            let lato = DVec2::new(b.x - a.x, b.z - a.z)
+                .perp_dot(p - DVec2::new(a.x, a.z))
+                .signum();
             if fuori < 2.4 && !st.ponte {
-                let largo = marciapiede_qui(self.l.rete, self.l.id, self.l.att, s, c[i as usize] + (c[i as usize + 1] - c[i as usize]) * k, lato);
+                let largo = marciapiede_qui(
+                    self.l.rete,
+                    self.l.id,
+                    self.l.att,
+                    s,
+                    c[i as usize] + (c[i as usize + 1] - c[i as usize]) * k,
+                    lato,
+                );
                 if fuori < largo {
                     return y + ALTO_CORDOLO + fuori.max(0.0) * 0.012;
                 }
@@ -163,7 +191,11 @@ impl<'a> Posatore<'a> {
         let (cx, cz) = casella(p);
         for x in cx - 1..=cx + 1 {
             for z in cz - 1..=cz + 1 {
-                if self.occupati.get(&(x, z)).is_some_and(|v| v.iter().any(|(q, r)| q.distance(p) < r + s.raggio)) {
+                if self
+                    .occupati
+                    .get(&(x, z))
+                    .is_some_and(|v| v.iter().any(|(q, r)| q.distance(p) < r + s.raggio))
+                {
                     return false;
                 }
             }
@@ -180,12 +212,28 @@ impl<'a> Posatore<'a> {
     fn prova(&mut self, m: Modello, p: DVec2, angolo: f32, strada: f64, muro: f64) -> bool {
         self.prova_tinto(m, p, angolo, strada, muro, 0xffffff)
     }
-    fn prova_tinto(&mut self, m: Modello, p: DVec2, angolo: f32, strada: f64, muro: f64, tinta: u32) -> bool {
+    fn prova_tinto(
+        &mut self,
+        m: Modello,
+        p: DVec2,
+        angolo: f32,
+        strada: f64,
+        muro: f64,
+        tinta: u32,
+    ) -> bool {
         if !self.mio(p) {
             return false;
         }
         let y = self.quota(p);
-        if !self.libero(p, y, Spazio { raggio: m.ingombro(), strada, muro }) {
+        if !self.libero(
+            p,
+            y,
+            Spazio {
+                raggio: m.ingombro(),
+                strada,
+                muro,
+            },
+        ) {
             return false;
         }
         self.metti(Oggetto::nuovo(m, DVec3::new(p.x, y, p.y), angolo).tinto(tinta));
@@ -201,7 +249,13 @@ impl<'a> Posatore<'a> {
         let l = self.l;
         let largo = marciapiede_qui(l.rete, l.id, l.att, strada, c.s, v);
         let d = DVec2::new(c.lato.y, -c.lato.x) * v;
-        for fuori in if largo > 1.2 { [0.42, 1.55] } else if largo > 0.0 { [0.42, 0.7] } else { [0.75, 1.2] } {
+        for fuori in if largo > 1.2 {
+            [0.42, 1.55]
+        } else if largo > 0.0 {
+            [0.42, 0.7]
+        } else {
+            [0.75, 1.2]
+        } {
             if self.prova(m, c.a(v * (c.mezza + fuori)), verso(-d.x, -d.y), 0.05, 0.05) {
                 return true;
             }
@@ -211,10 +265,17 @@ impl<'a> Posatore<'a> {
 }
 
 fn guida(s: &Strada) -> bool {
-    !s.galleria && !s.riempimento && !s.sotto_piazza && !s.sterrata && !matches!(s.tipo, TipoStrada::Pedonale | TipoStrada::Pontile)
+    !s.galleria
+        && !s.riempimento
+        && !s.sotto_piazza
+        && !s.sterrata
+        && !matches!(s.tipo, TipoStrada::Pedonale | TipoStrada::Pontile)
 }
 fn grande(s: &Strada) -> bool {
-    matches!(s.tipo, TipoStrada::Principale | TipoStrada::Secondaria | TipoStrada::Terziaria)
+    matches!(
+        s.tipo,
+        TipoStrada::Principale | TipoStrada::Secondaria | TipoStrada::Terziaria
+    )
 }
 /// Quanto un verso (d) punta verso un luogo: -1 a sinistra, 0 dritto, 1 a destra, `None` = indietro.
 fn mano(d: DVec2, verso_dove: DVec2) -> Option<i8> {
@@ -236,7 +297,9 @@ pub fn oggetti(l: &Luogo) -> Vec<Oggetto> {
     let reg = &rete.regione;
     // --- quelli veri, dai dati ---
     let (ax, az) = l.id.angolo();
-    let vicino = |q: DVec2, m: f64| q.x > ax - m && q.x < ax + 500.0 + m && q.y > az - m && q.y < az + 500.0 + m;
+    let vicino = |q: DVec2, m: f64| {
+        q.x > ax - m && q.x < ax + 500.0 + m && q.y > az - m && q.y < az + 500.0 + m
+    };
     let semafori = semafori::posti(rete, Some(l.id));
     for s in &semafori {
         let c = &s.linea;
@@ -248,7 +311,11 @@ pub fn oggetti(l: &Luogo) -> Vec<Oggetto> {
             (false, true) => Modello::SemaforoPedoni,
             _ => Modello::Semaforo,
         };
-        for fuori in if largo > 0.0 { [0.45, 0.8, 1.3] } else { [0.7, 0.42, 1.2] } {
+        for fuori in if largo > 0.0 {
+            [0.45, 0.8, 1.3]
+        } else {
+            [0.7, 0.42, 1.2]
+        } {
             // un passo dopo la riga d'arresto
             // (tra strada e casa può esserci pochissimo: basta il palo)
             let q = c.a(s.verso * (c.mezza + fuori)) + d * 0.6;
@@ -259,30 +326,68 @@ pub fn oggetti(l: &Luogo) -> Vec<Oggetto> {
             }
         }
     }
-    let regolato = |q: DVec2| reg.arredo.semafori.iter().any(|s| DVec2::from(*s).distance(q) < 22.0);
-    for (lista, m) in [(&reg.arredo.stop, Modello::Stop), (&reg.arredo.precedenze, Modello::Cedere)] {
+    let regolato = |q: DVec2| {
+        reg.arredo
+            .semafori
+            .iter()
+            .any(|s| DVec2::from(*s).distance(q) < 22.0)
+    };
+    for (lista, m) in [
+        (&reg.arredo.stop, Modello::Stop),
+        (&reg.arredo.precedenze, Modello::Cedere),
+    ] {
         for q in lista.iter().filter(|q| vicino(DVec2::from(**q), 20.0)) {
             if let Some((s, c, v)) = verso_incrocio(rete, *q) {
                 p.segnale(m, s, &c, v);
             }
         }
     }
-    let panchina = |seme: DVec2| if (seme.x * 0.013).sin() > 0.35 { Modello::PanchinaRossa } else { Modello::Panchina };
+    let panchina = |seme: DVec2| {
+        if (seme.x * 0.013).sin() > 0.35 {
+            Modello::PanchinaRossa
+        } else {
+            Modello::Panchina
+        }
+    };
     for q in &reg.arredo.panchine {
         let c = DVec2::new(q[0], q[1]);
         if vicino(c, 0.0) {
-            p.prova(panchina((c / 120.0).floor() * 120.0), c, (q[2].to_radians() + std::f64::consts::PI) as f32, -0.5, -0.6);
+            p.prova(
+                panchina((c / 120.0).floor() * 120.0),
+                c,
+                (q[2].to_radians() + std::f64::consts::PI) as f32,
+                -0.5,
+                -0.6,
+            );
         }
     }
     for q in &reg.arredo.fontane {
         let c = DVec2::new(q[0], q[1]);
-        let nella_stazione = reg.stazione.as_ref().is_some_and(|s| s.fontanelle.iter().any(|f| DVec2::from(*f).distance(c) < 1.0));
+        let nella_stazione = reg.stazione.as_ref().is_some_and(|s| {
+            s.fontanelle
+                .iter()
+                .any(|f| DVec2::from(*f).distance(c) < 1.0)
+        });
         if vicino(c, 0.0) && !nella_stazione {
             // la fontana grande solo dove c'è davvero spazio
             let y = p.quota(c);
-            let a = q[2] == 1.0 && p.libero(c, y, Spazio { raggio: 3.2, strada: 0.5, muro: 0.5 });
-            let m = if a { Modello::FontanaGrande } else { Modello::Fontana };
-            let giro = Caso::da_posto((c.x * 10.0) as i64, (c.y * 10.0) as i64, 3).tra(0.0, 6.28);
+            let a = q[2] == 1.0
+                && p.libero(
+                    c,
+                    y,
+                    Spazio {
+                        raggio: 3.2,
+                        strada: 0.5,
+                        muro: 0.5,
+                    },
+                );
+            let m = if a {
+                Modello::FontanaGrande
+            } else {
+                Modello::Fontana
+            };
+            let giro = Caso::da_posto((c.x * 10.0) as i64, (c.y * 10.0) as i64, 3)
+                .tra(0.0, std::f32::consts::TAU);
             p.prova(m, c, giro, 0.1, -0.5);
         }
     }
@@ -304,7 +409,9 @@ pub fn oggetti(l: &Luogo) -> Vec<Oggetto> {
         if !vicino(c, 12.0) {
             continue;
         }
-        let Some((s, i, t, _)) = rete.piu_vicina(c.x, c.y, 8.0) else { continue };
+        let Some((s, i, t, _)) = rete.piu_vicina(c.x, c.y, 8.0) else {
+            continue;
+        };
         let st = &reg.strade[s as usize];
         if !guida(st) || st.larghezza < 5.0 {
             continue;
@@ -322,7 +429,16 @@ pub fn oggetti(l: &Luogo) -> Vec<Oggetto> {
             }
         }
         if (l.att.urbano)(c.x, c.y) > 0.2 {
-            for (v, k) in [(1.0, -3.6), (1.0, -4.9), (1.0, 3.6), (1.0, 4.9), (-1.0, -3.6), (-1.0, -4.9), (-1.0, 3.6), (-1.0, 4.9)] {
+            for (v, k) in [
+                (1.0, -3.6),
+                (1.0, -4.9),
+                (1.0, 3.6),
+                (1.0, 4.9),
+                (-1.0, -3.6),
+                (-1.0, -4.9),
+                (-1.0, 3.6),
+                (-1.0, 4.9),
+            ] {
                 let d = qui + k;
                 if d > 0.5 && d < tot - 0.5 && marciapiede_qui(rete, l.id, l.att, s, d, v) > 1.2 {
                     let g = campiona_a(st, cum, d);
@@ -344,8 +460,14 @@ fn strade(p: &mut Posatore) {
     let rete = l.rete;
     let reg = &rete.regione;
     let (ax, az) = l.id.angolo();
-    let dentro = |q: &[f64; 3], m: f64| q[0] > ax - m && q[0] < ax + 500.0 + m && q[2] > az - m && q[2] < az + 500.0 + m;
-    let anelli: Vec<&Strada> = reg.strade.iter().filter(|s| s.rotonda && s.punti.iter().any(|q| dentro(q, 60.0))).collect();
+    let dentro = |q: &[f64; 3], m: f64| {
+        q[0] > ax - m && q[0] < ax + 500.0 + m && q[2] > az - m && q[2] < az + 500.0 + m
+    };
+    let anelli: Vec<&Strada> = reg
+        .strade
+        .iter()
+        .filter(|s| s.rotonda && s.punti.iter().any(|q| dentro(q, 60.0)))
+        .collect();
     let paesi: &[(&str, Modello, f64)] = &[
         ("Locarno", Modello::PaeseLocarno, 500.0),
         ("Muralto", Modello::PaeseMuralto, 380.0),
@@ -386,10 +508,17 @@ fn strade(p: &mut Posatore) {
         if !s.rotonda && !s.ponte {
             for fine in [false, true] {
                 let e = DVec3::from(capo(fine));
-                let tocca = anelli.iter().any(|a| a.punti.iter().any(|q| (q[0] - e.x).hypot(q[2] - e.z) < 3.0));
+                let tocca = anelli
+                    .iter()
+                    .any(|a| a.punti.iter().any(|q| (q[0] - e.x).hypot(q[2] - e.z) < 3.0));
                 let entra = s.senso_unico == 0 || (s.senso_unico == 1) == fine;
                 if tocca && entra && tot > 18.0 {
-                    p.segnale(Modello::CedereRotonda, i, &arretrato(fine, 9.0), if fine { 1.0 } else { -1.0 });
+                    p.segnale(
+                        Modello::CedereRotonda,
+                        i,
+                        &arretrato(fine, 9.0),
+                        if fine { 1.0 } else { -1.0 },
+                    );
                 }
             }
         }
@@ -409,18 +538,37 @@ fn strade(p: &mut Posatore) {
             for fine in [false, true] {
                 let altro = capo(!fine);
                 let cieco = nodo(altro).is_none()
-                    && !reg.strade.iter().enumerate().any(|(j, o)| j != si && [o.punti[0], o.punti[o.punti.len() - 1]].iter().any(|q| (q[0] - altro[0]).hypot(q[2] - altro[2]) < 2.0));
+                    && !reg.strade.iter().enumerate().any(|(j, o)| {
+                        j != si
+                            && [o.punti[0], o.punti[o.punti.len() - 1]]
+                                .iter()
+                                .any(|q| (q[0] - altro[0]).hypot(q[2] - altro[2]) < 2.0)
+                    });
                 if cieco && nodo(capo(fine)).is_some() {
-                    p.segnale(Modello::SenzaUscita, i, &arretrato(fine, 9.0), if fine { -1.0 } else { 1.0 });
+                    p.segnale(
+                        Modello::SenzaUscita,
+                        i,
+                        &arretrato(fine, 9.0),
+                        if fine { -1.0 } else { 1.0 },
+                    );
                 }
             }
         }
         // zone 30
-        if s.tipo == TipoStrada::Residenziale && s.larghezza >= 4.0 && !s.ponte && s.senso_unico >= 0 {
+        if s.tipo == TipoStrada::Residenziale
+            && s.larghezza >= 4.0
+            && !s.ponte
+            && s.senso_unico >= 0
+        {
             let c = arretrato(false, 11.0f64.min(tot / 3.0));
             let q = DVec2::new(c.p.x, c.p.z);
             let (d, genere) = reg.urbano.qui(q.x, q.y);
-            let cella = Caso::da_posto((q.x / 120.0).round() as i64, (q.y / 120.0).round() as i64, 30).uno();
+            let cella = Caso::da_posto(
+                (q.x / 120.0).round() as i64,
+                (q.y / 120.0).round() as i64,
+                30,
+            )
+            .uno();
             if d > 0.1 && genere != 4 && cella < 0.6 && raro(q, 30, 110.0, &mut viste) {
                 p.segnale(Modello::Zona30, i, &c, 1.0);
             }
@@ -428,17 +576,25 @@ fn strade(p: &mut Posatore) {
         // ingressi dei paesi
         if (grande(s) || s.tipo == TipoStrada::Semiautostrada) && s.larghezza >= 5.5 && !s.ponte {
             for (nome, modello, entrata) in paesi {
-                let Some(loc) = reg.localita.iter().find(|q| q.nome == *nome) else { continue };
+                let Some(loc) = reg.localita.iter().find(|q| q.nome == *nome) else {
+                    continue;
+                };
                 let d = |k: usize| (s.punti[k][0] - loc.x).hypot(s.punti[k][2] - loc.z);
                 for k in 0..n - 1 {
                     let (a, b) = (d(k), d(k + 1));
                     if (a - entrata) * (b - entrata) >= 0.0 {
                         continue;
                     }
-                    let c = campiona_a(s, cum, cum[k] + (cum[k + 1] - cum[k]) * (entrata - a) / (b - a));
+                    let c = campiona_a(
+                        s,
+                        cum,
+                        cum[k] + (cum[k + 1] - cum[k]) * (entrata - a) / (b - a),
+                    );
                     let v = if b < a { 1.0 } else { -1.0 };
                     let q = DVec2::new(c.p.x, c.p.z);
-                    if !raro(q, 50, 80.0, &mut viste) || (s.senso_unico != 0 && f64::from(s.senso_unico) != v) {
+                    if !raro(q, 50, 80.0, &mut viste)
+                        || (s.senso_unico != 0 && f64::from(s.senso_unico) != v)
+                    {
                         continue;
                     }
                     p.segnale(*modello, i, &c, v);
@@ -452,9 +608,20 @@ fn strade(p: &mut Posatore) {
         // prima delle gallerie
         for fine in [false, true] {
             let e = capo(fine);
-            let galleria = reg.strade.iter().any(|o| o.galleria && o.volta == 0.0 && [o.punti[0], o.punti[o.punti.len() - 1]].iter().any(|q| (q[0] - e[0]).hypot(q[2] - e[2]) < 1.5));
+            let galleria = reg.strade.iter().any(|o| {
+                o.galleria
+                    && o.volta == 0.0
+                    && [o.punti[0], o.punti[o.punti.len() - 1]]
+                        .iter()
+                        .any(|q| (q[0] - e[0]).hypot(q[2] - e[2]) < 1.5)
+            });
             if galleria && tot > 50.0 && (s.senso_unico == 0 || (s.senso_unico == 1) == fine) {
-                p.segnale(Modello::SegnaleGalleria, i, &arretrato(fine, 40.0), if fine { 1.0 } else { -1.0 });
+                p.segnale(
+                    Modello::SegnaleGalleria,
+                    i,
+                    &arretrato(fine, 40.0),
+                    if fine { 1.0 } else { -1.0 },
+                );
             }
         }
         // frecce di direzione prima degli incroci grandi, solo se indicano davvero dalla parte giusta
@@ -464,7 +631,13 @@ fn strade(p: &mut Posatore) {
                 if s.senso_unico != 0 && (s.senso_unico == 1) != fine {
                     continue;
                 }
-                let grossi = nodo(e).is_some_and(|k| k.bracci.iter().filter(|b| grande(&reg.strade[b.strada as usize])).count() >= 3);
+                let grossi = nodo(e).is_some_and(|k| {
+                    k.bracci
+                        .iter()
+                        .filter(|b| grande(&reg.strade[b.strada as usize]))
+                        .count()
+                        >= 3
+                });
                 if !grossi {
                     continue;
                 }
@@ -476,11 +649,29 @@ fn strade(p: &mut Posatore) {
                     let w = DVec2::new(x, z) - qui;
                     w.length() > 120.0 && mano(d, w) == Some(m)
                 };
-                let (bellinzona, ascona, centro, stazione, lago, orselina) = ((17000.0, 3000.0), (-1100.0, 1580.0), (804.0, -18.0), (1236.0, -330.0), (1247.0, 70.0), (786.0, -944.0));
+                let (bellinzona, ascona, centro, stazione, lago, orselina) = (
+                    (17000.0, 3000.0),
+                    (-1100.0, 1580.0),
+                    (804.0, -18.0),
+                    (1236.0, -330.0),
+                    (1247.0, 70.0),
+                    (786.0, -944.0),
+                );
                 let scelte = [
-                    (Modello::Direzioni2, giusto(bellinzona.0, bellinzona.1, 1) && giusto(stazione.0, stazione.1, 1) && giusto(lago.0, lago.1, -1)),
-                    (Modello::Direzioni1, giusto(ascona.0, ascona.1, 0) && giusto(centro.0, centro.1, -1)),
-                    (Modello::Direzioni3, giusto(orselina.0, orselina.1, 0) && giusto(centro.0, centro.1, -1)),
+                    (
+                        Modello::Direzioni2,
+                        giusto(bellinzona.0, bellinzona.1, 1)
+                            && giusto(stazione.0, stazione.1, 1)
+                            && giusto(lago.0, lago.1, -1),
+                    ),
+                    (
+                        Modello::Direzioni1,
+                        giusto(ascona.0, ascona.1, 0) && giusto(centro.0, centro.1, -1),
+                    ),
+                    (
+                        Modello::Direzioni3,
+                        giusto(orselina.0, orselina.1, 0) && giusto(centro.0, centro.1, -1),
+                    ),
                     (Modello::Direzioni0, giusto(bellinzona.0, bellinzona.1, 1)),
                 ];
                 if let Some((m, _)) = scelte.iter().find(|k| k.1)
@@ -497,7 +688,13 @@ fn strade(p: &mut Posatore) {
             continue;
         }
         let c = DVec2::new(k.centro[0], k.centro[2]);
-        if Caso::da_posto(c.x as i64, c.y as i64, 71).uno() > 0.45 || reg.arredo.semafori.iter().any(|s| DVec2::from(*s).distance(c) < 30.0) {
+        if Caso::da_posto(c.x as i64, c.y as i64, 71).uno() > 0.45
+            || reg
+                .arredo
+                .semafori
+                .iter()
+                .any(|s| DVec2::from(*s).distance(c) < 30.0)
+        {
             continue;
         }
         let dir = |b: &sg_dati::formato::Braccio| {
@@ -508,21 +705,39 @@ fn strade(p: &mut Posatore) {
         for (j, b) in k.bracci.iter().enumerate() {
             let s = &reg.strade[b.strada as usize];
             let d = dir(b);
-            let altri: Vec<_> = k.bracci.iter().enumerate().filter(|(q, _)| *q != j).map(|q| q.1).collect();
+            let altri: Vec<_> = k
+                .bracci
+                .iter()
+                .enumerate()
+                .filter(|(q, _)| *q != j)
+                .map(|q| q.1)
+                .collect();
             if s.larghezza > 5.4 || !guida(s) || altri.iter().any(|a| dir(a).dot(d).abs() > 0.5) {
                 continue;
             }
             let lato = DVec2::new(-d.y, d.x);
             let fuori = |v: f64| {
-                let q = c + d * (f64::from(s.larghezza) / 2.0 + 5.5) + lato * v * (f64::from(s.larghezza) / 2.0 + 2.6);
+                let q = c
+                    + d * (f64::from(s.larghezza) / 2.0 + 5.5)
+                    + lato * v * (f64::from(s.larghezza) / 2.0 + 2.6);
                 (l.att.edificio)(q.x, q.y, k.centro[1] + 1.0)
             };
             if !(fuori(1.0) || fuori(-1.0)) {
                 continue;
             }
-            let mezza = altri.iter().map(|a| f64::from(reg.strade[a.strada as usize].larghezza)).fold(0.0, f64::max) / 2.0;
+            let mezza = altri
+                .iter()
+                .map(|a| f64::from(reg.strade[a.strada as usize].larghezza))
+                .fold(0.0, f64::max)
+                / 2.0;
             for m in [0.5, 1.0, 1.7] {
-                if p.prova(Modello::Specchio, c - d * (mezza + m), verso(d.x, d.y), 0.05, 0.0) {
+                if p.prova(
+                    Modello::Specchio,
+                    c - d * (mezza + m),
+                    verso(d.x, d.y),
+                    0.05,
+                    0.0,
+                ) {
                     break;
                 }
             }
@@ -558,7 +773,11 @@ fn lungo(p: &mut Posatore) {
                 continue;
             }
             for lato in [1.0f64, -1.0] {
-                let mut a = Caso::da_posto((q.x * 4.0) as i64, (q.y * 4.0) as i64, if lato > 0.0 { 401 } else { 402 });
+                let mut a = Caso::da_posto(
+                    (q.x * 4.0) as i64,
+                    (q.y * 4.0) as i64,
+                    if lato > 0.0 { 401 } else { 402 },
+                );
                 let largo = marciapiede_qui(rete, l.id, l.att, *si, d, lato);
                 let fuori = c.lato * lato;
                 // chi guarda la strada, chi guarda chi arriva, chi sta di fianco
@@ -592,13 +811,25 @@ fn lungo(p: &mut Posatore) {
                 if tocca(0.024) {
                     p.prova(M::Idrante, bordo(0.5), strada, 0.1, 0.6);
                 } else if tocca(0.007) {
-                    p.prova(M::CassettaPosta, bordo(0.62), strada + std::f32::consts::PI, 0.1, 0.55);
+                    p.prova(
+                        M::CassettaPosta,
+                        bordo(0.62),
+                        strada + std::f32::consts::PI,
+                        0.1,
+                        0.55,
+                    );
                 } else if tocca(0.012) {
                     p.prova(M::Armadietto, bordo(largo + 0.35), strada, 0.6, -0.55);
                 } else if tocca(if centro { 0.055 } else { 0.022 }) {
                     p.prova(M::Cestino, bordo(0.5), strada, 0.08, 0.6);
                 } else if tocca(if centro { 0.014 } else { 0.0 }) {
-                    p.prova(M::Parchimetro, bordo(0.5), strada + std::f32::consts::PI, 0.1, 0.55);
+                    p.prova(
+                        M::Parchimetro,
+                        bordo(0.5),
+                        strada + std::f32::consts::PI,
+                        0.1,
+                        0.55,
+                    );
                 } else if tocca(if centro && largo > 1.2 { 0.016 } else { 0.0 }) {
                     p.prova(M::DivietoSosta, bordo(0.45), arriva, 0.05, 0.3);
                 } else if tocca(if centro && largo > 1.2 { 0.022 } else { 0.0 }) {
@@ -622,11 +853,19 @@ fn lungo(p: &mut Posatore) {
                 } else if tocca(if trafficata { 0.03 } else { 0.0 }) {
                     let m = [M::Cartellone0, M::Cartellone1, M::Cartellone2][a.intero(3)];
                     p.prova(m, bordo(largo + 0.9), arriva, 0.8, 0.0);
-                } else if tocca(if trafficata && urbano > 0.08 { 0.03 } else { 0.0 }) {
+                } else if tocca(if trafficata && urbano > 0.08 {
+                    0.03
+                } else {
+                    0.0
+                }) {
                     fermata(p, &c, lato, largo, strada, arriva);
                 } else if tocca(if genere != 4 { 0.004 } else { 0.0 }) {
                     p.prova(M::Colonnina, bordo(largo + 0.5), strada, 0.5, 0.0);
-                } else if tocca(if genere == 1 && s.tipo == TipoStrada::Residenziale { 0.006 } else { 0.0 }) {
+                } else if tocca(if genere == 1 && s.tipo == TipoStrada::Residenziale {
+                    0.006
+                } else {
+                    0.0
+                }) {
                     p.prova(M::Bambini, bordo(0.45), arriva, 0.05, 0.3);
                 } else if tocca(if centro { 0.006 } else { 0.0 }) {
                     p.prova(M::Lavagna, bordo(largo - 0.45), strada + 1.2, 0.8, 0.15);
@@ -647,7 +886,14 @@ fn rastrelliera(p: &mut Posatore, b: DVec2, angolo: f32, a: &mut Caso) {
             continue;
         }
         let q = b + x * (-1.1 + f64::from(k) * 0.55) + z * 0.12;
-        p.v.push(Oggetto::nuovo(Modello::Bici, DVec3::new(q.x, y, q.y), angolo + a.tra(-0.05, 0.05)).tinto(*a.scegli(&BICI)));
+        p.v.push(
+            Oggetto::nuovo(
+                Modello::Bici,
+                DVec3::new(q.x, y, q.y),
+                angolo + a.tra(-0.05, 0.05),
+            )
+            .tinto(*a.scegli(&BICI)),
+        );
     }
 }
 
@@ -655,14 +901,34 @@ fn rastrelliera(p: &mut Posatore, b: DVec2, angolo: f32, a: &mut Caso) {
 fn fermata(p: &mut Posatore, c: &Campione, lato: f64, largo: f64, strada: f32, arriva: f32) {
     let dietro = c.a(lato * (c.mezza + largo + 0.75));
     let d = DVec2::new(c.lato.y, -c.lato.x) * lato;
-    p.prova(Modello::Palina, c.a(lato * (c.mezza + 0.45)) + d * 3.2, arriva, 0.05, 0.4);
+    p.prova(
+        Modello::Palina,
+        c.a(lato * (c.mezza + 0.45)) + d * 3.2,
+        arriva,
+        0.05,
+        0.4,
+    );
     let y = p.quota(dietro);
     // la pensilina è lunga: libero su tutta la lunghezza
-    let libera = [-1.9, 0.0, 1.9].iter().all(|k| p.libero(dietro + d * *k, y, Spazio { raggio: 0.75, strada: 0.6, muro: 0.15 }));
+    let libera = [-1.9, 0.0, 1.9].iter().all(|k| {
+        p.libero(
+            dietro + d * *k,
+            y,
+            Spazio {
+                raggio: 0.75,
+                strada: 0.6,
+                muro: 0.15,
+            },
+        )
+    });
     if libera && p.mio(dietro) {
         let base = c.p.y + ALTO_CORDOLO + 0.02;
         if (y - base).abs() < 0.5 {
-            p.metti(Oggetto::nuovo(Modello::Pensilina, DVec3::new(dietro.x, base.max(y), dietro.y), strada));
+            p.metti(Oggetto::nuovo(
+                Modello::Pensilina,
+                DVec3::new(dietro.x, base.max(y), dietro.y),
+                strada,
+            ));
             p.prova(Modello::Cestino, dietro - d * 2.6, strada, 0.3, 0.1);
         }
     }
@@ -687,7 +953,10 @@ fn bar(p: &mut Posatore) {
             continue;
         }
         let y0 = (l.att.terreno)(m.x, m.y);
-        let piazza = |q: DVec2| rete.quota_piazza(q.x, q.y, y0).is_some_and(|y| (y - y0).abs() < 2.5);
+        let piazza = |q: DVec2| {
+            rete.quota_piazza(q.x, q.y, y0)
+                .is_some_and(|y| (y - y0).abs() < 2.5)
+        };
         if !piazza(m + n * 1.2) || !piazza(m + n * 5.0) {
             continue;
         }
@@ -712,20 +981,40 @@ fn bar(p: &mut Posatore) {
                 }
                 let y = p.quota(q);
                 // tutto il gruppo lontano dalla strada che attraversa la piazza
-                if !p.libero(q, y, Spazio { raggio: 1.6, strada: 1.3, muro: 0.9 }) {
+                if !p.libero(
+                    q,
+                    y,
+                    Spazio {
+                        raggio: 1.6,
+                        strada: 1.3,
+                        muro: 0.9,
+                    },
+                ) {
                     continue;
                 }
-                p.v.push(Oggetto::nuovo(M::Ombrellone, DVec3::new(q.x, y, q.y), guarda).tinto(tinta));
+                p.v.push(
+                    Oggetto::nuovo(M::Ombrellone, DVec3::new(q.x, y, q.y), guarda).tinto(tinta),
+                );
                 for (e, w) in [(-0.78, 0.05), (0.78, -0.05)] {
                     let t = q + u * e + n * w;
-                    p.v.push(Oggetto::nuovo(M::Tavolino, DVec3::new(t.x, p.quota(t), t.y), guarda + caso.tra(-0.25, 0.25)));
+                    p.v.push(Oggetto::nuovo(
+                        M::Tavolino,
+                        DVec3::new(t.x, p.quota(t), t.y),
+                        guarda + caso.tra(-0.25, 0.25),
+                    ));
                 }
                 p.occupa(q, 1.6);
             }
         }
         for e in [-1.0, 1.0] {
             let q = m + u * e * (f64::from(file) * 1.7 + 0.5) + n * 4.0;
-            p.prova(M::Fioriera, q, guarda + std::f32::consts::FRAC_PI_2, 1.0, 0.8);
+            p.prova(
+                M::Fioriera,
+                q,
+                guarda + std::f32::consts::FRAC_PI_2,
+                1.0,
+                0.8,
+            );
         }
         let q = m + u * (f64::from(file) * 1.7 - 0.4) + n * 6.0;
         p.prova(M::Lavagna, q, guarda + 0.5, 1.0, 0.8);
@@ -765,7 +1054,8 @@ fn parchi(p: &mut Posatore) {
                 if !p.mio(q) {
                     continue;
                 }
-                let mut z = Caso::da_posto((q.x * 3.0) as i64, (q.y * 3.0) as i64, 1300 + vi as u64);
+                let mut z =
+                    Caso::da_posto((q.x * 3.0) as i64, (q.y * 3.0) as i64, 1300 + vi as u64);
                 let lato = if z.capita(0.5) { 1.0 } else { -1.0 };
                 let n = DVec2::new(-u.y, u.x) * lato;
                 let mezza = f64::from(via.larghezza) / 2.0;
@@ -777,7 +1067,13 @@ fn parchi(p: &mut Posatore) {
                     p.prova(M::Panchina, q + n * (mezza + 0.75), verso_via, 0.6, 0.4);
                 } else if r < 0.34 {
                     let e = q + n * (mezza + 1.6);
-                    if p.prova(M::Rastrelliera, e, verso_via + std::f32::consts::PI, 1.0, 0.3) {
+                    if p.prova(
+                        M::Rastrelliera,
+                        e,
+                        verso_via + std::f32::consts::PI,
+                        1.0,
+                        0.3,
+                    ) {
                         rastrelliera(p, e, verso_via + std::f32::consts::PI, &mut z);
                     }
                 } else if r < 0.37 {
@@ -789,11 +1085,33 @@ fn parchi(p: &mut Posatore) {
                         for (s, f) in [(-4.4, 0.2), (4.4, 0.2), (-7.9, 0.4), (7.9, 0.0)] {
                             let g = e + u * s + n * f;
                             let y = p.quota(g);
-                            if p.mio(g) && (y - c.y).abs() < 0.8 && p.libero(g, y, Spazio { raggio: 1.6, strada: 1.3, muro: 0.6 }) {
-                                p.v.push(Oggetto::nuovo(M::Ombrellone, DVec3::new(g.x, y, g.y), verso_via).tinto(tinta));
+                            if p.mio(g)
+                                && (y - c.y).abs() < 0.8
+                                && p.libero(
+                                    g,
+                                    y,
+                                    Spazio {
+                                        raggio: 1.6,
+                                        strada: 1.3,
+                                        muro: 0.6,
+                                    },
+                                )
+                            {
+                                p.v.push(
+                                    Oggetto::nuovo(
+                                        M::Ombrellone,
+                                        DVec3::new(g.x, y, g.y),
+                                        verso_via,
+                                    )
+                                    .tinto(tinta),
+                                );
                                 for (h, w) in [(-0.78, 0.05), (0.78, -0.05)] {
                                     let t = g + u * h + n * w;
-                                    p.v.push(Oggetto::nuovo(M::Tavolino, DVec3::new(t.x, p.quota(t), t.y), verso_via + z.tra(-0.25, 0.25)));
+                                    p.v.push(Oggetto::nuovo(
+                                        M::Tavolino,
+                                        DVec3::new(t.x, p.quota(t), t.y),
+                                        verso_via + z.tra(-0.25, 0.25),
+                                    ));
                                 }
                                 p.occupa(g, 1.6);
                             }
@@ -822,13 +1140,26 @@ pub fn linee(l: &Luogo) -> (Vec<Oggetto>, Vec<[DVec3; 2]>) {
         let s = &reg.strade[*si as usize];
         let cum = &rete.progressive[*si as usize];
         let tot = cum[cum.len() - 1];
-        if !guida(s) || s.ponte || s.larghezza > 6.2 || tot < 90.0 || si % 3 != 0 || !matches!(s.tipo, TipoStrada::Residenziale | TipoStrada::NonClassificata | TipoStrada::Terziaria) {
+        if !guida(s)
+            || s.ponte
+            || s.larghezza > 6.2
+            || tot < 90.0
+            || si % 3 != 0
+            || !matches!(
+                s.tipo,
+                TipoStrada::Residenziale | TipoStrada::NonClassificata | TipoStrada::Terziaria
+            )
+        {
             continue;
         }
         let lato = if si % 2 == 0 { 1.0 } else { -1.0 };
         let n = ((tot - 24.0) / 38.0).floor() as i32;
         let posto = |k: i32| -> Option<(DVec3, f32)> {
-            let c = campiona_a(s, cum, 12.0 + f64::from(k) * (tot - 24.0) / f64::from(n.max(1)));
+            let c = campiona_a(
+                s,
+                cum,
+                12.0 + f64::from(k) * (tot - 24.0) / f64::from(n.max(1)),
+            );
             let urbano = (l.att.urbano)(c.p.x, c.p.z);
             if !(0.012..0.085).contains(&urbano) {
                 return None;
@@ -836,7 +1167,10 @@ pub fn linee(l: &Luogo) -> (Vec<Oggetto>, Vec<[DVec3; 2]>) {
             let q = c.a(lato * (c.mezza + 1.5));
             let t = (l.att.terreno)(q.x, q.y);
             // i due capi devono dare la stessa risposta in tutti i tasselli: niente oggetti posati nel conto
-            if (t - c.p.y).abs() > 2.0 || p.dalla_strada(q, c.p.y) < 0.6 || (l.att.edificio)(q.x, q.y, t + 1.0) {
+            if (t - c.p.y).abs() > 2.0
+                || p.dalla_strada(q, c.p.y) < 0.6
+                || (l.att.edificio)(q.x, q.y, t + 1.0)
+            {
                 return None;
             }
             let d = DVec2::new(c.lato.y, -c.lato.x);
@@ -873,7 +1207,10 @@ mod prove {
     #[test]
     fn locarno_in_ordine() {
         let radice = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let Some(z) = ["dati", "uscite/loc"].iter().find_map(|c| Zona::apri(&radice.join(c).join("R_2696_1106.sgr"), 1000.0, 0.0, 1000.0)) else {
+        let Some(z) = ["dati", "uscite/loc"]
+            .iter()
+            .find_map(|c| Zona::apri(&radice.join(c).join("R_2696_1106.sgr"), 1000.0, 0.0, 1000.0))
+        else {
             println!("dati di Locarno assenti: prova saltata");
             return;
         };
@@ -900,12 +1237,33 @@ mod prove {
                         if (a.y + (b.y - a.y) * t - o.p.y).abs() < 2.5 {
                             let bordo = d - f64::from(st.larghezza_in(i as usize)) / 2.0;
                             // le panchine vere possono toccare il bordo, il resto no
-                            assert!(bordo > if matches!(o.modello, Modello::Panchina | Modello::PanchinaRossa) { 0.0 } else { r0 - 0.01 }, "{:?} in strada a {p}: {bordo:.2} m da {}", o.modello, st.nome);
+                            assert!(
+                                bordo
+                                    > if matches!(
+                                        o.modello,
+                                        Modello::Panchina | Modello::PanchinaRossa
+                                    ) {
+                                        0.0
+                                    } else {
+                                        r0 - 0.01
+                                    },
+                                "{:?} in strada a {p}: {bordo:.2} m da {}",
+                                o.modello,
+                                st.nome
+                            );
                         }
                     });
                     let vero = matches!(o.modello, Modello::Panchina | Modello::PanchinaRossa);
-                    assert!(vero || !z.edificio(p.x, p.y, o.p.y + 1.0), "{:?} dentro una casa a {p}", o.modello);
-                    assert!((o.p.y - z.terreno(p.x, p.y)).abs() < 4.0, "{:?} lontano da terra a {p}", o.modello);
+                    assert!(
+                        vero || !z.edificio(p.x, p.y, o.p.y + 1.0),
+                        "{:?} dentro una casa a {p}",
+                        o.modello
+                    );
+                    assert!(
+                        (o.p.y - z.terreno(p.x, p.y)).abs() < 4.0,
+                        "{:?} lontano da terra a {p}",
+                        o.modello
+                    );
                 }
             }
         }

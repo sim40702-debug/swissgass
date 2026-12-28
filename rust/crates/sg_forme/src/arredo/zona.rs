@@ -21,7 +21,9 @@ fn dentro(c: &[DVec2], q: DVec2) -> bool {
     let mut si = false;
     let mut j = c.len().wrapping_sub(1);
     for i in 0..c.len() {
-        if (c[i].y > q.y) != (c[j].y > q.y) && q.x < (c[j].x - c[i].x) * (q.y - c[i].y) / (c[j].y - c[i].y) + c[i].x {
+        if (c[i].y > q.y) != (c[j].y > q.y)
+            && q.x < (c[j].x - c[i].x) * (q.y - c[i].y) / (c[j].y - c[i].y) + c[i].x
+        {
             si = !si;
         }
         j = i;
@@ -43,7 +45,17 @@ impl Zona {
                 let c = t
                     .edifici
                     .iter()
-                    .map(|e| e.contorno.iter().map(|k| DVec2::new(ax + f64::from(k[0]) / 100.0, az + f64::from(k[1]) / 100.0)).collect())
+                    .map(|e| {
+                        e.contorno
+                            .iter()
+                            .map(|k| {
+                                DVec2::new(
+                                    ax + f64::from(k[0]) / 100.0,
+                                    az + f64::from(k[1]) / 100.0,
+                                )
+                            })
+                            .collect()
+                    })
                     .collect();
                 tasselli.insert(v.id, (t, c));
             }
@@ -53,15 +65,23 @@ impl Zona {
     pub fn terreno(&self, x: f64, z: f64) -> f64 {
         let id = IdTassello::che_contiene(x, z);
         let (a, b) = id.angolo();
-        self.tasselli.get(&id).map_or(0.0, |q| q.0.quote.altezza(x - a, z - b))
+        self.tasselli
+            .get(&id)
+            .map_or(0.0, |q| q.0.quote.altezza(x - a, z - b))
     }
     pub fn edificio(&self, x: f64, z: f64, y: f64) -> bool {
         let id = IdTassello::che_contiene(x, z);
         (-1..=1).any(|i| {
             (-1..=1).any(|j| {
-                self.tasselli.get(&IdTassello::new(id.ix + i, id.iz + j)).is_some_and(|q| {
-                    q.0.edifici.iter().zip(&q.1).any(|(e, c)| y < f64::from(e.cima) && y > f64::from(e.base) - 2.0 && dentro(c, DVec2::new(x, z)))
-                })
+                self.tasselli
+                    .get(&IdTassello::new(id.ix + i, id.iz + j))
+                    .is_some_and(|q| {
+                        q.0.edifici.iter().zip(&q.1).any(|(e, c)| {
+                            y < f64::from(e.cima)
+                                && y > f64::from(e.base) - 2.0
+                                && dentro(c, DVec2::new(x, z))
+                        })
+                    })
             })
         })
     }
@@ -75,10 +95,31 @@ impl Zona {
         let terreno = |x: f64, z: f64| self.terreno(x, z);
         let edificio = |x: f64, z: f64, y: f64| self.edificio(x, z, y);
         let urbano = |x: f64, z: f64| self.urbano(x, z);
-        let att = Attorno { terreno: &terreno, edificio: &edificio, urbano: &urbano };
-        let alberi: Vec<DVec2> = t.alberi.iter().map(|k| DVec2::new(ax + f64::from(k.x) / 100.0, az + f64::from(k.z) / 100.0)).collect();
+        let att = Attorno {
+            terreno: &terreno,
+            edificio: &edificio,
+            urbano: &urbano,
+        };
+        let alberi: Vec<DVec2> = t
+            .alberi
+            .iter()
+            .map(|k| DVec2::new(ax + f64::from(k.x) / 100.0, az + f64::from(k.z) / 100.0))
+            .collect();
         let lampioni: Vec<Lampione> = crate::lampioni::posti(&self.rete, id, &att);
-        let lati: Vec<_> = t.edifici.iter().zip(c).filter(|(e, _)| !e.solo_urti).flat_map(|(_, k)| facciate(k)).collect();
-        Some(f(&Luogo { rete: &self.rete, id, att: &att, alberi: &alberi, lampioni: &lampioni, facciate: &lati }))
+        let lati: Vec<_> = t
+            .edifici
+            .iter()
+            .zip(c)
+            .filter(|(e, _)| !e.solo_urti)
+            .flat_map(|(_, k)| facciate(k))
+            .collect();
+        Some(f(&Luogo {
+            rete: &self.rete,
+            id,
+            att: &att,
+            alberi: &alberi,
+            lampioni: &lampioni,
+            facciate: &lati,
+        }))
     }
 }

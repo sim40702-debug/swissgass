@@ -80,7 +80,8 @@ impl Tela<'_> {
                         continue;
                     }
                     for x in da as usize..(a.ceil() as usize).min(l as usize) {
-                        copre[x] += ((a.min(x as f32 + 1.0) - da.max(x as f32)).max(0.0)) / S as f32;
+                        copre[x] +=
+                            ((a.min(x as f32 + 1.0) - da.max(x as f32)).max(0.0)) / S as f32;
                     }
                 }
             }
@@ -113,7 +114,12 @@ impl Tela<'_> {
     /// Rettangolo con gli angoli tondi.
     fn scheda(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, r: f32, c: Colore) {
         let mut p = Vec::new();
-        for (q, a) in [(v(x1 - r, y1 - r), 0.0), (v(x0 + r, y1 - r), 1.0), (v(x0 + r, y0 + r), 2.0), (v(x1 - r, y0 + r), 3.0)] {
+        for (q, a) in [
+            (v(x1 - r, y1 - r), 0.0),
+            (v(x0 + r, y1 - r), 1.0),
+            (v(x0 + r, y0 + r), 2.0),
+            (v(x1 - r, y0 + r), 3.0),
+        ] {
             p.extend(arco(q, r, a * PI / 2.0, (a + 1.0) * PI / 2.0, 6));
         }
         self.poli(&p, c);
@@ -134,14 +140,39 @@ impl Tela<'_> {
         let d = (b - a).normalize();
         let n = v(-d.y, d.x);
         let g = b - d * w * 1.9;
-        self.poli(&[a - n * w / 2.0, g - n * w / 2.0, g - n * w * 1.55, b, g + n * w * 1.55, g + n * w / 2.0, a + n * w / 2.0], c);
+        self.poli(
+            &[
+                a - n * w / 2.0,
+                g - n * w / 2.0,
+                g - n * w * 1.55,
+                b,
+                g + n * w * 1.55,
+                g + n * w / 2.0,
+                a + n * w / 2.0,
+            ],
+            c,
+        );
     }
 
     /// Scritta: `x` = punto d'appoggio (allinea -1 a sinistra, 0 al centro, 1 a destra), `y` = mezzeria, `alta` = altezza
     /// delle maiuscole. Ritorna la larghezza. `max` = larghezza massima (si stringe).
     #[allow(clippy::too_many_arguments)]
-    fn testo(&mut self, t: &str, x: f32, y: f32, alta: f32, allinea: i32, c: Colore, max: f32, graziato: bool) -> f32 {
-        let f = if graziato { self.s.clone() } else { self.f.clone() };
+    fn testo(
+        &mut self,
+        t: &str,
+        x: f32,
+        y: f32,
+        alta: f32,
+        allinea: i32,
+        c: Colore,
+        max: f32,
+        graziato: bool,
+    ) -> f32 {
+        let f = if graziato {
+            self.s.clone()
+        } else {
+            self.f.clone()
+        };
         let a = self.r[3];
         // maiuscola = 0.72 circa del corpo
         let corpo = alta * a / 0.70 * if graziato { 0.95 } else { 0.86 };
@@ -163,7 +194,10 @@ impl Tela<'_> {
         let px = corpo * f.height_unscaled() / unita;
         let naturale = largo(PxScale::from(px));
         let stringe = (max * a / naturale).min(1.0);
-        let scala = PxScale { x: px * stringe, y: px };
+        let scala = PxScale {
+            x: px * stringe,
+            y: px,
+        };
         let l = naturale * stringe;
         let mut q = x * a - l * (allinea as f32 + 1.0) / 2.0;
         let base = y * a + alta * a / 2.0;
@@ -178,7 +212,9 @@ impl Tela<'_> {
             let g: Glyph = id.with_scale_and_position(scala, point(q, base));
             q += s.h_advance(id);
             prima = Some(id);
-            let Some(o) = f.outline_glyph(g) else { continue };
+            let Some(o) = f.outline_glyph(g) else {
+                continue;
+            };
             let r = o.px_bounds();
             let quadro = self.r;
             o.draw(|gx, gy, cop| {
@@ -217,7 +253,10 @@ impl Tela<'_> {
         let mut p = vec![v(0.0, base)];
         for k in 0..=60 {
             let x = k as f32 / 60.0;
-            let y = (x * 5.0 + seme).sin() * 0.5 + (x * 11.0 + seme * 2.3).sin() * 0.28 + (x * 23.0 + seme * 4.1).sin() * 0.14 + (x * 47.0 + seme).sin() * 0.06;
+            let y = (x * 5.0 + seme).sin() * 0.5
+                + (x * 11.0 + seme * 2.3).sin() * 0.28
+                + (x * 23.0 + seme * 4.1).sin() * 0.14
+                + (x * 47.0 + seme).sin() * 0.06;
             p.push(v(x * l, base - alto * (0.55 + 0.45 * y)));
         }
         p.push(v(l, base));
@@ -229,13 +268,36 @@ impl Tela<'_> {
         let q = |x: f32, y: f32| c + v(x, y) * h;
         self.tondo(q(0.0, -0.40), h * 0.095, col);
         if cammina {
-            self.poli(&[q(-0.09, -0.27), q(0.1, -0.28), q(0.11, -0.02), q(-0.07, 0.04)], col);
-            self.linea(&[q(0.06, -0.24), q(0.2, -0.1), q(0.27, 0.02)], h * 0.065, col);
-            self.linea(&[q(-0.05, -0.23), q(-0.17, -0.08), q(-0.24, -0.02)], h * 0.065, col);
+            self.poli(
+                &[
+                    q(-0.09, -0.27),
+                    q(0.1, -0.28),
+                    q(0.11, -0.02),
+                    q(-0.07, 0.04),
+                ],
+                col,
+            );
+            self.linea(
+                &[q(0.06, -0.24), q(0.2, -0.1), q(0.27, 0.02)],
+                h * 0.065,
+                col,
+            );
+            self.linea(
+                &[q(-0.05, -0.23), q(-0.17, -0.08), q(-0.24, -0.02)],
+                h * 0.065,
+                col,
+            );
             self.linea(&[q(0.06, 0.0), q(0.14, 0.2), q(0.25, 0.45)], h * 0.085, col);
-            self.linea(&[q(-0.02, 0.02), q(-0.1, 0.24), q(-0.25, 0.42)], h * 0.085, col);
+            self.linea(
+                &[q(-0.02, 0.02), q(-0.1, 0.24), q(-0.25, 0.42)],
+                h * 0.085,
+                col,
+            );
         } else {
-            self.poli(&[q(-0.13, -0.28), q(0.13, -0.28), q(0.1, 0.04), q(-0.1, 0.04)], col);
+            self.poli(
+                &[q(-0.13, -0.28), q(0.13, -0.28), q(0.1, 0.04), q(-0.1, 0.04)],
+                col,
+            );
             self.linea(&[q(-0.15, -0.25), q(-0.17, 0.04)], h * 0.06, col);
             self.linea(&[q(0.15, -0.25), q(0.17, 0.04)], h * 0.06, col);
             self.linea(&[q(-0.055, 0.02), q(-0.06, 0.45)], h * 0.085, col);
@@ -275,13 +337,26 @@ fn disegna(t: &mut Tela, f: Faccia) {
         t.scheda(0.05, 0.05, l - 0.05, 0.95, 0.08, col);
         // freccia: 0 dritto, -1 sinistra, 1 destra
         let q = v(if freccia > 0.0 { l - 0.45 } else { 0.45 }, 0.5);
-        let d = if freccia == 0.0 { v(0.0, -0.3) } else { v(0.3 * freccia, 0.0) };
+        let d = if freccia == 0.0 {
+            v(0.0, -0.3)
+        } else {
+            v(0.3 * freccia, 0.0)
+        };
         t.freccia(q - d, q + d, 0.13, testo);
         let x = if freccia > 0.0 { 0.25 } else { 0.95 };
         let n = righe.len() as f32;
         for (i, s) in righe.iter().enumerate() {
             let y = 0.5 + (i as f32 - (n - 1.0) / 2.0) * 0.42;
-            t.testo(s, x, y, if n > 1.0 { 0.25 } else { 0.33 }, -1, testo, l - 1.25, false);
+            t.testo(
+                s,
+                x,
+                y,
+                if n > 1.0 { 0.25 } else { 0.33 },
+                -1,
+                testo,
+                l - 1.25,
+                false,
+            );
         }
     };
     let paese = |t: &mut Tela, nome: &str| {
@@ -329,7 +404,16 @@ fn disegna(t: &mut Tela, f: Faccia) {
         F::Limite50 | F::Limite30 => {
             t.fondo(ROSSO);
             t.tondo(c, 0.375, BIANCO);
-            t.testo(if f == F::Limite50 { "50" } else { "30" }, 0.5, 0.5, 0.33, 0, NERO, 0.6, false);
+            t.testo(
+                if f == F::Limite50 { "50" } else { "30" },
+                0.5,
+                0.5,
+                0.33,
+                0,
+                NERO,
+                0.6,
+                false,
+            );
         }
         F::Zona30 => {
             t.fondo(BIANCO);
@@ -367,7 +451,15 @@ fn disegna(t: &mut Tela, f: Faccia) {
             // strisce e omino
             for k in 0..5 {
                 let x = 0.22 + k as f32 * 0.125;
-                t.poli(&[v(x, 0.8), v(x + 0.06, 0.8), v(x + 0.075, 0.74), v(x + 0.025, 0.74)], NERO);
+                t.poli(
+                    &[
+                        v(x, 0.8),
+                        v(x + 0.06, 0.8),
+                        v(x + 0.075, 0.74),
+                        v(x + 0.025, 0.74),
+                    ],
+                    NERO,
+                );
             }
             t.omino(v(0.5, 0.52), 0.44, NERO, true);
         }
@@ -410,7 +502,17 @@ fn disegna(t: &mut Tela, f: Faccia) {
             for x in [0.3, 0.7] {
                 t.anello(v(x, 0.6), 0.14, 0.11, BIANCO);
             }
-            t.linea(&[v(0.3, 0.6), v(0.42, 0.42), v(0.62, 0.42), v(0.5, 0.6), v(0.3, 0.6)], 0.03, BIANCO);
+            t.linea(
+                &[
+                    v(0.3, 0.6),
+                    v(0.42, 0.42),
+                    v(0.62, 0.42),
+                    v(0.5, 0.6),
+                    v(0.3, 0.6),
+                ],
+                0.03,
+                BIANCO,
+            );
             t.linea(&[v(0.5, 0.6), v(0.42, 0.42)], 0.03, BIANCO);
             t.linea(&[v(0.7, 0.6), v(0.6, 0.34), v(0.7, 0.32)], 0.03, BIANCO);
         }
@@ -430,7 +532,17 @@ fn disegna(t: &mut Tela, f: Faccia) {
             t.fondo(GIALLO);
             t.poli(&[v(0.5, 0.06), v(0.96, 0.9), v(0.04, 0.9)], NERO);
             t.poli(&[v(0.5, 0.17), v(0.875, 0.85), v(0.125, 0.85)], GIALLO);
-            t.poli(&[v(0.56, 0.3), v(0.38, 0.6), v(0.49, 0.6), v(0.42, 0.8), v(0.63, 0.52), v(0.51, 0.52)], NERO);
+            t.poli(
+                &[
+                    v(0.56, 0.3),
+                    v(0.38, 0.6),
+                    v(0.49, 0.6),
+                    v(0.42, 0.8),
+                    v(0.63, 0.52),
+                    v(0.51, 0.52),
+                ],
+                NERO,
+            );
         }
         F::Galleria => {
             blu_quadro(t);
@@ -442,7 +554,10 @@ fn disegna(t: &mut Tela, f: Faccia) {
             p.extend(arco(v(0.5, 0.5), 0.26, PI, TAU, 24));
             p.push(v(0.76, 0.88));
             t.poli(&p, NERO);
-            t.poli(&[v(0.34, 0.88), v(0.47, 0.55), v(0.53, 0.55), v(0.66, 0.88)], BIANCO);
+            t.poli(
+                &[v(0.34, 0.88), v(0.47, 0.55), v(0.53, 0.55), v(0.66, 0.88)],
+                BIANCO,
+            );
         }
         F::Sos => {
             t.fondo(0xe8590c);
@@ -476,33 +591,101 @@ fn disegna(t: &mut Tela, f: Faccia) {
             t.monti(0.56, 0.13, 4.0, 0x2f5a45);
             t.sfuma(0.56, 1.0, 0x3d7f9c, 0x173f5c);
             // battello
-            t.poli(&[v(0.16, 0.66), v(0.54, 0.66), v(0.5, 0.71), v(0.2, 0.71)], BIANCO);
+            t.poli(
+                &[v(0.16, 0.66), v(0.54, 0.66), v(0.5, 0.71), v(0.2, 0.71)],
+                BIANCO,
+            );
             t.rett(0.24, 0.62, 0.46, 0.66, BIANCO);
             t.rett(0.33, 0.57, 0.37, 0.62, ROSSO);
-            t.testo("Lago Maggiore", l / 2.0, 0.09, 0.055, 0, BIANCO, l * 0.86, true);
-            t.testo("Una giornata sull'acqua", l / 2.0, 0.93, 0.028, 0, BIANCO, l * 0.86, false);
+            t.testo(
+                "Lago Maggiore",
+                l / 2.0,
+                0.09,
+                0.055,
+                0,
+                BIANCO,
+                l * 0.86,
+                true,
+            );
+            t.testo(
+                "Una giornata sull'acqua",
+                l / 2.0,
+                0.93,
+                0.028,
+                0,
+                BIANCO,
+                l * 0.86,
+                false,
+            );
         }
         F::Manifesto1 => {
             t.fondo(0xf0e6d0);
             for k in 0..9 {
                 let a = k as f32 * TAU / 9.0;
-                t.poli(&[v(0.35, 0.42), v(0.35, 0.42) + v(a.cos(), a.sin()) * 0.6, v(0.35, 0.42) + v((a + 0.35).cos(), (a + 0.35).sin()) * 0.6], 0xe9b44c);
+                t.poli(
+                    &[
+                        v(0.35, 0.42),
+                        v(0.35, 0.42) + v(a.cos(), a.sin()) * 0.6,
+                        v(0.35, 0.42) + v((a + 0.35).cos(), (a + 0.35).sin()) * 0.6,
+                    ],
+                    0xe9b44c,
+                );
             }
             t.tondo(v(0.35, 0.42), 0.2, 0xc8452c);
             // nota musicale
             t.tondo(v(0.29, 0.5), 0.042, BIANCO);
             t.tondo(v(0.43, 0.47), 0.042, BIANCO);
-            t.linea(&[v(0.325, 0.5), v(0.325, 0.33), v(0.465, 0.3), v(0.465, 0.47)], 0.02, BIANCO);
-            t.testo("Musica in Piazza", l / 2.0, 0.78, 0.055, 0, 0x2a2320, l * 0.88, true);
-            t.testo("ogni venerdì d'estate", l / 2.0, 0.87, 0.03, 0, 0x2a2320, l * 0.8, false);
+            t.linea(
+                &[v(0.325, 0.5), v(0.325, 0.33), v(0.465, 0.3), v(0.465, 0.47)],
+                0.02,
+                BIANCO,
+            );
+            t.testo(
+                "Musica in Piazza",
+                l / 2.0,
+                0.78,
+                0.055,
+                0,
+                0x2a2320,
+                l * 0.88,
+                true,
+            );
+            t.testo(
+                "ogni venerdì d'estate",
+                l / 2.0,
+                0.87,
+                0.03,
+                0,
+                0x2a2320,
+                l * 0.8,
+                false,
+            );
         }
         F::Manifesto2 => {
             t.fondo(0x1c2b3a);
             t.tondo(v(0.35, 0.36), 0.22, 0x8a5a35);
             t.tondo(v(0.35, 0.36), 0.185, 0x2e1a10);
             t.anello(v(0.35, 0.36), 0.26, 0.245, 0xe8dcc4);
-            t.testo("Caffè Verbano", l / 2.0, 0.74, 0.055, 0, 0xe8dcc4, l * 0.86, true);
-            t.testo("tostato a Locarno", l / 2.0, 0.83, 0.028, 0, 0xe8dcc4, l * 0.8, false);
+            t.testo(
+                "Caffè Verbano",
+                l / 2.0,
+                0.74,
+                0.055,
+                0,
+                0xe8dcc4,
+                l * 0.86,
+                true,
+            );
+            t.testo(
+                "tostato a Locarno",
+                l / 2.0,
+                0.83,
+                0.028,
+                0,
+                0xe8dcc4,
+                l * 0.8,
+                false,
+            );
         }
         F::Manifesto3 => {
             t.sfuma(0.0, 0.8, 0xf2a65a, 0xf7e4c0);
@@ -511,7 +694,16 @@ fn disegna(t: &mut Tela, f: Faccia) {
             t.monti(0.8, 0.2, 2.6, 0x5a3a3a);
             t.rett(0.0, 0.79, l, 1.0, 0x2c2226);
             t.testo("Cardada", l / 2.0, 0.87, 0.06, 0, 0xf7dfb0, l * 0.86, true);
-            t.testo("1340 m sopra i pensieri", l / 2.0, 0.945, 0.025, 0, 0xf7dfb0, l * 0.86, false);
+            t.testo(
+                "1340 m sopra i pensieri",
+                l / 2.0,
+                0.945,
+                0.025,
+                0,
+                0xf7dfb0,
+                l * 0.86,
+                false,
+            );
         }
         F::Manifesto4 => {
             t.fondo(0xd8141c);
@@ -519,17 +711,49 @@ fn disegna(t: &mut Tela, f: Faccia) {
                 let y = 0.2 + k as f32 * 0.17;
                 t.testo("GAS", l / 2.0, y, 0.12, 0, BIANCO, l * 0.86, false);
             }
-            t.testo("il giro della valle", l / 2.0, 0.76, 0.035, 0, BIANCO, l * 0.86, false);
-            t.testo("domenica 14, ore 9", l / 2.0, 0.84, 0.03, 0, 0xffd9a0, l * 0.86, false);
+            t.testo(
+                "il giro della valle",
+                l / 2.0,
+                0.76,
+                0.035,
+                0,
+                BIANCO,
+                l * 0.86,
+                false,
+            );
+            t.testo(
+                "domenica 14, ore 9",
+                l / 2.0,
+                0.84,
+                0.03,
+                0,
+                0xffd9a0,
+                l * 0.86,
+                false,
+            );
         }
         F::Manifesto5 => {
             t.fondo(0xe7efe9);
-            for (x, y, r, k) in [(0.24, 0.3, 0.11, 0xe2562f), (0.45, 0.34, 0.12, 0xe9a12a), (0.33, 0.48, 0.12, 0x7aa33c), (0.52, 0.52, 0.09, 0xb8303a)] {
+            for (x, y, r, k) in [
+                (0.24, 0.3, 0.11, 0xe2562f),
+                (0.45, 0.34, 0.12, 0xe9a12a),
+                (0.33, 0.48, 0.12, 0x7aa33c),
+                (0.52, 0.52, 0.09, 0xb8303a),
+            ] {
                 t.tondo(v(x, y), r, k);
                 t.linea(&[v(x, y - r), v(x + 0.02, y - r - 0.05)], 0.012, 0x3d5a2a);
             }
             t.testo("Mercato", l / 2.0, 0.74, 0.07, 0, 0x22402f, l * 0.86, true);
-            t.testo("giovedì, Piazza Grande", l / 2.0, 0.84, 0.03, 0, 0x22402f, l * 0.86, false);
+            t.testo(
+                "giovedì, Piazza Grande",
+                l / 2.0,
+                0.84,
+                0.03,
+                0,
+                0x22402f,
+                l * 0.86,
+                false,
+            );
         }
         F::Manifesto6 => {
             t.fondo(0x14121c);
@@ -539,15 +763,42 @@ fn disegna(t: &mut Tela, f: Faccia) {
             t.tondo(v(0.09, 0.4), 0.045, 0x8b8f99);
             t.tondo(v(0.18, 0.4), 0.035, 0x8b8f99);
             t.testo("Film", l / 2.0, 0.71, 0.075, 0, 0xe8d9a0, l * 0.86, true);
-            t.testo("sotto le stelle", l / 2.0, 0.80, 0.045, 0, 0xe8d9a0, l * 0.86, true);
-            t.testo("ogni sera ad agosto", l / 2.0, 0.88, 0.027, 0, 0xe8d9a0, l * 0.86, false);
+            t.testo(
+                "sotto le stelle",
+                l / 2.0,
+                0.80,
+                0.045,
+                0,
+                0xe8d9a0,
+                l * 0.86,
+                true,
+            );
+            t.testo(
+                "ogni sera ad agosto",
+                l / 2.0,
+                0.88,
+                0.027,
+                0,
+                0xe8d9a0,
+                l * 0.86,
+                false,
+            );
         }
         F::PiantaCitta => {
             t.fondo(0xe9e6dc);
             t.rett(0.0, 0.0, l, 0.12, 0x1c4f8f);
             t.testo("Locarno", 0.05, 0.06, 0.05, -1, BIANCO, l * 0.7, false);
             // lago, isolati, strade
-            t.poli(&[v(l, 0.42), v(0.5, 0.6), v(0.36, 0.8), v(0.4, 1.0), v(l, 1.0)], 0x9cc6e0);
+            t.poli(
+                &[
+                    v(l, 0.42),
+                    v(0.5, 0.6),
+                    v(0.36, 0.8),
+                    v(0.4, 1.0),
+                    v(l, 1.0),
+                ],
+                0x9cc6e0,
+            );
             for (a, b, w) in [
                 (v(0.0, 0.3), v(l, 0.2), 0.02),
                 (v(0.0, 0.52), v(0.62, 0.36), 0.028),
@@ -558,7 +809,15 @@ fn disegna(t: &mut Tela, f: Faccia) {
             ] {
                 t.linea(&[a, b], w, 0xffffff);
             }
-            for (x, y, w, h) in [(0.18, 0.34, 0.09, 0.05), (0.29, 0.22, 0.07, 0.06), (0.05, 0.42, 0.07, 0.04), (0.2, 0.55, 0.06, 0.05), (0.33, 0.48, 0.08, 0.05), (0.13, 0.65, 0.04, 0.06), (0.5, 0.24, 0.1, 0.05)] {
+            for (x, y, w, h) in [
+                (0.18, 0.34, 0.09, 0.05),
+                (0.29, 0.22, 0.07, 0.06),
+                (0.05, 0.42, 0.07, 0.04),
+                (0.2, 0.55, 0.06, 0.05),
+                (0.33, 0.48, 0.08, 0.05),
+                (0.13, 0.65, 0.04, 0.06),
+                (0.5, 0.24, 0.1, 0.05),
+            ] {
                 t.rett(x, y, x + w, y + h, 0xd8b79a);
             }
             t.tondo(v(0.27, 0.46), 0.018, ROSSO);
@@ -569,7 +828,13 @@ fn disegna(t: &mut Tela, f: Faccia) {
         F::Fart => insegna(t, 0x1b57b5, BIANCO, "FERROVIA LOCARNO-DOMODOSSOLA"),
         F::Num1 | F::Num2 | F::Num3 | F::SettoreA | F::SettoreB | F::SettoreC => {
             t.fondo(0x1d2a6b);
-            t.piena(&[vec![v(0.08, 0.08), v(0.92, 0.08), v(0.92, 0.92), v(0.08, 0.92)], vec![v(0.12, 0.12), v(0.88, 0.12), v(0.88, 0.88), v(0.12, 0.88)]], BIANCO);
+            t.piena(
+                &[
+                    vec![v(0.08, 0.08), v(0.92, 0.08), v(0.92, 0.92), v(0.08, 0.92)],
+                    vec![v(0.12, 0.12), v(0.88, 0.12), v(0.88, 0.88), v(0.12, 0.88)],
+                ],
+                BIANCO,
+            );
             let s = match f {
                 F::Num1 => "1",
                 F::Num2 => "2",
@@ -583,9 +848,30 @@ fn disegna(t: &mut Tela, f: Faccia) {
         F::Tabellone1 | F::Tabellone2 | F::Tabellone3 => {
             t.fondo(0x1a1f7c);
             let (treno, col, ora, dove, via, n) = match f {
-                F::Tabellone1 => ("S 20", 0x1d8a4a, "14:02", "Castione-Arbedo", "Tenero, Cadenazzo", "1"),
-                F::Tabellone2 => ("IR 46", 0x8a4a2c, "14:45", "Zürich HB", "Göschenen, Arth-Goldau", "2"),
-                _ => ("S 20", 0x1d8a4a, "14:32", "Bellinzona", "Tenero, Cadenazzo", "3"),
+                F::Tabellone1 => (
+                    "S 20",
+                    0x1d8a4a,
+                    "14:02",
+                    "Castione-Arbedo",
+                    "Tenero, Cadenazzo",
+                    "1",
+                ),
+                F::Tabellone2 => (
+                    "IR 46",
+                    0x8a4a2c,
+                    "14:45",
+                    "Zürich HB",
+                    "Göschenen, Arth-Goldau",
+                    "2",
+                ),
+                _ => (
+                    "S 20",
+                    0x1d8a4a,
+                    "14:32",
+                    "Bellinzona",
+                    "Tenero, Cadenazzo",
+                    "3",
+                ),
             };
             t.rett(0.12, 0.13, 0.98, 0.43, col);
             t.testo(treno, 0.55, 0.28, 0.2, 0, BIANCO, 0.8, false);
@@ -601,8 +887,20 @@ fn disegna(t: &mut Tela, f: Faccia) {
                 let a = k as f32 * TAU / 60.0;
                 let d = v(a.sin(), -a.cos());
                 let n = v(-d.y, d.x);
-                let (r, w) = if k % 5 == 0 { (0.33, 0.017) } else { (0.415, 0.0065) };
-                t.poli(&[c + d * r - n * w, c + d * 0.455 - n * w, c + d * 0.455 + n * w, c + d * r + n * w], NERO);
+                let (r, w) = if k % 5 == 0 {
+                    (0.33, 0.017)
+                } else {
+                    (0.415, 0.0065)
+                };
+                t.poli(
+                    &[
+                        c + d * r - n * w,
+                        c + d * 0.455 - n * w,
+                        c + d * 0.455 + n * w,
+                        c + d * r + n * w,
+                    ],
+                    NERO,
+                );
             }
         }
         F::Orario => {
@@ -613,7 +911,13 @@ fn disegna(t: &mut Tela, f: Faccia) {
                 let y = 0.21 + k as f32 * 0.0295;
                 let s = (k * 37 % 11) as f32 / 11.0;
                 t.rett(0.05, y, 0.13, y + 0.012, NERO);
-                t.rett(0.17, y, 0.24, y + 0.012, if k % 4 == 0 { ROSSO } else { 0x555555 });
+                t.rett(
+                    0.17,
+                    y,
+                    0.24,
+                    y + 0.012,
+                    if k % 4 == 0 { ROSSO } else { 0x555555 },
+                );
                 t.rett(0.28, y, 0.5 + 0.35 * s, y + 0.012, 0x555555);
                 t.rett(0.92, y, 0.95, y + 0.012, NERO);
             }
@@ -625,12 +929,25 @@ fn disegna(t: &mut Tela, f: Faccia) {
             t.scheda(0.13, 0.21, 0.87, 0.53, 0.01, 0xdfe9f2);
             for k in 0..6 {
                 let (x, y) = (0.16 + (k % 3) as f32 * 0.235, 0.25 + (k / 3) as f32 * 0.13);
-                t.scheda(x, y, x + 0.2, y + 0.1, 0.012, if k == 1 { 0xb3161e } else { 0x3a6ea5 });
+                t.scheda(
+                    x,
+                    y,
+                    x + 0.2,
+                    y + 0.1,
+                    0.012,
+                    if k == 1 { 0xb3161e } else { 0x3a6ea5 },
+                );
             }
             t.rett(0.12, 0.63, 0.42, 0.67, 0x1a1a1a);
             t.scheda(0.55, 0.6, 0.86, 0.78, 0.015, 0x2a2d31);
             for k in 0..12 {
-                t.rett(0.59 + (k % 3) as f32 * 0.08, 0.62 + (k / 3) as f32 * 0.037, 0.65 + (k % 3) as f32 * 0.08, 0.647 + (k / 3) as f32 * 0.037, 0xc9ccd0);
+                t.rett(
+                    0.59 + (k % 3) as f32 * 0.08,
+                    0.62 + (k / 3) as f32 * 0.037,
+                    0.65 + (k % 3) as f32 * 0.08,
+                    0.647 + (k / 3) as f32 * 0.037,
+                    0xc9ccd0,
+                );
             }
             t.scheda(0.2, 0.84, 0.8, 0.94, 0.02, 0x2a0f10);
         }
@@ -668,7 +985,14 @@ fn disegna(t: &mut Tela, f: Faccia) {
         F::Lavagna => {
             // il riquadro è largo e il cartello è alto: le scritte sono schiacciate apposta
             t.fondo(0x1c211f);
-            for (s, y, h) in [("Oggi", 0.12, 0.09), ("Risotto", 0.32, 0.07), ("Polenta e brasato", 0.45, 0.06), ("Gelato", 0.58, 0.07), ("Caffè", 0.71, 0.07), ("buon appetito", 0.88, 0.05)] {
+            for (s, y, h) in [
+                ("Oggi", 0.12, 0.09),
+                ("Risotto", 0.32, 0.07),
+                ("Polenta e brasato", 0.45, 0.06),
+                ("Gelato", 0.58, 0.07),
+                ("Caffè", 0.71, 0.07),
+                ("buon appetito", 0.88, 0.05),
+            ] {
                 t.testo(s, l / 2.0, y, h, 0, 0xeae6d8, l * 0.86, true);
             }
         }
@@ -676,14 +1000,33 @@ fn disegna(t: &mut Tela, f: Faccia) {
             t.fondo(0x0f1a22);
             t.testo("Ricarica", l / 2.0, 0.08, 0.05, 0, BIANCO, l * 0.86, false);
             t.scheda(0.12, 0.17, l - 0.12, 0.52, 0.03, 0x1f7a4a);
-            t.poli(&[v(0.38, 0.21), v(0.24, 0.37), v(0.32, 0.37), v(0.27, 0.48), v(0.43, 0.32), v(0.34, 0.32)], BIANCO);
+            t.poli(
+                &[
+                    v(0.38, 0.21),
+                    v(0.24, 0.37),
+                    v(0.32, 0.37),
+                    v(0.27, 0.48),
+                    v(0.43, 0.32),
+                    v(0.34, 0.32),
+                ],
+                BIANCO,
+            );
             t.testo("Libera", l / 2.0, 0.6, 0.045, 0, 0x7be0a5, l * 0.86, false);
             t.testo("22 kW", l / 2.0, 0.7, 0.045, 0, BIANCO, l * 0.86, false);
             t.scheda(0.1, 0.8, l - 0.1, 0.93, 0.02, 0x2b3a45);
         }
         F::Parchimetro => {
             t.fondo(0x30363a);
-            t.testo("Parcheggio", l / 2.0, 0.07, 0.045, 0, BIANCO, l * 0.86, false);
+            t.testo(
+                "Parcheggio",
+                l / 2.0,
+                0.07,
+                0.045,
+                0,
+                BIANCO,
+                l * 0.86,
+                false,
+            );
             t.scheda(0.08, 0.14, l - 0.08, 0.38, 0.015, 0x9db3a0);
             t.testo("10:42", l / 2.0, 0.26, 0.08, 0, 0x1b2a1e, l * 0.7, false);
             for k in 0..12 {
@@ -696,13 +1039,36 @@ fn disegna(t: &mut Tela, f: Faccia) {
         }
         F::Posta => {
             t.fondo(0xf4c400);
-            t.testo("AuraPostale", l / 2.0, 0.42, 0.075, 0, 0x1a1a1a, l * 0.82, false);
+            t.testo(
+                "AuraPostale",
+                l / 2.0,
+                0.42,
+                0.075,
+                0,
+                0x1a1a1a,
+                l * 0.82,
+                false,
+            );
             // corno stilizzato
             t.anello(v(l / 2.0, 0.6), 0.075, 0.05, 0x1a1a1a);
-            t.poli(&[v(l / 2.0 + 0.04, 0.62), v(l / 2.0 + 0.2, 0.55), v(l / 2.0 + 0.2, 0.69), v(l / 2.0 + 0.04, 0.655)], 0x1a1a1a);
+            t.poli(
+                &[
+                    v(l / 2.0 + 0.04, 0.62),
+                    v(l / 2.0 + 0.2, 0.55),
+                    v(l / 2.0 + 0.2, 0.69),
+                    v(l / 2.0 + 0.04, 0.655),
+                ],
+                0x1a1a1a,
+            );
             t.scheda(0.14, 0.74, l - 0.14, 0.93, 0.01, BIANCO);
             for k in 0..4 {
-                t.rett(0.18, 0.77 + k as f32 * 0.037, 0.36 + (k * 7 % 5) as f32 * 0.02, 0.782 + k as f32 * 0.037, 0x333333);
+                t.rett(
+                    0.18,
+                    0.77 + k as f32 * 0.037,
+                    0.36 + (k * 7 % 5) as f32 * 0.02,
+                    0.782 + k as f32 * 0.037,
+                    0x333333,
+                );
             }
         }
         F::FermataOrari => {
@@ -711,10 +1077,29 @@ fn disegna(t: &mut Tela, f: Faccia) {
             t.testo("Locarnese", 0.04, 0.065, 0.05, -1, BIANCO, l * 0.8, false);
             for r in 0..3 {
                 let y = 0.17 + r as f32 * 0.27;
-                t.scheda(0.05, y, 0.17, y + 0.06, 0.01, [0xd8141c, 0x1d8a4a, 0xe9a12a][r]);
+                t.scheda(
+                    0.05,
+                    y,
+                    0.17,
+                    y + 0.06,
+                    0.01,
+                    [0xd8141c, 0x1d8a4a, 0xe9a12a][r],
+                );
                 for k in 0..7 {
-                    t.rett(0.05, y + 0.08 + k as f32 * 0.024, 0.1, y + 0.092 + k as f32 * 0.024, NERO);
-                    t.rett(0.14, y + 0.08 + k as f32 * 0.024, 0.35 + ((k * 5 + r) % 7) as f32 * 0.04, y + 0.092 + k as f32 * 0.024, 0x666666);
+                    t.rett(
+                        0.05,
+                        y + 0.08 + k as f32 * 0.024,
+                        0.1,
+                        y + 0.092 + k as f32 * 0.024,
+                        NERO,
+                    );
+                    t.rett(
+                        0.14,
+                        y + 0.08 + k as f32 * 0.024,
+                        0.35 + ((k * 5 + r) % 7) as f32 * 0.04,
+                        y + 0.092 + k as f32 * 0.024,
+                        0x666666,
+                    );
                 }
             }
         }
@@ -726,7 +1111,10 @@ fn disegna(t: &mut Tela, f: Faccia) {
         F::Rifiuti => {
             t.fondo(0xe9ece6);
             t.omino(v(0.45, 0.52), 0.75, 0x2c4a3c, false);
-            t.poli(&[v(0.8, 0.5), v(1.12, 0.5), v(1.07, 0.88), v(0.85, 0.88)], 0x2c4a3c);
+            t.poli(
+                &[v(0.8, 0.5), v(1.12, 0.5), v(1.07, 0.88), v(0.85, 0.88)],
+                0x2c4a3c,
+            );
             t.rett(0.7, 0.32, 0.78, 0.4, 0x2c4a3c);
         }
         F::Defibrillatore => {
@@ -772,7 +1160,12 @@ pub fn tavola() -> Vec<u8> {
         FontRef::try_from_slice(include_bytes!("../caratteri/InterDisplay-Bold.otf")),
         FontRef::try_from_slice(include_bytes!("../caratteri/LiberationSerif-Bold.ttf")),
     ) {
-        (Ok(f), Ok(s)) => Tela { p: vec![128; LATO * LATO * 4], r: [0.0; 4], f, s },
+        (Ok(f), Ok(s)) => Tela {
+            p: vec![128; LATO * LATO * 4],
+            r: [0.0; 4],
+            f,
+            s,
+        },
         _ => return vec![128; LATO * LATO * 4],
     };
     for f in Faccia::TUTTE {
@@ -797,7 +1190,10 @@ pub fn livelli(base: Vec<u8>) -> Vec<Vec<u8>> {
         for y in 0..n {
             for x in 0..n {
                 for c in 0..3 {
-                    let s: f32 = [(0, 0), (1, 0), (0, 1), (1, 1)].iter().map(|(i, j)| lin[p[((y * 2 + j) * n * 2 + x * 2 + i) * 4 + c] as usize]).sum();
+                    let s: f32 = [(0, 0), (1, 0), (0, 1), (1, 1)]
+                        .iter()
+                        .map(|(i, j)| lin[p[((y * 2 + j) * n * 2 + x * 2 + i) * 4 + c] as usize])
+                        .sum();
                     q[(y * n + x) * 4 + c] = ((s / 4.0).powf(1.0 / 2.2) * 255.0 + 0.5) as u8;
                 }
             }
@@ -812,64 +1208,83 @@ pub fn bc1(p: &[u8], n: usize) -> Vec<u8> {
     use rayon::prelude::*;
     let b = n / 4;
     let mut out = vec![0u8; b * b * 8];
-    out.par_chunks_mut(b * 8).enumerate().for_each(|(by, riga)| {
-        for bx in 0..b {
-            let mut c = [[0f32; 3]; 16];
-            for (k, q) in c.iter_mut().enumerate() {
-                let i = ((by * 4 + k / 4) * n + bx * 4 + k % 4) * 4;
-                *q = [p[i] as f32, p[i + 1] as f32, p[i + 2] as f32];
-            }
-            let m = [0, 1, 2].map(|j| c.iter().map(|q| q[j]).sum::<f32>() / 16.0);
-            // direzione principale con poche iterazioni
-            let mut d = [1.0f32, 1.0, 1.0];
-            for _ in 0..5 {
-                let mut s = [0f32; 3];
-                for q in &c {
-                    let e = [q[0] - m[0], q[1] - m[1], q[2] - m[2]];
-                    let k = e[0] * d[0] + e[1] * d[1] + e[2] * d[2];
-                    for j in 0..3 {
-                        s[j] += e[j] * k;
+    out.par_chunks_mut(b * 8)
+        .enumerate()
+        .for_each(|(by, riga)| {
+            for bx in 0..b {
+                let mut c = [[0f32; 3]; 16];
+                for (k, q) in c.iter_mut().enumerate() {
+                    let i = ((by * 4 + k / 4) * n + bx * 4 + k % 4) * 4;
+                    *q = [p[i] as f32, p[i + 1] as f32, p[i + 2] as f32];
+                }
+                let m = [0, 1, 2].map(|j| c.iter().map(|q| q[j]).sum::<f32>() / 16.0);
+                // direzione principale con poche iterazioni
+                let mut d = [1.0f32, 1.0, 1.0];
+                for _ in 0..5 {
+                    let mut s = [0f32; 3];
+                    for q in &c {
+                        let e = [q[0] - m[0], q[1] - m[1], q[2] - m[2]];
+                        let k = e[0] * d[0] + e[1] * d[1] + e[2] * d[2];
+                        for j in 0..3 {
+                            s[j] += e[j] * k;
+                        }
+                    }
+                    let l = s.iter().map(|v| v.abs()).fold(1e-6, f32::max);
+                    d = s.map(|v| v / l);
+                }
+                let k = |q: &[f32; 3]| q[0] * d[0] + q[1] * d[1] + q[2] * d[2];
+                let (mut a, mut z) = (0, 0);
+                for i in 1..16 {
+                    if k(&c[i]) > k(&c[a]) {
+                        a = i;
+                    }
+                    if k(&c[i]) < k(&c[z]) {
+                        z = i;
                     }
                 }
-                let l = s.iter().map(|v| v.abs()).fold(1e-6, f32::max);
-                d = s.map(|v| v / l);
-            }
-            let k = |q: &[f32; 3]| q[0] * d[0] + q[1] * d[1] + q[2] * d[2];
-            let (mut a, mut z) = (0, 0);
-            for i in 1..16 {
-                if k(&c[i]) > k(&c[a]) {
-                    a = i;
+                let q565 = |q: &[f32; 3]| {
+                    ((q[0] / 255.0 * 31.0 + 0.5) as u16) << 11
+                        | ((q[1] / 255.0 * 63.0 + 0.5) as u16) << 5
+                        | (q[2] / 255.0 * 31.0 + 0.5) as u16
+                };
+                let (mut c0, mut c1) = (q565(&c[a]), q565(&c[z]));
+                if c0 < c1 {
+                    std::mem::swap(&mut c0, &mut c1);
                 }
-                if k(&c[i]) < k(&c[z]) {
-                    z = i;
+                let apri = |v: u16| {
+                    [
+                        (v >> 11) as f32 * 255.0 / 31.0,
+                        ((v >> 5) & 63) as f32 * 255.0 / 63.0,
+                        (v & 31) as f32 * 255.0 / 31.0,
+                    ]
+                };
+                let (e0, e1) = (apri(c0), apri(c1));
+                let tav = [
+                    e0,
+                    e1,
+                    [0, 1, 2].map(|j| (e0[j] * 2.0 + e1[j]) / 3.0),
+                    [0, 1, 2].map(|j| (e0[j] + e1[j] * 2.0) / 3.0),
+                ];
+                let mut ind = 0u32;
+                if c0 != c1 {
+                    for (i, q) in c.iter().enumerate() {
+                        let g = (0..4)
+                            .min_by(|x, y| {
+                                let e = |t: usize| {
+                                    (0..3).map(|j| (tav[t][j] - q[j]).powi(2)).sum::<f32>()
+                                };
+                                e(*x).total_cmp(&e(*y))
+                            })
+                            .unwrap_or(0);
+                        ind |= (g as u32) << (i * 2);
+                    }
                 }
+                let o = &mut riga[bx * 8..bx * 8 + 8];
+                o[..2].copy_from_slice(&c0.to_le_bytes());
+                o[2..4].copy_from_slice(&c1.to_le_bytes());
+                o[4..].copy_from_slice(&ind.to_le_bytes());
             }
-            let q565 = |q: &[f32; 3]| ((q[0] / 255.0 * 31.0 + 0.5) as u16) << 11 | ((q[1] / 255.0 * 63.0 + 0.5) as u16) << 5 | (q[2] / 255.0 * 31.0 + 0.5) as u16;
-            let (mut c0, mut c1) = (q565(&c[a]), q565(&c[z]));
-            if c0 < c1 {
-                std::mem::swap(&mut c0, &mut c1);
-            }
-            let apri = |v: u16| [(v >> 11) as f32 * 255.0 / 31.0, ((v >> 5) & 63) as f32 * 255.0 / 63.0, (v & 31) as f32 * 255.0 / 31.0];
-            let (e0, e1) = (apri(c0), apri(c1));
-            let tav = [e0, e1, [0, 1, 2].map(|j| (e0[j] * 2.0 + e1[j]) / 3.0), [0, 1, 2].map(|j| (e0[j] + e1[j] * 2.0) / 3.0)];
-            let mut ind = 0u32;
-            if c0 != c1 {
-                for (i, q) in c.iter().enumerate() {
-                    let g = (0..4)
-                        .min_by(|x, y| {
-                            let e = |t: usize| (0..3).map(|j| (tav[t][j] - q[j]).powi(2)).sum::<f32>();
-                            e(*x).total_cmp(&e(*y))
-                        })
-                        .unwrap_or(0);
-                    ind |= (g as u32) << (i * 2);
-                }
-            }
-            let o = &mut riga[bx * 8..bx * 8 + 8];
-            o[..2].copy_from_slice(&c0.to_le_bytes());
-            o[2..4].copy_from_slice(&c1.to_le_bytes());
-            o[4..].copy_from_slice(&ind.to_le_bytes());
-        }
-    });
+        });
     out
 }
 

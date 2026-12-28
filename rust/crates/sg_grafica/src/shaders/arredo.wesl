@@ -112,10 +112,16 @@ fn fragment(in: VertexOutput, @builtin(front_facing) davanti: bool) -> @location
         s.vernice = 0.0;
         if tinta && strato == 38 {
             // vano di un edificio: atrio illuminato, più chiaro in alto, con una tenda ogni tanto
-            let y = fract(in.uv.y / 3.6);
-            let c = mix(vec3(0.75, 0.55, 0.34), vec3(1.0, 0.86, 0.66), smoothstep(0.2, 0.85, y));
+            let y = in.uv.y - floor(in.uv.y / 3.6) * 3.6;
+            var c = mix(vec3(0.75, 0.55, 0.34), vec3(1.0, 0.86, 0.66), smoothstep(0.6, 3.0, y));
+            // sagome di mobili e persone contro la parete, e una tenda che copre parte del vetro
+            let r = rumore4(vec2(in.uv.x * 0.11, floor(in.uv.y / 3.6) * 0.37 + 0.2));
+            let mobili = smoothstep(0.02, -0.02, y - 0.75 - 1.5 * smoothstep(0.42, 0.62, r.x));
+            c = mix(c, vec3(0.10, 0.075, 0.05), mobili * 0.85);
+            let tenda = smoothstep(0.52, 0.56, r.w);
+            c = mix(c, vec3(0.62, 0.52, 0.38) * (0.8 + 0.2 * sin(in.uv.x * 70.0)), tenda * 0.8);
             let nv = satura(dot(s.ng, s.v));
-            s.luce_propria = c * (0.55 + 0.45 * rumore4(in.uv * 0.09).x) * (7.0 * buio * espo * (0.3 + 0.7 * nv));
+            s.luce_propria = c * (0.7 + 0.3 * rumore4(in.uv * 0.09).x) * (7.0 * buio * espo * (0.3 + 0.7 * nv));
         } else if tinta {
             let y = in.uv.y;
             let z = in.uv.x;
@@ -155,7 +161,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) davanti: bool) -> @location
             s.ruvido = 0.62;
             s.riflettanza = 0.4;
         } else if modo == 10 {
-            s.luce_propria = in.color.rgb * ((segno - 10.0) * 100.0 * buio * espo);
+            // valori piccoli = soffitti schiariti dal pavimento illuminato: lì conta anche il disegno del materiale
+            let c = select(in.color.rgb, s.colore, segno < 10.3);
+            s.luce_propria = c * ((segno - 10.0) * 100.0 * buio * espo);
         } else if modo == 11 {
             // dentro una galleria: niente cielo né sole, solo la luce delle lampade già calcolata (lux)
             let b = select(sottoterra(s.p), 1.0, segno < -5000.0);

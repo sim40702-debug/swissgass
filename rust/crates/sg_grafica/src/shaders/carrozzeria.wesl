@@ -50,7 +50,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) davanti: bool) -> @location
         let b = amb.luogo.x * sottoterra(s.p);
         let su = 0.5 + 0.5 * s.n.y;
         let base = s.colore * (1.0 - s.metallo) + s.colore * s.metallo * 0.6 + vec3(0.03);
-        s.luce_propria += base * (mix(35.0, 135.0, su * su) * 0.3183 * esposizione() * b * s.ao);
+        s.luce_propria += base * (mix(65.0, 240.0, su * su) * 0.3183 * esposizione() * b * s.ao);
         s.ao *= 1.0 - b;
     }
     return colore_finale(s);

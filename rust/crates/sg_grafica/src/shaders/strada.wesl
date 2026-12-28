@@ -250,13 +250,13 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     if fondo == 4u {
         // dentro la montagna: niente cielo, solo le lampade (stessi numeri di `sg_forme::arredo::opere`)
         let b = sottoterra(p);
-        var e = 38.0;
+        var e = 80.0;
         let k0 = round(lungo / 12.0);
         for (var k = -2; k <= 2; k++) {
             let v = vec3((k0 + f32(k)) * 12.0 - lungo, lat, 4.7);
             let l2 = dot(v, v);
             let c = v.z * inverseSqrt(l2);
-            e += 900.0 * (0.25 + 0.75 * c) * c / l2;
+            e += 1700.0 * (0.25 + 0.75 * c) * c / l2;
         }
         s.ao *= 1.0 - b;
         s.luce_propria = s.colore * (e * 0.3183 * esposizione() * b);

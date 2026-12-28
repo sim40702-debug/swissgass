@@ -36,29 +36,43 @@ pub mod modo {
 
 /// Pennello di vernice liscia di un colore sRGB.
 pub fn vernice(colore: u32) -> Pennello {
-    Pennello::nuovo(Strato::Bianco).colore(colore).con(modo::VERNICE)
+    Pennello::nuovo(Strato::Bianco)
+        .colore(colore)
+        .con(modo::VERNICE)
 }
 /// Vernice del colore dell'esemplare.
 pub fn vernice_varia() -> Pennello {
-    Pennello::nuovo(Strato::Bianco).colore(0xffffff).con(modo::VERNICE + modo::TINTA)
+    Pennello::nuovo(Strato::Bianco)
+        .colore(0xffffff)
+        .con(modo::VERNICE + modo::TINTA)
 }
 pub fn opaco(colore: u32) -> Pennello {
     Pennello::nuovo(Strato::Bianco).colore(colore)
 }
 pub fn gomma(colore: u32) -> Pennello {
-    Pennello::nuovo(Strato::Bianco).colore(colore).con(modo::GOMMA)
+    Pennello::nuovo(Strato::Bianco)
+        .colore(colore)
+        .con(modo::GOMMA)
 }
 pub fn zinco() -> Pennello {
-    Pennello::nuovo(Strato::Metallo).colore(0xa9adb0).con(modo::METALLO)
+    Pennello::nuovo(Strato::Metallo)
+        .colore(0xa9adb0)
+        .con(modo::METALLO)
 }
 pub fn acciaio() -> Pennello {
-    Pennello::nuovo(Strato::Metallo).colore(0xc4c7ca).con(modo::METALLO)
+    Pennello::nuovo(Strato::Metallo)
+        .colore(0xc4c7ca)
+        .con(modo::METALLO)
 }
 pub fn cromo() -> Pennello {
-    Pennello::nuovo(Strato::Bianco).colore(0xdfe2e4).con(modo::SPECCHIO)
+    Pennello::nuovo(Strato::Bianco)
+        .colore(0xdfe2e4)
+        .con(modo::SPECCHIO)
 }
 pub fn vetro_scuro() -> Pennello {
-    Pennello::nuovo(Strato::Bianco).colore(0x1b2126).con(modo::VETRO)
+    Pennello::nuovo(Strato::Bianco)
+        .colore(0x1b2126)
+        .con(modo::VETRO)
 }
 pub fn di(strato: Strato) -> Pennello {
     Pennello::nuovo(strato)
@@ -86,16 +100,33 @@ impl Default for Banco {
 
 impl Banco {
     pub fn nuovo() -> Self {
-        Self { f: Forma::default(), m: Affine3A::IDENTITY, terra: Some(0.0), semplice: false, spigoli_vivi: false, cielo: 1.0 }
+        Self {
+            f: Forma::default(),
+            m: Affine3A::IDENTITY,
+            terra: Some(0.0),
+            semplice: false,
+            spigoli_vivi: false,
+            cielo: 1.0,
+        }
     }
     /// Banco per geometrie grandi già in coordinate del tassello.
     pub fn grande() -> Self {
-        Self { f: Forma::default(), m: Affine3A::IDENTITY, terra: None, semplice: false, spigoli_vivi: false, cielo: 1.0 }
+        Self {
+            f: Forma::default(),
+            m: Affine3A::IDENTITY,
+            terra: None,
+            semplice: false,
+            spigoli_vivi: false,
+            cielo: 1.0,
+        }
     }
 
     /// Posa dei pezzi spostati e girati (angolo attorno a y, 0 = verso -z).
     pub fn posa(&mut self, dove: Vec3, angolo: f32, f: impl FnOnce(&mut Self)) {
-        self.con(Affine3A::from_rotation_translation(Quat::from_rotation_y(angolo), dove), f);
+        self.con(
+            Affine3A::from_rotation_translation(Quat::from_rotation_y(angolo), dove),
+            f,
+        );
     }
     pub fn con(&mut self, t: Affine3A, f: impl FnOnce(&mut Self)) {
         let prima = self.m;
@@ -124,8 +155,13 @@ impl Banco {
         self.quadro_ao(p, pen, [1.0; 4]);
     }
     pub fn quadro_ao(&mut self, p: [Vec3; 4], pen: &Pennello, ao: [f32; 4]) {
-        let Some(n) = (p[2] - p[0]).cross(p[3] - p[1]).try_normalize() else { return };
-        let u = (p[1] - p[0]).try_normalize().or_else(|| (p[2] - p[3]).try_normalize()).unwrap_or(Vec3::X);
+        let Some(n) = (p[2] - p[0]).cross(p[3] - p[1]).try_normalize() else {
+            return;
+        };
+        let u = (p[1] - p[0])
+            .try_normalize()
+            .or_else(|| (p[2] - p[3]).try_normalize())
+            .unwrap_or(Vec3::X);
         let w = n.cross(u);
         let i: Vec<u32> = (0..4)
             .map(|k| {
@@ -146,11 +182,19 @@ impl Banco {
         let (a, b) = (a.min(b), a.max(b));
         let c = (a + b) / 2.0;
         let m = (b - a) / 2.0;
-        let s = if self.spigoli_vivi { 0.0 } else { s.min(m.min_element() * 0.95).max(0.0) };
+        let s = if self.spigoli_vivi {
+            0.0
+        } else {
+            s.min(m.min_element() * 0.95).max(0.0)
+        };
         // per ogni angolo tre vertici, uno per faccia
         let mut ind = [[0u32; 3]; 8];
         for (k, i) in ind.iter_mut().enumerate() {
-            let g = Vec3::new(if k & 1 == 0 { -1.0 } else { 1.0 }, if k & 2 == 0 { -1.0 } else { 1.0 }, if k & 4 == 0 { -1.0 } else { 1.0 });
+            let g = Vec3::new(
+                if k & 1 == 0 { -1.0 } else { 1.0 },
+                if k & 2 == 0 { -1.0 } else { 1.0 },
+                if k & 4 == 0 { -1.0 } else { 1.0 },
+            );
             let p = |asse: usize| {
                 let mut d = m - Vec3::splat(s);
                 d[asse] = m[asse];
@@ -173,9 +217,13 @@ impl Banco {
             let q = i.map(|k| Vec3::from(self.f.posizioni[k as usize]));
             let n = self.m.transform_vector3(fuori);
             if (q[2] - q[0]).cross(q[3] - q[1]).dot(n) > 0.0 {
-                self.f.indici.extend_from_slice(&[i[0], i[1], i[2], i[0], i[2], i[3]]);
+                self.f
+                    .indici
+                    .extend_from_slice(&[i[0], i[1], i[2], i[0], i[2], i[3]]);
             } else {
-                self.f.indici.extend_from_slice(&[i[0], i[2], i[1], i[0], i[3], i[2]]);
+                self.f
+                    .indici
+                    .extend_from_slice(&[i[0], i[2], i[1], i[0], i[3], i[2]]);
             }
         };
         for asse in 0..3 {
@@ -184,7 +232,15 @@ impl Banco {
                 let k = lato << asse;
                 let mut n = Vec3::ZERO;
                 n[asse] = lato as f32 * 2.0 - 1.0;
-                faccia([ind[k][asse], ind[k | u][asse], ind[k | u | w][asse], ind[k | w][asse]], n);
+                faccia(
+                    [
+                        ind[k][asse],
+                        ind[k | u][asse],
+                        ind[k | u | w][asse],
+                        ind[k | w][asse],
+                    ],
+                    n,
+                );
             }
         }
         if s > 0.0 {
@@ -201,7 +257,11 @@ impl Banco {
                 }
             }
             for (k, i) in ind.iter().enumerate() {
-                let g = Vec3::new((k & 1) as f32 - 0.5, ((k >> 1) & 1) as f32 - 0.5, (k >> 2) as f32 - 0.5);
+                let g = Vec3::new(
+                    (k & 1) as f32 - 0.5,
+                    ((k >> 1) & 1) as f32 - 0.5,
+                    (k >> 2) as f32 - 0.5,
+                );
                 let q = i.map(|k| Vec3::from(self.f.posizioni[k as usize]));
                 let n = self.m.transform_vector3(g);
                 if (q[1] - q[0]).cross(q[2] - q[0]).dot(n) > 0.0 {
@@ -226,7 +286,14 @@ impl Banco {
         let y = z.cross(x);
         let m = Affine3A::from_mat3_translation(glam::Mat3::from_cols(x, y, z), a);
         let l = d.length();
-        self.con(m, |q| q.cassa(Vec3::new(-larga / 2.0, -alta / 2.0, 0.0), Vec3::new(larga / 2.0, alta / 2.0, l), 0.0, pen));
+        self.con(m, |q| {
+            q.cassa(
+                Vec3::new(-larga / 2.0, -alta / 2.0, 0.0),
+                Vec3::new(larga / 2.0, alta / 2.0, l),
+                0.0,
+                pen,
+            )
+        });
     }
 
     /// Solido di rotazione attorno a un asse verticale per `c`: profilo (raggio, quota) dal basso in alto, con il fuori a
@@ -250,17 +317,35 @@ impl Banco {
             let mio = normale(i);
             let liscia = |j: usize| {
                 let altra = normale(j);
-                if altra.dot(mio) > 0.82 { (altra + mio).normalize_or(mio) } else { mio }
+                if altra.dot(mio) > 0.82 {
+                    (altra + mio).normalize_or(mio)
+                } else {
+                    mio
+                }
             };
-            let na = if i > 0 && p[i - 1].distance(p[i]) > 1e-6 { liscia(i - 1) } else { mio };
-            let nb = if i + 2 < n && p[i + 2].distance(p[i + 1]) > 1e-6 { liscia(i + 1) } else { mio };
+            let na = if i > 0 && p[i - 1].distance(p[i]) > 1e-6 {
+                liscia(i - 1)
+            } else {
+                mio
+            };
+            let nb = if i + 2 < n && p[i + 2].distance(p[i + 1]) > 1e-6 {
+                liscia(i + 1)
+            } else {
+                mio
+            };
             let base = self.f.posizioni.len() as u32;
             for k in 0..=lati {
                 let a = k as f32 / lati as f32 * TAU;
                 let (s, co) = a.sin_cos();
                 for (q, m, l) in [(p[i], na, lungo), (p[i + 1], nb, lungo + l)] {
                     let r = p[i].x.max(p[i + 1].x);
-                    self.v(c + Vec3::new(co * q.x, q.y, s * q.x), Vec3::new(co * m.x, m.y, s * m.x), Vec2::new(a * r, -l), pen, 1.0);
+                    self.v(
+                        c + Vec3::new(co * q.x, q.y, s * q.x),
+                        Vec3::new(co * m.x, m.y, s * m.x),
+                        Vec2::new(a * r, -l),
+                        pen,
+                        1.0,
+                    );
                 }
             }
             for k in 0..lati as u32 {
@@ -287,12 +372,20 @@ impl Banco {
     }
 
     /// Tubo con il raggio che cambia (0-1 lungo i punti).
-    pub fn serpe(&mut self, punti: &[Vec3], raggio: &dyn Fn(f32) -> f32, lati: usize, pen: &Pennello) {
+    pub fn serpe(
+        &mut self,
+        punti: &[Vec3],
+        raggio: &dyn Fn(f32) -> f32,
+        lati: usize,
+        pen: &Pennello,
+    ) {
         let n = punti.len();
         if n < 2 {
             return;
         }
-        let mut lato = (punti[1] - punti[0]).normalize_or(Vec3::Y).any_orthonormal_vector();
+        let mut lato = (punti[1] - punti[0])
+            .normalize_or(Vec3::Y)
+            .any_orthonormal_vector();
         let base = self.f.posizioni.len() as u32;
         let mut lunga = 0.0;
         let mut capi = Vec::new();
@@ -311,7 +404,13 @@ impl Banco {
             for k in 0..=lati {
                 let (s, c) = (k as f32 / lati as f32 * TAU).sin_cos();
                 let d = lato * c + altro * s;
-                self.v(*p + d * r * piega, d, Vec2::new(k as f32 / lati as f32 * TAU * r, lunga), pen, 1.0);
+                self.v(
+                    *p + d * r * piega,
+                    d,
+                    Vec2::new(k as f32 / lati as f32 * TAU * r, lunga),
+                    pen,
+                    1.0,
+                );
             }
             if i == 0 || i == n - 1 {
                 capi.push((*p, if i == 0 { -t } else { t }, lato, altro, r));
@@ -337,7 +436,11 @@ impl Banco {
             }
             for k in 0..lati as u32 {
                 let (a, b) = (i0 + k, i0 + (k + 1) % lati as u32);
-                if i == 0 { self.tri(c, b, a) } else { self.tri(c, a, b) }
+                if i == 0 {
+                    self.tri(c, b, a)
+                } else {
+                    self.tri(c, a, b)
+                }
             }
         }
     }
@@ -348,7 +451,10 @@ impl Banco {
         let (z0, z1) = (z0.min(z1), z0.max(z1));
         for (z, davanti) in [(z0, true), (z1, false)] {
             let nor = Vec3::new(0.0, 0.0, if davanti { -1.0 } else { 1.0 });
-            let i: Vec<u32> = contorno.iter().map(|p| self.v(p.extend(z), nor, Vec2::new(p.x, -p.y), pen, 1.0)).collect();
+            let i: Vec<u32> = contorno
+                .iter()
+                .map(|p| self.v(p.extend(z), nor, Vec2::new(p.x, -p.y), pen, 1.0))
+                .collect();
             for t in triangola(contorno) {
                 let q = t.map(|k| contorno[k]);
                 // antiorario in (x, y) = si vede da +z
@@ -369,7 +475,11 @@ impl Banco {
             let mio = nor(k);
             let liscia = |j: usize| {
                 let a = nor(j);
-                if a.dot(mio) > 0.8 { (a + mio).normalize_or(mio) } else { mio }
+                if a.dot(mio) > 0.8 {
+                    (a + mio).normalize_or(mio)
+                } else {
+                    mio
+                }
             };
             let (na, nb) = (liscia((k + n - 1) % n), liscia((k + 1) % n));
             let (a, b) = (contorno[k], contorno[(k + 1) % n]);
@@ -377,8 +487,20 @@ impl Banco {
             let i = [
                 self.v(a.extend(z0), na.extend(0.0), Vec2::new(0.0, 0.0), pen, 1.0),
                 self.v(b.extend(z0), nb.extend(0.0), Vec2::new(l, 0.0), pen, 1.0),
-                self.v(b.extend(z1), nb.extend(0.0), Vec2::new(l, z1 - z0), pen, 1.0),
-                self.v(a.extend(z1), na.extend(0.0), Vec2::new(0.0, z1 - z0), pen, 1.0),
+                self.v(
+                    b.extend(z1),
+                    nb.extend(0.0),
+                    Vec2::new(l, z1 - z0),
+                    pen,
+                    1.0,
+                ),
+                self.v(
+                    a.extend(z1),
+                    na.extend(0.0),
+                    Vec2::new(0.0, z1 - z0),
+                    pen,
+                    1.0,
+                ),
             ];
             if verso < 0.0 {
                 self.tri(i[0], i[2], i[1]);
@@ -398,7 +520,13 @@ impl Banco {
             for k in 0..=lati {
                 let (s, co) = (k as f32 / lati as f32 * TAU).sin_cos();
                 let d = Vec3::new(co * cf, sf, s * cf);
-                self.v(c + d * r, d / r, Vec2::new(k as f32 / lati as f32 * TAU * r.x, sf * r.y), pen, 1.0);
+                self.v(
+                    c + d * r,
+                    d / r,
+                    Vec2::new(k as f32 / lati as f32 * TAU * r.x, sf * r.y),
+                    pen,
+                    1.0,
+                );
             }
         }
         let g = lati as u32 + 1;
@@ -417,7 +545,11 @@ impl Banco {
 
     /// Disco piatto con normale `n`.
     pub fn disco(&mut self, c: Vec3, n: Vec3, r: f32, lati: usize, pen: &Pennello) {
-        let x = if n.y.abs() > 0.9 { Vec3::X } else { Vec3::Y.cross(n).normalize_or(Vec3::X) };
+        let x = if n.y.abs() > 0.9 {
+            Vec3::X
+        } else {
+            Vec3::Y.cross(n).normalize_or(Vec3::X)
+        };
         let y = n.cross(x);
         let m = self.v(c, n, Vec2::ZERO, pen, 1.0);
         for k in 0..lati {
@@ -434,7 +566,14 @@ impl Banco {
         self.ritaglio(p, faccia, [0.0, 0.0, 1.0, 1.0], modo, [1.0; 3]);
     }
     /// Una parte della figura (0-1, dall'alto a sinistra), con una tinta.
-    pub fn ritaglio(&mut self, p: [Vec3; 4], faccia: Faccia, parte: [f32; 4], modo: f32, tinta: [f32; 3]) {
+    pub fn ritaglio(
+        &mut self,
+        p: [Vec3; 4],
+        faccia: Faccia,
+        parte: [f32; 4],
+        modo: f32,
+        tinta: [f32; 3],
+    ) {
         let [u0, v0, u1, v1] = faccia.uv();
         let u = |t: f32| u0 + (u1 - u0) * t;
         let w = |t: f32| v0 + (v1 - v0) * t;
@@ -451,10 +590,23 @@ impl Banco {
         self.tri(i[0], i[2], i[3]);
     }
     /// Figura in piedi che guarda -z: centro (x, z), quote e larghezza.
-    pub fn manifesto(&mut self, x: f32, y: [f32; 2], larga: f32, z: f32, faccia: Faccia, modo: f32) {
+    pub fn manifesto(
+        &mut self,
+        x: f32,
+        y: [f32; 2],
+        larga: f32,
+        z: f32,
+        faccia: Faccia,
+        modo: f32,
+    ) {
         let m = larga / 2.0;
         self.figura(
-            [Vec3::new(x + m, y[0], z), Vec3::new(x - m, y[0], z), Vec3::new(x - m, y[1], z), Vec3::new(x + m, y[1], z)],
+            [
+                Vec3::new(x + m, y[0], z),
+                Vec3::new(x - m, y[0], z),
+                Vec3::new(x - m, y[1], z),
+                Vec3::new(x + m, y[1], z),
+            ],
             faccia,
             modo,
         );
@@ -468,7 +620,13 @@ impl Banco {
             .map(|p| {
                 let s = (rett[2] - p.x) / (rett[2] - rett[0]);
                 let t = (rett[3] - p.y) / (rett[3] - rett[1]);
-                self.v(p.extend(z), Vec3::NEG_Z, Vec2::new(u0 + (u1 - u0) * s, v0 + (v1 - v0) * t), &pen, 1.0)
+                self.v(
+                    p.extend(z),
+                    Vec3::NEG_Z,
+                    Vec2::new(u0 + (u1 - u0) * s, v0 + (v1 - v0) * t),
+                    &pen,
+                    1.0,
+                )
             })
             .collect();
         for t in triangola(contorno) {
@@ -489,7 +647,9 @@ impl Banco {
         }
         let q = |i: usize, j: usize| sezioni[i][j];
         let n_faccia = |i: usize, j: usize| {
-            (q(i + 1, j + 1) - q(i, j)).cross(q(i, j + 1) - q(i + 1, j)).normalize_or_zero()
+            (q(i + 1, j + 1) - q(i, j))
+                .cross(q(i, j + 1) - q(i + 1, j))
+                .normalize_or_zero()
         };
         for i in 0..r - 1 {
             for j in 0..c - 1 {
@@ -511,7 +671,10 @@ impl Banco {
                 };
                 let k = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)];
                 let o = q(i, j);
-                let (du, dw) = ((q(i + 1, j) - o).normalize_or_zero(), (q(i, j + 1) - o).normalize_or_zero());
+                let (du, dw) = (
+                    (q(i + 1, j) - o).normalize_or_zero(),
+                    (q(i, j + 1) - o).normalize_or_zero(),
+                );
                 let id: Vec<u32> = k
                     .iter()
                     .map(|(a, b)| {
@@ -539,7 +702,12 @@ pub fn regolare(lati: usize, raggio: f32, gira: f32, centro: Vec2) -> Vec<Vec2> 
 /// Rettangolo con gli angoli tondi nel piano (x, y).
 pub fn tondo(a: Vec2, b: Vec2, r: f32, passi: usize) -> Vec<Vec2> {
     let mut v = Vec::new();
-    for (c, k) in [(Vec2::new(b.x - r, b.y - r), 0.0), (Vec2::new(a.x + r, b.y - r), 1.0), (Vec2::new(a.x + r, a.y + r), 2.0), (Vec2::new(b.x - r, a.y + r), 3.0)] {
+    for (c, k) in [
+        (Vec2::new(b.x - r, b.y - r), 0.0),
+        (Vec2::new(a.x + r, b.y - r), 1.0),
+        (Vec2::new(a.x + r, a.y + r), 2.0),
+        (Vec2::new(b.x - r, a.y + r), 3.0),
+    ] {
         for i in 0..=passi {
             let w = (k + i as f32 / passi as f32) * std::f32::consts::FRAC_PI_2;
             v.push(c + Vec2::new(w.cos(), w.sin()) * r);
@@ -561,8 +729,14 @@ mod prove {
             if n.length() < 1e-9 {
                 continue;
             }
-            let m = [t[0], t[1], t[2]].map(|i| Vec3::from(f.normali[i as usize])).iter().sum::<Vec3>();
-            assert!(n.dot(m) > 0.0, "faccia al contrario: {a} {b} {c} normale {m}");
+            let m = [t[0], t[1], t[2]]
+                .map(|i| Vec3::from(f.normali[i as usize]))
+                .iter()
+                .sum::<Vec3>();
+            assert!(
+                n.dot(m) > 0.0,
+                "faccia al contrario: {a} {b} {c} normale {m}"
+            );
         }
     }
     fn volume(f: &Forma) -> f32 {
@@ -579,11 +753,18 @@ mod prove {
     fn solidi_chiusi_e_dritti() {
         let p = opaco(0x808080);
         let mut b = Banco::nuovo();
-        b.posa(Vec3::new(1.0, 0.0, 2.0), 0.7, |b| b.cassa(Vec3::ZERO, Vec3::new(1.0, 2.0, 0.5), 0.05, &p));
+        b.posa(Vec3::new(1.0, 0.0, 2.0), 0.7, |b| {
+            b.cassa(Vec3::ZERO, Vec3::new(1.0, 2.0, 0.5), 0.05, &p)
+        });
         versi(&b.f);
         assert!((volume(&b.f) - 1.0).abs() < 0.03, "{}", volume(&b.f));
         let mut b = Banco::nuovo();
-        b.tornio(Vec3::X, &[[0.0, 0.0], [0.5, 0.0], [0.5, 1.0], [0.0, 1.0]], 32, &p);
+        b.tornio(
+            Vec3::X,
+            &[[0.0, 0.0], [0.5, 0.0], [0.5, 1.0], [0.0, 1.0]],
+            32,
+            &p,
+        );
         versi(&b.f);
         assert!((volume(&b.f) - 0.785).abs() < 0.01);
         let mut b = Banco::nuovo();
@@ -591,14 +772,25 @@ mod prove {
         versi(&b.f);
         assert!(volume(&b.f) > 0.0);
         let mut b = Banco::nuovo();
-        b.lastra(&tondo(Vec2::new(-1.0, 0.0), Vec2::new(1.0, 1.0), 0.2, 4), 0.0, 0.1, &p);
+        b.lastra(
+            &tondo(Vec2::new(-1.0, 0.0), Vec2::new(1.0, 1.0), 0.2, 4),
+            0.0,
+            0.1,
+            &p,
+        );
         versi(&b.f);
         assert!((volume(&b.f) - 0.1966).abs() < 0.002, "{}", volume(&b.f));
         let mut b = Banco::nuovo();
         b.sfera(Vec3::Y, Vec3::splat(1.0), 24, 12, &p);
         b.disco(Vec3::Y * 3.0, Vec3::Y, 1.0, 12, &p);
         b.manifesto(0.0, [0.0, 1.0], 1.0, 0.0, Faccia::Stop, modo::SEGNALE);
-        b.sagoma(&regolare(8, 0.5, 0.3, Vec2::ZERO), 0.0, Faccia::Stop, [-0.5, -0.5, 0.5, 0.5], modo::SEGNALE);
+        b.sagoma(
+            &regolare(8, 0.5, 0.3, Vec2::ZERO),
+            0.0,
+            Faccia::Stop,
+            [-0.5, -0.5, 0.5, 0.5],
+            modo::SEGNALE,
+        );
         versi(&b.f);
         let k = b.f.normali.len() - 1;
         assert!(b.f.normali[k][2] < -0.99);

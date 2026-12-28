@@ -134,7 +134,14 @@ fn prepara(
     mut aloni: ResMut<Assets<Alone>>,
     mut immagini: ResMut<Assets<Image>>,
 ) {
-    let mut i = immagine_vuota(LATO, LATO, 1, TextureFormat::Bc1RgbaUnormSrgb, false, TextureUsages::empty());
+    let mut i = immagine_vuota(
+        LATO,
+        LATO,
+        1,
+        TextureFormat::Bc1RgbaUnormSrgb,
+        false,
+        TextureUsages::empty(),
+    );
     i.texture_descriptor.mip_level_count = tavola::LIVELLI;
     i.sampler = campionatore(false, 4);
     let tavola = immagini.add(i);
@@ -145,16 +152,30 @@ fn prepara(
         tavola,
     });
     let lavoro = AsyncComputeTaskPool::get().spawn(async move {
-        tavola::livelli(tavola::tavola()).iter().enumerate().map(|(l, p)| tavola::bc1(p, LATO >> l)).collect()
+        tavola::livelli(tavola::tavola())
+            .iter()
+            .enumerate()
+            .map(|(l, p)| tavola::bc1(p, LATO >> l))
+            .collect()
     });
     commands.insert_resource(TavolaInCorso(Some(lavoro)));
 }
 
 /// Appena la tavola è disegnata va in coda verso la scheda video.
-fn consegna(mat: Option<Res<MaterialiArredo>>, corso: Option<ResMut<TavolaInCorso>>, coda: Res<CodaScritture>) {
-    let (Some(mat), Some(mut corso)) = (mat, corso) else { return };
-    let Some(t) = &mut corso.bypass_change_detection().0 else { return };
-    let Some(livelli) = block_on(poll_once(t)) else { return };
+fn consegna(
+    mat: Option<Res<MaterialiArredo>>,
+    corso: Option<ResMut<TavolaInCorso>>,
+    coda: Res<CodaScritture>,
+) {
+    let (Some(mat), Some(mut corso)) = (mat, corso) else {
+        return;
+    };
+    let Some(t) = &mut corso.bypass_change_detection().0 else {
+        return;
+    };
+    let Some(livelli) = block_on(poll_once(t)) else {
+        return;
+    };
     for (l, dati) in livelli.into_iter().enumerate() {
         let lato = (LATO >> l) as u32;
         coda.metti(Scrittura {

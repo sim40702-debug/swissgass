@@ -1,5 +1,6 @@
 //! Tutti gli oggetti attorno a un punto, in JSON, con i conti per modello e il tempo per tassello.
 //! Uso: arredo_posti regione.sgr uscita.json x z raggio
+#![allow(clippy::unwrap_used, clippy::expect_used)] // strumento di sviluppo: se manca un file si ferma lì
 use sg_forme::arredo::posti;
 use sg_forme::arredo::zona::Zona;
 use std::collections::BTreeMap;
@@ -16,11 +17,14 @@ fn main() {
             continue;
         }
         let inizio = std::time::Instant::now();
-        tutti.extend(z.con(*id, |l| {
-            let mut o = posti::oggetti(l);
-            o.extend(posti::linee(l).0);
-            o
-        }).unwrap());
+        tutti.extend(
+            z.con(*id, |l| {
+                let mut o = posti::oggetti(l);
+                o.extend(posti::linee(l).0);
+                o
+            })
+            .unwrap(),
+        );
         tempi.push(inizio.elapsed().as_secs_f64() * 1000.0);
     }
     let mut conti: BTreeMap<String, usize> = BTreeMap::new();
@@ -34,6 +38,19 @@ fn main() {
         tempi.iter().fold(0.0, |a, b| f64::max(a, *b)),
         tutti.len()
     );
-    let v: Vec<String> = tutti.iter().map(|o| format!("[\"{:?}\",{:.2},{:.2},{:.2},{:.3},{:.2}]", o.modello, o.p.x, o.p.y, o.p.z, o.angolo, o.modello.ingombro())).collect();
+    let v: Vec<String> = tutti
+        .iter()
+        .map(|o| {
+            format!(
+                "[\"{:?}\",{:.2},{:.2},{:.2},{:.3},{:.2}]",
+                o.modello,
+                o.p.x,
+                o.p.y,
+                o.p.z,
+                o.angolo,
+                o.modello.ingombro()
+            )
+        })
+        .collect();
     std::fs::write(&a[1], format!("[{}]", v.join(","))).unwrap();
 }
