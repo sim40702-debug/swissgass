@@ -70,7 +70,7 @@ impl Regole {
             ombre_lontane: v(60.0, 90.0, 110.0, 150.0, 220.0),
             cascate: v(2.0, 3.0, 3.0, 3.0, 4.0) as usize,
             nuvole: a(Effetto::Nuvole),
-            nuvole_passi: v(14.0, 20.0, 28.0, 40.0, 56.0) as u32,
+            nuvole_passi: v(24.0, 32.0, 44.0, 64.0, 96.0) as u32,
             nuvole_riquadri: v(1.0, 1.0, 1.0, 2.0, 4.0) as u32,
             bagliore: a(Effetto::Bagliore),
             foschia: se(Effetto::Foschia, v(0.0, 8.0, 10.0, 18.0, 28.0)),

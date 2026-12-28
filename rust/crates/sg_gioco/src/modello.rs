@@ -67,8 +67,8 @@ pub struct Garage {
 }
 
 /// Le parti nell'ordine in cui si mostrano; quelle che non sono qui vengono dopo.
-const ORDINE_PARTI: [&str; 10] =
-    ["carena", "telaio", "grafica", "sella", "cerchi", "mozzi", "forcella", "pinze", "gabbia", "cinture"];
+const ORDINE_PARTI: [&str; 11] =
+    ["carena", "serbatoio", "telaio", "grafica", "sella", "cerchi", "mozzi", "forcella", "pinze", "gabbia", "cinture"];
 
 impl Misure {
     /// Parti che si possono colorare, in ordine.
@@ -153,7 +153,7 @@ pub fn leggi(id: IdVeicolo) -> anyhow::Result<Misure> {
         // il suo file non elenca ancora le parti: i nomi dei materiali sono questi
         m.garage.colori = [
             ("telaio", &["vernice_telaio"][..]),
-            ("grafica", &["vernice_rossa"]),
+            ("serbatoio", &["vernice_rossa"]),
             ("sella", &["sella"]),
             ("cerchi", &["cerchio"]),
             ("mozzi", &["mozzo", "alluminio_rosso"]),

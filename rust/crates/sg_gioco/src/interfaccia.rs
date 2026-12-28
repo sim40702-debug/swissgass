@@ -77,7 +77,13 @@ fn racconta(
     mut s: ResMut<Strumenti>,
     mut finali: Query<&mut Finale>,
 ) {
-    let nuovi = strumenti_di(&guida, &suolo, &amb, *vista == crate::occhio::Vista::Casco, bench.avanzamento());
+    let nuovi = strumenti_di(
+        &guida,
+        &suolo,
+        &amb,
+        *vista == crate::occhio::Vista::Casco,
+        bench.avanzamento(),
+    );
     // oltre 1 la vista diventa nera
     let d = guida.sim.danni();
     let danno = if d.morto { 2.0 } else { d.annebbiamento as f32 };
@@ -286,7 +292,8 @@ fn telecamera_garage(
     let p = guida.posizione();
     let s = guida.sim.veicolo().scheda;
     let raggio = distanza_garage(s);
-    let a = f64::from(v.angolo) + guida.sim.veicolo().angolo + 0.7;
+    // si comincia di tre quarti, dal davanti
+    let a = f64::from(v.angolo) + guida.sim.veicolo().angolo + 3.8;
     let verso = DVec3::new(a.sin(), 0.0, a.cos());
     let (alto, mezzo) = if s.auto() { (1.55, 0.55) } else { (1.15, 0.72) };
     let centro = p + DVec3::Y * mezzo;
@@ -309,9 +316,9 @@ fn telecamera_garage(
     inq.fov = 48.0;
 }
 
-/// Le due luci del garage: una dalla parte di chi guarda, una dietro che stacca il veicolo dallo sfondo.
+/// Le tre luci del garage: due dalla parte di chi guarda (sinistra e destra), una dietro che stacca il veicolo dallo sfondo.
 #[derive(Component)]
-struct LuceGarage(bool);
+struct LuceGarage(u8);
 
 /// Con il sole aiutano appena; di notte e in galleria fanno quasi tutto. Si regolano sull'esposizione della telecamera.
 fn luci_garage(
@@ -337,9 +344,9 @@ fn luci_garage(
         return;
     }
     if luci.is_empty() {
-        for dietro in [false, true] {
+        for quale in 0..3 {
             commands.spawn((
-                LuceGarage(dietro),
+                LuceGarage(quale),
                 SpotLight {
                     intensity: 0.0,
                     range: 16.0,
@@ -364,15 +371,26 @@ fn luci_garage(
     // lux che servono perché una vernice chiara arrivi vicino al bianco
     let lux = 2.6 / gpu.sh[2].w.max(1e-7);
     for (_, l, mut t, mut c, mut luce) in &mut luci {
-        let (posto_vero, forza) = if l.0 {
-            (centro - verso * raggio * 0.8 + destra * raggio * 0.5 + DVec3::Y * 2.6, 0.55)
-        } else {
-            (centro + verso * raggio * 0.8 - destra * raggio * 0.55 + DVec3::Y * 2.2, 0.8)
+        let (posto_vero, forza) = match l.0 {
+            0 => (
+                centro + verso * raggio * 0.8 - destra * raggio * 0.55 + DVec3::Y * 2.2,
+                0.8,
+            ),
+            1 => (
+                centro + verso * raggio * 0.6 + destra * raggio * 0.75 + DVec3::Y * 1.6,
+                0.6,
+            ),
+            _ => (
+                centro - verso * raggio * 0.8 + destra * raggio * 0.5 + DVec3::Y * 2.6,
+                0.55,
+            ),
         };
         let (cella, scarto) = sg_mondo::spazio::posto(posto_vero);
         c.set_if_neq(cella);
-        *t = Transform::from_translation(scarto)
-            .looking_to((centro - posto_vero).as_vec3().normalize_or(Vec3::NEG_Y), Vec3::Y);
+        *t = Transform::from_translation(scarto).looking_to(
+            (centro - posto_vero).as_vec3().normalize_or(Vec3::NEG_Y),
+            Vec3::Y,
+        );
         let d2 = (centro - posto_vero).length_squared() as f32;
         luce.intensity = lux * forza * (0.12 + 0.88 * buio) * d2 * 4.0 * std::f32::consts::PI;
     }
@@ -390,13 +408,17 @@ impl Plugin for PontePlugin {
             .add_plugins((InterfacciaPlugin, crate::foto::FotoPlugin))
             .configure_sets(
                 Update,
-                Ponte.after(Interfaccia::Comandi).before(Interfaccia::Disegno),
+                Ponte
+                    .after(Interfaccia::Comandi)
+                    .before(Interfaccia::Disegno),
             )
             .add_systems(PreUpdate, ferma_il_tempo)
             .add_systems(
                 Update,
                 (
-                    (esegui, telecamera_garage, luci_garage).chain().in_set(Ponte),
+                    (esegui, telecamera_garage, luci_garage)
+                        .chain()
+                        .in_set(Ponte),
                     racconta
                         .after(Muovi)
                         .after(esegui)
@@ -419,7 +441,10 @@ mod prove {
             let lungo = s.passo + if s.auto() { 1.95 } else { 0.65 };
             // l'angolo che il veicolo occupa di fianco sta nella metà libera di uno schermo 16:9 a 48 gradi
             let occupa = 2.0 * (lungo / 2.0 / d).atan().to_degrees();
-            assert!((26.0..38.0).contains(&occupa), "{id:?}: {occupa:.0} gradi da {d:.1} m");
+            assert!(
+                (26.0..38.0).contains(&occupa),
+                "{id:?}: {occupa:.0} gradi da {d:.1} m"
+            );
         }
     }
 }

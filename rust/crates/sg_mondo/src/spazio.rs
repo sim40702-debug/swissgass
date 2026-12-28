@@ -86,7 +86,11 @@ impl Plugin for SpazioPlugin {
             .add_systems(PreStartup, prepara)
             .add_systems(
                 PostUpdate,
-                segui.in_set(SeguiOcchio).before(AggiornaAmbiente),
+                // prima delle posizioni finali: se no la telecamera si disegna un fotogramma in ritardo sul veicolo
+                segui
+                    .in_set(SeguiOcchio)
+                    .before(AggiornaAmbiente)
+                    .before(TransformSystems::Propagate),
             );
     }
 }

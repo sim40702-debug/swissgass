@@ -248,9 +248,10 @@ pub(crate) fn aggiorna(
     }
     let f = &scelte.0.foto;
     for mut x in &mut mirini {
-        x.set_if_neq(v(
-            si && f.fuoco_da_solo && f.apertura > 0.0 && s.scatto.is_none()
-        ));
+        x.set_if_neq(v(si
+            && f.fuoco_da_solo
+            && f.apertura > 0.0
+            && s.scatto.is_none()));
     }
     let parte = s.scatto.unwrap_or(s.rifinita);
     for mut n in &mut barre {

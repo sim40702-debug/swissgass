@@ -94,15 +94,30 @@ pub fn direzione(giro: f32, alza: f32) -> DVec3 {
 /// Il contrario di [`direzione`].
 pub fn angoli(d: DVec3) -> (f32, f32) {
     let d = d.normalize_or(DVec3::NEG_Z);
-    ((-d.x).atan2(-d.z) as f32, d.y.clamp(-1.0, 1.0).asin() as f32)
+    (
+        (-d.x).atan2(-d.z) as f32,
+        d.y.clamp(-1.0, 1.0).asin() as f32,
+    )
 }
 
 /// Sposta la telecamera senza entrare sotto terra né nelle case: contro un muro si scivola di lato.
-pub fn muovi_libera(da: DVec3, passo: DVec3, suola: impl Fn(DVec3) -> f64, casa: impl Fn(DVec3) -> bool) -> DVec3 {
+pub fn muovi_libera(
+    da: DVec3,
+    passo: DVec3,
+    suola: impl Fn(DVec3) -> f64,
+    casa: impl Fn(DVec3) -> bool,
+) -> DVec3 {
     let occupato = |p: DVec3| {
-        [DVec3::ZERO, DVec3::X, DVec3::NEG_X, DVec3::Z, DVec3::NEG_Z, DVec3::NEG_Y]
-            .iter()
-            .any(|d| casa(p + *d * ARIA))
+        [
+            DVec3::ZERO,
+            DVec3::X,
+            DVec3::NEG_X,
+            DVec3::Z,
+            DVec3::NEG_Z,
+            DVec3::NEG_Y,
+        ]
+        .iter()
+        .any(|d| casa(p + *d * ARIA))
     };
     // a pezzi corti: anche veloci non si salta un muro
     let pezzi = (passo.length() / 0.4).ceil().max(1.0);
@@ -139,7 +154,11 @@ fn al_centro(o: DVec3, d: DVec3, suolo: &SuoloVivo, guida: &Guida) -> f64 {
     let posa = guida.sim.posa();
     let q = posa.quaternione();
     let giro = bevy::math::DQuat::from_xyzw(q[0], q[1], q[2], q[3]).inverse();
-    let mezzo = if auto { DVec3::new(0.95, 0.68, 2.2) } else { DVec3::new(0.38, 0.88, 1.05) };
+    let mezzo = if auto {
+        DVec3::new(0.95, 0.68, 2.2)
+    } else {
+        DVec3::new(0.38, 0.88, 1.05)
+    };
     let sopra = DVec3::Y * mezzo.y;
     let (o2, d2) = (giro * (o - guida.posizione()) - sopra, giro * d);
     // raggio contro scatola
@@ -153,7 +172,9 @@ fn al_centro(o: DVec3, d: DVec3, suolo: &SuoloVivo, guida: &Guida) -> f64 {
     let mut t = 0.3;
     while t < 400.0 && t < veicolo {
         let p = o + d * t;
-        if p.y < suolo.suolo.quota_suolo(p.x, p.z, p.y).y || suolo.suolo.dentro_edificio(p.x, p.z, p.y) {
+        if p.y < suolo.suolo.quota_suolo(p.x, p.z, p.y).y
+            || suolo.suolo.dentro_edificio(p.x, p.z, p.y)
+        {
             return t;
         }
         t += (t * 0.02).max(0.12);
@@ -163,7 +184,12 @@ fn al_centro(o: DVec3, d: DVec3, suolo: &SuoloVivo, guida: &Guida) -> f64 {
 
 /// Entra, esce, e muove la telecamera.
 fn vola(
-    (tempo, schermo, tasti, pad): (Res<Time<Real>>, Res<Schermo>, Res<ButtonInput<KeyCode>>, Query<&Gamepad>),
+    (tempo, schermo, tasti, pad): (
+        Res<Time<Real>>,
+        Res<Schermo>,
+        Res<ButtonInput<KeyCode>>,
+        Query<&Gamepad>,
+    ),
     (punta, scena, finestre): (
         Res<Puntatore>,
         Query<Entity, With<Scena>>,
@@ -220,7 +246,10 @@ fn vola(
     let mut focale = scelte.0.foto.focale;
 
     // sguardo: trascinando, un punto dello schermo resta sotto il mouse
-    let righe = finestre.iter().next().map_or(1080.0, |w| w.physical_height().max(1) as f32);
+    let righe = finestre
+        .iter()
+        .next()
+        .map_or(1080.0, |w| w.physical_height().max(1) as f32);
     let scena = scena.iter().next();
     if punta.giu && !punta.appena_giu && punta.preso.is_some() && punta.preso == scena {
         let k = inq.fov.to_radians() / righe;
@@ -230,9 +259,16 @@ fn vola(
     if punta.rotella != 0.0 && punta.sopra == scena {
         focale *= (punta.rotella * 0.08).exp();
     }
-    let premuto = |k: &[KeyCode]| if tasti.any_pressed(k.iter().copied()) { 1.0f64 } else { 0.0 };
+    let premuto = |k: &[KeyCode]| {
+        if tasti.any_pressed(k.iter().copied()) {
+            1.0f64
+        } else {
+            0.0
+        }
+    };
     let mut v = DVec3::new(
-        premuto(&[KeyCode::KeyD, KeyCode::ArrowRight]) - premuto(&[KeyCode::KeyA, KeyCode::ArrowLeft]),
+        premuto(&[KeyCode::KeyD, KeyCode::ArrowRight])
+            - premuto(&[KeyCode::KeyA, KeyCode::ArrowLeft]),
         premuto(&[KeyCode::KeyQ]) - premuto(&[KeyCode::KeyE]),
         premuto(&[KeyCode::KeyW, KeyCode::ArrowUp]) - premuto(&[KeyCode::KeyS, KeyCode::ArrowDown]),
     );
@@ -261,7 +297,8 @@ fn vola(
 
     let d = direzione(s.giro, s.alza);
     let destra = direzione(s.giro - std::f32::consts::FRAC_PI_2, 0.0);
-    let voluta = (d * v.z + destra * v.x + DVec3::Y * v.y).clamp_length_max(1.0) * if corre { VELOCE } else { PASSO };
+    let voluta = (d * v.z + destra * v.x + DVec3::Y * v.y).clamp_length_max(1.0)
+        * if corre { VELOCE } else { PASSO };
     s.velocita += (voluta - s.velocita) * (1.0 - (-f64::from(dt) * 10.0).exp());
     if voluta == DVec3::ZERO && s.velocita.length() < 0.02 {
         s.velocita = DVec3::ZERO;
@@ -352,7 +389,11 @@ fn rifinisci(
         lente: (f.apertura, distanza),
     };
     // il mondo sta ancora arrivando: sommare adesso lascerebbe fantasmi
-    let quieto = mondo.pronto() && mappe.pronte() && acque.pronte() && case.pronte() && compila.quanti() == 0;
+    let quieto = mondo.pronto()
+        && mappe.pronte()
+        && acque.pronte()
+        && case.pronte()
+        && compila.quanti() == 0;
     if s.chiave.as_ref() != Some(&k) || scelte.is_changed() || !quieto {
         s.chiave = Some(k);
         s.fermo = 0.0;
@@ -378,7 +419,8 @@ fn rifinisci(
             focale: f.focale,
             apertura: f.apertura,
             distanza,
-            campioni: if fermo { 72 } else { 28 },
+            campioni: if fermo { 200 } else { 20 },
+            fermo,
             vicino,
         };
         match fuoco {
@@ -411,8 +453,16 @@ pub fn cartella_foto() -> PathBuf {
     if let Some(c) = std::env::var_os("SG_FOTO") {
         return c.into();
     }
-    let var = |v: &str| std::env::var_os(v).map(PathBuf::from).filter(|p| p.is_dir());
-    let casa = var(if cfg!(target_os = "windows") { "USERPROFILE" } else { "HOME" });
+    let var = |v: &str| {
+        std::env::var_os(v)
+            .map(PathBuf::from)
+            .filter(|p| p.is_dir())
+    };
+    let casa = var(if cfg!(target_os = "windows") {
+        "USERPROFILE"
+    } else {
+        "HOME"
+    });
     let mut prove = Vec::new();
     if cfg!(target_os = "windows") {
         // con OneDrive acceso Windows sposta lì la cartella Immagini
@@ -456,7 +506,11 @@ pub fn nome_libero(cartella: &Path, luogo: &str) -> PathBuf {
         .chars()
         .filter(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '\''))
         .collect();
-    let luogo = if pulito.trim().is_empty() { "Ticino" } else { pulito.trim() };
+    let luogo = if pulito.trim().is_empty() {
+        "Ticino"
+    } else {
+        pulito.trim()
+    };
     (1..)
         .map(|n| cartella.join(format!("Swissgass {luogo} {n:03}.png")))
         .find(|p| !p.exists())
@@ -467,18 +521,27 @@ pub fn nome_libero(cartella: &Path, luogo: &str) -> PathBuf {
 #[derive(Resource, Default)]
 struct Salvate(Vec<bevy::tasks::Task<Result<PathBuf, String>>>);
 
-fn arrivata(foto: On<ScreenshotCaptured>, mut s: ResMut<Studio>, mut salvate: ResMut<Salvate>, luogo: Res<Luogo>) {
+fn arrivata(
+    foto: On<ScreenshotCaptured>,
+    mut s: ResMut<Studio>,
+    mut salvate: ResMut<Salvate>,
+    luogo: Res<Luogo>,
+) {
     s.scatto = Scatto::Niente;
     s.contati = s.contati.min(FOTOGRAMMI);
     let (immagine, luogo) = (foto.image.clone(), luogo.0.clone());
-    salvate.0.push(bevy::tasks::AsyncComputeTaskPool::get().spawn(async move {
-        let c = cartella_foto();
-        std::fs::create_dir_all(&c).map_err(|e| format!("{}: {e}", c.display()))?;
-        let f = nome_libero(&c, &luogo);
-        let i = immagine.try_into_dynamic().map_err(|e| e.to_string())?;
-        i.to_rgb8().save(&f).map_err(|e| format!("{}: {e}", f.display()))?;
-        Ok(f)
-    }));
+    salvate
+        .0
+        .push(bevy::tasks::AsyncComputeTaskPool::get().spawn(async move {
+            let c = cartella_foto();
+            std::fs::create_dir_all(&c).map_err(|e| format!("{}: {e}", c.display()))?;
+            let f = nome_libero(&c, &luogo);
+            let i = immagine.try_into_dynamic().map_err(|e| e.to_string())?;
+            i.to_rgb8()
+                .save(&f)
+                .map_err(|e| format!("{}: {e}", f.display()))?;
+            Ok(f)
+        }));
 }
 
 /// Dove si sta fotografando, per il nome del file.
@@ -531,7 +594,12 @@ fn scatta(
         match finestra {
             Some(m) if scelte.0.foto.doppia => {
                 let m = misura_doppia(m);
-                let i = immagini.add(Image::new_target_texture(m.x, m.y, TextureFormat::Rgba8UnormSrgb, None));
+                let i = immagini.add(Image::new_target_texture(
+                    m.x,
+                    m.y,
+                    TextureFormat::Rgba8UnormSrgb,
+                    None,
+                ));
                 // la scena va sull'immagine grande; sulla finestra resta solo l'interfaccia con l'avanzamento
                 commands
                     .entity(occhio)
@@ -539,7 +607,10 @@ fn scatta(
                     .insert(RenderTarget::Image(i.clone().into()));
                 let schermo = commands.spawn((Camera2d, IsDefaultUiCamera)).id();
                 s.contati = 0;
-                s.scatto = Scatto::Doppia { immagine: i, schermo };
+                s.scatto = Scatto::Doppia {
+                    immagine: i,
+                    schermo,
+                };
             }
             _ => s.scatto = Scatto::Attesa,
         }
@@ -557,13 +628,17 @@ fn scatta(
             *n += 1;
             // due fotogrammi: l'interfaccia deve essere sparita anche dalla finestra
             if *n >= 3 {
-                commands.spawn(Screenshot::primary_window()).observe(arrivata);
+                commands
+                    .spawn(Screenshot::primary_window())
+                    .observe(arrivata);
                 s.scatto = Scatto::Arriva;
             }
         }
         Scatto::Doppia { immagine, schermo } => {
             if s.contati >= FOTOGRAMMI {
-                commands.spawn(Screenshot::image(immagine.clone())).observe(arrivata);
+                commands
+                    .spawn(Screenshot::image(immagine.clone()))
+                    .observe(arrivata);
                 let e = *schermo;
                 s.scatto = Scatto::Arriva;
                 s.contati = 0;
@@ -579,7 +654,9 @@ fn scatta(
 struct DaRimettere(Option<(Entity, Entity, u8)>);
 
 fn rimetti(mut r: ResMut<DaRimettere>, mut commands: Commands) {
-    let Some((occhio, schermo, n)) = r.0 else { return };
+    let Some((occhio, schermo, n)) = r.0 else {
+        return;
+    };
     if n > 0 {
         r.0 = Some((occhio, schermo, n - 1));
         return;
@@ -592,7 +669,12 @@ fn rimetti(mut r: ResMut<DaRimettere>, mut commands: Commands) {
 }
 
 /// Dice com'è andata e rimette il pannello.
-fn conferma(mut salvate: ResMut<Salvate>, mut stato: ResMut<StatoFoto>, s: Res<Studio>, mut avvisi: ResMut<Avvisi>) {
+fn conferma(
+    mut salvate: ResMut<Salvate>,
+    mut stato: ResMut<StatoFoto>,
+    s: Res<Studio>,
+    mut avvisi: ResMut<Avvisi>,
+) {
     if stato.pulita && !matches!(s.scatto, Scatto::Pulita(_) | Scatto::Arriva) {
         stato.pulita = false;
     }
@@ -622,7 +704,12 @@ impl Plugin for FotoPlugin {
             .init_resource::<Salvate>()
             .init_resource::<Luogo>()
             .init_resource::<DaRimettere>()
-            .add_systems(Update, (rimetti, vola, scatta, rifinisci, conferma).chain().in_set(Ponte));
+            .add_systems(
+                Update,
+                (rimetti, vola, scatta, rifinisci, conferma)
+                    .chain()
+                    .in_set(Ponte),
+            );
     }
 }
 
@@ -645,7 +732,12 @@ mod prove {
     fn non_si_va_sotto_terra() {
         // un pendio che sale verso est
         let suola = |p: DVec3| 100.0 + p.x * 0.5;
-        let p = muovi_libera(DVec3::new(0.0, 101.0, 0.0), DVec3::new(10.0, -5.0, 0.0), suola, |_| false);
+        let p = muovi_libera(
+            DVec3::new(0.0, 101.0, 0.0),
+            DVec3::new(10.0, -5.0, 0.0),
+            suola,
+            |_| false,
+        );
         assert!((p.x - 10.0).abs() < 1e-9);
         assert!((p.y - 105.0 - ARIA).abs() < 1e-6, "{p:?}");
     }
@@ -653,22 +745,43 @@ mod prove {
     #[test]
     fn contro_un_muro_si_scivola() {
         let casa = |p: DVec3| p.x > 2.0 && p.x < 12.0 && p.y < 10.0;
-        let p = muovi_libera(DVec3::new(0.0, 2.0, 0.0), DVec3::new(20.0, 0.0, 20.0), |_| 0.0, casa);
+        let p = muovi_libera(
+            DVec3::new(0.0, 2.0, 0.0),
+            DVec3::new(20.0, 0.0, 20.0),
+            |_| 0.0,
+            casa,
+        );
         assert!(p.x < 2.0 && p.x > 1.0, "fermo davanti al muro: {p:?}");
         assert!((p.z - 20.0).abs() < 1e-6, "ma lungo il muro si va: {p:?}");
         // da sopra il tetto non ci si cala dentro
-        let p = muovi_libera(DVec3::new(5.0, 14.0, 0.0), DVec3::new(0.0, -8.0, 0.0), |_| 0.0, casa);
+        let p = muovi_libera(
+            DVec3::new(5.0, 14.0, 0.0),
+            DVec3::new(0.0, -8.0, 0.0),
+            |_| 0.0,
+            casa,
+        );
         assert!(p.y > 10.0, "{p:?}");
         // chi si trova già dentro può uscire
-        let p = muovi_libera(DVec3::new(5.0, 2.0, 0.0), DVec3::new(-6.0, 0.0, 0.0), |_| 0.0, casa);
+        let p = muovi_libera(
+            DVec3::new(5.0, 2.0, 0.0),
+            DVec3::new(-6.0, 0.0, 0.0),
+            |_| 0.0,
+            casa,
+        );
         assert!((p.x + 1.0).abs() < 1e-6, "{p:?}");
     }
 
     #[test]
     fn cartella_immagini_di_linux() {
         let t = "# commento\nXDG_DESKTOP_DIR=\"$HOME/Scrivania\"\nXDG_PICTURES_DIR=\"$HOME/Immagini\"\n";
-        assert_eq!(immagini_xdg(t, Path::new("/home/a")), Some("/home/a/Immagini".into()));
-        assert_eq!(immagini_xdg("XDG_PICTURES_DIR=\"/dati/foto\"", Path::new("/home/a")), Some("/dati/foto".into()));
+        assert_eq!(
+            immagini_xdg(t, Path::new("/home/a")),
+            Some("/home/a/Immagini".into())
+        );
+        assert_eq!(
+            immagini_xdg("XDG_PICTURES_DIR=\"/dati/foto\"", Path::new("/home/a")),
+            Some("/dati/foto".into())
+        );
         assert_eq!(immagini_xdg("", Path::new("/home/a")), None);
     }
 
@@ -679,15 +792,23 @@ mod prove {
         let a = nome_libero(&c, "Brione (Verzasca)/..");
         assert_eq!(a.file_name().unwrap(), "Swissgass Brione Verzasca 001.png");
         std::fs::write(&a, "x").unwrap();
-        assert!(nome_libero(&c, "Brione (Verzasca)").ends_with("Swissgass Brione Verzasca 002.png"));
+        assert!(
+            nome_libero(&c, "Brione (Verzasca)").ends_with("Swissgass Brione Verzasca 002.png")
+        );
         assert!(nome_libero(&c, "").ends_with("Swissgass Ticino 001.png"));
         std::fs::remove_dir_all(c).unwrap();
     }
 
     #[test]
     fn doppia_dentro_i_limiti() {
-        assert_eq!(misura_doppia(UVec2::new(1920, 1080)), UVec2::new(3840, 2160));
+        assert_eq!(
+            misura_doppia(UVec2::new(1920, 1080)),
+            UVec2::new(3840, 2160)
+        );
         let m = misura_doppia(UVec2::new(5120, 2880));
-        assert!(m.x <= 8192 && u64::from(m.x) * u64::from(m.y) <= 24_100_000, "{m}");
+        assert!(
+            m.x <= 8192 && u64::from(m.x) * u64::from(m.y) <= 24_100_000,
+            "{m}"
+        );
     }
 }

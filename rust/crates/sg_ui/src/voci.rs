@@ -208,7 +208,9 @@ impl Voce {
             Self::MappaRuota => "Spento, il nord resta sempre in alto.",
             Self::MappaZoom => "Verso destra si vede più da vicino.",
             Self::Scritte => "Ingrandisce tutte le scritte e gli strumenti.",
-            Self::Focale => "Numeri piccoli: vista larga. Numeri grandi: avvicina e schiaccia le distanze.",
+            Self::Focale => {
+                "Numeri piccoli: vista larga. Numeri grandi: avvicina e schiaccia le distanze."
+            }
             Self::Inclinazione => "Piega l'orizzonte.",
             Self::FuocoDaSolo => "A fuoco c'è sempre quello che sta al centro.",
             Self::Distanza => "Quanto è lontano quello che deve essere nitido.",
@@ -302,7 +304,10 @@ impl Voce {
             Self::Inclinazione => i.foto.inclinazione,
             Self::FuocoDaSolo => da_uno(i.foto.fuoco_da_solo),
             Self::Distanza => rapporto(i.foto.distanza, DISTANZE),
-            Self::Apertura => APERTURE.iter().position(|a| *a == i.foto.apertura).unwrap_or(5) as f32,
+            Self::Apertura => APERTURE
+                .iter()
+                .position(|a| *a == i.foto.apertura)
+                .unwrap_or(5) as f32,
             Self::Doppia => da_uno(i.foto.doppia),
         }
     }
@@ -533,7 +538,10 @@ mod prove {
         assert!((i.foto.focale - 200.0).abs() < 0.01);
         assert_eq!(Voce::Apertura.testo(4.0), "f/2,8");
         assert_eq!(Voce::Apertura.testo(10.0), "Tutto a fuoco");
-        assert_eq!([0.85, 4.23, 118.7].map(testo_metri), ["0,85 m", "4,2 m", "119 m"]);
+        assert_eq!(
+            [0.85, 4.23, 118.7].map(testo_metri),
+            ["0,85 m", "4,2 m", "119 m"]
+        );
     }
 
     #[test]

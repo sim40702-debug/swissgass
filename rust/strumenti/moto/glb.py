@@ -6,12 +6,13 @@ import struct
 
 import numpy as np
 
-PASSO = 1.48
+from misure import ALZA, PASSO
+
 
 
 def nel_gioco(P):
     P = np.asarray(P, dtype=np.float64)
-    return np.stack([-P[..., 1], P[..., 2], PASSO / 2 - P[..., 0]], -1)
+    return np.stack([-P[..., 1], P[..., 2] + ALZA, PASSO / 2 - P[..., 0]], -1)
 
 
 def dir_gioco(D):

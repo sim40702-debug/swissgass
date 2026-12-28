@@ -26,7 +26,10 @@ pub struct Fuoco {
     pub apertura: f32,
     /// Metri; 0 = quello che c'è al centro dell'immagine.
     pub distanza: f32,
+    /// Al massimo per punto e per fotogramma.
     pub campioni: u32,
+    /// Immagine ferma: 64 fotogrammi si sommano in dischi lisci.
+    pub fermo: bool,
     /// Distanza del piano vicino della telecamera.
     pub vicino: f32,
 }
@@ -50,7 +53,8 @@ impl Fuoco {
         if self.apertura <= 0.0 {
             return 0.0;
         }
-        (self.forza() * (d - s).abs() / (d * (s - self.focale / 1000.0).max(0.02))).min(DISCO_MASSIMO)
+        (self.forza() * (d - s).abs() / (d * (s - self.focale / 1000.0).max(0.02)))
+            .min(DISCO_MASSIMO)
     }
     /// f² / N in metri, diviso l'altezza della pellicola e a metà: dal diametro al raggio.
     fn forza(&self) -> f32 {
@@ -69,6 +73,7 @@ struct Parametri {
     campioni: f32,
     fotogramma: f32,
     vicino: f32,
+    fermo: f32,
 }
 
 #[derive(Resource)]
@@ -143,6 +148,7 @@ fn disegna(
         campioni: fuoco.campioni as f32,
         fotogramma: (fotogramma.0 % 64) as f32,
         vicino: fuoco.vicino,
+        fermo: f32::from(u8::from(fuoco.fermo)),
     });
     par.write_buffer(&dispositivo, &coda);
     let Some(par) = par.binding() else { return };

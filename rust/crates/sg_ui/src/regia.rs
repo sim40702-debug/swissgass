@@ -387,6 +387,7 @@ impl Plugin for InterfacciaPlugin {
                     (hud::benvenuto, racconta_scelte, hud::avvisi).chain(),
                     hud::chi_si_vede,
                     hud::numeri,
+                    hud::dal_casco,
                     (
                         mappa::grande::prepara_carte,
                         mappa::mini::disegna_mini,

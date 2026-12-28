@@ -27,29 +27,26 @@ fn copertura(q: vec2<f32>) -> f32 {
     return smoothstep(soglia - 0.03, soglia + 0.14, n);
 }
 
-// densità (0-1) nel punto p del mondo
+// densità (0-1) nel punto p del mondo: sbuffi tondi che superano una soglia. La soglia si alza verso la cima e fuori dalle
+// zone coperte, così la base è piatta e i bordi sono sempre fatti di sbuffi, mai di una curva liscia.
 fn densita(p: vec3<f32>, fine: bool) -> f32 {
     let h = (p.y - BASE) / (CIMA - BASE);
     if h <= 0.0 || h >= 1.0 { return 0.0; }
     let q = (p.xz + amb.nuvole.yz) / 9000.0;
     let c = copertura(q);
-    if c <= 0.01 { return 0.0; }
-    // base piatta, cima a cavolfiore più alta dove la nuvola è più piena
-    let alto = mix(0.22, 0.95, c * c);
-    let profilo = smoothstep(0.0, 0.08, h) * smoothstep(alto, alto * 0.35, h);
-    var d = c * profilo;
-    if d <= 0.02 { return 0.0; }
+    if c <= 0.02 { return 0.0; }
+    let alto = mix(0.22, 1.0, c);
+    let soglia = mix(0.80, 0.42 - 0.16 * satura(amb.nuvole.x * 1.6 - 0.8), c) + 0.34 * smoothstep(alto * 0.25, alto, h) + 0.4 * smoothstep(0.05, 0.0, h);
     let r = vec3(p.x + amb.nuvole.y * 1.15, p.y, p.z + amb.nuvole.z * 1.15);
-    let largo = textureSampleLevel(rumore3, camp, r / 2600.0, 0.0).r;
-    // erosione: togliere palline dà bordi tondi, a cavolfiore
-    d = satura((d - (1.0 - largo) * 0.72) / 0.55);
-    if fine && d > 0.0 {
-        let f = textureSampleLevel(rumore3, camp, r / 620.0 + 0.3, 0.0).g;
+    var w = textureSampleLevel(rumore3, camp, r / 3300.0, 0.0).r;
+    if w + 0.32 < soglia { return 0.0; }
+    w = w * 0.62 + textureSampleLevel(rumore3, camp, r / 1370.0 + 0.17, 0.0).r * 0.38;
+    if fine {
+        let f = textureSampleLevel(rumore3, camp, r / 520.0 + 0.71, 0.0).g;
         // in basso i bordi sono sfilacciati, in alto tondi
-        let e = mix(f, 1.0 - f, satura(h * 5.0));
-        d = satura(d - e * 0.38 * (1.0 - d));
+        w += (mix(1.0 - f, f, satura(h * 7.0)) - 0.52) * 0.16;
     }
-    return d;
+    return satura((w - soglia) / 0.19);
 }
 
 fn caso(p: vec2<u32>) -> f32 {
@@ -81,8 +78,9 @@ fn principale(@builtin(global_invocation_id) id: vec3<u32>) {
     let t1 = min((CIMA - occhio.y) / dy, t0 + 9000.0);
     if t0 > 0.0 && t0 < 60000.0 && amb.nuvole.x > 0.04 {
         let n = par.passi;
-        let dt = (t1 - t0) / f32(n);
-        var t = t0 + dt * caso(pix);
+        // passi corti dove il raggio entra nello strato, più lunghi in fondo
+        let lunga = t1 - t0;
+        let trema = caso(pix);
         var passa = 1.0;
         var luce = vec3(0.0);
         var dist = 0.0;
@@ -91,8 +89,11 @@ fn principale(@builtin(global_invocation_id) id: vec3<u32>) {
         let g2 = -0.18;
         let fase = (0.62 * (1.0 - g1 * g1) / pow(1.0 + g1 * g1 - 2.0 * g1 * cos_s, 1.5)
             + 0.55 * (1.0 - g2 * g2) / pow(1.0 + g2 * g2 - 2.0 * g2 * cos_s, 1.5)) / (4.0 * PI);
-        let sigma = 0.02;
+        let sigma = 0.013;
         for (var i = 0u; i < n; i++) {
+            let u = (f32(i) + trema) / f32(n);
+            let t = t0 + lunga * u * (0.35 + 0.65 * u);
+            let dt = lunga * (0.35 + 1.3 * u) / f32(n);
             let p = occhio + d * t;
             let dens = densita(p, true);
             if dens > 0.0 {
@@ -110,7 +111,7 @@ fn principale(@builtin(global_invocation_id) id: vec3<u32>) {
                 // luce che rimbalza dentro: si spegne più piano di quella diretta
                 let dentro = exp(-ottica * sigma) * fase + exp(-ottica * sigma * 0.22) * 0.052 + exp(-ottica * sigma * 0.05) * 0.018;
                 let polvere = 1.0 - 0.55 * exp(-dens * dt * sigma * 6.0);
-                let e = amb.luce.rgb * dentro * polvere * 1.25
+                let e = amb.luce.rgb * dentro * polvere * mix(0.75, 1.25, satura(sole.y * 4.0))
                     + mix(volta_giu * 0.55 + amb.luce.rgb * max(sole.y, 0.0) * 0.02, volta_su * 1.05, 0.25 + 0.75 * h) * 0.30;
                 let a = exp(-dens * sigma * dt);
                 luce += passa * (1.0 - a) * e * 3.4;
@@ -118,7 +119,6 @@ fn principale(@builtin(global_invocation_id) id: vec3<u32>) {
                 passa *= a;
                 if passa < 0.01 { passa = 0.0; break; }
             }
-            t += dt;
         }
         // lontano le nuvole si perdono nell'aria: prendono il colore del cielo dietro
         let quanto = 1.0 - passa;

@@ -671,7 +671,14 @@ pub(crate) fn tocca_mappa(
             limita(s, &*carta, misura, k);
         }
         if z.abs() > 0.08 {
-            cambia_scala(s, &*carta, f64::from(z * dt * 1.6).exp(), Vec2::ZERO, misura, k);
+            cambia_scala(
+                s,
+                &*carta,
+                f64::from(z * dt * 1.6).exp(),
+                Vec2::ZERO,
+                misura,
+                k,
+            );
         }
         if g.just_pressed(GamepadButton::West) {
             let [x, z] = s.centro;

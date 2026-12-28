@@ -160,7 +160,7 @@ fn segui(
         let su = (Vec3::Y * 0.42 + giro * Vec3::Y * 0.58).normalize();
         let auto = v.scheda.carreggiata > 0.0;
         // un po' più indietro degli occhi veri: così in fondo si vedono manubrio e strumenti
-        let testa = giro * (Vec3::from(modello.0.occhi) + if auto { Vec3::ZERO } else { Vec3::Z * 0.15 });
+        let testa = giro * (Vec3::from(modello.0.occhi) + if auto { Vec3::ZERO } else { Vec3::Z * 0.3 });
         inq.occhio = p + testa.as_dvec3();
         let dir = giro * Vec3::new(-(v.sterzo_dolce as f32) * -0.10, if auto { -0.06 } else { -0.27 }, -1.0).normalize();
         let dir = dir + Vec3::new(trema(t, 9.0), trema(t + 7.0, 11.0), 0.0) * scossa * 1.6;

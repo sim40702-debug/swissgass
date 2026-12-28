@@ -474,37 +474,49 @@ const GAMEPAD: &[(&[&str], &str)] = &[
     (&["LT"], "Freno davanti"),
     (&["A (croce)"], "Freno dietro; nei menu: conferma"),
     (&["Levetta sinistra"], "Sterzo; nei menu: ci si sposta"),
-    (&["Levetta destra"], "Peso del pilota: indietro impenna, avanti stoppie"),
-    (&["RB", "LB"], "Peso indietro, peso in avanti; nelle impostazioni: cambia scheda"),
-    (&["Y (triangolo)"], "Cambia telecamera; in modalità foto: scatta"),
-    (&["X (quadrato)"], "Mappa impennate; in modalità foto: nascondi il pannello"),
+    (
+        &["Levetta destra"],
+        "Peso del pilota: indietro impenna, avanti stoppie",
+    ),
+    (
+        &["RB", "LB"],
+        "Peso indietro, peso in avanti; nelle impostazioni: cambia scheda",
+    ),
+    (
+        &["Y (triangolo)"],
+        "Cambia telecamera; in modalità foto: scatta",
+    ),
+    (
+        &["X (quadrato)"],
+        "Mappa impennate; in modalità foto: nascondi il pannello",
+    ),
     (&["B (cerchio)"], "Nei menu: indietro"),
     (&["Select"], "Torna sulla strada"),
     (&["Start"], "Apre e chiude il menu"),
 ];
 
 fn elenco_gamepad(p: &mut Figli, c: &Caratteri) {
-                    titoletto(p, c, "Con il gamepad");
-                    for (bottoni, cosa) in GAMEPAD {
-                        p.spawn(Node {
-                            width: percent(100),
-                            padding: UiRect::axes(px(16), px(5)),
-                            ..riga(24.0)
-                        })
-                        .with_children(|p| {
-                            p.spawn(Node {
-                                width: px(250),
-                                flex_shrink: 0.0,
-                                ..riga(6.0)
-                            })
-                            .with_children(|p| {
-                                for b in *bottoni {
-                                    tasto(p, c, b);
-                                }
-                            });
-                            p.spawn(c.testo(*cosa, Peso::Medio, NORMALE, TESTO));
-                        });
-                    }
+    titoletto(p, c, "Con il gamepad");
+    for (bottoni, cosa) in GAMEPAD {
+        p.spawn(Node {
+            width: percent(100),
+            padding: UiRect::axes(px(16), px(5)),
+            ..riga(24.0)
+        })
+        .with_children(|p| {
+            p.spawn(Node {
+                width: px(250),
+                flex_shrink: 0.0,
+                ..riga(6.0)
+            })
+            .with_children(|p| {
+                for b in *bottoni {
+                    tasto(p, c, b);
+                }
+            });
+            p.spawn(c.testo(*cosa, Peso::Medio, NORMALE, TESTO));
+        });
+    }
 }
 
 fn comandi(commands: &mut Commands, a: &Attrezzi) {
@@ -903,7 +915,13 @@ pub(crate) fn aggiorna_garage(
         if tingibili.0.is_empty() {
             return;
         }
-        titoletto_stretto(p, &c, "Colori");
+        p.spawn((
+            Node {
+                margin: UiRect::top(px(10)),
+                ..default()
+            },
+            c.testo("COLORI", Peso::Forte, 13.0, TESTO_TENUE),
+        ));
         p.spawn(Node {
             flex_wrap: FlexWrap::Wrap,
             row_gap: px(6),
@@ -925,7 +943,12 @@ pub(crate) fn aggiorna_garage(
                     Scelto(n == parte.0),
                     Comando::Parte(n),
                 ))
-                .with_child(c.testo(colori::nome_parte(chiave), Peso::Medio, 16.0, TESTO));
+                .with_child(c.testo(
+                    colori::nome_parte(chiave),
+                    Peso::Medio,
+                    16.0,
+                    TESTO,
+                ));
             }
         });
         p.spawn(Node {

@@ -559,7 +559,9 @@ mod prove {
             .add_plugins(sg_ui::InterfacciaPlugin)
             .add_systems(
                 Last,
-                |mut r: MessageReader<Richiesta>, mut s: MessageReader<Suonino>, mut v: ResMut<Sentite>| {
+                |mut r: MessageReader<Richiesta>,
+                 mut s: MessageReader<Suonino>,
+                 mut v: ResMut<Sentite>| {
                     v.0.extend(r.read().cloned());
                     v.1.extend(s.read().copied());
                 },
@@ -567,7 +569,12 @@ mod prove {
             let i = app
                 .world_mut()
                 .resource_mut::<Assets<Image>>()
-                .add(Image::new_target_texture(1920, 1080, TextureFormat::Rgba8UnormSrgb, None));
+                .add(Image::new_target_texture(
+                    1920,
+                    1080,
+                    TextureFormat::Rgba8UnormSrgb,
+                    None,
+                ));
             app.world_mut()
                 .spawn((Camera2d, IsDefaultUiCamera, RenderTarget::Image(i.into())));
             let pad = app.world_mut().spawn(Gamepad::default()).id();
@@ -584,9 +591,9 @@ mod prove {
         }
         fn preme(&mut self, b: B) {
             for valore in [1.0, 0.0] {
-                self.app
-                    .world_mut()
-                    .write_message(RawGamepadEvent::Button(RawGamepadButtonChangedEvent::new(self.pad, b, valore)));
+                self.app.world_mut().write_message(RawGamepadEvent::Button(
+                    RawGamepadButtonChangedEvent::new(self.pad, b, valore),
+                ));
                 self.gira(2);
             }
         }
@@ -599,7 +606,8 @@ mod prove {
         fn fuoco_su(&self, si: impl Fn(&sg_ui::elementi::Comando) -> bool) -> bool {
             let w = self.app.world();
             let chi = w.resource::<Fuoco>().chi;
-            chi.and_then(|e| w.get::<sg_ui::elementi::Comando>(e)).is_some_and(si)
+            chi.and_then(|e| w.get::<sg_ui::elementi::Comando>(e))
+                .is_some_and(si)
         }
         /// Scende nel menu finché il fuoco sta sul comando voluto e lo preme.
         fn scegli(&mut self, c: &sg_ui::elementi::Comando) {
@@ -639,7 +647,11 @@ mod prove {
             assert_eq!(p.pagina(), Pagina::Guida);
         }
         let s = p.app.world().resource::<Sentite>();
-        assert!(s.1.contains(&Suonino::Passa) && s.1.contains(&Suonino::Conferma) && s.1.contains(&Suonino::Indietro));
+        assert!(
+            s.1.contains(&Suonino::Passa)
+                && s.1.contains(&Suonino::Conferma)
+                && s.1.contains(&Suonino::Indietro)
+        );
     }
 
     #[test]
@@ -652,19 +664,30 @@ mod prove {
         // un effetto si spegne, il dorsale cambia scheda, la croce muove un cursore
         let e = Voce::Effetto(sg_dati::impostazioni::Effetto::Nuvole);
         p.scegli(&C::Cambia(e));
-        assert!(!p.scelte().grafica.acceso(sg_dati::impostazioni::Effetto::Nuvole));
+        assert!(
+            !p.scelte()
+                .grafica
+                .acceso(sg_dati::impostazioni::Effetto::Nuvole)
+        );
         p.preme(B::RightTrigger);
         assert_eq!(p.pagina(), Pagina::Impostazioni(Scheda::Suono));
         for _ in 0..30 {
             let w = p.app.world();
             let chi = w.resource::<Fuoco>().chi;
-            if chi.and_then(|e| w.get::<sg_ui::elementi::Cursore>(e)).is_some_and(|c| c.0 == Voce::Generale) {
+            if chi
+                .and_then(|e| w.get::<sg_ui::elementi::Cursore>(e))
+                .is_some_and(|c| c.0 == Voce::Generale)
+            {
                 break;
             }
             p.preme(B::DPadDown);
         }
         p.preme(B::DPadLeft);
-        assert!((p.scelte().suono.generale - 0.75).abs() < 1e-4, "{}", p.scelte().suono.generale);
+        assert!(
+            (p.scelte().suono.generale - 0.75).abs() < 1e-4,
+            "{}",
+            p.scelte().suono.generale
+        );
     }
 
     #[test]
@@ -675,13 +698,22 @@ mod prove {
         p.scegli(&C::Apri(Pagina::Garage));
         p.scegli(&C::Veicolo(IdVeicolo::Naked890));
         assert_eq!(p.scelte().partita.veicolo, "naked890");
-        assert!(p.app.world().resource::<Sentite>().0.contains(&Richiesta::CambiaVeicolo(IdVeicolo::Naked890)));
+        assert!(
+            p.app
+                .world()
+                .resource::<Sentite>()
+                .0
+                .contains(&Richiesta::CambiaVeicolo(IdVeicolo::Naked890))
+        );
         // dall'elenco si passa alla scheda dei colori e si sceglie una tinta
         p.preme(B::DPadRight);
         for _ in 0..12 {
             let w = p.app.world();
             let chi = w.resource::<Fuoco>().chi;
-            if chi.and_then(|e| w.get::<C>(e)).is_some_and(|c| matches!(c, C::Tinta("nero"))) {
+            if chi
+                .and_then(|e| w.get::<C>(e))
+                .is_some_and(|c| matches!(c, C::Tinta("nero")))
+            {
                 p.preme(B::South);
                 break;
             }
@@ -695,13 +727,25 @@ mod prove {
     #[test]
     fn foto_con_il_gamepad() {
         let mut p = Prova::nuova();
-        p.app.world_mut().resource_mut::<Schermo>().apri(Pagina::Foto);
+        p.app
+            .world_mut()
+            .resource_mut::<Schermo>()
+            .apri(Pagina::Foto);
         p.gira(3);
         p.preme(B::North);
-        assert!(p.app.world().resource::<Sentite>().0.contains(&Richiesta::Scatta));
+        assert!(
+            p.app
+                .world()
+                .resource::<Sentite>()
+                .0
+                .contains(&Richiesta::Scatta)
+        );
         p.preme(B::West);
         assert!(p.app.world().resource::<sg_ui::StatoFoto>().nascosto);
         p.preme(B::East);
-        assert!(!p.app.world().resource::<sg_ui::StatoFoto>().nascosto, "uscendo il pannello torna");
+        assert!(
+            !p.app.world().resource::<sg_ui::StatoFoto>().nascosto,
+            "uscendo il pannello torna"
+        );
     }
 }

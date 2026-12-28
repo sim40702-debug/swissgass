@@ -541,7 +541,10 @@ mod prove {
         let qui = (Vec2::new(0.0, 42.0), m);
         // il vicino in alto a destra no, il pannello lontano sì
         assert_eq!(vicino(qui, Vec2::X, &[(Vec2::new(82.0, 0.0), m)]), None);
-        assert_eq!(vicino(qui, Vec2::X, &[(Vec2::new(900.0, 400.0), m)]), Some(0));
+        assert_eq!(
+            vicino(qui, Vec2::X, &[(Vec2::new(900.0, 400.0), m)]),
+            Some(0)
+        );
     }
 
     #[test]

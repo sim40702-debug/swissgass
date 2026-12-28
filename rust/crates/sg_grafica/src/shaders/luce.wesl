@@ -354,7 +354,8 @@ fn illumina(s_in: Punto) -> vec3<f32> {
 
     let vista = -(view.view_from_world * vec4(s.p, 1.0)).z;
     let ao = s.ao * occlusione_vicina(s.p, s.ng, s.pixel.xy, vista);
-    let cielo = vis.cielo * ao;
+    // nemmeno sotto un bosco fitto o in fondo a un cortile il buio è completo
+    let cielo = max(vis.cielo, 0.11) * ao;
     if vis.sole > 0.02 && nl > 0.0 { vis.sole *= ombra_contatto(s.p, s.ng, amb.luce_dir.xyz, s.pixel.xy, vista); }
 
     // diretta

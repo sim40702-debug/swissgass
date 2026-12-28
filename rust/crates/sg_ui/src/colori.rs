@@ -68,6 +68,7 @@ pub fn nome_parte(chiave: &str) -> String {
     match chiave {
         "telaio" => "Telaio".into(),
         "carena" => "Carena".into(),
+        "serbatoio" => "Serbatoio".into(),
         "grafica" => "Grafica".into(),
         "sella" => "Sella".into(),
         "cerchi" => "Cerchi".into(),
@@ -97,11 +98,20 @@ mod prove {
         scegli(&mut i, "sm450", "telaio", "blu");
         scegli(&mut i, "driftgt", "telaio", "giallo");
         assert_eq!(scelta(&i, "sm450", "telaio").map(|t| t.nome), Some("Blu"));
-        assert_eq!(scelta(&i, "driftgt", "telaio").map(|t| t.nome), Some("Giallo"));
+        assert_eq!(
+            scelta(&i, "driftgt", "telaio").map(|t| t.nome),
+            Some("Giallo")
+        );
         scegli(&mut i, "sm450", "telaio", "");
-        assert!(!i.garage.contains_key("sm450"), "di fabbrica: niente da salvare");
+        assert!(
+            !i.garage.contains_key("sm450"),
+            "di fabbrica: niente da salvare"
+        );
         // un nome sconosciuto nel file non rompe niente
-        i.garage.entry("sm450".into()).or_default().insert("sella".into(), "fucsia".into());
+        i.garage
+            .entry("sm450".into())
+            .or_default()
+            .insert("sella".into(), "fucsia".into());
         assert!(scelta(&i, "sm450", "sella").is_none());
     }
 

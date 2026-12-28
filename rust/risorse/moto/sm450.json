@@ -708,28 +708,28 @@
  "triangoli": {
   "moto": {
    "lod0": {
-    "telaio": 58693,
+    "telaio": 58679,
     "forcellone": 3882,
-    "catena": 8572,
-    "ruota_dietro": 17295,
-    "sterzo": 16243,
+    "catena": 8576,
+    "ruota_dietro": 17297,
+    "sterzo": 16251,
     "forcella_bassa": 4446,
     "ruota_davanti": 18868
    },
    "lod1": {
-    "telaio": 12476,
+    "telaio": 12464,
     "forcellone": 1086,
     "catena": 152,
-    "ruota_dietro": 2974,
-    "sterzo": 4381,
+    "ruota_dietro": 2976,
+    "sterzo": 4379,
     "forcella_bassa": 1188,
-    "ruota_davanti": 2742
+    "ruota_davanti": 2754
    },
    "lod2": {
-    "telaio": 1766,
+    "telaio": 1770,
     "forcellone": 160,
     "catena": 58,
-    "ruota_dietro": 676,
+    "ruota_dietro": 672,
     "sterzo": 608,
     "forcella_bassa": 276,
     "ruota_davanti": 656
