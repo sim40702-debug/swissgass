@@ -46,7 +46,7 @@ const BRUMA = {
   neve_leggera: { bruma: 0.0012, alta: 60 },
   neve_intensa: { bruma: 0.0028, alta: 80 }
 };
-const VELO = 0.55;              // velo generale, in parti della visibilita' (0.55 = a quella distanza passa il 58%)
+const VELO = 0.45;              // velo generale, in parti della visibilita' (0.45 = a quella distanza passa il 64%)
 const ALTEZZA_VELO = 500;       // m in cui si dirada salendo dal lago
 const QUOTA_LAGO = 193;         // m
 const BRUMA_MATTINO = 0.0022;   // in piu' col sole basso, a cielo aperto (la sera la meta')

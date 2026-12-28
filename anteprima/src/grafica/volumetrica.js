@@ -26,9 +26,9 @@ import { creaTerra } from "./volumetrica_terra.js";
 // lampade = lampioni con il cono di luce nella foschia
 export const PRESET = {
   bassa: { attivo: false },
-  media: { attivo: true, scala: 0.25, righe: 270, vicini: 5, lontani: 4, storia: 0.1, lampade: 0 },
-  alta: { attivo: true, scala: 0.5, righe: 540, vicini: 10, lontani: 6, storia: 0.12, lampade: 4 },
-  ultra: { attivo: true, scala: 0.5, righe: 1080, vicini: 16, lontani: 8, storia: 0.12, lampade: 6 }
+  media: { attivo: true, scala: 0.25, righe: 270, vicini: 5, lontani: 4, storia: 0.12, lampade: 0 },
+  alta: { attivo: true, scala: 0.5, righe: 540, vicini: 10, lontani: 6, storia: 0.15, lampade: 4 },
+  ultra: { attivo: true, scala: 0.5, righe: 1080, vicini: 16, lontani: 8, storia: 0.15, lampade: 6 }
 };
 
 const MAX_LAMPADE = 6;
@@ -254,7 +254,8 @@ export function creaVolumetrica(ctx) {
     scarto.copy(cam).sub(occhioPrima);
     uStoria.uVolSpostato.value.copy(scarto);
     uStoria.uVolPrima.value.makeTranslation(scarto.x, scarto.y, scarto.z).premultiply(vistaPrima);
-    uStoria.uVolPeso.value = v.storiaValida && !salto ? v.preset.storia : 1;
+    // piu' ci si sposta in un fotogramma, meno conta il passato: i raggi vicini scorrono diversamente da quello che hanno dietro
+    uStoria.uVolPeso.value = v.storiaValida && !salto ? Math.min(0.6, v.preset.storia + scarto.length() * 0.7) : 1;
     uStoria.tVolGrezza.value = grezza.texture;
     uStoria.tVolStoria.value = vecchia.texture;
     ctx.schermo.passaggio(matStoria, nuova);
