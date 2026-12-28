@@ -169,7 +169,12 @@ pub fn gira(
     mag: Res<Magazzino>,
     mut inq: ResMut<Inquadratura>,
     mondo: Res<Mondo>,
-    (mappe, acque, veicolo): (Res<MappeVive>, Res<sg_mondo::acque::Acque>, Res<crate::veicolo::VeicoloPronto>),
+    (mappe, acque, veicolo, case): (
+        Res<MappeVive>,
+        Res<sg_mondo::acque::Acque>,
+        Res<crate::veicolo::VeicoloPronto>,
+        Res<sg_mondo::case::Case>,
+    ),
     mut tmp: Query<(&mut Temporale, &mut Camera)>,
     mut detto: Local<f32>,
     (compila, scala): (Res<sg_grafica::comune::InCompilazione>, Res<crate::occhio::ScalaInterna>),
@@ -225,7 +230,7 @@ pub fn gira(
     }
     r.contati += 1;
     // il mondo e le mappe devono essere pronti, poi l'upscaling si riempie
-    let pronto = mondo.pronto() && mappe.pronte() && acque.pronte() && veicolo.0;
+    let pronto = mondo.pronto() && mappe.pronte() && acque.pronte() && veicolo.0 && case.pronte();
     if !pronto && r.contati < 20_000 {
         r.contati = 2;
         nuvole.subito = 2;

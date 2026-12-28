@@ -5,6 +5,7 @@
 
 pub mod acque;
 pub mod caso;
+pub mod edifici;
 pub mod forma;
 pub mod lampioni;
 pub mod piazze;

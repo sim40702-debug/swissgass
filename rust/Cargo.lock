@@ -4705,6 +4705,7 @@ dependencies = [
 name = "sg_grafica"
 version = "0.19.0"
 dependencies = [
+ "ab_glyph",
  "bevy",
  "bytemuck",
  "half",

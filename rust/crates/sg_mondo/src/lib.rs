@@ -3,6 +3,7 @@
 
 pub mod acque;
 pub mod luci;
+pub mod case;
 pub mod magazzino;
 pub mod mappe;
 pub mod orizzonte;
@@ -25,6 +26,7 @@ impl Plugin for MondoPlugin {
             orizzonte::OrizzontePlugin,
             acque::AcquePlugin,
             luci::LuciPlugin,
+            case::CasePlugin,
         ));
     }
 }
