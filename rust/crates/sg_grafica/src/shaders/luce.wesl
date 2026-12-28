@@ -399,7 +399,9 @@ fn illumina(s_in: Punto) -> vec3<f32> {
         // i lampioni oltre una settantina di metri non sono luci vere: resta la loro macchia di luce a terra
         let lontano = smoothstep(55.0, 85.0, distance(s.p, view.world_position));
         if lontano > 0.0 {
-            let e = luce_a_terra(s.p.xz) * esposizione() * luci_accese() * lontano;
+            // la macchia sta a terra: sui muri sale poco (la quota larga del terreno basta)
+            let sale = exp(-max(quota(s.p) - leggi_lontana(s.p.xz).z - 3.0, 0.0) / 3.5);
+            let e = luce_a_terra(s.p.xz) * esposizione() * luci_accese() * lontano * sale;
             c += diffuso / PI * e * (0.35 + 0.65 * satura(s.n.y));
         }
     }

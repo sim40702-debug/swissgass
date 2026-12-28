@@ -60,7 +60,7 @@ pub fn sagoma(g: &mut Guscio, e: &Edificio, contorno: &[Vec2], i: &Indizi, p: &P
     let y = e.cima;
     if st.tetto == FormaTetto::Piatto {
         let v = Vernice::nuova(Strato::TettoPiatto)
-            .colore([0.27, 0.26, 0.25])
+            .colore(st.colore_piatto)
             .modo(Modo::Tetto);
         g.poligono(&angoli.map(|a| q(a.0, a.1, y)), true, u, &v, 1.0);
         return;

@@ -842,6 +842,91 @@
     "gy": 0.3,
     "gz": -19.8
    }
+  },
+  {
+   "id": "castello",
+   "nome": "Castello Visconteo",
+   "x": 590,
+   "z": 200,
+   "ora": 10.5,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": -22,
+    "dy": 7,
+    "dz": 26,
+    "gx": 26,
+    "gy": 10,
+    "gz": -34
+   }
+  },
+  {
+   "id": "sasso",
+   "nome": "Santuario della Madonna del Sasso dall'alto",
+   "x": 770,
+   "z": -100,
+   "ora": 10,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": -40,
+    "dy": 150,
+    "dz": -390,
+    "gx": -115,
+    "gy": 152,
+    "gz": -548
+   }
+  },
+  {
+   "id": "sasso_lungolago",
+   "nome": "La Madonna del Sasso dalla città",
+   "x": 804,
+   "z": -18,
+   "ora": 10.5,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 30,
+    "dy": 26,
+    "dz": 40,
+    "gx": -140,
+    "gy": 165,
+    "gz": -630
+   }
+  },
+  {
+   "id": "sant_antonio",
+   "nome": "Collegiata di Sant'Antonio",
+   "x": 480,
+   "z": -60,
+   "ora": 15,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 26,
+    "dy": 9,
+    "dz": 16,
+    "gx": -30,
+    "gy": 10,
+    "gz": 12
+   }
+  },
+  {
+   "id": "torre_comune",
+   "nome": "Torre del Comune da Piazza Grande",
+   "x": 790,
+   "z": -10,
+   "ora": 15,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": -8,
+    "dy": 2,
+    "dz": 10,
+    "gx": -70,
+    "gy": 17,
+    "gz": -8
+   }
   }
  ]
 }

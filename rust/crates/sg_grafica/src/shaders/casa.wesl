@@ -108,6 +108,10 @@ fn fragment(in: Passa) -> @location(0) vec4<f32> {
             if strato == 10 || strato == 11 { uv *= 1.55; }
             m = leggi_fila(strato, uv, in.uv / 7.0 + seme * 0.13);
         }
+    } else if modo == 11u {
+        // appoggiata: il disegno viene dall'alto, i fianchi non si stirano
+        uv = (in.p.xz + amb.origine.xz) * 0.25;
+        m = leggi(NEVE, uv);
     } else {
         m = leggi(strato, uv);
     }
@@ -121,6 +125,21 @@ fn fragment(in: Passa) -> @location(0) vec4<f32> {
         let fino = rumore4(in.uv / 1.7 + seme * 0.07);
         tinta *= 1.0 + (r.x - 0.5) * mix(0.1, 0.26, eta) + (r.y - 0.5) * 0.08;
         tinta = mix(tinta, tinta * vec3(1.03, 0.99, 0.93), r.z * eta);
+        // rappezzi: riquadri rifatti con un intonaco di un altro colore, dai bordi storti
+        if modo == 1u && vista < 140.0 && strato >= 7 && strato <= 9 {
+            let q = (in.uv + (fino.xy - 0.5) * 0.12) / vec2(3.7, 2.6) + seme * 0.37;
+            let k = floor(q);
+            let h = caso2(vec2<i32>(k) + vec2<i32>(i32(seme), 5));
+            if h < 0.2 * eta {
+                let f = abs(fract(q) - 0.5 - (vec2(fract(h * 71.0), fract(h * 113.0)) - 0.5) * 0.4);
+                let m = vec2(0.1 + 0.16 * fract(h * 37.0), 0.1 + 0.2 * fract(h * 53.0));
+                let d = max(f.x - m.x, f.y - m.y);
+                let dentro_ = smoothstep(0.012, -0.012, d);
+                let grigio_ = vec3(dot(tinta, vec3(0.33)));
+                tinta = mix(tinta, mix(tinta, grigio_, 0.45) * mix(0.84, 1.14, fract(h * 19.0)), dentro_ * 0.8);
+                tinta *= 1.0 - 0.18 * smoothstep(0.02, 0.0, abs(d));
+            }
+        }
         let strisce = smoothstep(0.42, 0.74, cola.z * 0.6 + cola.y * 0.4);
         let quanto = satura(sporco * sporco * (0.25 + 0.95 * strisce + 0.5 * (fino.y - 0.3)) * (0.5 + 0.75 * eta));
         tinta = mix(tinta, tinta * vec3(0.5, 0.46, 0.41), quanto);
@@ -192,6 +211,8 @@ fn fragment(in: Passa) -> @location(0) vec4<f32> {
         s.passa = vec3(0.03, 0.05, 0.012);
     }
 
+    // l'intonaco delle fotografie è più mosso di quello vero
+    if strato >= 7 && strato <= 9 { m.n = normalize(vec3(m.n.xy * select(0.42, 0.75, strato == 9), m.n.z)); m.ao = mix(1.0, m.ao, 0.6); }
     s.n = normalize(terna(ng, in.p, uv) * m.n);
     if any(s.n != s.n) { s.n = ng; }
     s.colore = min(m.colore * tinta, vec3(0.92));
@@ -216,6 +237,13 @@ fn fragment(in: Passa) -> @location(0) vec4<f32> {
         let c = vec3(0.03, 0.034, 0.04);
         s.colore = mix(s.colore, c, vetro);
         s.ruvido = mix(s.ruvido, 0.28, vetro);
+    }
+    if modo == 4u || modo == 5u {
+        // da lontano restano i colori d'insieme: tetti rossi e bruni, facciate con il loro tono
+        let k = smoothstep(350.0, 1700.0, vista);
+        let g = dot(s.colore, vec3(0.3, 0.6, 0.1));
+        s.colore = max(mix(vec3(g), s.colore, 1.0 + k * select(0.75, 0.9, modo == 4u)), vec3(0.01));
+        s.colore *= 1.0 - 0.12 * k;
     }
     let su = satura(ng.y * 2.0 - 0.4);
     if su > 0.0 {
