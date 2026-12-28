@@ -204,6 +204,7 @@ fn aggiorna(
     (regole, mut lampioni, gpu): (Res<Regole>, ResMut<Lampioni>, Res<AmbienteGpu>),
     mut visibili: Query<&mut Visibility>,
 ) {
+    let _orologio = crate::Orologio::di("case");
     let (Some(mag), Some(mat)) = (mag, mat) else {
         return;
     };

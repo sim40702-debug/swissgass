@@ -343,6 +343,7 @@ fn aggiorna(
     mut gpu: ResMut<AmbienteGpu>,
     mut primo: Local<bool>,
 ) {
+    let _orologio = crate::Orologio::di("mappe");
     let (Some(mag), Some(comune), Some(mappe)) = (mag, comune, mappe) else {
         return;
     };

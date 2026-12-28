@@ -141,6 +141,7 @@ pub(crate) fn aggiorna(
     mut orizzonti: ResMut<Orizzonti>,
     mut forme: ResMut<Assets<Mesh>>,
 ) {
+    let _orologio = crate::Orologio::di("orizzonte");
     let (Some(mag), Some(mat)) = (mag, mat) else {
         return;
     };
