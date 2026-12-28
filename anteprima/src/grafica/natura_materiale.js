@@ -46,7 +46,6 @@ export const TRASLUCE = `
         vec3 versoSole = directionalLights[0].direction;
         float dietro = max(dot(normal, -versoSole), 0.0) * 0.36 + 0.07 + pow(max(dot(normalize(vViewPosition), -versoSole), 0.0), 4.0) * 0.75;
         reflectedLight.directDiffuse += mix(directionalLights[0].color, directLight.color, 0.45) * diffuseColor.rgb * vec3(1.3, 1.22, 0.45) * dietro * luceN * RECIPROCAL_PI;
-        reflectedLight.indirectSpecular *= 0.45 * luceN;
       }
       #endif`;
 
@@ -58,6 +57,59 @@ export function bordiMorbidi(m) {
   m.blendSrc = THREE.OneFactor; m.blendDst = THREE.ZeroFactor;
   m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor;
 }
+
+// Luce delle foglie: come quella di three.js, senza cio' che su una foglia non si vede e costa a ogni strato della chioma: i riflessi
+// dei fari e il riflesso speculare del cielo. Sole con ombra e riflesso (in Bassa solo la parte diffusa), fari spenti saltati.
+export const lucePiante = function () {
+  const piena = livelloPBR.valore > 0;
+  return `
+      vec3 geometryPosition = -vViewPosition;
+      vec3 geometryNormal = normal;
+      vec3 geometryViewDir = normalize(vViewPosition);
+      vec3 geometryClearcoatNormal = vec3(0.0);
+      IncidentLight directLight;
+      #if NUM_POINT_LIGHTS > 0
+      PointLight pointLight;
+      #pragma unroll_loop_start
+      for (int i = 0; i < NUM_POINT_LIGHTS; i ++) {
+        pointLight = pointLights[ i ];
+        if (pointLight.color.r + pointLight.color.g > 0.0) {
+          getPointLightInfo(pointLight, geometryPosition, directLight);
+          reflectedLight.directDiffuse += max(dot(normal, directLight.direction), 0.0) * directLight.color * BRDF_Lambert(material.diffuseColor);
+        }
+      }
+      #pragma unroll_loop_end
+      #endif
+      #if NUM_SPOT_LIGHTS > 0
+      SpotLight spotLight;
+      #pragma unroll_loop_start
+      for (int i = 0; i < NUM_SPOT_LIGHTS; i ++) {
+        spotLight = spotLights[ i ];
+        if (spotLight.color.r + spotLight.color.g > 0.0) {
+          getSpotLightInfo(spotLight, geometryPosition, directLight);
+          reflectedLight.directDiffuse += max(dot(normal, directLight.direction), 0.0) * directLight.color * BRDF_Lambert(material.diffuseColor);
+        }
+      }
+      #pragma unroll_loop_end
+      #endif
+      #if NUM_DIR_LIGHTS > 0
+        getDirectionalLightInfo(directionalLights[0], directLight);
+        ${piena ? `
+        #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+          if (receiveShadow) directLight.color *= getShadow(directionalShadowMap[0], directionalLightShadows[0].shadowMapSize, directionalLightShadows[0].shadowIntensity, directionalLightShadows[0].shadowBias, directionalLightShadows[0].shadowRadius, vDirectionalShadowCoord[0]);
+        #endif
+        RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);` : `
+        reflectedLight.directDiffuse += max(dot(normal, directLight.direction), 0.0) * directLight.color * BRDF_Lambert(material.diffuseColor);`}
+      #endif
+      vec3 irradiance = getAmbientLightIrradiance(ambientLightColor);
+      #if NUM_HEMI_LIGHTS > 0
+        irradiance += getHemisphereLightIrradiance(hemisphereLights[0], normal);
+      #endif
+      #ifdef USE_ENVMAP
+        irradiance += getIBLIrradiance(normal);
+      #endif
+      reflectedLight.indirectDiffuse += irradiance * BRDF_Lambert(material.diffuseColor);`;
+};
 
 // opzioni: mescola (GLSL dopo il colore: l'erba ci mette il colore del terreno), vento, normali (false = una lettura in meno)
 export function materialeNatura(tempo, opzioni) {
@@ -95,7 +147,7 @@ export function materialeNatura(tempo, opzioni) {
         {
           vec4 cN = texture(tNatura, vec3(vUvN, vStrato));
           if (fogliaN > 0.5) {
-            float aN = alfaNatura(cN.a, vUvN * 512.0);
+            float aN = alfaNatura(cN.a, vUvN * vec2(textureSize(tNatura, 0).xy));
             // le carte viste di taglio sarebbero strisce: si assottigliano fino a sparire
             vec3 facciaN = cross(dFdx(vViewPosition), dFdy(vViewPosition));
             float taglioN = abs(dot(facciaN, normalize(vViewPosition))) / max(length(facciaN), 1e-12);
@@ -131,7 +183,9 @@ export function materialeNatura(tempo, opzioni) {
         }`)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
         if (fogliaN < 0.5) roughnessFactor = 0.95;`)
-      .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>" + (livelloPBR.valore > 0 ? TRASLUCE : ""))      // in Bassa niente controluce
+      .replace("#include <lights_fragment_end>", livelloPBR.valore > 0 ? TRASLUCE : "")      // in Bassa niente controluce
+      .replace("#include <lights_fragment_begin>", lucePiante())
+      .replace("#include <lights_fragment_maps>", "")
       // ombra letta una volta sola, non sfumata (17 letture): tra le foglie non si nota e la chioma costa un terzo in meno
       .replace("#include <shadowmap_pars_fragment>", "#undef SHADOWMAP_TYPE_PCF_SOFT\n#undef SHADOWMAP_TYPE_PCF\n#include <shadowmap_pars_fragment>")
       .replace("#include <aomap_fragment>", `#include <aomap_fragment>

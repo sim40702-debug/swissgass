@@ -7,13 +7,15 @@
 
 import * as THREE from "three";
 import { dissolvi } from "./istanze_campo.js";
+import { livelloPBR, alCambioLivello } from "./pbr_shader.js";
 import { formaNatura, dimenticaForme } from "./natura_forme.js";
-import { uniformiNatura, assicuraNatura, PRIMA_CORTECCIA } from "./natura_texture.js";
-import { TRASLUCE, bordiMorbidi } from "./natura_materiale.js";
+import { uniformiNatura, assicuraNatura, statoNatura, PRIMA_CORTECCIA } from "./natura_texture.js";
+import { TRASLUCE, lucePiante, bordiMorbidi } from "./natura_materiale.js";
 
-const LATI = 8, CELLA = 112, GRANDE = 512;
+const LATI = 8, GRANDE = 512;
+const CELLA = function () { return statoNatura.leggera ? 56 : 112; };      // punti per foto dell'albero
 export const statoImpostor = { pronto: false, ms: 0 };
-const uniformi = { tImpC: { value: null }, tImpN: { value: null }, uImp: { value: [] } };
+const uniformi = { tImpC: { value: null }, tImpN: { value: null }, uImp: { value: [] }, uCella: { value: 112 } };
 let elenco = [];             // specie, una riga dell'atlante ciascuna
 
 // Geometria: un quadrato; x = -1..1, y = 0..1. Lo mette in piedi lo shader
@@ -51,7 +53,8 @@ function bersaglio(w, h, mip) {
 export function cuociImpostor(disegnatore) {
   if (elenco.length === 0) return;
   assicuraNatura();
-  const t0 = performance.now();
+  const t0 = performance.now(), cella = CELLA();
+  uniformi.uCella.value = cella;
   const scena = new THREE.Scene(), camera = new THREE.OrthographicCamera(-1, 1, 1, 0, 0.1, 60);
   const mat = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, side: THREE.DoubleSide,
@@ -70,8 +73,8 @@ export function cuociImpostor(disegnatore) {
     vertexShader: "out vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
     // riduce di quattro volte; fuori dall'albero resta il colore medio (niente orlo nero nelle mipmap)
     fragmentShader: `uniform sampler2D t; uniform vec3 uFondo; in vec2 vUv; out vec4 esce;
-      void main() { vec4 c = textureLod(t, vUv, 2.0); vec4 g = textureLod(t, vUv, 5.0);
-        vec3 f = g.a > 0.02 ? g.rgb / g.a : uFondo; vec2 b = min(vUv, 1.0 - vUv) * ${CELLA}.0; float orlo = step(1.0, min(b.x, b.y));
+      void main() { vec4 c = textureLod(t, vUv, ${Math.log2(GRANDE / cella).toFixed(2)}); vec4 g = textureLod(t, vUv, 5.0);
+        vec3 f = g.a > 0.02 ? g.rgb / g.a : uFondo; vec2 b = min(vUv, 1.0 - vUv) * ${cella}.0; float orlo = step(1.0, min(b.x, b.y));
         esce = vec4(c.rgb + f * (1.0 - c.a), c.a * orlo); }`
   });
   const quadro = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), copia), scena2 = new THREE.Scene();
@@ -82,7 +85,7 @@ export function cuociImpostor(disegnatore) {
   disegnatore.shadowMap.autoUpdate = false;
   disegnatore.autoClear = false;
   const provvisorio = bersaglio(GRANDE, GRANDE, false);
-  const finali = [bersaglio(CELLA * LATI, CELLA * elenco.length, true), bersaglio(CELLA * LATI, CELLA * elenco.length, true)];
+  const finali = [bersaglio(cella * LATI, cella * elenco.length, true), bersaglio(cella * LATI, cella * elenco.length, true)];
   for (const f of finali) { f.texture.wrapS = f.texture.wrapT = THREE.ClampToEdgeWrapping; disegnatore.setRenderTarget(f); disegnatore.setClearColor(0x000000, 0); disegnatore.clear(); }
   elenco.forEach(function (nome, riga) {
     const forma = formaNatura(nome, "ricco"), mesh = new THREE.Mesh(forma, mat);
@@ -104,8 +107,8 @@ export function cuociImpostor(disegnatore) {
         copia.uniforms.t.value = provvisorio.texture;
         copia.uniforms.uFondo.value.set(cosa ? 0.5 : 0.28, cosa ? 0.8 : 0.36, cosa ? 0.5 : 0.18);
         const f = finali[cosa];
-        f.viewport.set(k * CELLA, riga * CELLA, CELLA, CELLA);
-        f.scissor.set(k * CELLA, riga * CELLA, CELLA, CELLA);
+        f.viewport.set(k * cella, riga * cella, cella, cella);
+        f.scissor.set(k * cella, riga * cella, cella, cella);
         f.scissorTest = true;
         f.texture.generateMipmaps = riga === elenco.length - 1 && k === LATI - 1;
         disegnatore.setRenderTarget(f);
@@ -139,7 +142,7 @@ export function cartelloni(materiale, codici) {
   const precedente = materiale.onBeforeCompile, chiavePrec = materiale.customProgramCacheKey;
   materiale.onBeforeCompile = function (shader, disegnatore) {
     precedente(shader, disegnatore);
-    Object.assign(shader.uniforms, { tImpC: uniformi.tImpC, tImpN: uniformi.tImpN, uImp: uniformi.uImp });
+    Object.assign(shader.uniforms, { tImpC: uniformi.tImpC, tImpN: uniformi.tImpN, uImp: uniformi.uImp, uCella: uniformi.uCella });
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", `#include <common>
         uniform vec4 uImp[${codici.length}];
@@ -172,6 +175,7 @@ export function cartelloni(materiale, codici) {
       .replace("#include <common>", `#include <common>
         uniform sampler2D tImpC;
         uniform sampler2D tImpN;
+        uniform float uCella;
         varying vec2 vCella;
         flat varying vec4 vLati;
         flat varying vec2 vGiro;
@@ -184,7 +188,7 @@ export function cartelloni(materiale, codici) {
           vec2 gx = dFdx(vCella) / vec2(${LATI}.0, ${elenco.length}.0), gy = dFdy(vCella) / vec2(${LATI}.0, ${elenco.length}.0);
           vec4 cI = textureGrad(tImpC, pI, gx, gy);
           normaleI = textureGrad(tImpN, pI, gx, gy);
-          float lvI = max(0.0, 0.5 * log2(max(dot(dFdx(vCella), dFdx(vCella)), dot(dFdy(vCella), dFdy(vCella))) * ${CELLA * CELLA}.0));
+          float lvI = max(0.0, 0.5 * log2(max(dot(dFdx(vCella), dFdx(vCella)), dot(dFdy(vCella), dFdy(vCella))) * uCella * uCella));
           float aI = cI.a * (1.0 + lvI * 0.12);
           aI = clamp((aI - 0.4) / max(fwidth(vCella.y) * 3.0, 0.25) + 0.5, 0.0, 1.0);
           if (aI < 0.06) discard;
@@ -200,8 +204,11 @@ export function cartelloni(materiale, codici) {
         vec3 normal = normalize((viewMatrix * vec4(nAlbero.x * vGiro.x + nAlbero.z * vGiro.y, nAlbero.y, -nAlbero.x * vGiro.y + nAlbero.z * vGiro.x, 0.0)).xyz);
         normal = normalize(normal + 0.35 * normalize(vViewPosition));   // meno contrasto fra cima e pancia: nel fitto la luce rimbalza
         vec3 nonPerturbedNormal = normal;`)
-      .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>" + TRASLUCE);
+      .replace("#include <lights_fragment_begin>", lucePiante())
+      .replace("#include <lights_fragment_maps>", "")
+      .replace("#include <lights_fragment_end>", livelloPBR.valore > 0 ? TRASLUCE : "");
   };
-  materiale.customProgramCacheKey = function () { return chiavePrec.call(this) + "|cartelloni" + elenco.length + "/" + codici.length; };
+  materiale.customProgramCacheKey = function () { return chiavePrec.call(this) + "|cartelloni" + elenco.length + "/" + codici.length + (livelloPBR.valore > 0 ? "" : "-0"); };
+  alCambioLivello(function () { materiale.needsUpdate = true; });
   return uLod;
 }
