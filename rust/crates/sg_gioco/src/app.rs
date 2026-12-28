@@ -9,7 +9,7 @@ use bevy::winit::WinitPlugin;
 use sg_dati::impostazioni::Impostazioni;
 use sg_mondo::Magazzino;
 
-fn base(finestra: Option<Window>) -> PluginGroupBuilder {
+pub(crate) fn base(finestra: Option<Window>) -> PluginGroupBuilder {
     let senza = finestra.is_none();
     let p = DefaultPlugins
         .build()
@@ -96,12 +96,9 @@ pub fn gioca(prova: Option<crate::benchmark::Tipo>) {
     .insert_resource(occhio::ScalaInterna(0.6))
     .insert_resource(crate::qualita::Scelte(Impostazioni::leggi(&sg_dati::impostazioni::file())));
     comune(&mut app);
-    app.add_plugins((crate::suono::SuonoPlugin, crate::tasti::TastiPlugin))
-        .insert_resource(crate::benchmark::Benchmark {
-            richiesto: prova,
-            poi_esci: prova.is_some(),
-            ..default()
-        })
+    app.add_plugins((crate::suono::SuonoPlugin, crate::tasti::TastiPlugin, crate::interfaccia::PontePlugin))
+        .insert_resource(crate::interfaccia::schermo_iniziale())
+        .insert_resource(crate::benchmark::Benchmark::all_avvio(prova))
         .add_systems(PostStartup, partenza)
         .run();
 }
@@ -140,8 +137,11 @@ pub fn fotografa(o: scatti::Opzioni) -> anyhow::Result<()> {
     .insert_resource(rullino)
     .insert_resource(crate::qualita::Prova(true))
     .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::from_nanos(33_333_333)))
-    .insert_resource(crate::qualita::Scelte(o.scelte.clone()))
-        .add_systems(PreStartup, scatti::prepara_pellicola)
+    .insert_resource(crate::qualita::Scelte(o.scelte.clone()));
+    if o.strumenti {
+        app.add_plugins(crate::interfaccia::PontePlugin);
+    }
+    app.add_systems(PreStartup, scatti::prepara_pellicola)
         .add_systems(First, scatti::gira)
         .run();
     Ok(())

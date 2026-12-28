@@ -26,6 +26,8 @@ pub struct Opzioni {
     pub attesa: u32,
     /// Profilo ed effetti con cui fotografare.
     pub scelte: sg_dati::impostazioni::Impostazioni,
+    /// Con gli strumenti di guida sopra la scena.
+    pub strumenti: bool,
 }
 
 #[derive(Deserialize, Clone, Debug, Default)]

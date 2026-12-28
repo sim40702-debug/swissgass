@@ -100,6 +100,10 @@ pub struct Benchmark {
 }
 
 impl Benchmark {
+    /// Da far partire appena il gioco è pronto (avvio da riga di comando): alla fine si chiude tutto.
+    pub fn all_avvio(richiesto: Option<Tipo>) -> Self {
+        Self { richiesto, poi_esci: richiesto.is_some(), ..default() }
+    }
     pub fn in_corso(&self) -> bool {
         self.corso.is_some()
     }

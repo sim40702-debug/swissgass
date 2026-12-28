@@ -125,7 +125,7 @@ fn crea(mut commands: Commands) {
 
 #[allow(clippy::too_many_arguments)]
 fn scrivi(
-    tasti: Res<ButtonInput<KeyCode>>,
+    (tasti, tastiera, digitando): (Res<ButtonInput<KeyCode>>, Res<sg_ui::Tastiera>, Res<sg_ui::Digitando>),
     tempo: Res<Time<Real>>,
     mut aperto: ResMut<Aperto>,
     tempi: Res<Tempi>,
@@ -140,7 +140,7 @@ fn scrivi(
     finestre: Query<&Window>,
     mut attesa: Local<f32>,
 ) {
-    if tasti.just_pressed(KeyCode::KeyF) {
+    if tastiera.appena(&tasti, sg_ui::Azione::Diagnosi) && !digitando.0 {
         aperto.0 = !aperto.0;
         *attesa = 0.0;
     }
@@ -203,6 +203,7 @@ impl Plugin for DiagnosiPlugin {
         app.add_plugins(RenderDiagnosticsPlugin)
             .init_resource::<Tempi>()
             .init_resource::<Aperto>()
+            .init_resource::<sg_ui::Digitando>()
             .add_systems(Startup, crea)
             .add_systems(Update, (raccogli, scrivi));
     }

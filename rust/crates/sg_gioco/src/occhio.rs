@@ -90,6 +90,7 @@ pub fn crea(mut commands: Commands, radice: Res<Radice>, scala: Res<ScalaInterna
             quality: bevy::pbr::ScreenSpaceTransmissionQuality::Low,
         },
     ));
+    e.insert(IsDefaultUiCamera);
     if let Some(p) = bersaglio {
         e.insert(RenderTarget::Image(p.0.clone().into()));
     }

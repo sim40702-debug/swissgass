@@ -73,3 +73,5 @@ opt-level = 1
 opt-level = 1
 [profile.prova.package.sg_grafica]
 opt-level = 1
+[profile.prova.package.sg_ui]
+opt-level = 1

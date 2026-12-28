@@ -243,15 +243,32 @@ impl Default for Partita {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Schermata {
     /// Strumenti ridotti al minimo.
     pub essenziale: bool,
     pub nascondi_mappa: bool,
     pub mappa_ruota: bool,
+    /// Ingrandimento della minimappa: 0 = da lontano, 4 = da vicino.
+    pub mappa_zoom: u8,
     /// Grandezza delle scritte: 0 = normale, 1 = grande.
     pub scritte: f32,
+    /// Livelli spenti nella mappa grande (chiavi di `sg_ui::mappa::Livello`).
+    pub livelli_spenti: Vec<String>,
+}
+
+impl Default for Schermata {
+    fn default() -> Self {
+        Self {
+            essenziale: false,
+            nascondi_mappa: false,
+            mappa_ruota: true,
+            mappa_zoom: 2,
+            scritte: 0.0,
+            livelli_spenti: Vec::new(),
+        }
+    }
 }
 
 /// Tutte le impostazioni.
@@ -294,6 +311,9 @@ impl Impostazioni {
                 }
                 if let Ok(x) = serde_json::from_value(parte("partita")) {
                     i.partita = x;
+                }
+                if let Ok(x) = serde_json::from_value(parte("schermata")) {
+                    i.schermata = x;
                 }
                 if let Ok(x) = serde_json::from_value(parte("tasti")) {
                     i.tasti = x;
