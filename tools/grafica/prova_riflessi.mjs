@@ -145,15 +145,18 @@ if (attesi.attivo) {
     const pos = (av, lato = 1.7) => [mt.x + d[0] * av - d[1] * lato, mt.z + d[1] * av + d[0] * lato];
     const { stradaSotto } = await import("./src/strade.js");
     const [px, pz] = pos(5), sotto = stradaSotto(m.strade, px, pz, mt.y), y = sotto ? sotto.y : mt.y;
+    // il riflesso giusto e' quello della strada vera sotto il palo, non quello del piano locale (che ne e' una media): pendenza qui
+    const THREE = await import("three"), qui = (dx, dz) => { const v = stradaSotto(m.strade, px + dx, pz + dz, y); return v ? v.y : y; };
+    const normale = new THREE.Vector3(-(qui(1.5, 0) - qui(-1.5, 0)) / 3, 1, -(qui(0, 1.5) - qui(0, -1.5)) / 3).normalize();
+    const pianoVero = new THREE.Plane().setFromNormalAndCoplanarPoint(normale, new THREE.Vector3(px, y, pz));
     const palo = T.palo(px, y, pz, 1.3, 0.12), ris = [];
     let k = 0;
     T.muovi = () => { k++; const [cx, cz] = pos(-6 + (k % 40) * 0.15), [gx, gz] = pos(10); T.posa([cx, mt.y + 2.2, cz], [gx + 0.1 * (k % 40), mt.y + 0.6, gz]); };
     await T.fotogrammi(12);
-    for (let i = 0; i < 6; i++) { await T.fotogrammi(1); ris.push(T.misura(px, y, pz, 1.3, m.grafica.riflessi.stato.pianoStrada.piano, 1.25)); }
+    for (let i = 0; i < 6; i++) { await T.fotogrammi(1); ris.push(T.misura(px, y, pz, 1.3, pianoVero, 1.25)); }
     T.muovi = null; T.palStrada = palo;
     return { ris, stato: T.stato() };
   });
-  // (la strada vera pende un po' diversamente dal piano: il riflesso giusto e' quello della strada, quindi vale la tolleranza verticale)
   controlla(s.ris.every((v) => v.trovato !== null && Math.abs(v.scartoX) <= TOL && v.buchi <= BUCHI), "strada bagnata, telecamera in movimento [scarto x, buchi]: " + JSON.stringify(s.ris.map((v) => [v.scartoX, v.buchi])) + " attive " + s.stato.attive);
   await foto("strada_palo");
   await P(() => __prova.togli(__prova.palStrada));
