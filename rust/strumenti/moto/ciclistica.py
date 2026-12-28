@@ -15,10 +15,13 @@ Y = v3(0, 1, 0)
 
 # ------------------------------------------------------------------ gomme
 
-def _profilo_gomma(raggio, larghezza, cerchio_l):
+RC = 0.2262            # raggio del bordo del cerchio da 17 pollici
+
+
+def _profilo_gomma(raggio, larghezza, cerchio_l, rc=RC):
     """Profilo della gomma: funzione t (metri lungo il battistrada, 0 = centro) -> (y, r, ny, nr)."""
     mezzo = larghezza / 2
-    freccia = 0.031 if larghezza < 0.13 else 0.036
+    freccia = 0.031 if larghezza < 0.13 else (0.036 if larghezza < 0.155 else 0.047)
     w = mezzo - 0.002
     Rc = (w * w + freccia * freccia) / (2 * freccia)
     a_max = math.asin(w / Rc)
@@ -30,12 +33,12 @@ def _profilo_gomma(raggio, larghezza, cerchio_l):
 
     y, r = w, raggio - freccia
     fianco = [(y, r), (y + 0.0018, r - 0.006), (mezzo + 0.0012, r - 0.016), (mezzo - 0.001, r - 0.026),
-              (cerchio_l / 2 + 0.006, 0.2335), (cerchio_l / 2 - 0.0005, 0.2262), (cerchio_l / 2 - 0.003, 0.2205)]
+              (cerchio_l / 2 + 0.006, rc + 0.0073), (cerchio_l / 2 - 0.0005, rc), (cerchio_l / 2 - 0.003, rc - 0.0057)]
     return f, T, fianco
 
 
-def gomma(centro, raggio, larghezza, cerchio_l, passi_n):
-    f, T, fianco = _profilo_gomma(raggio, larghezza, cerchio_l)
+def gomma(centro, raggio, larghezza, cerchio_l, passi_n, rc=RC, scritta="MRW  RACING"):
+    f, T, fianco = _profilo_gomma(raggio, larghezza, cerchio_l, rc)
     giro_p = TAU / passi_n
     passo = giro_p * raggio
     s = lambda t: 0.62 * np.abs(t) + 4.2 * t * t                    # il disegno "scappa" verso l'esterno a freccia
@@ -123,10 +126,10 @@ def gomma(centro, raggio, larghezza, cerchio_l, passi_n):
         pezzi.append(lofto(A, "gomma", tappi=False, inverti=(lato < 0), angolo=60))
         ff = fianco[::-1]
         y_f = lambda r_, ff=ff: np.interp(r_, [b for _, b in ff], [a for a, _ in ff])
-        for q in scritta_gomma("MRW  RACING", centro, lato, 0.2478, 0.0125, y_f, (math.pi / 2, -math.pi / 2)):
+        for q in scritta_gomma(scritta, centro, lato, rc + 0.0216, 0.0125, y_f, (math.pi / 2, -math.pi / 2)):
             pezzi.append(q)
         # cordolini in rilievo sul fianco
-        for q_, sp in ((0.2445, 0.0007), (0.2365, 0.0006)):
+        for q_, sp in ((rc + 0.0183, 0.0007), (rc + 0.0103, 0.0006)):
             yy = np.interp(q_, [b for _, b in reversed(fianco)], [a for a, _ in reversed(fianco)])
             pezzi.append(tornio([(q_ + 0.0012, yy - 0.0008), (q_ + 0.0006, yy + sp), (q_ - 0.0006, yy + sp), (q_ - 0.0012, yy - 0.0008)],
                                 centro, Y * lato, "gomma", 72))
@@ -142,19 +145,20 @@ def margherita(r, onda, petali, n_per=8, fase=0.0):
     return np.stack([np.cos(a + fase) * rr, np.sin(a + fase) * rr], 1)
 
 
-def ruota(centro, raggio, larghezza, cerchio_l, passi_n, anteriore):
+def ruota(centro, raggio, larghezza, cerchio_l, passi_n, anteriore, rc=RC, fa_gomma=None, filetto=True):
     c = v3(centro)
-    for p in gomma(c, raggio, larghezza, cerchio_l, passi_n):
+    for p in (fa_gomma or gomma)(c, raggio, larghezza, cerchio_l, passi_n, rc):
         O.metti(p)
+    dr = rc - RC
     w = cerchio_l / 2
     # cerchio a canale
     prof = [(0.2255, -w), (0.2262, -w - 0.0028), (0.2215, -w - 0.0045), (0.2125, -w - 0.0015), (0.2085, -w + 0.008), (0.2065, -w * 0.55),
             (0.1965, -w * 0.30), (0.1945, 0), (0.1965, w * 0.30), (0.2065, w * 0.55), (0.2085, w - 0.008), (0.2125, w + 0.0015),
             (0.2215, w + 0.0045), (0.2262, w + 0.0028), (0.2255, w)]
-    prof = [(a, b) for a, b in prof][::-1]
+    prof = [(a + dr, b) for a, b in prof][::-1]
     O.metti(tornio(prof, c, Y, "cerchio", 84, angolo=45))
     # filetto rosso sul bordo del cerchio
-    for l in (1, -1):
+    for l in (1, -1) if filetto else ():
         O.metti(tornio([(0.2128, w + 0.0018), (0.2118, w + 0.0009), (0.2100, w - 0.0035), (0.2090, w - 0.0063)], c, Y * l, "vernice_rossa", 84), lod=0)
         P = O.pezzi[-1] if O.lod == 0 else None
         if P is not None:
@@ -177,14 +181,14 @@ def ruota(centro, raggio, larghezza, cerchio_l, passi_n, anteriore):
         ah = a + verso * math.radians(58)
         yy = lato * (hw - 0.004 - (0.0022 if verso > 0 else -0.0022))
         p0 = c + v3(math.cos(ah) * (fl - 0.004), yy, math.sin(ah) * (fl - 0.004))
-        p1 = c + v3(math.cos(a) * 0.1975, lato * 0.010, math.sin(a) * 0.1975)
+        p1 = c + v3(math.cos(a) * (0.1975 + dr), lato * 0.010, math.sin(a) * (0.1975 + dr))
         d = unita(p1 - p0)
         O.metti(tubo([p0 - d * 0.004, p1], 0.0021 if O.lod < 2 else 0.003, "acciaio", 7 if O.lod == 0 else 3, tappi=False))
         O.metti(tornio([(0.0030, 0), (0.0038, 0.001), (0.0036, 0.013), (0.0024, 0.016)][::-1], p1 + d * 0.001, -d, "ottone", 7), lod=0)
         O.metti(cilindro(p0 + v3(0, lato * -0.0035, 0), p0 + v3(0, lato * 0.0035, 0), 0.0036, "acciaio", 8, 0.0008), lod=0)
     # valvola
-    O.metti(cilindro(c + v3(0.196, 0, 0.0), c + v3(0.166, 0.0, 0.0), 0.0028, "gomma", 8, 0.0006), lod=0)
-    O.metti(cilindro(c + v3(0.170, 0, 0.0), c + v3(0.160, 0.0, 0.0), 0.0042, "alluminio", 8, 0.0006), lod=0)
+    O.metti(cilindro(c + v3(0.196 + dr, 0, 0.0), c + v3(0.166 + dr, 0.0, 0.0), 0.0028, "gomma", 8, 0.0006), lod=0)
+    O.metti(cilindro(c + v3(0.170 + dr, 0, 0.0), c + v3(0.160 + dr, 0.0, 0.0), 0.0042, "alluminio", 8, 0.0006), lod=0)
     if anteriore:
         disco(c + Y * 0.0665, 0.160, 0.1285, 1, 10, True)
         O.metti(cilindro(c - Y * (hw + 0.020), c + Y * (hw + 0.020), 0.0185, "alluminio", 20), lod=1)
@@ -415,21 +419,21 @@ def forcella_bassa():
     """Parte che scorre con la sospensione: steli cromati, piedini, perno, pinza, parasteli, parafango no."""
     for l in (1, -1):
         y = Y_STELI * l
-        O.metti(tornio([(0.0, 0.03), (0.0238, 0.03), (0.0238, 0.42), (0.0, 0.42)], forc(0, 0, y), ASSE, "cromo", 28, angolo=30))
+        O.metti(tornio([(0.0, 0.03), (0.0238, 0.03), (0.0238, 0.42), (0.0, 0.42)], forc_basso(0, 0, y), ASSE, "cromo", 28, angolo=30))
         def piede(P, y=y, l=l):
-            c = sdf.disco(P, forc(0.035, 0, y), forc(0.105, 0, y), 0.0290, 0.003)
-            c = sdf.unione(c, sdf.capsula(P, forc(0.03, 0.004, y), forc(0.0, OFF_PERNO, y), 0.0235, 0.0235), 0.015)
-            c = sdf.interseca(c, sdf.scatola(P, forc(0.0, 0.0, y), (0.4, 0.052, 0.4), 0.004), 0.004)
-            c = sdf.unione(c, sdf.disco(P, forc(0, OFF_PERNO, y - l * 0.027), forc(0, OFF_PERNO, y + l * 0.024), 0.0225, 0.002), 0.006)
-            c = sdf.unione(c, sdf.scatola(P, forc(-0.024, OFF_PERNO - 0.002, y), (0.030, 0.040, 0.020), 0.004, terna(ASSE)), 0.006)
+            c = sdf.disco(P, forc_basso(0.035, 0, y), forc_basso(0.105, 0, y), 0.0290, 0.003)
+            c = sdf.unione(c, sdf.capsula(P, forc_basso(0.03, 0.004, y), forc_basso(0.0, OFF_BASSO, y), 0.0235, 0.0235), 0.015)
+            c = sdf.interseca(c, sdf.scatola(P, forc_basso(0.0, 0.0, y), (0.4, 0.052, 0.4), 0.004), 0.004)
+            c = sdf.unione(c, sdf.disco(P, forc_basso(0, OFF_BASSO, y - l * 0.027), forc_basso(0, OFF_BASSO, y + l * 0.024), 0.0225, 0.002), 0.006)
+            c = sdf.unione(c, sdf.scatola(P, forc_basso(-0.024, OFF_BASSO - 0.002, y), (0.030, 0.040, 0.020), 0.004, terna(ASSE)), 0.006)
             if l > 0:       # attacchi radiali della pinza
                 for s in (0.062, 0.140):
-                    c = sdf.unione(c, sdf.capsula(P, forc(s if s < 0.1 else 0.100, -0.012, y), forc(s, -0.052, y - 0.010), 0.013, 0.0095), 0.012)
-            return sdf.togli(c, sdf.disco(P, forc(0, OFF_PERNO, y - 0.1), forc(0, OFF_PERNO, y + 0.1), 0.0125), 0.0015)
-        c0 = forc(0.05, -0.01, y)
+                    c = sdf.unione(c, sdf.capsula(P, forc_basso(s if s < 0.1 else 0.100, -0.012, y), forc_basso(s, -0.052, y - 0.010), 0.013, 0.0095), 0.012)
+            return sdf.togli(c, sdf.disco(P, forc_basso(0, OFF_BASSO, y - 0.1), forc_basso(0, OFF_BASSO, y + 0.1), 0.0125), 0.0015)
+        c0 = forc_basso(0.05, -0.01, y)
         O.metti(sdf.fondi(piede, c0 - v3(0.11, 0.045, 0.10), c0 + v3(0.08, 0.045, 0.13), 0.0024, 2200, "alluminio_nero"))
         for s in (-0.018, -0.030):
-            O.metti(vite(forc(s, OFF_PERNO - 0.018, y + l * 0.012), -AVANTI, 0.0038), lod=0)
+            O.metti(vite(forc_basso(s, OFF_BASSO - 0.018, y + l * 0.012), -AVANTI, 0.0038), lod=0)
         # parastelo di plastica
         k = O.n(16, 5)
         S = np.linspace(0.045, 0.335, k)
@@ -438,19 +442,19 @@ def forcella_bassa():
             t = (s - 0.045) / 0.29
             largo = math.radians(78 - 10 * t)
             r = 0.0345 - 0.001 * t + 0.010 * math.exp(-((t - 0.02) / 0.18) ** 2)
-            A.append([forc(s, math.cos(a) * r, y + math.sin(a) * r) for a in np.linspace(-largo, largo, O.n(13, 5))])
+            A.append([forc_basso(s, math.cos(a) * r, y + math.sin(a) * r) for a in np.linspace(-largo, largo, O.n(13, 5))])
         g = guscio(np.array(A), 0.0025, "vernice_grafica", uv_fn=uv_parasteli(l), uv_sotto=tinta_unita("nero"))
         O.metti(g, lod=1)
         for s in (0.075, 0.125):
-            O.metti(vite(forc(s, 0.0, y + l * 0.0355), Y * l, 0.0036), lod=0)
+            O.metti(vite(forc_basso(s, 0.0, y + l * 0.0355), Y * l, 0.0036), lod=0)
     # perno ruota
-    cp = forc(0, OFF_PERNO, 0)
+    cp = forc_basso(0, OFF_BASSO, 0)
     O.metti(cilindro(cp - Y * 0.128, cp + Y * 0.126, 0.0120, "acciaio", 18))
     O.metti(dado(cp + Y * 0.124, Y, 0.0165, 0.007, "acciaio", 0.0075), lod=1)
     O.metti(tornio([(0.0125, 0), (0.0165, 0.001), (0.0165, 0.006), (0.0145, 0.0075), (0.008, 0.0075), (0.0075, 0.001), (0, 0.001)], cp - Y * 0.126, -Y, "acciaio", 20), lod=1)
     # pinza radiale a 4 pistoncini
     yd = 0.0665
-    cc = forc(0.101, -0.093, yd)
+    cc = forc_basso(0.101, -0.093, yd)
     R = np.stack([ASSE, Y, np.cross(ASSE, Y)], 1)       # x locale lungo la forcella, z locale = fuori dal disco
     if R[:, 2] @ (cc - DAVANTI) < 0:
         R[:, 2] *= -1
@@ -475,7 +479,7 @@ def forcella_bassa():
     for s in (1, -1):
         O.metti(scatola(cc + R @ v3(0, s * 0.0062, -0.012), (0.078, 0.0055, 0.032), 0.002, "acciaio", R), lod=0)
     # tubo freno: dalla pinza sale lungo lo stelo e segue la piastra
-    O.metti(tubo([cc + R @ v3(0.050, 0.018, 0.020), forc(0.20, -0.062, 0.100), forc(0.30, -0.046, 0.118), forc(0.36, -0.034, 0.134)], 0.0034, "tubo_freno", 8), lod=1)
+    O.metti(tubo([cc + R @ v3(0.050, 0.018, 0.020), forc_basso(0.20, -0.062, 0.100), forc_basso(0.30, -0.046, 0.118), forc_basso(0.36, -0.034, 0.134)], 0.0034, "tubo_freno", 8), lod=1)
     O.metti(cilindro(cc + R @ v3(0.046, 0.018, 0.012), cc + R @ v3(0.050, 0.018, 0.026), 0.0062, "acciaio", 10), lod=0)
 
 
@@ -515,7 +519,7 @@ def scritta_gomma(testo, c, lato, r_base, alto, y_fn, angoli):
 def uv_parasteli(l):
     from grafica import uv_zona
     def f(V):
-        q = V - forc(0, 0, 0)
+        q = V - forc_basso(0, 0, 0)
         s = q @ ASSE
         a = q @ AVANTI
         yy = (V[:, 1] - Y_STELI * l) * l
@@ -523,7 +527,8 @@ def uv_parasteli(l):
     return f
 
 
-def sterzo():
+def sterzo(davanti=None, comandi_=None):
+    """davanti: chi disegna mascherina e parafango; comandi_: chi disegna manopole e leve (altre moto)."""
     from grafica import uv_zona
     for l in (1, -1):
         y = Y_STELI * l
@@ -570,8 +575,8 @@ def sterzo():
     # paracolpi
     O.metti(scatola(centro + ASSE * 0.030, (0.048, 0.150, 0.040), 0.014, "sella", assi_piastra(), 4), lod=1)
     O.metti(etichetta(centro + ASSE * 0.0502 + AVANTI * -0.004, (0, -1, 0), AVANTI, 0.115, 0.026, "paracolpi"), lod=0)
-    comandi()
-    frontale()
+    (comandi_ or comandi)()
+    (davanti or frontale)()
     # cavi e tubi curvi
     gx, _, gz = MANOPOLA
     O.metti(tubo([(1.045, -0.262, 1.120), (1.115, -0.185, 1.135), (1.175, -0.080, 1.060), (1.150, -0.040, 0.950), (1.090, -0.036, 0.890)], 0.0030, "plastica_nera", 7), lod=1)
@@ -628,10 +633,10 @@ def manubrio_punti():
     return d + [(c, 0.0143)] + s
 
 
-def comandi():
+def comandi(paramani=True, specchi=True, gomma_manopola="gomma"):
     g = MANOPOLA
     for l in (1, -1):
-        d = unita(v3(-0.03, l, 0.02))
+        d = unita(D_MANOPOLA * v3(1, l, 1))
         gc = v3(g[0], g[1] * l, g[2])
         # manopola con zigrinatura ad anelli e flangia
         prof = [(0.0125, -0.066), (0.0205, -0.066), (0.0215, -0.063), (0.0205, -0.060), (0.0165, -0.057)]
@@ -642,7 +647,7 @@ def comandi():
         else:
             prof += [(0.0166, 0.056)]
         prof += [(0.0172, 0.060), (0.0190, 0.063), (0.0175, 0.068), (0.0, 0.069)]
-        O.metti(tornio(prof, gc, d, "gomma", 18, angolo=30))
+        O.metti(tornio(prof, gc, d, gomma_manopola, 18, angolo=30))
         O.metti(tornio(profilo_tondo([(0.0, 0.068), (0.0140, 0.068), (0.0140, 0.076), (0.0, 0.077)], 0.002, 3), gc, d, "alluminio_rosso", 16), lod=1)
         # supporto della leva
         mont = gc - d * 0.112
@@ -675,8 +680,10 @@ def comandi():
             O.metti(tornio(profilo_tondo([(0, -0.022), (0.0135, -0.022), (0.0165, -0.018), (0.0165, 0.012), (0.0, 0.012)], 0.002, 3), s0, (0.10, 0, 1), "plastica_fumo", 20), lod=1)
             O.metti(tornio(profilo_tondo([(0, 0.012), (0.0182, 0.012), (0.0182, 0.021), (0.0150, 0.023), (0.0, 0.023)], 0.0012, 3), s0, (0.10, 0, 1), "plastica_nera", 20), lod=1)
             O.metti(tubo([s0 - v3(0.002, 0, 0.022), s0 - v3(0.006, 0.0, 0.034), mont + ruota_giu * 0.034 - d * 0.020 + v3(0, 0, 0.010)], 0.0042, "gomma", 8), lod=0)
-        paramano(l, gc, d, ruota_giu)
-        specchietto(l, mont, d)
+        if paramani:
+            paramano(l, gc, d, ruota_giu)
+        if specchi:
+            specchietto(l, mont, d)
 
 
 def sdf_palla(c, r, mat):

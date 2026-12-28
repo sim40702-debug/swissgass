@@ -26,7 +26,7 @@ def uv_zona(zona, u, v):
     u, v = np.asarray(u, float), np.asarray(v, float)
     if zona is None:
         return np.stack([u, v], -1)
-    x0, y0, x1, y1 = ZONE[zona]
+    x0, y0, x1, y1 = ZONE.get(zona) or ZONE["nero"]        # l'atlante piccolo ha solo targa e targhette
     m = 1.5
     return np.stack([(x0 + m + np.clip(u, 0, 1) * (x1 - x0 - 2 * m)) / LATO, (y0 + m + np.clip(v, 0, 1) * (y1 - y0 - 2 * m)) / LATO], -1)
 
@@ -110,7 +110,7 @@ def _riquadro(zona, S, colore):
     return im, ImageDraw.Draw(im), im.width, im.height
 
 
-def atlante(percorso):
+def atlante(percorso, targa="0450", motore=("MRW", "450 4T"), silenz=("GASS", "TITANIO"), accento=(214, 24, 26)):
     S = 2
     tutto = Image.new("RGB", (LATO, LATO), BIANCO)
 
@@ -162,14 +162,14 @@ def atlante(percorso):
     incolla("forcella", im)
 
     im, d, W, H = _riquadro("silenziatore", S, (14, 14, 15))
-    d.polygon([(0, 0), (W * 0.10, 0), (W * 0.05, H), (0, H)], fill=ROSSO)
-    _scritta(im, "GASS", (W * 0.36, H * 0.5), H * 0.50, BIANCO, largo=1.2)
-    _scritta(im, "TITANIO", (W * 0.82, H * 0.62), H * 0.19, (200, 202, 206), largo=1.1)
+    d.polygon([(0, 0), (W * 0.10, 0), (W * 0.05, H), (0, H)], fill=ROSSO if accento == (214, 24, 26) else accento)
+    _scritta(im, silenz[0], (W * 0.36, H * 0.5), H * 0.50, BIANCO, largo=1.2)
+    _scritta(im, silenz[1], (W * 0.82, H * 0.62), H * 0.19, (200, 202, 206), largo=1.1)
     incolla("silenziatore", im)
 
     im, d, W, H = _riquadro("motore", S, (14, 14, 15))
-    _scritta(im, "MRW", (W * 0.5, H * 0.38), H * 0.42, BIANCO, largo=1.15)
-    _scritta(im, "450 4T", (W * 0.5, H * 0.78), H * 0.20, (214, 24, 26), largo=1.1)
+    _scritta(im, motore[0], (W * 0.5, H * 0.38), H * 0.42, BIANCO, largo=1.15)
+    _scritta(im, motore[1], (W * 0.5, H * 0.78), H * 0.20, accento, largo=1.1)
     incolla("motore", im)
 
     # targa svizzera di moto (numero con lo zero davanti: non puo' esistere davvero)
@@ -177,7 +177,7 @@ def atlante(percorso):
     d.rounded_rectangle([W * 0.012, H * 0.015, W * 0.988, H * 0.985], radius=int(H * 0.05), outline=(20, 20, 20), width=int(H * 0.012))
     f = "InterDisplay-SemiBold.otf"
     _scritta(im, "TI", (W * 0.5, H * 0.28), H * 0.27, (18, 18, 18), largo=1.0, font=f)
-    _scritta(im, "0450", (W * 0.5, H * 0.71), H * 0.31, (18, 18, 18), largo=1.05, font=f)
+    _scritta(im, targa, (W * 0.5, H * 0.71), H * 0.31, (18, 18, 18), largo=1.05, font=f)
 
     def scudo(cx, cy, r):
         return [(cx - r, cy - r), (cx + r, cy - r), (cx + r, cy + r * 0.2), (cx + r * 0.55, cy + r * 0.85), (cx, cy + r * 1.2), (cx - r * 0.55, cy + r * 0.85), (cx - r, cy + r * 0.2)]
@@ -195,7 +195,44 @@ def atlante(percorso):
     tutto.save(percorso, quality=90, subsampling=0)
 
 
-def strumento(percorso):
+def atlante_piccolo(percorso, d):
+    """Atlante degli altri veicoli: solo targa e targhette (le scritte grandi sono lettere vere, vedi pelle.py).
+    d: targa, motore (due righe), silenziatore (due scritte), accento (colore), auto (targa lunga)."""
+    global LATO
+    tmp = Path(percorso).with_name("grande.jpg")
+    atlante(tmp, d["targa"], d["motore"], d["silenziatore"], d["accento"])
+    im = Image.open(tmp)
+    t, s, m = (im.crop(ZONE[z]) for z in ("targa", "silenziatore", "motore"))
+    LATO = 1024
+    ZONE.clear()
+    ZONE.update({"targa": (0, 0, 512, 402), "silenziatore": (0, 410, 512, 530), "motore": (520, 410, 776, 538), "bianco": (520, 0, 560, 40), "nero": (520, 50, 560, 90)})
+    fuori = Image.new("RGB", (LATO, LATO), (20, 20, 22))
+    fuori.paste(t, (0, 0))
+    fuori.paste(s, (0, 410))
+    fuori.paste(m, (520, 410))
+    fuori.paste(BIANCO, ZONE["bianco"])
+    if d.get("auto"):
+        ZONE["targa_lunga"], ZONE["sponsor"] = (0, 560, 1000, 780), (0, 790, 1000, 1010)
+        im = Image.new("RGB", (2000, 440), (238, 238, 235))
+        dr = ImageDraw.Draw(im)
+        dr.rounded_rectangle([10, 10, 1990, 430], radius=30, outline=(20, 20, 20), width=9)
+        f = "InterDisplay-SemiBold.otf"
+        _scritta(im, "TI", (560, 220), 250, (18, 18, 18), font=f)
+        _scritta(im, d["targa"], (1260, 220), 250, (18, 18, 18), font=f)
+        for cx, c in ((200, None), (1830, (28, 70, 160))):
+            r, cy = 78, 205
+            q = [(cx - r, cy - r), (cx + r, cy - r), (cx + r, cy + r * 0.2), (cx + r * 0.55, cy + r * 0.85), (cx, cy + r * 1.2), (cx - r * 0.55, cy + r * 0.85), (cx - r, cy + r * 0.2)]
+            dr.polygon(q, fill=c or (206, 20, 24))
+            if c is None:
+                dr.rectangle([cx - r * 0.62, cy - r * 0.18, cx + r * 0.62, cy + r * 0.22], fill=(245, 245, 245))
+                dr.rectangle([cx - r * 0.20, cy - r * 0.60, cx + r * 0.20, cy + r * 0.64], fill=(245, 245, 245))
+            else:
+                dr.polygon([(cx - r, cy - r), (cx, cy - r), (cx, cy + r * 1.2), (cx - r * 0.55, cy + r * 0.85), (cx - r, cy + r * 0.2)], fill=(206, 20, 24))
+        fuori.paste(im.resize((1000, 220), Image.LANCZOS), (0, 560))
+    fuori.save(percorso, quality=88, subsampling=0)
+
+
+def strumento(percorso, nome="MRW SM 450"):
     """Schermo di partenza dello strumento: il gioco puo' sostituirlo (coordinate 0-1 su tutto il vetro)."""
     im = Image.new("RGB", (512, 288), (6, 9, 12))
     d = ImageDraw.Draw(im)
@@ -207,7 +244,7 @@ def strumento(percorso):
     d.text((300, 82), "0", (225, 240, 242), font=f1, anchor="ra")
     d.text((312, 172), "km/h", (130, 160, 166), font=f2)
     d.text((440, 96), "N", (70, 220, 110), font=f3, anchor="ma")
-    d.text((22, 236), "MRW SM 450", (130, 160, 166), font=f2)
+    d.text((22, 236), nome, (130, 160, 166), font=f2)
     d.text((490, 236), "12:00", (130, 160, 166), font=f2, anchor="ra")
     im.save(percorso, quality=90)
 

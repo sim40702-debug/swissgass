@@ -299,8 +299,8 @@ def radiatori():
             O.metti(scatola(loc(s * 0.5 + 0.012, y_ * (w + 0.004), 0), (0.022, 0.0040, h), 0.0015, "plastica_nera", R, 1), lod=1)
 
 
-def ammortizzatore():
-    a, b = v3(0.520, 0, 0.395), v3(0.640, 0, 0.705)
+def ammortizzatore(a=(0.520, 0, 0.395), b=(0.640, 0, 0.705), leveraggio=True, molla="oro_anodizzato", serbatoio=True, k=1.0):
+    a, b = v3(a), v3(b)
     d = unita(b - a)
     L = np.linalg.norm(b - a)
     p = lambda s: a + d * s
@@ -318,20 +318,26 @@ def ammortizzatore():
         # le spire alle estremita' sono piu' strette, come nelle molle vere
         q = t + 0.055 * math.sin(TAU * t) * -1 * 0.55
         pt.append(p(s0 + (s1 - s0) * q) + R @ v3(math.cos(ang) * 0.0315, math.sin(ang) * 0.0315, 0))
-    O.metti(tubo(np.array(pt), 0.0056, "oro_anodizzato", 10, morbido=False), lod=1)
+    O.metti(tubo(np.array(pt), 0.0056, molla, 10, morbido=False), lod=1)
     for q in (0.0, L):
         O.metti(cilindro(p(q) - Y * 0.024, p(q) + Y * 0.024, 0.0150, "alluminio_nero", 16), lod=1)
         O.metti(cilindro(p(q) - Y * 0.032, p(q) + Y * 0.032, 0.0062, "acciaio", 10), lod=0)
-    # serbatoio del gas affiancato
-    g0, g1 = p(L - 0.035) + v3(0.0, 0.056, 0.0), p(L - 0.165) + v3(0.0, 0.056, 0)
-    O.metti(cilindro(g0, g1, 0.0205, "oro_anodizzato", 22, 0.003), lod=1)
-    O.metti(cilindro(g0 + d * 0.002, g0 + d * 0.012, 0.0190, "alluminio_nero", 20, 0.002), lod=1)
-    O.metti(sdf.fondi(lambda P: sdf.capsula_s(P, p(L - 0.028), g0 - d * 0.006, 0.012, 0.012, d, 1.4, 1.0), p(L) - 0.10, p(L) + 0.10, 0.003, 300, "alluminio_nero"), lod=1)
+    if serbatoio:
+        _serbatoio_gas(p, L, d)
+    if not leveraggio:
+        return
     # leveraggio
     for l in (1, -1):
         O.metti(lastra_lato(raccorda([(0.505, 0.408), (0.535, 0.405), (0.560, 0.330), (0.530, 0.305), (0.495, 0.330)], 0.012, 5), [cerchio2(0.528, 0.350, 0.010, 10)] if O.lod == 0 else [], 0.036 * l, 0.008, "alluminio", smusso=0.001), lod=1)
     O.metti(cilindro((0.532, -0.044, 0.325), (0.532, 0.044, 0.325), 0.008, "acciaio", 12), lod=0)
     O.metti(tubo([(0.532, 0, 0.325), (0.640, 0, 0.290)], 0.011, "alluminio", 10), lod=1)
+
+
+def _serbatoio_gas(p, L, d):
+    g0, g1 = p(L - 0.035) + v3(0.0, 0.056, 0.0), p(L - 0.165) + v3(0.0, 0.056, 0)
+    O.metti(cilindro(g0, g1, 0.0205, "oro_anodizzato", 22, 0.003), lod=1)
+    O.metti(cilindro(g0 + d * 0.002, g0 + d * 0.012, 0.0190, "alluminio_nero", 20, 0.002), lod=1)
+    O.metti(sdf.fondi(lambda P: sdf.capsula_s(P, p(L - 0.028), g0 - d * 0.006, 0.012, 0.012, d, 1.4, 1.0), p(L) - 0.10, p(L) + 0.10, 0.003, 300, "alluminio_nero"), lod=1)
 
 
 # ------------------------------------------------------------------ scarico
@@ -346,7 +352,7 @@ def tinta_scarico(s):
     return tuple(np.interp(s, t, [p[1][i] for p in pal]) for i in range(3))
 
 
-def scarico():
+def scarico(doppio=True):
     M = "acciaio_scarico"
     boc = cil(0.214, 0.084, -0.012)
     d = unita(cil(0.214, 0.10, -0.012) - cil(0.222, 0.05, -0.012))
@@ -384,6 +390,8 @@ def scarico():
     # sdoppiatore sotto la sella: un ramo per lato
     n = v3(0.470, -0.132, 0.632)
     O.metti(tubo([n + v3(0.006, 0, -0.001), n, v3(0.400, -0.138, 0.644), v3(0.330, -0.149, 0.660), SIL_A * v3(1, -1, 1)], [0.0240, 0.0240, 0.0225, 0.0215, 0.0215], M, 20, passo=0.02))
+    if not doppio:
+        return silenziatore(-1)
     O.metti(tubo([n + v3(-0.01, 0.010, 0.0), v3(0.410, -0.085, 0.652), v3(0.385, 0.0, 0.662), v3(0.375, 0.085, 0.660), v3(0.345, 0.138, 0.660), SIL_A], [0.0215] * 6, M, 18, passo=0.02), lod=1)
     for l in (1, -1):
         silenziatore(l)

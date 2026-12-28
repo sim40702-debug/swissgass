@@ -114,7 +114,9 @@ def giro(asse, gradi):
 
 
 def specchio(pezzo):
-    """Copia a destra (Y negativo) di un pezzo di sinistra."""
+    """Copia a destra (Y negativo) di un pezzo di sinistra (o di una lista di pezzi)."""
+    if isinstance(pezzo, (list, tuple)):
+        return [specchio(p) for p in pezzo]
     p = pezzo.copia()
     p.V[:, 1] *= -1
     if p.normali is not None:
