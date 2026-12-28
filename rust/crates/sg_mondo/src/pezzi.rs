@@ -346,6 +346,7 @@ pub(crate) fn aggiorna(
     mut visibili: Query<&mut Visibility>,
     (mut lampioni, orizzonte): (ResMut<crate::luci::Lampioni>, Res<crate::orizzonte::Orizzonti>),
 ) {
+    let _orologio = crate::Orologio::di("pezzi");
     let (Some(mag), Some(mat)) = (mag, mat) else {
         return;
     };

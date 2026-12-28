@@ -135,6 +135,7 @@ fn aggiorna(
     mut forme: ResMut<Assets<Mesh>>,
     mut visibili: Query<&mut Visibility>,
 ) {
+    let _orologio = crate::Orologio::di("acque");
     let (Some(mag), Some(mat)) = (mag, mat) else { return };
     let acque = &mut *acque;
     let vive = mag.regioni();

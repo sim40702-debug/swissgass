@@ -355,6 +355,7 @@ fn aggiorna(
     mut dove: Query<(&mut Transform, &mut CellCoord)>,
     mut visibili: Query<&mut Visibility>,
 ) {
+    let _orologio = crate::Orologio::di("arredo");
     let (Some(mag), Some(mat)) = (mag, mat) else {
         return;
     };

@@ -14,6 +14,10 @@ use sg_ui::{Azione, Tastiera};
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 
+/// Acceso, la regola di appoggio di Locarno vale dappertutto: la moto sta sull'asfalto che si vede. Spento è come la 0.18.0:
+/// fuori da Locarno in salita le ruote vanno "a scala". Cambia la guida, quindi decide chi gioca.
+const APPOGGIO_PRECISO: bool = false;
+
 /// Fin dove si preparano i tasselli per la fisica, e quando si tolgono (m).
 const TASSELLI: f64 = 700.0;
 const VIA: f64 = 1300.0;
@@ -43,9 +47,7 @@ pub struct SuoloVivo {
 impl Default for SuoloVivo {
     fn default() -> Self {
         let mut suolo = SuoloMondo::new();
-        // il mondo è uno solo: la regola di appoggio di Locarno (la moto sta sull'asfalto che si vede) vale dappertutto.
-        // Nella 0.18.0 fuori da Locarno le ruote in salita stavano a scala, con salti fino a due metri.
-        suolo.imposta_appoggio_preciso(true);
+        suolo.imposta_appoggio_preciso(APPOGGIO_PRECISO);
         Self {
             suolo,
             caricati: HashSet::new(),
@@ -300,6 +302,7 @@ fn avanza(
     mut guida: ResMut<Guida>,
     mut suolo: ResMut<SuoloVivo>,
 ) {
+    let _orologio = sg_mondo::Orologio::di("fisica");
     let Some(mag) = mag else { return };
     if !guida.attiva {
         return;
