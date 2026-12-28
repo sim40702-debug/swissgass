@@ -33,7 +33,10 @@ fn cuori(elenco: &Path) -> Result<Vec<[f64; 4]>> {
     Ok(e.regioni
         .iter()
         .map(|r| {
-            let ((x0, z1), (x1, z0)) = (da_lv95(r.cuore[0], r.cuore[2]), da_lv95(r.cuore[1], r.cuore[3]));
+            let ((x0, z1), (x1, z0)) = (
+                da_lv95(r.cuore[0], r.cuore[2]),
+                da_lv95(r.cuore[1], r.cuore[3]),
+            );
             [x0, x1, z0, z1]
         })
         .collect())
@@ -48,7 +51,10 @@ fn fuori(id: IdTassello, r: &[f64; 4]) -> f64 {
 
 /// `elenco`: se c'è, si tiene anche il margine che non è di nessuno.
 pub fn riduci(entrata: &Path, uscita: &Path, bordo: f64, elenco: Option<&Path>) -> Result<()> {
-    ensure!(entrata != uscita, "il pacchetto ridotto va scritto in un altro file");
+    ensure!(
+        entrata != uscita,
+        "il pacchetto ridotto va scritto in un altro file"
+    );
     let p = Pacchetto::apri(entrata)?;
     let cuore = p.regione()?.cuore;
     let altri = elenco.map(cuori).transpose()?;
@@ -80,7 +86,10 @@ pub fn manifesto(cartella: &Path, uscita: &Path) -> Result<()> {
         .filter(|p| p.extension().is_some_and(|e| e == "sgr" || e == "sgo"))
         .collect();
     file.sort();
-    let file = file.iter().map(|f| Manifesto::voce_di(f)).collect::<Result<_, _>>()?;
+    let file = file
+        .iter()
+        .map(|f| Manifesto::voce_di(f))
+        .collect::<Result<_, _>>()?;
     std::fs::write(uscita, serde_json::to_string_pretty(&Manifesto { file })?)?;
     Ok(())
 }

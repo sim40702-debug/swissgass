@@ -19,18 +19,31 @@ const A: DVec2 = DVec2::new(12_500.0, -900.0);
 
 fn memoria() -> f64 {
     let s = std::fs::read_to_string("/proc/self/statm").unwrap_or_default();
-    s.split(' ').nth(1).and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0) * 4096.0 / 1e6
+    s.split(' ')
+        .nth(1)
+        .and_then(|v| v.parse::<f64>().ok())
+        .unwrap_or(0.0)
+        * 4096.0
+        / 1e6
 }
 
 /// Quello che andrebbe alla scheda video si butta: nel gioco vero non resta nella memoria del processore.
-fn butta(mut nuove: MessageReader<AssetEvent<Mesh>>, mut forme: ResMut<Assets<Mesh>>, coda: Res<CodaScritture>, mut byte: Local<u64>) {
+fn butta(
+    mut nuove: MessageReader<AssetEvent<Mesh>>,
+    mut forme: ResMut<Assets<Mesh>>,
+    coda: Res<CodaScritture>,
+    mut byte: Local<u64>,
+) {
     coda.0.lock().unwrap().clear();
     for e in nuove.read() {
         if let AssetEvent::Added { id } = e
             && let Some(mut m) = forme.get_mut(*id)
         {
             *byte += m.get_vertex_buffer_size() as u64;
-            *m = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD);
+            *m = Mesh::new(
+                PrimitiveTopology::TriangleList,
+                RenderAssetUsages::RENDER_WORLD,
+            );
         }
     }
 }
@@ -41,31 +54,46 @@ fn main() {
     let (fretta, kmh) = (numero(1, 6.0), numero(2, 90.0));
     let dt = 1.0 / 60.0;
     let mut app = sg_gioco::app::senza_scheda();
-    app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(Duration::from_secs_f64(dt)))
-        .add_systems(Last, butta);
+    app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
+        Duration::from_secs_f64(dt),
+    ))
+    .add_systems(Last, butta);
     app.finish();
     app.cleanup();
     let w = app.world_mut();
     let mag = w.resource::<Magazzino>().clone();
-    let percorso = PilotaAutomatico::nuovo(Grafo::completo(&mag).giro(&[DA.to_array(), A.to_array()]), kmh / 3.6);
+    let percorso = PilotaAutomatico::nuovo(
+        Grafo::completo(&mag).giro(&[DA.to_array(), A.to_array()]),
+        kmh / 3.6,
+    );
     println!("percorso di {:.1} km", percorso.lunghezza() / 1000.0);
     w.resource_scope(|w, mut g: Mut<Guida>| {
         let mut s = w.resource_mut::<SuoloVivo>();
         metti_su_strada(&mut g, &mut s, &mag, DA.x, DA.y).unwrap();
         let (d, q) = (percorso.direzione(1.0), percorso.punto(1.0));
-        g.sim.posiziona(sg_fisica::PuntoStrada { posizione: q.to_array(), direzione: d.to_array() });
+        g.sim.posiziona(sg_fisica::PuntoStrada {
+            posizione: q.to_array(),
+            direzione: d.to_array(),
+        });
         g.automatico = Some(percorso);
     });
     // caricamento iniziale, fermi
     let inizio = Instant::now();
     let mut giri = 0;
     while !app.world().resource::<Mondo>().pronto() && inizio.elapsed().as_secs() < 90 {
-        app.world_mut().resource_mut::<Guida>().sim.imposta_velocita(0.0);
+        app.world_mut()
+            .resource_mut::<Guida>()
+            .sim
+            .imposta_velocita(0.0);
         app.update();
         giri += 1;
         std::thread::sleep(Duration::from_millis(2));
     }
-    println!("pronto in {:.1} s ({giri} fotogrammi), {:.0} MB", inizio.elapsed().as_secs_f64(), memoria());
+    println!(
+        "pronto in {:.1} s ({giri} fotogrammi), {:.0} MB",
+        inizio.elapsed().as_secs_f64(),
+        memoria()
+    );
 
     let (mut tempi, mut indietro, mut massima) = (Vec::new(), Vec::new(), 0.0f64);
     let mut generazione = mag.generazione();
@@ -89,7 +117,11 @@ fn main() {
         let g = w.resource::<Guida>();
         if mag.generazione() != generazione {
             generazione = mag.generazione();
-            println!("  {tempo:.0} s: {} regioni, {:.0} MB", mag.regioni().len(), memoria());
+            println!(
+                "  {tempo:.0} s: {} regioni, {:.0} MB",
+                mag.regioni().len(),
+                memoria()
+            );
         }
         if g.automatico.as_ref().is_none_or(PilotaAutomatico::finito) || tempo > 900.0 {
             break;
@@ -98,10 +130,33 @@ fn main() {
     let media = tempi.iter().map(|t| t.0).sum::<f64>() / tempi.len() as f64;
     tempi.sort_by(|a, b| a.0.total_cmp(&b.0));
     let q = |f: f64| tempi[((tempi.len() - 1) as f64 * f) as usize].0;
-    println!("{:.0} s di gioco in {:.0} s, {} tasselli in memoria", tempo, partito.elapsed().as_secs_f64(), mag.quanti());
-    println!("filo principale per fotogramma: media {media:.2} ms, mediana {:.2}, 99 % {:.2}, 99,9 % {:.2}; i peggiori {:?}", q(0.5), q(0.99), q(0.999),
-        tempi.iter().rev().take(6).map(|t| format!("{:.1} ms a {:.0} s", t.0, t.1)).collect::<Vec<_>>());
+    println!(
+        "{:.0} s di gioco in {:.0} s, {} tasselli in memoria",
+        tempo,
+        partito.elapsed().as_secs_f64(),
+        mag.quanti()
+    );
+    println!(
+        "filo principale per fotogramma: media {media:.2} ms, mediana {:.2}, 99 % {:.2}, 99,9 % {:.2}; i peggiori {:?}",
+        q(0.5),
+        q(0.99),
+        q(0.999),
+        tempi
+            .iter()
+            .rev()
+            .take(6)
+            .map(|t| format!("{:.1} ms a {:.0} s", t.0, t.1))
+            .collect::<Vec<_>>()
+    );
     indietro.sort_unstable();
-    println!("pezzi di mondo ancora da finire: mediana {}, 99 % {}, massimo {}", indietro[indietro.len() / 2], indietro[indietro.len() * 99 / 100], indietro[indietro.len() - 1]);
-    println!("memoria massima {massima:.0} MB; attese del disco {}", app.world().resource::<SuoloVivo>().attese);
+    println!(
+        "pezzi di mondo ancora da finire: mediana {}, 99 % {}, massimo {}",
+        indietro[indietro.len() / 2],
+        indietro[indietro.len() * 99 / 100],
+        indietro[indietro.len() - 1]
+    );
+    println!(
+        "memoria massima {massima:.0} MB; attese del disco {}",
+        app.world().resource::<SuoloVivo>().attese
+    );
 }

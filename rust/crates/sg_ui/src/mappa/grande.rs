@@ -153,7 +153,10 @@ pub struct Carte {
     generazione: u32,
 }
 
-type Pronte = (Arc<Atlante>, Option<Result<Arc<super::cantone::Cantone>, String>>);
+type Pronte = (
+    Arc<Atlante>,
+    Option<Result<Arc<super::cantone::Cantone>, String>>,
+);
 
 impl Carte {
     fn di(&self, q: Quale) -> Option<Arc<dyn Carta>> {
@@ -205,8 +208,14 @@ pub(crate) fn prepara_carte(
     carte.generazione = nuova;
     carte.lavoro = Some(AsyncComputeTaskPool::get().spawn(async move {
         let c = leggi.then(|| super::cantone::Cantone::leggi(&dove, mag.clone()).map(Arc::new));
-        let k = c.as_ref().and_then(|c| c.as_ref().ok()).cloned().or(cantone);
-        let a = Atlante::nuovo(mag, prima.as_deref(), |x, z| k.as_ref().and_then(|c| c.lago(x, z)));
+        let k = c
+            .as_ref()
+            .and_then(|c| c.as_ref().ok())
+            .cloned()
+            .or(cantone);
+        let a = Atlante::nuovo(mag, prima.as_deref(), |x, z| {
+            k.as_ref().and_then(|c| c.lago(x, z))
+        });
         (Arc::new(a), c)
     }));
 }

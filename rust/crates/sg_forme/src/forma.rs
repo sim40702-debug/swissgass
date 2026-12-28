@@ -83,8 +83,7 @@ impl Forma {
         self.posizioni.push(p.to_array());
         self.normali.push(n.to_array());
         self.uv.push(uv.to_array());
-        self.uv1
-            .push([pen.strato as u8 as f32, pen.parametro]);
+        self.uv1.push([pen.strato as u8 as f32, pen.parametro]);
         self.colori
             .push([pen.tinta[0], pen.tinta[1], pen.tinta[2], ao]);
         i
@@ -125,15 +124,53 @@ impl Forma {
     }
 
     /// Scatola orientata: centro, semiassi (con le loro lunghezze). Niente faccia sotto se `senza_fondo`.
-    pub fn scatola(&mut self, c: Vec3, x: Vec3, y: Vec3, z: Vec3, pen: &Pennello, senza_fondo: bool) {
+    pub fn scatola(
+        &mut self,
+        c: Vec3,
+        x: Vec3,
+        y: Vec3,
+        z: Vec3,
+        pen: &Pennello,
+        senza_fondo: bool,
+    ) {
         let v = |sx: f32, sy: f32, sz: f32| c + x * sx + y * sy + z * sz;
         let facce = [
-            [v(-1., -1., 1.), v(1., -1., 1.), v(1., 1., 1.), v(-1., 1., 1.)],
-            [v(1., -1., -1.), v(-1., -1., -1.), v(-1., 1., -1.), v(1., 1., -1.)],
-            [v(1., -1., 1.), v(1., -1., -1.), v(1., 1., -1.), v(1., 1., 1.)],
-            [v(-1., -1., -1.), v(-1., -1., 1.), v(-1., 1., 1.), v(-1., 1., -1.)],
-            [v(-1., 1., 1.), v(1., 1., 1.), v(1., 1., -1.), v(-1., 1., -1.)],
-            [v(-1., -1., -1.), v(1., -1., -1.), v(1., -1., 1.), v(-1., -1., 1.)],
+            [
+                v(-1., -1., 1.),
+                v(1., -1., 1.),
+                v(1., 1., 1.),
+                v(-1., 1., 1.),
+            ],
+            [
+                v(1., -1., -1.),
+                v(-1., -1., -1.),
+                v(-1., 1., -1.),
+                v(1., 1., -1.),
+            ],
+            [
+                v(1., -1., 1.),
+                v(1., -1., -1.),
+                v(1., 1., -1.),
+                v(1., 1., 1.),
+            ],
+            [
+                v(-1., -1., -1.),
+                v(-1., -1., 1.),
+                v(-1., 1., 1.),
+                v(-1., 1., -1.),
+            ],
+            [
+                v(-1., 1., 1.),
+                v(1., 1., 1.),
+                v(1., 1., -1.),
+                v(-1., 1., -1.),
+            ],
+            [
+                v(-1., -1., -1.),
+                v(1., -1., -1.),
+                v(1., -1., 1.),
+                v(-1., -1., 1.),
+            ],
         ];
         // con assi sinistrorsi le facce andrebbero al contrario
         let dritta = x.cross(y).dot(z) > 0.0;
@@ -241,10 +278,7 @@ impl Forma {
 /// Area con segno in (x, z): > 0 se il contorno è antiorario con z verso l'alto del foglio.
 pub fn area(p: &[Vec2]) -> f32 {
     let n = p.len();
-    (0..n)
-        .map(|i| p[i].perp_dot(p[(i + 1) % n]))
-        .sum::<f32>()
-        * 0.5
+    (0..n).map(|i| p[i].perp_dot(p[(i + 1) % n])).sum::<f32>() * 0.5
 }
 
 /// Triangolazione di un poligono semplice (taglio delle orecchie). Ogni triangolo, visto dall'alto (y su, z verso chi
@@ -365,7 +399,14 @@ mod prove {
     fn scatola_chiusa_verso_fuori() {
         for z in [Vec3::Z, Vec3::NEG_Z] {
             let mut f = Forma::default();
-            f.scatola(Vec3::ZERO, Vec3::X, Vec3::Y, z, &Pennello::nuovo(Strato::Bianco), false);
+            f.scatola(
+                Vec3::ZERO,
+                Vec3::X,
+                Vec3::Y,
+                z,
+                &Pennello::nuovo(Strato::Bianco),
+                false,
+            );
             for t in f.indici.chunks(3) {
                 let [a, b, c] = [t[0], t[1], t[2]].map(|i| Vec3::from(f.posizioni[i as usize]));
                 assert!((b - a).cross(c - a).dot(a + b + c) > 0.0);
@@ -376,10 +417,20 @@ mod prove {
     #[test]
     fn tubo_verso_fuori() {
         let mut f = Forma::default();
-        f.tubo(&[Vec3::ZERO, Vec3::Y * 2.0], 0.5, 8, &Pennello::nuovo(Strato::Metallo));
+        f.tubo(
+            &[Vec3::ZERO, Vec3::Y * 2.0],
+            0.5,
+            8,
+            &Pennello::nuovo(Strato::Metallo),
+        );
         assert!(f.controlla().is_ok());
         let t = &f.indici[..3];
         let [a, b, c] = [t[0], t[1], t[2]].map(|i| Vec3::from(f.posizioni[i as usize]));
-        assert!((b - a).cross(c - a).dot(Vec3::from(f.normali[t[0] as usize])) > 0.0);
+        assert!(
+            (b - a)
+                .cross(c - a)
+                .dot(Vec3::from(f.normali[t[0] as usize]))
+                > 0.0
+        );
     }
 }

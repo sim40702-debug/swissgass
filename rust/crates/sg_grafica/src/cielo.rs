@@ -221,8 +221,7 @@ impl Atmosfera {
             let mu_s = p.dot(sole) / rp;
             let ts = self.trasmittanza(rp, mu_s);
             let multi = self.multipla_in(rp, mu_s);
-            let s = m.rayleigh * (ts * fase_r + multi)
-                + Vec3::splat(m.mie) * (ts * fase_m + multi);
+            let s = m.rayleigh * (ts * fase_r + multi) + Vec3::splat(m.mie) * (ts * fase_m + multi);
             let att = (-m.estinzione * dt).exp();
             luce += passa * s * (Vec3::ONE - att) / m.estinzione.max(Vec3::splat(1e-7));
             passa *= att;
@@ -230,7 +229,9 @@ impl Atmosfera {
         if terra {
             let p = (Vec3::new(0.0, r0, 0.0) + dir * lunga).normalize();
             let mu = p.dot(sole);
-            luce += passa * self.trasmittanza(RAGGIO_TERRA + 0.01, mu) * mu.max(0.0)
+            luce += passa
+                * self.trasmittanza(RAGGIO_TERRA + 0.01, mu)
+                * mu.max(0.0)
                 * Vec3::new(0.10, 0.12, 0.09)
                 / PI;
         }
@@ -243,7 +244,9 @@ fn bilineare(t: &[Vec3], l: usize, a: usize, x: f32, y: f32) -> Vec3 {
     let (x0, y0) = (x as usize, y as usize);
     let (x1, y1) = ((x0 + 1).min(l - 1), (y0 + 1).min(a - 1));
     let (fx, fy) = (x - x0 as f32, y - y0 as f32);
-    t[y0 * l + x0].lerp(t[y0 * l + x1], fx).lerp(t[y1 * l + x0].lerp(t[y1 * l + x1], fx), fy)
+    t[y0 * l + x0]
+        .lerp(t[y0 * l + x1], fx)
+        .lerp(t[y1 * l + x0].lerp(t[y1 * l + x1], fx), fy)
 }
 
 /// Direzione del centro del pixel (x, y) della tabella del cielo.
@@ -281,7 +284,17 @@ pub fn armoniche(tabella: &[Vec3], suolo: Vec3) -> [Vec3; 9] {
             c[k] += l * *b * peso;
         }
     }
-    const A: [f32; 9] = [1.0, 2.0 / 3.0, 2.0 / 3.0, 2.0 / 3.0, 0.25, 0.25, 0.25, 0.25, 0.25];
+    const A: [f32; 9] = [
+        1.0,
+        2.0 / 3.0,
+        2.0 / 3.0,
+        2.0 / 3.0,
+        0.25,
+        0.25,
+        0.25,
+        0.25,
+        0.25,
+    ];
     for k in 0..9 {
         c[k] *= A[k];
     }
@@ -315,18 +328,30 @@ mod prove {
         let a = atm();
         let alto = Vec3::new(0.0, 0.8, 0.6);
         let zenit = a.radianza(Vec3::new(0.0, 0.95, -0.3).normalize(), alto, 32) * SOLE_LUX;
-        assert!(zenit.z > zenit.x * 1.8, "il cielo di giorno è azzurro: {zenit}");
-        assert!(zenit.y > 1000.0 && zenit.y < 12000.0, "luminanza vera del cielo: {zenit}");
+        assert!(
+            zenit.z > zenit.x * 1.8,
+            "il cielo di giorno è azzurro: {zenit}"
+        );
+        assert!(
+            zenit.y > 1000.0 && zenit.y < 12000.0,
+            "luminanza vera del cielo: {zenit}"
+        );
         let basso = Vec3::new(1.0, 0.035, 0.0).normalize();
         let sole = a.luce_diretta(basso);
         assert!(sole.x > sole.z * 3.0, "il sole basso è arancio: {sole}");
         let giorno = a.luce_diretta(alto) * SOLE_LUX;
-        assert!(giorno.y > 80_000.0 && giorno.y < 115_000.0, "sole a terra {giorno}");
+        assert!(
+            giorno.y > 80_000.0 && giorno.y < 115_000.0,
+            "sole a terra {giorno}"
+        );
     }
 
     #[test]
     fn di_notte_il_sole_non_illumina() {
-        assert_eq!(atm().luce_diretta(Vec3::new(1.0, -0.2, 0.0).normalize()), Vec3::ZERO);
+        assert_eq!(
+            atm().luce_diretta(Vec3::new(1.0, -0.2, 0.0).normalize()),
+            Vec3::ZERO
+        );
     }
 
     #[test]

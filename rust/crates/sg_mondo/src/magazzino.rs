@@ -78,7 +78,8 @@ pub struct TasselloVivo {
 impl TasselloVivo {
     fn nuovo(id: IdTassello, mut dati: Tassello) -> Self {
         // da qui passano disegno, ombre e fisica: ciò che si aggiunge vale per tutti
-        dati.edifici.extend(sg_forme::edifici::monumenti::aggiunti(id));
+        dati.edifici
+            .extend(sg_forme::edifici::monumenti::aggiunti(id));
         let piante = dati
             .edifici
             .iter()
@@ -102,11 +103,7 @@ impl TasselloVivo {
                 }
             })
             .collect();
-        Self {
-            id,
-            dati,
-            piante,
-        }
+        Self { id, dati, piante }
     }
 }
 
@@ -148,7 +145,14 @@ fn rettangolo(ids: impl Iterator<Item = IdTassello>) -> Option<[f64; 4]> {
     ids.fold(None, |r: Option<[f64; 4]>, id| {
         let (x, z) = id.angolo();
         let q = [x, x + LATO_TASSELLO, z, z + LATO_TASSELLO];
-        Some(r.map_or(q, |r| [r[0].min(q[0]), r[1].max(q[1]), r[2].min(q[2]), r[3].max(q[3])]))
+        Some(r.map_or(q, |r| {
+            [
+                r[0].min(q[0]),
+                r[1].max(q[1]),
+                r[2].min(q[2]),
+                r[3].max(q[3]),
+            ]
+        }))
     })
 }
 
@@ -198,7 +202,8 @@ impl Magazzino {
                     let Some(area) = rettangolo(pacchetto.voci().map(|v| v.id)) else {
                         continue;
                     };
-                    let cuore = rettangolo(pacchetto.voci().filter(|v| v.cuore).map(|v| v.id)).unwrap_or(area);
+                    let cuore = rettangolo(pacchetto.voci().filter(|v| v.cuore).map(|v| v.id))
+                        .unwrap_or(area);
                     let (est, nord) = a_lv95(cuore[0], cuore[3]);
                     scaffali.push(Scaffale {
                         id: format!("R_{:.0}_{:.0}", est / 1000.0, nord / 1000.0),
@@ -245,7 +250,11 @@ impl Magazzino {
 
     /// Le regioni caricate adesso.
     pub fn regioni(&self) -> Arc<Vec<Arc<RegioneViva>>> {
-        self.0.vive.read().unwrap_or_else(PoisonError::into_inner).clone()
+        self.0
+            .vive
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
     }
     /// Cresce ogni volta che una regione arriva o se ne va.
     pub fn generazione(&self) -> u32 {
@@ -350,7 +359,11 @@ impl Magazzino {
                 bevy::log::error!("{e}");
                 *chiave(&s.stato) = Stato::Guasta;
                 let nuovi = padroni(&self.0.scaffali);
-                *self.0.padrone.write().unwrap_or_else(PoisonError::into_inner) = nuovi;
+                *self
+                    .0
+                    .padrone
+                    .write()
+                    .unwrap_or_else(PoisonError::into_inner) = nuovi;
                 self.0.generazione.fetch_add(1, Ordering::AcqRel);
                 None
             }
@@ -358,7 +371,9 @@ impl Magazzino {
     }
 
     fn libera(&self, i: usize) {
-        let Some(s) = self.0.scaffali.get(i) else { return };
+        let Some(s) = self.0.scaffali.get(i) else {
+            return;
+        };
         let _chiuso = chiave(&s.carico);
         // nel frattempo qualcuno può averla chiesta di nuovo
         if *chiave(&s.stato) != Stato::Chiusa {
@@ -388,7 +403,13 @@ impl Magazzino {
         if let Some(r) = self.viva_numero(i) {
             return Some(r.regione.clone());
         }
-        self.0.scaffali.get(i)?.pacchetto.regione().ok().map(Arc::new)
+        self.0
+            .scaffali
+            .get(i)?
+            .pacchetto
+            .regione()
+            .ok()
+            .map(Arc::new)
     }
 
     pub fn orizzonte(&self) -> Option<Arc<Orizzonte>> {
@@ -565,7 +586,11 @@ pub fn su_maglia(o: &Orizzonte, x: f64, z: f64) -> f32 {
     let (fx, fz) = ((u - i as f64) as f32, (v - j as f64) as f32);
     let q = |i: usize, j: usize| {
         let n = o.quote[j * c + i];
-        if n == 0 { f32::NAN } else { o.base + n as f32 * o.scala }
+        if n == 0 {
+            f32::NAN
+        } else {
+            o.base + n as f32 * o.scala
+        }
     };
     let (a, b, d, e) = (q(i, j), q(i + 1, j), q(i, j + 1), q(i + 1, j + 1));
     let s = a * (1.0 - fx) * (1.0 - fz) + b * fx * (1.0 - fz) + d * (1.0 - fx) * fz + e * fx * fz;
@@ -658,7 +683,10 @@ mod prove {
         let (m, errori) = Magazzino::apri(&c);
         // manca solo l'orizzonte
         assert_eq!((m.scaffali().len(), errori.len()), (2, 1));
-        assert!(m.regioni().is_empty(), "all'apertura si leggono solo gli indici");
+        assert!(
+            m.regioni().is_empty(),
+            "all'apertura si leggono solo gli indici"
+        );
         assert_eq!(m.scaffali()[1].cuore, [2000.0, 4000.0, 0.0, 2000.0]);
         assert_eq!(m.scaffali()[1].area, [1000.0, 5000.0, -1000.0, 3000.0]);
         // il cuore di B è di B anche dove A ha il margine, e viceversa
@@ -672,7 +700,10 @@ mod prove {
         assert_eq!(area(&a) + area(&b), 24e6);
         for r in &a {
             for q in &b {
-                assert!(r[1] <= q[0] || r[0] >= q[1] || r[3] <= q[2] || r[2] >= q[3], "{r:?} {q:?}");
+                assert!(
+                    r[1] <= q[0] || r[0] >= q[1] || r[3] <= q[2] || r[2] >= q[3],
+                    "{r:?} {q:?}"
+                );
             }
         }
         std::fs::remove_dir_all(&c).unwrap();
@@ -692,7 +723,10 @@ mod prove {
         assert_eq!((m.regioni().len(), m.in_arrivo()), (0, 0));
         assert_eq!(m.da_fare(-8000.0, 1000.0), [Lavoro::Carica(0)]);
         assert_eq!(m.in_arrivo(), 1);
-        assert!(m.da_fare(-8000.0, 1000.0).is_empty(), "una regione in arrivo non si chiede due volte");
+        assert!(
+            m.da_fare(-8000.0, 1000.0).is_empty(),
+            "una regione in arrivo non si chiede due volte"
+        );
         m.esegui(Lavoro::Carica(0));
         segui(-6000.0);
         segui(-6000.0);
@@ -704,7 +738,11 @@ mod prove {
         let tenuta = m.regioni()[1].clone();
         segui(-15_000.0);
         assert_eq!(m.regioni().len(), 1);
-        assert_eq!(Arc::strong_count(&tenuta), 2, "chi la usa ancora non se la vede togliere");
+        assert_eq!(
+            Arc::strong_count(&tenuta),
+            2,
+            "chi la usa ancora non se la vede togliere"
+        );
         assert!(!m.viva(IdTassello::new(5, 1)) && m.esiste(IdTassello::new(5, 1)));
         std::fs::remove_dir_all(&c).unwrap();
     }
@@ -722,7 +760,11 @@ mod prove {
         assert!(m.carica(1).is_none());
         assert_eq!(m.padrone(IdTassello::new(4, 1)), Some(0));
         assert_eq!(m.padrone(IdTassello::new(8, 1)), None);
-        assert!(m.da_fare(5000.0, 1000.0).iter().all(|l| *l == Lavoro::Carica(0)));
+        assert!(
+            m.da_fare(5000.0, 1000.0)
+                .iter()
+                .all(|l| *l == Lavoro::Carica(0))
+        );
         std::fs::remove_dir_all(&c).unwrap();
     }
 }

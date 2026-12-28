@@ -118,24 +118,30 @@ impl Mondo {
 
 /// Da [`Forma`] a geometria per la scheda video, con normali e colori compatti.
 pub fn a_mesh(f: Forma) -> Mesh {
-    let mut m = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, f.posizioni)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, f.normali)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, f.uv)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_1, f.uv1)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, f.colori)
-        .with_inserted_indices(Indices::U32(f.indici));
+    let mut m = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::RENDER_WORLD,
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, f.posizioni)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, f.normali)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, f.uv)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_UV_1, f.uv1)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, f.colori)
+    .with_inserted_indices(Indices::U32(f.indici));
     // se una compressione non riesce la geometria resta com'è: si vede uguale, occupa solo di più
     let _ = m.compress_normals();
     m
 }
 
 fn maglia_a_mesh(f: Maglia) -> Mesh {
-    let mut m = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, f.posizioni)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, f.normali)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, f.uv)
-        .with_inserted_indices(Indices::U32(f.indici));
+    let mut m = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::RENDER_WORLD,
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, f.posizioni)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, f.normali)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, f.uv)
+    .with_inserted_indices(Indices::U32(f.indici));
     let _ = m.compress_normals();
     m
 }
@@ -147,7 +153,13 @@ fn costruisci_terreno(mag: &Magazzino, id: IdTassello, livello: u8) -> Fatto {
     let larga = |x: f64, z: f64| maglie.quota(ax + x, az + z);
     let m = if livello >= 2 {
         // bastano le quote larghe: il tassello non si apre nemmeno
-        maglia(LATO_TASSELLO, celle, &larga, Some((40.0, &larga)), &|_, _| false)
+        maglia(
+            LATO_TASSELLO,
+            celle,
+            &larga,
+            Some((40.0, &larga)),
+            &|_, _| false,
+        )
     } else {
         let vic = mag.vicinato(id);
         let fine_q = |x: f64, z: f64| vic.quota(ax + x, az + z) as f32;
@@ -228,7 +240,9 @@ fn costruisci_strade(mag: &Magazzino, id: IdTassello) -> Fatto {
     }
     let mut superfici = s.superfici;
     superfici.unisci(&sg_forme::piazze::piazze(&reg.rete, id));
-    superfici.unisci(&sg_forme::piazze::pedonali(&reg.rete, id, &|x, z| vic.quota(x, z)));
+    superfici.unisci(&sg_forme::piazze::pedonali(&reg.rete, id, &|x, z| {
+        vic.quota(x, z)
+    }));
     let lampioni = sg_forme::lampioni::posti(&reg.rete, id, &att);
     sg_forme::lampioni::forma(&lampioni, id, &mut superfici);
     if !superfici.vuota() {
@@ -256,7 +270,11 @@ fn costruisci(mag: &Magazzino, genere: Genere, id: IdTassello, livello: u8) -> F
 fn livello_terreno(d: f64, attuale: Option<u8>) -> Option<u8> {
     for (l, (fine, _)) in LIVELLI_TERRENO.iter().enumerate() {
         // si prepara prima che serva: lì il livello fine ha ancora la forma di quello grossolano
-        let margine = if attuale == Some(l as u8) { 260.0 } else { 160.0 };
+        let margine = if attuale == Some(l as u8) {
+            260.0
+        } else {
+            160.0
+        };
         if d < fine + margine {
             return Some(l as u8);
         }
@@ -282,7 +300,13 @@ struct Voglia {
 
 /// Che cosa serve attorno al punto. `coperte`: aree che l'orizzonte lascia
 /// ancora libere, dove il terreno largo deve restare.
-fn elenca(mag: &Magazzino, mondo: &Mondo, raggi: &Raggi, coperte: &[[f64; 4]], o: DVec3) -> Vec<Voglia> {
+fn elenca(
+    mag: &Magazzino,
+    mondo: &Mondo,
+    raggi: &Raggi,
+    coperte: &[[f64; 4]],
+    o: DVec3,
+) -> Vec<Voglia> {
     let mut v = Vec::new();
     let massimo = LIVELLI_TERRENO[2].0 + 260.0;
     let centro = IdTassello::che_contiene(o.x, o.z);
@@ -300,11 +324,25 @@ fn elenca(mag: &Magazzino, mondo: &Mondo, raggi: &Raggi, coperte: &[[f64; 4]], o
             let d = distanza(id, o.x, o.z);
             let attuale = |g| mondo.posti.get(&(g, id)).map(|p| p.livello);
             if let Some(l) = livello_terreno(d, attuale(Genere::Terreno)) {
-                v.push(Voglia { genere: Genere::Terreno, id, livello: l, urgenza: d });
+                v.push(Voglia {
+                    genere: Genere::Terreno,
+                    id,
+                    livello: l,
+                    urgenza: d,
+                });
             }
-            let m = if attuale(Genere::Strade).is_some() { 150.0 } else { 0.0 };
+            let m = if attuale(Genere::Strade).is_some() {
+                150.0
+            } else {
+                0.0
+            };
             if d < raggi.strade + m {
-                v.push(Voglia { genere: Genere::Strade, id, livello: 0, urgenza: d * 0.8 });
+                v.push(Voglia {
+                    genere: Genere::Strade,
+                    id,
+                    livello: 0,
+                    urgenza: d * 0.8,
+                });
             }
         }
     }
@@ -316,7 +354,9 @@ fn elenca(mag: &Magazzino, mondo: &Mondo, raggi: &Raggi, coperte: &[[f64; 4]], o
     for (area, nuovi) in aree.chain(coperte.iter().map(|a| (*a, false))) {
         for id in riquadri(&area) {
             // dove la regione non c'è più i riquadri restano, ma non se ne fanno altri
-            if !visti.insert(id) || (!nuovi && !mondo.posti.contains_key(&(Genere::TerrenoLontano, id))) {
+            if !visti.insert(id)
+                || (!nuovi && !mondo.posti.contains_key(&(Genere::TerrenoLontano, id)))
+            {
                 continue;
             }
             let d = |v: f64, m: f64| (m - v).max(v - m - l).max(0.0);
@@ -344,7 +384,10 @@ pub(crate) fn aggiorna(
     mut forme: ResMut<Assets<Mesh>>,
     mut pronti: MessageWriter<MarciapiediPronti>,
     mut visibili: Query<&mut Visibility>,
-    (mut lampioni, orizzonte): (ResMut<crate::luci::Lampioni>, Res<crate::orizzonte::Orizzonti>),
+    (mut lampioni, orizzonte): (
+        ResMut<crate::luci::Lampioni>,
+        Res<crate::orizzonte::Orizzonti>,
+    ),
 ) {
     let _orologio = crate::Orologio::di("pezzi");
     let (Some(mag), Some(mat)) = (mag, mat) else {
@@ -394,7 +437,10 @@ pub(crate) fn aggiorna(
             })
             .collect();
         if genere == Genere::Strade {
-            pronti.write(MarciapiediPronti { id, piani: fatto.marciapiedi });
+            pronti.write(MarciapiediPronti {
+                id,
+                piani: fatto.marciapiedi,
+            });
             lampioni.per_tassello.insert(id, fatto.lampioni);
             lampioni.versione += 1;
         }
@@ -452,7 +498,10 @@ pub(crate) fn aggiorna(
                 commands.entity(e).despawn();
             }
             if k.0 == Genere::Strade {
-                pronti.write(MarciapiediPronti { id: k.1, piani: Vec::new() });
+                pronti.write(MarciapiediPronti {
+                    id: k.1,
+                    piani: Vec::new(),
+                });
                 lampioni.per_tassello.remove(&k.1);
                 lampioni.versione += 1;
             }
@@ -466,18 +515,27 @@ pub(crate) fn aggiorna(
         let l = LATO_TASSELLO * RIQUADRO as f64;
         let d = |v: f64, m: f64| (m - v).max(v - m - l);
         // lontano non c'è terreno fine: inutile contare i tasselli
-        let vicino = d(occhio.0.x, q.ix as f64 * l).max(d(occhio.0.z, q.iz as f64 * l)) < LIVELLI_TERRENO[2].0 + 300.0;
-        let coperto = vicino && (0..RIQUADRO * RIQUADRO).all(|k| {
-            let id = IdTassello::new(q.ix * RIQUADRO + k % RIQUADRO, q.iz * RIQUADRO + k / RIQUADRO);
-            !mag.esiste(id)
-                || mondo
-                    .posti
-                    .get(&(Genere::Terreno, id))
-                    .is_some_and(|t| !t.entita.is_empty())
-        });
+        let vicino = d(occhio.0.x, q.ix as f64 * l).max(d(occhio.0.z, q.iz as f64 * l))
+            < LIVELLI_TERRENO[2].0 + 300.0;
+        let coperto = vicino
+            && (0..RIQUADRO * RIQUADRO).all(|k| {
+                let id = IdTassello::new(
+                    q.ix * RIQUADRO + k % RIQUADRO,
+                    q.iz * RIQUADRO + k / RIQUADRO,
+                );
+                !mag.esiste(id)
+                    || mondo
+                        .posti
+                        .get(&(Genere::Terreno, id))
+                        .is_some_and(|t| !t.entita.is_empty())
+            });
         for e in &p.entita {
             if let Ok(mut v) = visibili.get_mut(*e) {
-                let voluta = if coperto { Visibility::Hidden } else { Visibility::Inherited };
+                let voluta = if coperto {
+                    Visibility::Hidden
+                } else {
+                    Visibility::Inherited
+                };
                 v.set_if_neq(voluta);
             }
         }
@@ -499,6 +557,11 @@ impl Plugin for PezziPlugin {
         app.init_resource::<Mondo>()
             .init_resource::<Raggi>()
             .add_message::<MarciapiediPronti>()
-            .add_systems(Update, aggiorna.after(crate::regioni::SeguiRegioni).before(SeguiOcchio));
+            .add_systems(
+                Update,
+                aggiorna
+                    .after(crate::regioni::SeguiRegioni)
+                    .before(SeguiOcchio),
+            );
     }
 }

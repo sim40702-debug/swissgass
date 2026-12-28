@@ -60,7 +60,12 @@ fn esegui(argomenti: &[&str]) -> Result<bool> {
             Ok(true)
         }
         ["scarico", entrata, uscita, elenco] => {
-            riduci::riduci(Path::new(entrata), Path::new(uscita), riduci::BORDO, Some(Path::new(elenco)))?;
+            riduci::riduci(
+                Path::new(entrata),
+                Path::new(uscita),
+                riduci::BORDO,
+                Some(Path::new(elenco)),
+            )?;
             Ok(true)
         }
         ["manifesto", cartella, uscita] => {

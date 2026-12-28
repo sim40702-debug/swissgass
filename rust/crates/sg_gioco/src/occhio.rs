@@ -61,7 +61,12 @@ pub fn bagliore() -> Bloom {
     }
 }
 
-pub fn crea(mut commands: Commands, radice: Res<Radice>, scala: Res<ScalaInterna>, bersaglio: Option<Res<crate::scatti::Pellicola>>) {
+pub fn crea(
+    mut commands: Commands,
+    radice: Res<Radice>,
+    scala: Res<ScalaInterna>,
+    bersaglio: Option<Res<crate::scatti::Pellicola>>,
+) {
     let mut e = commands.spawn((
         Name::new("occhio"),
         Camera3d::default(),
@@ -84,7 +89,14 @@ pub fn crea(mut commands: Commands, radice: Res<Radice>, scala: Res<ScalaInterna
             taglio: 0,
         },
         bagliore(),
-        (Finale::default(), Mosso { forza: 0.0, campioni: 8, dt: 0.0 }),
+        (
+            Finale::default(),
+            Mosso {
+                forza: 0.0,
+                campioni: 8,
+                dt: 0.0,
+            },
+        ),
         // l'acqua legge ciò che ha dietro; la copia la fa `sg_grafica::dietro`
         bevy::pbr::ScreenSpaceTransmission {
             steps: 0,
@@ -141,7 +153,11 @@ fn segui(
     let posa = guida.sim.posa();
     let q = posa.quaternione();
     let giro = Quat::from_xyzw(q[0] as f32, q[1] as f32, q[2] as f32, q[3] as f32);
-    let ang = if v.scheda.carreggiata > 0.0 { v.direzione } else { v.angolo };
+    let ang = if v.scheda.carreggiata > 0.0 {
+        v.direzione
+    } else {
+        v.angolo
+    };
     let avanti = DVec3::new(-ang.sin(), 0.0, -ang.cos());
     let dt = tempo.delta_secs_f64();
     let t = tempo.elapsed_secs_wrapped();
@@ -153,21 +169,40 @@ fn segui(
     *stretta = Some(*vista);
     let mut ripartito = guida.sim.eventi().contains(&sg_fisica::Evento::Ripartito);
     ripartito |= cambiata;
-    let scossa = tel.vibrazione * (0.0016 * corsa * corsa + 0.0004 * corsa) * if v.in_aria { 0.0 } else { 1.0 };
+    let scossa = tel.vibrazione
+        * (0.0016 * corsa * corsa + 0.0004 * corsa)
+        * if v.in_aria { 0.0 } else { 1.0 };
 
     if *vista == Vista::Casco && v.caduta <= 0.0 {
         // la testa resta più dritta della moto e guarda verso la strada
         let su = (Vec3::Y * 0.42 + giro * Vec3::Y * 0.58).normalize();
         let auto = v.scheda.carreggiata > 0.0;
         // un po' più indietro degli occhi veri: così in fondo si vedono manubrio e strumenti
-        let testa = giro * (Vec3::from(modello.0.occhi) + if auto { Vec3::ZERO } else { Vec3::new(0.0, 0.05, 0.34) });
+        let testa = giro
+            * (Vec3::from(modello.0.occhi)
+                + if auto {
+                    Vec3::ZERO
+                } else {
+                    Vec3::new(0.0, 0.05, 0.34)
+                });
         inq.occhio = p + testa.as_dvec3();
-        let dir = giro * Vec3::new(-(v.sterzo_dolce as f32) * -0.10, if auto { -0.06 } else { -0.30 }, -1.0).normalize();
+        let dir = giro
+            * Vec3::new(
+                -(v.sterzo_dolce as f32) * -0.10,
+                if auto { -0.06 } else { -0.30 },
+                -1.0,
+            )
+            .normalize();
         let dir = dir + Vec3::new(trema(t, 9.0), trema(t + 7.0, 11.0), 0.0) * scossa * 1.6;
         inq.guarda = inq.occhio + dir.as_dvec3();
         inq.su = su;
         let largo = 78.0 + 8.0 * tel.campo * corsa;
-        inq.fov += (largo - inq.fov) * if ripartito { 1.0 } else { 1.0 - (-dt as f32 * 3.0).exp() };
+        inq.fov += (largo - inq.fov)
+            * if ripartito {
+                1.0
+            } else {
+                1.0 - (-dt as f32 * 3.0).exp()
+            };
         return;
     }
     if *vista == Vista::Ruota {
@@ -178,10 +213,18 @@ fn segui(
         let suola = suolo.suolo.quota_suolo(o.x, o.z, o.y).y;
         o.y = o.y.max(suola + 0.22);
         inq.occhio = o;
-        inq.guarda = p + avanti * 3.2 + DVec3::Y * 0.62 + DVec3::new(0.0, (trema(t, 13.0) * scossa * 4.0) as f64, 0.0);
+        inq.guarda = p
+            + avanti * 3.2
+            + DVec3::Y * 0.62
+            + DVec3::new(0.0, (trema(t, 13.0) * scossa * 4.0) as f64, 0.0);
         inq.su = (Vec3::Y * 0.8 + giro * Vec3::Y * 0.2).normalize();
         let largo = 68.0 + 14.0 * tel.campo * corsa;
-        inq.fov += (largo - inq.fov) * if ripartito { 1.0 } else { 1.0 - (-dt as f32 * 3.0).exp() };
+        inq.fov += (largo - inq.fov)
+            * if ripartito {
+                1.0
+            } else {
+                1.0 - (-dt as f32 * 3.0).exp()
+            };
         return;
     }
     let (dietro, alto) = match (*vista, galleria) {
@@ -211,24 +254,42 @@ fn segui(
         let k = 1.0 - (-dt * 6.5).exp();
         inq.occhio = inq.occhio.lerp(voluto, k);
     }
-    let scosse = DVec3::new(trema(t, 8.0) as f64, trema(t + 3.0, 10.0) as f64, trema(t + 9.0, 7.0) as f64) * (scossa * 8.0) as f64;
+    let scosse = DVec3::new(
+        trema(t, 8.0) as f64,
+        trema(t + 3.0, 10.0) as f64,
+        trema(t + 9.0, 7.0) as f64,
+    ) * (scossa * 8.0) as f64;
     inq.guarda = p + avanti * 4.0 + DVec3::Y * 1.1 + scosse;
     inq.su = (Vec3::Y * 0.88 + giro * Vec3::Y * 0.12).normalize();
     // il campo visivo si allarga un po' con la velocità
     let largo = tel.campo_base + 14.0 * tel.campo * corsa;
-    inq.fov += (largo - inq.fov) * if ripartito { 1.0 } else { 1.0 - (-dt as f32 * 3.0).exp() };
+    inq.fov += (largo - inq.fov)
+        * if ripartito {
+            1.0
+        } else {
+            1.0 - (-dt as f32 * 3.0).exp()
+        };
 }
 
 fn applica(
     inq: Res<Inquadratura>,
-    mut occhio: Query<(&mut Transform, &mut big_space::prelude::CellCoord, &mut Projection), (With<Occhio>, Without<LuceDelCielo>)>,
+    mut occhio: Query<
+        (
+            &mut Transform,
+            &mut big_space::prelude::CellCoord,
+            &mut Projection,
+        ),
+        (With<Occhio>, Without<LuceDelCielo>),
+    >,
     amb: Res<Ambiente>,
     mut sole: Query<&mut Transform, With<LuceDelCielo>>,
 ) {
     if let Ok((mut t, mut c, mut pr)) = occhio.single_mut() {
         let (cella, scarto) = posto(inq.occhio);
         c.set_if_neq(cella);
-        let dir = (inq.guarda - inq.occhio).as_vec3().normalize_or(Vec3::NEG_Z);
+        let dir = (inq.guarda - inq.occhio)
+            .as_vec3()
+            .normalize_or(Vec3::NEG_Z);
         *t = Transform::from_translation(scarto).looking_to(dir, inq.su);
         if let Projection::Perspective(p) = &mut *pr {
             let f = inq.fov.to_radians();
@@ -237,7 +298,11 @@ fn applica(
             }
         }
     }
-    let dir = if amb.sole.y > -0.02 { amb.sole } else { amb.luna };
+    let dir = if amb.sole.y > -0.02 {
+        amb.sole
+    } else {
+        amb.luna
+    };
     for mut t in &mut sole {
         let nuovo = Transform::default().looking_to(-dir, Vec3::Y);
         if t.rotation.angle_between(nuovo.rotation) > 0.0004 {

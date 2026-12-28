@@ -2,12 +2,12 @@
 
 use crate::guida::{Guida, SuoloVivo, metti_su_strada};
 use crate::occhio::{Inquadratura, Vista};
-use sg_fisica::Comandi;
 use bevy::math::DVec3;
 use bevy::prelude::*;
 use bevy::render::render_resource::TextureFormat;
 use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured};
 use serde::Deserialize;
+use sg_fisica::Comandi;
 use sg_grafica::ambiente::{Ambiente, Meteo, Volta};
 use sg_grafica::nuvole::Nuvole;
 use sg_grafica::temporale::Temporale;
@@ -113,8 +113,8 @@ pub struct Rullino {
 }
 
 fn leggi(p: &Path) -> anyhow::Result<Vec<Voce>> {
-    let testo =
-        std::fs::read_to_string(p).map_err(|e| anyhow::anyhow!("non riesco a leggere {}: {e}", p.display()))?;
+    let testo = std::fs::read_to_string(p)
+        .map_err(|e| anyhow::anyhow!("non riesco a leggere {}: {e}", p.display()))?;
     Ok(serde_json::from_str::<Elenco>(&testo)?.inquadrature)
 }
 
@@ -123,7 +123,8 @@ impl Rullino {
         std::fs::create_dir_all(&o.cartella)?;
         let mut tutte = leggi(&o.inquadrature)?;
         // inquadrature nuove della versione Rust, accanto a questo programma nella repository
-        let nuove = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../strumenti/sg_prove/inquadrature.json");
+        let nuove = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../strumenti/sg_prove/inquadrature.json");
         if nuove.is_file() {
             tutte.extend(leggi(&nuove)?);
         }
@@ -146,7 +147,8 @@ impl Rullino {
             cartella: o.cartella.clone(),
             misura: o.misura,
             attesa: o.attesa,
-            veicolo: sg_fisica::IdVeicolo::da_sigla(&o.scelte.partita.veicolo).unwrap_or(sg_fisica::IdVeicolo::Sm450),
+            veicolo: sg_fisica::IdVeicolo::da_sigla(&o.scelte.partita.veicolo)
+                .unwrap_or(sg_fisica::IdVeicolo::Sm450),
             attuale: 0,
             contati: 0,
             in_corso: false,
@@ -159,7 +161,11 @@ impl Rullino {
 #[derive(Resource)]
 pub struct Pellicola(pub Handle<Image>);
 
-pub fn prepara_pellicola(mut commands: Commands, mut immagini: ResMut<Assets<Image>>, r: Res<Rullino>) {
+pub fn prepara_pellicola(
+    mut commands: Commands,
+    mut immagini: ResMut<Assets<Image>>,
+    r: Res<Rullino>,
+) {
     let i = Image::new_target_texture(r.misura.x, r.misura.y, TextureFormat::Rgba8UnormSrgb, None);
     commands.insert_resource(Pellicola(immagini.add(i)));
 }
@@ -224,7 +230,6 @@ pub fn gira(
         Option<Res<bevy::render::renderer::RenderDevice>>,
     ),
     mut esci: MessageWriter<AppExit>,
-
 ) {
     if r.in_corso {
         return;
@@ -299,7 +304,13 @@ pub fn gira(
     }
     r.contati += 1;
     // il mondo e le mappe devono essere pronti, poi l'upscaling si riempie
-    let pronto = mondo.pronto() && mappe.pronte() && acque.pronte() && veicolo.0 && case.pronte() && arredo.pronto() && verde.pronto();
+    let pronto = mondo.pronto()
+        && mappe.pronte()
+        && acque.pronte()
+        && veicolo.0
+        && case.pronte()
+        && arredo.pronto()
+        && verde.pronto();
     // una volta partiti non ci si ferma più: muovendosi c'è sempre qualcosa che arriva, come nel gioco
     let in_corsa = s.moto.is_some() && r.contati > 6;
     if !pronto && !in_corsa && r.contati < 20_000 {
@@ -327,7 +338,11 @@ pub fn gira(
         return;
     }
     if std::env::var("SG_TEMPI").is_ok() {
-        println!("fotogramma {} a {:.1} s", r.contati, r.inizio.elapsed().as_secs_f32());
+        println!(
+            "fotogramma {} a {:.1} s",
+            r.contati,
+            r.inizio.elapsed().as_secs_f32()
+        );
     }
     for mut l in &mut sole {
         if !l.shadow_maps_enabled {
@@ -372,7 +387,14 @@ pub fn gira(
                 peso_dietro: c.peso_dietro,
                 peso_avanti: 0.0,
             });
-            let Guida { sim, fissi: Some(com), .. } = &mut *guida else { return };
+            let Guida {
+                sim,
+                fissi: Some(com),
+                ..
+            } = &mut *guida
+            else {
+                return;
+            };
             for _ in disegnati..tutti {
                 sim.avanza(1.0 / 30.0, com, &suolo.suolo);
             }
@@ -380,7 +402,10 @@ pub fn gira(
             if let Some(v) = c.verso {
                 let p = guida.posizione();
                 let punti = sg_mondo::percorso::Grafo::nuovo(&mag).giro(&[[p.x, p.z], v]);
-                guida.automatico = Some(sg_mondo::percorso::PilotaAutomatico::nuovo(punti, c.kmh / 3.6));
+                guida.automatico = Some(sg_mondo::percorso::PilotaAutomatico::nuovo(
+                    punti,
+                    c.kmh / 3.6,
+                ));
                 guida.fissi = None;
             }
             inq.segue = !c.vista.is_empty();
@@ -405,9 +430,20 @@ pub fn gira(
         if r.contati > 10 {
             let ms = r.ottavo.elapsed().as_secs_f32() * 1000.0 / (r.contati - 8) as f32;
             println!("{}: {ms:.1} ms a fotogramma", s.id);
-            if let Some((usata, riservata, voci)) = dispositivo.as_ref().and_then(|d| crate::diagnosi::memoria_video(d)) {
-                let cosa: Vec<String> = voci.iter().take(14).map(|(n, m)| format!("{n} {m:.0}")).collect();
-                println!("{}: memoria video {usata:.0} MB (riservati {riservata:.0}): {}", s.id, cosa.join(", "));
+            if let Some((usata, riservata, voci)) = dispositivo
+                .as_ref()
+                .and_then(|d| crate::diagnosi::memoria_video(d))
+            {
+                let cosa: Vec<String> = voci
+                    .iter()
+                    .take(14)
+                    .map(|(n, m)| format!("{n} {m:.0}"))
+                    .collect();
+                println!(
+                    "{}: memoria video {usata:.0} MB (riservati {riservata:.0}): {}",
+                    s.id,
+                    cosa.join(", ")
+                );
             }
         }
         r.in_corso = true;

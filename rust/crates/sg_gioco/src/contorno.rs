@@ -62,7 +62,11 @@ fn attorno(
         0.0
     };
     let k = 1.0 - (-dt * if voluto > *gocce { 0.5 } else { 1.2 }).exp();
-    *gocce = if *vista == Vista::Casco { *gocce + (voluto - *gocce) * k } else { 0.0 };
+    *gocce = if *vista == Vista::Casco {
+        *gocce + (voluto - *gocce) * k
+    } else {
+        0.0
+    };
     for mut f in &mut finali {
         f.danno = danno;
         f.gocce = *gocce;

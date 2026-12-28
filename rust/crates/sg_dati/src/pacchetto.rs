@@ -356,7 +356,12 @@ impl Pacchetto {
     }
 
     /// Un blocco compresso, controllato.
-    fn byte_blocco(&self, inizio: u64, lunghezza: u32, attesa: &[u8; 32]) -> Result<Vec<u8>, Errore> {
+    fn byte_blocco(
+        &self,
+        inizio: u64,
+        lunghezza: u32,
+        attesa: &[u8; 32],
+    ) -> Result<Vec<u8>, Errore> {
         let mut byte = vec![0u8; lunghezza as usize];
         {
             let mut file = self
@@ -408,10 +413,19 @@ impl Pacchetto {
 
     /// Scrive un altro pacchetto con solo una parte dei tasselli. Delle foto resta solo il livello pieno: gli
     /// altri si rifanno aprendo ([`crate::foto`]). Il blocco della regione resta intero.
-    pub fn riduci(&self, uscita: &Path, tieni: impl Fn(&VoceIndice) -> bool) -> Result<u64, Errore> {
+    pub fn riduci(
+        &self,
+        uscita: &Path,
+        tieni: impl Fn(&VoceIndice) -> bool,
+    ) -> Result<u64, Errore> {
         let disco = |e| Errore::Disco(uscita.to_path_buf(), e);
         let mut corpo = self.byte_blocco(self.regione.0, self.regione.1, &self.regione.2)?;
-        let mut voci: Vec<_> = self.voci.values().filter(|v| tieni(&v.0)).copied().collect();
+        let mut voci: Vec<_> = self
+            .voci
+            .values()
+            .filter(|v| tieni(&v.0))
+            .copied()
+            .collect();
         voci.sort_by_key(|v| (v.0.id.iz, v.0.id.ix));
         let mut tasselli = Vec::with_capacity(voci.len());
         for (v, _) in &voci {
@@ -420,7 +434,10 @@ impl Pacchetto {
             tasselli.push((v.id, v.cuore, t));
         }
         let ordinati: Vec<_> = tasselli.iter().collect();
-        for ((v, impronta_nuova), blocco) in voci.iter_mut().zip(comprimi_tasselli(&ordinati).map_err(disco)?) {
+        for ((v, impronta_nuova), blocco) in voci
+            .iter_mut()
+            .zip(comprimi_tasselli(&ordinati).map_err(disco)?)
+        {
             v.inizio = corpo.len() as u64;
             v.lunghezza = blocco.len() as u32;
             *impronta_nuova = impronta(&blocco);
@@ -541,7 +558,10 @@ mod prove {
         let mut foto = vec![0; crate::foto::BYTE_PIENO];
         let parametri = texpresso::Params::default();
         texpresso::Format::Bc1.compress(&rgba, 256, 256, parametri, &mut foto);
-        let t = Tassello { foto_bc1: foto.clone(), ..Default::default() };
+        let t = Tassello {
+            foto_bc1: foto.clone(),
+            ..Default::default()
+        };
         let id = IdTassello::new(0, 0);
         let (a, b) = (c.join("a.sgr"), c.join("b.sgr"));
         scrivi(&a, &Regione::default(), &[(id, true, t)]).unwrap();

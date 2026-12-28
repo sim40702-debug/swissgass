@@ -1,5 +1,7 @@
 {
  "inquadrature": [
+    {"id": "bordo_solo", "nome": "Con la sola regione di Locarno: dove finisce il suo bordo da 1 km (x = 9000)", "x": 8700, "z": -900, "ora": 14, "meteo": "sereno",
+     "cam": {"assoluto": true, "dx": -160, "dy": 60, "dz": 40, "gx": 500, "gy": -40, "gz": -60}},
     {"id": "confine_strada", "nome": "Il confine tra due regioni sulla cantonale (x = 8000)", "x": 7990, "z": -830, "ora": 14, "meteo": "sereno",
      "cam": {"assoluto": true, "dx": -14, "dy": 3.2, "dz": 5, "gx": 30, "gy": 0.5, "gz": -2}},
     {"id": "confine_alto", "nome": "Il confine tra due regioni dall'alto: fiume Ticino, campi, versanti", "x": 7990, "z": -830, "ora": 11, "meteo": "sereno",

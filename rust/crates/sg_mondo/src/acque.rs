@@ -44,7 +44,11 @@ const PER_FOTOGRAMMA: usize = 12;
 
 impl Acque {
     pub fn pronte(&self) -> bool {
-        self.avviate && self.regioni.values().all(|b| b.lavoro.is_none() && b.resto.is_empty())
+        self.avviate
+            && self
+                .regioni
+                .values()
+                .all(|b| b.lavoro.is_none() && b.resto.is_empty())
     }
 }
 
@@ -52,7 +56,10 @@ impl Acque {
 pub fn misura(mag: &Magazzino, r: &RegioneViva) -> (f32, usize) {
     let t = std::time::Instant::now();
     let v = prepara(mag, r);
-    (t.elapsed().as_secs_f32(), v.iter().map(|p| p.acqua.indici.len() / 3).sum())
+    (
+        t.elapsed().as_secs_f32(),
+        v.iter().map(|p| p.acqua.indici.len() / 3).sum(),
+    )
 }
 
 fn prepara(mag: &Magazzino, r: &RegioneViva) -> Vec<Pronta> {
@@ -63,32 +70,61 @@ fn prepara(mag: &Magazzino, r: &RegioneViva) -> Vec<Pronta> {
     let mio = |a: Acqua, o: DVec2| {
         let q: Vec<[f32; 4]> = mie
             .iter()
-            .map(|m| [(m[0] - o.x) as f32, (m[1] - o.x) as f32, (m[2] - o.y) as f32, (m[3] - o.y) as f32])
+            .map(|m| {
+                [
+                    (m[0] - o.x) as f32,
+                    (m[1] - o.x) as f32,
+                    (m[2] - o.y) as f32,
+                    (m[3] - o.y) as f32,
+                ]
+            })
             .collect();
         a.ritaglia(&q)
     };
     let tocca = |p: &[[f64; 2]]| {
-        let m = p.iter().fold([f64::MAX, f64::MIN, f64::MAX, f64::MIN], |r, q| {
-            [r[0].min(q[0]), r[1].max(q[0]), r[2].min(q[1]), r[3].max(q[1])]
-        });
+        let m = p
+            .iter()
+            .fold([f64::MAX, f64::MIN, f64::MAX, f64::MIN], |r, q| {
+                [
+                    r[0].min(q[0]),
+                    r[1].max(q[0]),
+                    r[2].min(q[1]),
+                    r[3].max(q[1]),
+                ]
+            });
         // un fiume è largo: qualche metro in più
-        mie.iter()
-            .any(|r| m[0] < r[1] + 20.0 && m[1] > r[0] - 20.0 && m[2] < r[3] + 20.0 && m[3] > r[2] - 20.0)
+        mie.iter().any(|r| {
+            m[0] < r[1] + 20.0 && m[1] > r[0] - 20.0 && m[2] < r[3] + 20.0 && m[3] > r[2] - 20.0
+        })
     };
     let mut v = Vec::new();
     for s in reg.specchi.iter().filter(|s| tocca(&s.contorno)) {
-        let Some(c) = s.contorno.first() else { continue };
+        let Some(c) = s.contorno.first() else {
+            continue;
+        };
         let o = DVec2::from(*c);
         let a = mio(specchio(s, o, &quota), o);
         if !a.indici.is_empty() {
-            v.push(Pronta { origine: o, acqua: a, lago: true });
+            v.push(Pronta {
+                origine: o,
+                acqua: a,
+                lago: true,
+            });
         }
     }
     let mut gruppi: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
-    for (i, f) in reg.fiumi.iter().enumerate().filter(|(_, f)| tocca(&f.punti)) {
+    for (i, f) in reg
+        .fiumi
+        .iter()
+        .enumerate()
+        .filter(|(_, f)| tocca(&f.punti))
+    {
         if let Some(p) = f.punti.get(f.punti.len() / 2) {
             gruppi
-                .entry(((p[0] / GRUPPO).floor() as i64, (p[1] / GRUPPO).floor() as i64))
+                .entry((
+                    (p[0] / GRUPPO).floor() as i64,
+                    (p[1] / GRUPPO).floor() as i64,
+                ))
                 .or_default()
                 .push(i);
         }
@@ -106,10 +142,13 @@ fn prepara(mag: &Magazzino, r: &RegioneViva) -> Vec<Pronta> {
                 .entry(id)
                 .or_insert_with(|| mag.tassello_di_passaggio(id))
                 .as_ref()
-                .map_or_else(|| quota(x, z), |t| {
-                    let (a, b) = id.angolo();
-                    t.dati.quote.altezza(x - a, z - b)
-                })
+                .map_or_else(
+                    || quota(x, z),
+                    |t| {
+                        let (a, b) = id.angolo();
+                        t.dati.quote.altezza(x - a, z - b)
+                    },
+                )
         };
         let mut a = Acqua::default();
         for i in &gruppi[&k] {
@@ -117,7 +156,11 @@ fn prepara(mag: &Magazzino, r: &RegioneViva) -> Vec<Pronta> {
         }
         let a = mio(a, o);
         if !a.indici.is_empty() {
-            v.push(Pronta { origine: o, acqua: a, lago: false });
+            v.push(Pronta {
+                origine: o,
+                acqua: a,
+                lago: false,
+            });
         }
     }
     v
@@ -136,7 +179,9 @@ fn aggiorna(
     mut visibili: Query<&mut Visibility>,
 ) {
     let _orologio = crate::Orologio::di("acque");
-    let (Some(mag), Some(mat)) = (mag, mat) else { return };
+    let (Some(mag), Some(mat)) = (mag, mat) else {
+        return;
+    };
     let acque = &mut *acque;
     let vive = mag.regioni();
     // finché le regioni di qui non ci sono non si può dire che l'acqua è pronta
@@ -171,11 +216,14 @@ fn aggiorna(
         let quanti = posti.min(b.resto.len());
         posti -= quanti;
         for p in b.resto.split_off(b.resto.len() - quanti) {
-            let m = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
-                .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, p.acqua.posizioni)
-                .with_inserted_attribute(CORRENTE, p.acqua.corrente)
-                .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, p.acqua.uv)
-                .with_inserted_indices(Indices::U32(p.acqua.indici));
+            let m = Mesh::new(
+                PrimitiveTopology::TriangleList,
+                RenderAssetUsages::RENDER_WORLD,
+            )
+            .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, p.acqua.posizioni)
+            .with_inserted_attribute(CORRENTE, p.acqua.corrente)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, p.acqua.uv)
+            .with_inserted_indices(Indices::U32(p.acqua.indici));
             let (cella, scarto) = posto(DVec3::new(p.origine.x, 0.0, p.origine.y));
             let e = commands
                 .spawn((
@@ -197,7 +245,11 @@ fn aggiorna(
             let c = DVec2::new(occhio.0.x, occhio.0.z) - (*o + DVec2::splat(GRUPPO / 2.0));
             let vicino = c.abs().max_element() < 4500.0;
             if let Ok(mut v) = visibili.get_mut(*e) {
-                v.set_if_neq(if vicino { Visibility::Inherited } else { Visibility::Hidden });
+                v.set_if_neq(if vicino {
+                    Visibility::Inherited
+                } else {
+                    Visibility::Hidden
+                });
             }
         }
     }

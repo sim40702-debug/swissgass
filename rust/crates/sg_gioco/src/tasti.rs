@@ -54,7 +54,10 @@ fn premuti(
         scelte.0.partita.mappa_impennate = guida.sim.cambia_mappa_impennate();
     }
     if appena(Azione::Ora) {
-        let dopo = TAPPE.into_iter().find(|t| *t > amb.ora + 0.05).unwrap_or(TAPPE[0]);
+        let dopo = TAPPE
+            .into_iter()
+            .find(|t| *t > amb.ora + 0.05)
+            .unwrap_or(TAPPE[0]);
         scelte.0.partita.ora = dopo;
     }
 }

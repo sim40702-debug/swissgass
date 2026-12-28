@@ -62,4 +62,3 @@ strati! {
     Tessuto = "tessuto", 1.0, 0.8, [200, 200, 200];
     Bianco = "bianco", 1.0, 0.3, [230, 230, 230];
 }
-

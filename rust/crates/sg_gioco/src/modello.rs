@@ -65,7 +65,9 @@ impl Default for Misure {
         // SM 450
         Self {
             occhi: [0.0, 1.653, -0.133],
-            faro: Some(Faro { centro: [0.0, 0.872, -0.635] }),
+            faro: Some(Faro {
+                centro: [0.0, 0.872, -0.635],
+            }),
             fari: None,
             scarichi: Vec::new(),
             volante: None,
@@ -83,7 +85,9 @@ impl Misure {
         {
             return f.centri.iter().map(|c| Vec3::from(*c)).sum::<Vec3>() / f.centri.len() as f32;
         }
-        self.faro.as_ref().map_or(Vec3::new(0.0, 0.85, -0.7), |f| f.centro.into())
+        self.faro
+            .as_ref()
+            .map_or(Vec3::new(0.0, 0.85, -0.7), |f| f.centro.into())
     }
     /// Rotazione del volante attorno al suo asse.
     pub fn giro_volante(&self, angolo: f32) -> Option<(Vec3, Quat)> {
@@ -114,7 +118,14 @@ pub fn percorso(id: IdVeicolo) -> &'static str {
 /// Il file del modello, se c'è; altrimenti la SM 450.
 pub fn file(id: IdVeicolo) -> &'static str {
     let p = percorso(id);
-    if crate::percorsi::risorse().join(format!("{p}.glb")).is_file() { p } else { percorso(IdVeicolo::Sm450) }
+    if crate::percorsi::risorse()
+        .join(format!("{p}.glb"))
+        .is_file()
+    {
+        p
+    } else {
+        percorso(IdVeicolo::Sm450)
+    }
 }
 
 pub fn leggi(id: IdVeicolo) -> anyhow::Result<Misure> {
@@ -131,9 +142,16 @@ mod prove {
     fn ogni_veicolo_ha_misure_buone() {
         for id in sg_fisica::ORDINE {
             let m = leggi(id).unwrap_or_else(|e| panic!("{id:?}: {e}"));
-            assert!(m.occhi[1] > 0.9 && m.occhi[1] < 2.0, "{id:?}: occhi {:?}", m.occhi);
+            assert!(
+                m.occhi[1] > 0.9 && m.occhi[1] < 2.0,
+                "{id:?}: occhi {:?}",
+                m.occhi
+            );
             assert!(m.faro().z < -0.3, "{id:?}: faro {:?}", m.faro());
-            assert!(!m.scarichi.is_empty() && m.scarichi[0].uscita[2] > 0.0, "{id:?}: scarico davanti");
+            assert!(
+                !m.scarichi.is_empty() && m.scarichi[0].uscita[2] > 0.0,
+                "{id:?}: scarico davanti"
+            );
             for o in ["bacino", "testa", "mano_s", "mano_d", "piede_s", "piede_d"] {
                 assert!(m.pilota.ossa.contains_key(o), "{id:?}: manca {o}");
             }

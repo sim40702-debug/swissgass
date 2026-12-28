@@ -53,14 +53,17 @@ fn main() -> anyhow::Result<()> {
     if let Some(cartella) = dopo("--foto") {
         let mut scelte = Impostazioni::default();
         scelte.grafica.profilo = match dopo("--profilo") {
-            Some(p) => Some(Profilo::da_chiave(&p).with_context(|| format!("profilo sconosciuto: {p}"))?),
+            Some(p) => {
+                Some(Profilo::da_chiave(&p).with_context(|| format!("profilo sconosciuto: {p}"))?)
+            }
             None => Some(Profilo::Alta),
         };
         if let Some(v) = dopo("--veicolo") {
             scelte.partita.veicolo = v;
         }
         for nome in dopo("--senza").iter().flat_map(|e| e.split(',')) {
-            let e: Effetto = serde_json::from_value(nome.into()).with_context(|| format!("effetto sconosciuto: {nome}"))?;
+            let e: Effetto = serde_json::from_value(nome.into())
+                .with_context(|| format!("effetto sconosciuto: {nome}"))?;
             scelte.grafica.imposta(e, false);
         }
         return app::fotografa(Opzioni {

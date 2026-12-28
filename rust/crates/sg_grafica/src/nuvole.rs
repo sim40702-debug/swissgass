@@ -8,7 +8,8 @@ use bevy::prelude::*;
 use bevy::render::extract_resource::{ExtractResource, ExtractResourcePlugin};
 use bevy::render::render_asset::RenderAssets;
 use bevy::render::render_resource::binding_types::{
-    sampler, storage_buffer_read_only_sized, texture_2d, texture_3d, texture_storage_2d, uniform_buffer,
+    sampler, storage_buffer_read_only_sized, texture_2d, texture_3d, texture_storage_2d,
+    uniform_buffer,
 };
 use bevy::render::render_resource::*;
 use bevy::render::renderer::{RenderContext, RenderDevice, RenderGraph, RenderQueue};
@@ -82,10 +83,7 @@ fn prepara(
                 texture_2d(TextureSampleType::Float { filterable: true }),
                 texture_2d(TextureSampleType::Float { filterable: true }),
                 sampler(SamplerBindingType::Filtering),
-                texture_storage_2d(
-                    TextureFormat::Rgba16Float,
-                    StorageTextureAccess::WriteOnly,
-                ),
+                texture_storage_2d(TextureFormat::Rgba16Float, StorageTextureAccess::WriteOnly),
                 uniform_buffer::<Parametri>(false),
                 texture_3d(TextureSampleType::Float { filterable: true }),
             ),
@@ -97,10 +95,7 @@ fn prepara(
             ShaderStages::COMPUTE,
             (
                 texture_2d(TextureSampleType::Float { filterable: true }),
-                texture_storage_2d(
-                    TextureFormat::Rgba16Float,
-                    StorageTextureAccess::WriteOnly,
-                ),
+                texture_storage_2d(TextureFormat::Rgba16Float, StorageTextureAccess::WriteOnly),
             ),
         ),
     );

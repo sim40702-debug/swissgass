@@ -13,10 +13,18 @@ use std::path::Path;
 
 fn lineare(v: u8) -> f32 {
     let x = v as f32 / 255.0;
-    if x <= 0.04045 { x / 12.92 } else { ((x + 0.055) / 1.055).powf(2.4) }
+    if x <= 0.04045 {
+        x / 12.92
+    } else {
+        ((x + 0.055) / 1.055).powf(2.4)
+    }
 }
 fn srgb(x: f32) -> u8 {
-    let y = if x <= 0.003_130_8 { x * 12.92 } else { 1.055 * x.powf(1.0 / 2.4) - 0.055 };
+    let y = if x <= 0.003_130_8 {
+        x * 12.92
+    } else {
+        1.055 * x.powf(1.0 / 2.4) - 0.055
+    };
     (y.clamp(0.0, 1.0) * 255.0 + 0.5) as u8
 }
 
@@ -70,7 +78,10 @@ fn comprimi(mut dati: Vec<u8>, lato: usize, livelli: u32, colore: bool) -> Vec<u
             height: l as u32,
             stride: l as u32 * 4,
         };
-        v.extend(intel_tex_2::bc7::compress_blocks(&intel_tex_2::bc7::alpha_fast_settings(), &s));
+        v.extend(intel_tex_2::bc7::compress_blocks(
+            &intel_tex_2::bc7::alpha_fast_settings(),
+            &s,
+        ));
         if k + 1 < livelli {
             dati = riduci(&dati, l, colore);
             l /= 2;
@@ -91,16 +102,28 @@ fn leggeri(da: &Path, a: &Path) -> Result<()> {
     f.lato /= 2;
     f.livelli -= 1;
     sg_dati::pacchetto::scrivi_valore(a, &f)?;
-    println!("{}: {:.1} MB", a.display(), std::fs::metadata(a)?.len() as f64 / 1e6);
+    println!(
+        "{}: {:.1} MB",
+        a.display(),
+        std::fs::metadata(a)?.len() as f64 / 1e6
+    );
     Ok(())
 }
 
 fn main() -> Result<()> {
     let arg: Vec<String> = std::env::args().skip(1).collect();
-    if let ["leggeri", da, a] = arg.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
+    if let ["leggeri", da, a] = arg
+        .iter()
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .as_slice()
+    {
         return leggeri(Path::new(da), Path::new(a));
     }
-    ensure!(arg.len() == 2, "uso: sg_materiali CARTELLA_PRONTI USCITA.sgm");
+    ensure!(
+        arg.len() == 2,
+        "uso: sg_materiali CARTELLA_PRONTI USCITA.sgm"
+    );
     let dir = Path::new(&arg[0]);
     let lato = 1024usize;
     // fino a 4 x 4: sotto, i blocchi non esistono
@@ -110,16 +133,35 @@ fn main() -> Result<()> {
         .map(|s| {
             let leggi = |suffisso: &str| -> Result<Vec<u8>> {
                 let f = dir.join(format!("{}_{suffisso}.png", s.chiave()));
-                let i = image::open(&f).with_context(|| f.display().to_string())?.to_rgba8();
-                ensure!(i.width() as usize == lato && i.height() as usize == lato, "{}: misura sbagliata", f.display());
+                let i = image::open(&f)
+                    .with_context(|| f.display().to_string())?
+                    .to_rgba8();
+                ensure!(
+                    i.width() as usize == lato && i.height() as usize == lato,
+                    "{}: misura sbagliata",
+                    f.display()
+                );
                 Ok(i.into_raw())
             };
-            Ok((comprimi(leggi("a")?, lato, livelli, true), comprimi(leggi("b")?, lato, livelli, false)))
+            Ok((
+                comprimi(leggi("a")?, lato, livelli, true),
+                comprimi(leggi("b")?, lato, livelli, false),
+            ))
         })
         .collect::<Result<_>>()?;
     let (colore, rilievo) = fatti.into_iter().unzip();
-    let f = FileMateriali { lato: lato as u32, livelli, colore, rilievo };
+    let f = FileMateriali {
+        lato: lato as u32,
+        livelli,
+        colore,
+        rilievo,
+    };
     sg_dati::pacchetto::scrivi_valore(Path::new(&arg[1]), &f)?;
-    println!("{}: {} strati, {:.1} MB", arg[1], Strato::TUTTI.len(), std::fs::metadata(&arg[1])?.len() as f64 / 1e6);
+    println!(
+        "{}: {} strati, {:.1} MB",
+        arg[1],
+        Strato::TUTTI.len(),
+        std::fs::metadata(&arg[1])?.len() as f64 / 1e6
+    );
     Ok(())
 }

@@ -12,7 +12,11 @@ fn lineare(v: u8) -> f32 {
     static TAVOLA: std::sync::LazyLock<[f32; 256]> = std::sync::LazyLock::new(|| {
         std::array::from_fn(|i| {
             let s = i as f32 / 255.0;
-            if s <= 0.04045 { s / 12.92 } else { ((s + 0.055) / 1.055).powf(2.4) }
+            if s <= 0.04045 {
+                s / 12.92
+            } else {
+                ((s + 0.055) / 1.055).powf(2.4)
+            }
         })
     });
     TAVOLA[usize::from(v)]
@@ -24,7 +28,11 @@ fn srgb(v: f32) -> u8 {
         (0..=8192)
             .map(|i| {
                 let v = i as f32 / 8192.0;
-                let s = if v <= 0.003_130_8 { v * 12.92 } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 };
+                let s = if v <= 0.003_130_8 {
+                    v * 12.92
+                } else {
+                    1.055 * v.powf(1.0 / 2.4) - 0.055
+                };
                 (s * 255.0 + 0.5) as u8
             })
             .collect()
@@ -51,7 +59,12 @@ pub fn completa(foto: &mut Vec<u8>) {
         livello = (0..meta * meta)
             .map(|i| {
                 let k = i / meta * 2 * lato + i % meta * 2;
-                let q = [livello[k], livello[k + 1], livello[k + lato], livello[k + lato + 1]];
+                let q = [
+                    livello[k],
+                    livello[k + 1],
+                    livello[k + lato],
+                    livello[k + lato + 1],
+                ];
                 [0, 1, 2].map(|m| (q[0][m] + q[1][m] + q[2][m] + q[3][m]) * 0.25)
             })
             .collect();

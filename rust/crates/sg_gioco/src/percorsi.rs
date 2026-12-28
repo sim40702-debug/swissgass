@@ -18,7 +18,11 @@ fn cerca(variabile: &str, nome: &str) -> PathBuf {
         accanto,
         nel_mac,
         Some(PathBuf::from(nome)),
-        Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..").join(nome)),
+        Some(
+            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("../..")
+                .join(nome),
+        ),
     ];
     prove
         .into_iter()

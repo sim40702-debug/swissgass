@@ -32,13 +32,17 @@ pub struct Voce {
 
 #[derive(Debug, thiserror::Error)]
 pub enum ErroreScarico {
-    #[error("Non riesco a collegarmi a internet. Controlla la connessione e riprova: riprenderò da dove ero arrivato.")]
+    #[error(
+        "Non riesco a collegarmi a internet. Controlla la connessione e riprova: riprenderò da dove ero arrivato."
+    )]
     Rete(String),
     #[error("Il sito dei dati ha risposto con un errore ({0}). Riprova più tardi.")]
     Sito(u16),
     #[error("Sul disco non c'è abbastanza posto: servono {} MB e ce ne sono {} liberi.", serve / 1_000_000, libero / 1_000_000)]
     Posto { serve: u64, libero: u64 },
-    #[error("Il disco si è riempito mentre scaricavo. Libera un po' di spazio e riprova: riprenderò da dove ero arrivato.")]
+    #[error(
+        "Il disco si è riempito mentre scaricavo. Libera un po' di spazio e riprova: riprenderò da dove ero arrivato."
+    )]
     Pieno,
     #[error("Il file {0} è arrivato rovinato e l'ho buttato. Riprova.")]
     Rovinato(String),
@@ -48,7 +52,9 @@ pub enum ErroreScarico {
     Fermato,
     #[error("Non riesco a scrivere in {0}: {1}")]
     Disco(PathBuf, std::io::Error),
-    #[error("Non riesco a mettere al suo posto {0}: forse il gioco lo sta usando. Chiudilo, riaprilo e riprova.")]
+    #[error(
+        "Non riesco a mettere al suo posto {0}: forse il gioco lo sta usando. Chiudilo, riaprilo e riprova."
+    )]
     InUso(PathBuf),
     #[error("L'elenco dei dati non è valido: {0}")]
     Elenco(String),
@@ -87,7 +93,8 @@ const RESPIRO: u64 = 50_000_000;
 impl Manifesto {
     /// Legge un manifesto. I nomi strani si rifiutano: un file scaricato resta sempre nella sua cartella.
     pub fn leggi(testo: &str) -> Result<Self, ErroreScarico> {
-        let m: Self = serde_json::from_str(testo).map_err(|e| ErroreScarico::Elenco(e.to_string()))?;
+        let m: Self =
+            serde_json::from_str(testo).map_err(|e| ErroreScarico::Elenco(e.to_string()))?;
         m.file.iter().try_for_each(Voce::controlla)?;
         Ok(m)
     }
@@ -97,7 +104,11 @@ impl Manifesto {
         let disco = |e| ErroreScarico::Disco(percorso.to_path_buf(), e);
         let (byte, impronta) = conta(File::open(percorso).map_err(disco)?).map_err(disco)?;
         let v = Voce {
-            nome: percorso.file_name().unwrap_or_default().to_string_lossy().into_owned(),
+            nome: percorso
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned(),
             byte,
             sha256: esadecimale(impronta),
             versione_formato: VERSIONE_FORMATO,
@@ -113,12 +124,21 @@ impl Voce {
         let buono = !n.is_empty()
             && !n.starts_with('.')
             && n.len() < 100
-            && n.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c));
+            && n.chars()
+                .all(|c| c.is_ascii_alphanumeric() || "._-".contains(c));
         if !buono {
             return Err(ErroreScarico::Elenco(format!("nome non ammesso «{n}»")));
         }
-        if self.byte == 0 || self.sha256.len() != 64 || !self.sha256.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
-            return Err(ErroreScarico::Elenco(format!("{n}: dimensione o impronta non valide")));
+        if self.byte == 0
+            || self.sha256.len() != 64
+            || !self
+                .sha256
+                .bytes()
+                .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+        {
+            return Err(ErroreScarico::Elenco(format!(
+                "{n}: dimensione o impronta non valide"
+            )));
         }
         Ok(())
     }
@@ -229,7 +249,15 @@ pub fn scarica(
             return Err(ErroreScarico::Fermato);
         }
         let esito = pezzo(
-            &agente, &indirizzo, voce, opzioni, &mut file, &parte, &mut fatti, &mut impronta, &mut avanza,
+            &agente,
+            &indirizzo,
+            voce,
+            opzioni,
+            &mut file,
+            &parte,
+            &mut fatti,
+            &mut impronta,
+            &mut avanza,
         )?;
         match esito {
             Pezzo::Arrivato => a_vuoto = 0,
@@ -323,7 +351,10 @@ fn pezzo(
                 .and_then(|v| v.to_str().ok())
                 .is_some_and(|v| v.starts_with(&da));
             if !giusto {
-                return Ok(Pezzo::Caduto(false, "il sito ha mandato un altro pezzo".into()));
+                return Ok(Pezzo::Caduto(
+                    false,
+                    "il sito ha mandato un altro pezzo".into(),
+                ));
             }
         }
         // un sito che non sa mandare pezzi: arriva tutto dall'inizio
@@ -341,7 +372,12 @@ fn pezzo(
     while arrivati < massimo {
         let quanti = (massimo - arrivati).min(byte.len() as u64) as usize;
         match corpo.read(&mut byte[..quanti]) {
-            Ok(0) => return Ok(Pezzo::Caduto(arrivati > 0, "la connessione si è chiusa".into())),
+            Ok(0) => {
+                return Ok(Pezzo::Caduto(
+                    arrivati > 0,
+                    "la connessione si è chiusa".into(),
+                ));
+            }
             Ok(k) => {
                 file.write_all(&byte[..k]).map_err(|e| {
                     // una scrittura a metà si taglia: il file resta uguale a ciò che è stato contato
@@ -416,20 +452,30 @@ mod prove {
                     }
                 }
                 if let Some(k) = m.codice {
-                    let _ = write!(c, "HTTP/1.1 {k} No\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                    let _ = write!(
+                        c,
+                        "HTTP/1.1 {k} No\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                    );
                     continue;
                 }
                 let testa = if m.senza_pezzi {
                     (da, a) = (0, dati.len() - 1);
                     "200 OK\r\n".to_string()
                 } else {
-                    format!("206 Partial\r\nContent-Range: bytes {da}-{a}/{}\r\n", dati.len())
+                    format!(
+                        "206 Partial\r\nContent-Range: bytes {da}-{a}/{}\r\n",
+                        dati.len()
+                    )
                 };
                 let mut corpo = dati[da..=a].to_vec();
                 if m.rovina {
                     corpo[0] ^= 0x55;
                 }
-                let _ = write!(c, "HTTP/1.1 {testa}Content-Length: {}\r\nConnection: close\r\n\r\n", corpo.len());
+                let _ = write!(
+                    c,
+                    "HTTP/1.1 {testa}Content-Length: {}\r\nConnection: close\r\n\r\n",
+                    corpo.len()
+                );
                 corpo.truncate(m.cade_dopo.unwrap_or(usize::MAX));
                 mandati.fetch_add(corpo.len(), Ordering::SeqCst);
                 let _ = c.write_all(&corpo);
@@ -446,8 +492,13 @@ mod prove {
         let tasselli: Vec<_> = (0..9)
             .map(|i| {
                 // dati che non si comprimono
-                let caso = |k: u32| (k.wrapping_mul(2_654_435_761).wrapping_add(i as u32 * 77) >> 11) as u8;
-                let t = Tassello { bosco: (0..20_000).map(caso).collect(), ..Default::default() };
+                let caso = |k: u32| {
+                    (k.wrapping_mul(2_654_435_761).wrapping_add(i as u32 * 77) >> 11) as u8
+                };
+                let t = Tassello {
+                    bosco: (0..20_000).map(caso).collect(),
+                    ..Default::default()
+                };
                 (IdTassello::new(i, 0), true, t)
             })
             .collect();
@@ -477,7 +528,13 @@ mod prove {
     #[test]
     fn arriva_intero_anche_se_la_rete_cade_di_continuo() {
         let (c, dati, voce) = prova("cade");
-        let s = sito(dati.clone(), Modi { cade_dopo: Some(15_000), ..Default::default() });
+        let s = sito(
+            dati.clone(),
+            Modi {
+                cade_dopo: Some(15_000),
+                ..Default::default()
+            },
+        );
         let mut ultimo = 0;
         let f = scarica(&s.base, &voce, &c, &in_fretta(), |n, _| {
             assert!(n >= ultimo, "non si torna indietro");
@@ -485,8 +542,15 @@ mod prove {
             true
         })
         .unwrap();
-        assert_eq!((std::fs::read(&f).unwrap(), ultimo), (dati.clone(), voce.byte));
-        assert_eq!(s.mandati.load(Ordering::SeqCst), dati.len(), "nessun byte due volte");
+        assert_eq!(
+            (std::fs::read(&f).unwrap(), ultimo),
+            (dati.clone(), voce.byte)
+        );
+        assert_eq!(
+            s.mandati.load(Ordering::SeqCst),
+            dati.len(),
+            "nessun byte due volte"
+        );
         assert_eq!(provvisori(&c), 0);
         // c'è già: non si chiede più niente
         let n = s.richieste.load(Ordering::SeqCst);
@@ -502,7 +566,10 @@ mod prove {
         let meta = voce.byte / 2;
         let e = scarica(&s.base, &voce, &c, &in_fretta(), |n, _| n < meta).unwrap_err();
         assert!(matches!(e, ErroreScarico::Fermato));
-        assert!(!c.join(&voce.nome).exists(), "un file a metà non ha mai il nome vero");
+        assert!(
+            !c.join(&voce.nome).exists(),
+            "un file a metà non ha mai il nome vero"
+        );
         assert_eq!(provvisori(&c), 1);
         scarica(&s.base, &voce, &c, &in_fretta(), |_, _| true).unwrap();
         assert!(voce.c_e(&c));
@@ -515,10 +582,19 @@ mod prove {
     fn un_file_rovinato_si_butta_e_quello_vecchio_resta() {
         let (c, dati, voce) = prova("rovinato");
         std::fs::write(c.join(&voce.nome), b"quello di prima").unwrap();
-        let s = sito(dati.clone(), Modi { rovina: true, ..Default::default() });
+        let s = sito(
+            dati.clone(),
+            Modi {
+                rovina: true,
+                ..Default::default()
+            },
+        );
         let e = scarica(&s.base, &voce, &c, &in_fretta(), |_, _| true).unwrap_err();
         assert!(matches!(e, ErroreScarico::Rovinato(_)), "{e}");
-        assert_eq!(std::fs::read(c.join(&voce.nome)).unwrap(), b"quello di prima");
+        assert_eq!(
+            std::fs::read(c.join(&voce.nome)).unwrap(),
+            b"quello di prima"
+        );
         assert_eq!(provvisori(&c), 0);
         // la volta dopo il sito è a posto: si sostituisce
         s.modi.lock().unwrap().rovina = false;
@@ -531,10 +607,16 @@ mod prove {
     fn senza_posto_non_si_comincia() {
         let (c, dati, voce) = prova("pieno");
         let s = sito(dati, Modi::default());
-        let o = Opzioni { liberi: |_| Some(40_000_000), ..in_fretta() };
+        let o = Opzioni {
+            liberi: |_| Some(40_000_000),
+            ..in_fretta()
+        };
         let e = scarica(&s.base, &voce, &c, &o, |_, _| true).unwrap_err();
         assert!(matches!(e, ErroreScarico::Posto { .. }));
-        assert!(e.to_string().contains("servono 50 MB e ce ne sono 40"), "{e}");
+        assert!(
+            e.to_string().contains("servono 50 MB e ce ne sono 40"),
+            "{e}"
+        );
         assert_eq!(s.richieste.load(Ordering::SeqCst), 0);
         // e se si riempie a metà strada
         let e = disco(&c, std::io::Error::from(ErrorKind::StorageFull));
@@ -546,12 +628,24 @@ mod prove {
     fn siti_difficili() {
         let (c, dati, voce) = prova("siti");
         // non sa mandare pezzi
-        let s = sito(dati.clone(), Modi { senza_pezzi: true, ..Default::default() });
+        let s = sito(
+            dati.clone(),
+            Modi {
+                senza_pezzi: true,
+                ..Default::default()
+            },
+        );
         scarica(&s.base, &voce, &c, &in_fretta(), |_, _| true).unwrap();
         std::fs::remove_file(c.join(&voce.nome)).unwrap();
         // il file non c'è: inutile insistere. Occupato: si riprova, poi ci si arrende
         for (codice, richieste) in [(404, 1), (503, 3)] {
-            let s = sito(dati.clone(), Modi { codice: Some(codice), ..Default::default() });
+            let s = sito(
+                dati.clone(),
+                Modi {
+                    codice: Some(codice),
+                    ..Default::default()
+                },
+            );
             let e = scarica(&s.base, &voce, &c, &in_fretta(), |_, _| true).unwrap_err();
             assert_eq!(matches!(e, ErroreScarico::Sito(404)), codice == 404, "{e}");
             assert_eq!(s.richieste.load(Ordering::SeqCst), richieste);
@@ -565,18 +659,32 @@ mod prove {
     #[test]
     fn manifesti_e_indirizzi_strani() {
         let (c, dati, voce) = prova("manifesto");
-        let m = Manifesto { file: vec![voce.clone()] };
-        assert_eq!(Manifesto::leggi(&serde_json::to_string(&m).unwrap()).unwrap(), m);
+        let m = Manifesto {
+            file: vec![voce.clone()],
+        };
+        assert_eq!(
+            Manifesto::leggi(&serde_json::to_string(&m).unwrap()).unwrap(),
+            m
+        );
         for nome in ["../fuori.sgr", "a/b.sgr", ".nascosto", "", "C:x"] {
-            let v = Voce { nome: nome.into(), ..voce.clone() };
+            let v = Voce {
+                nome: nome.into(),
+                ..voce.clone()
+            };
             let testo = serde_json::to_string(&Manifesto { file: vec![v] }).unwrap();
             assert!(Manifesto::leggi(&testo).is_err(), "{nome}");
         }
         let s = sito(dati, Modi::default());
-        let futura = Voce { versione_formato: VERSIONE_FORMATO + 1, ..voce.clone() };
+        let futura = Voce {
+            versione_formato: VERSIONE_FORMATO + 1,
+            ..voce.clone()
+        };
         let e = scarica(&s.base, &futura, &c, &in_fretta(), |_, _| true).unwrap_err();
         assert!(matches!(e, ErroreScarico::Versione));
-        assert!(scarica("http://esempio.ch", &voce, &c, &in_fretta(), |_, _| true).is_err(), "solo https");
+        assert!(
+            scarica("http://esempio.ch", &voce, &c, &in_fretta(), |_, _| true).is_err(),
+            "solo https"
+        );
         std::fs::remove_dir_all(&c).unwrap();
     }
 }

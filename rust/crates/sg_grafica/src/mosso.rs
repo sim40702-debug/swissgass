@@ -5,7 +5,9 @@ use bevy::core_pipeline::prepass::ViewPrepassTextures;
 use bevy::core_pipeline::{Core3d, Core3dSystems, FullscreenShader};
 use bevy::prelude::*;
 use bevy::render::extract_component::{ExtractComponent, ExtractComponentPlugin};
-use bevy::render::render_resource::binding_types::{sampler, texture_2d, texture_depth_2d, uniform_buffer};
+use bevy::render::render_resource::binding_types::{
+    sampler, texture_2d, texture_depth_2d, uniform_buffer,
+};
 use bevy::render::render_resource::*;
 use bevy::render::renderer::{RenderContext, RenderDevice, RenderQueue, ViewQuery};
 use bevy::render::view::ViewTarget;
@@ -99,7 +101,11 @@ fn disegna(
     if mosso.forza <= 0.0 || mosso.dt <= 0.0 {
         return;
     }
-    let (Some(t), Some(moto), Some(prof)) = (cache.get_render_pipeline(tubo.id), &prepass.motion_vectors, &prepass.depth) else {
+    let (Some(t), Some(moto), Some(prof)) = (
+        cache.get_render_pipeline(tubo.id),
+        &prepass.motion_vectors,
+        &prepass.depth,
+    ) else {
         return;
     };
     let mut par = UniformBuffer::from(Parametri {

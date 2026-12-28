@@ -42,7 +42,9 @@ fn con_buchi(mut contorno: Vec<Vec2>, buchi: Vec<Vec<Vec2>>) -> Vec<Vec2> {
     let destra = |b: &Vec<Vec2>| b.iter().map(|p| p.x).fold(f32::MIN, f32::max);
     buchi.sort_by(|a, b| destra(b).total_cmp(&destra(a)));
     for b in buchi {
-        let Some(k) = (0..b.len()).max_by(|i, j| b[*i].x.total_cmp(&b[*j].x)) else { continue };
+        let Some(k) = (0..b.len()).max_by(|i, j| b[*i].x.total_cmp(&b[*j].x)) else {
+            continue;
+        };
         let p = b[k];
         // punto del contorno più vicino che si vede dal buco
         let n = contorno.len();
@@ -62,7 +64,12 @@ fn con_buchi(mut contorno: Vec<Vec2>, buchi: Vec<Vec<Vec2>>) -> Vec<Vec2> {
                 .distance_squared(p)
                 .total_cmp(&contorno[*j].distance_squared(p))
         });
-        let m = ordine.iter().copied().take(60).find(|i| !taglia(contorno[*i])).unwrap_or(ordine[0]);
+        let m = ordine
+            .iter()
+            .copied()
+            .take(60)
+            .find(|i| !taglia(contorno[*i]))
+            .unwrap_or(ordine[0]);
         let mut nuovo = contorno[..=m].to_vec();
         nuovo.extend((0..=b.len()).map(|i| b[(k + i) % b.len()]));
         nuovo.extend_from_slice(&contorno[m..]);
@@ -74,7 +81,10 @@ fn con_buchi(mut contorno: Vec<Vec2>, buchi: Vec<Vec<Vec2>>) -> Vec<Vec2> {
 /// Un lago o uno stagno; se la quota non è nota segue il terreno.
 pub fn specchio(s: &Specchio, origine: DVec2, terreno: &dyn Fn(f64, f64) -> f64) -> Acqua {
     let mut a = Acqua::default();
-    let c = con_buchi(locali(&s.contorno, origine), s.buchi.iter().map(|b| locali(b, origine)).collect());
+    let c = con_buchi(
+        locali(&s.contorno, origine),
+        s.buchi.iter().map(|b| locali(b, origine)).collect(),
+    );
     if c.len() < 3 {
         return a;
     }
@@ -159,7 +169,8 @@ pub fn fiume(f: &Fiume, origine: DVec2, terreno: &dyn Fn(f64, f64) -> f64) -> Ac
         let v = (0.35 + 5.0 * pende.sqrt()) * verso;
         for (m, l) in [-1.0, 0.0, 1.0].into_iter().enumerate() {
             let q = p[i] + lato * (h * l) - origine;
-            a.posizioni.push([q.x as f32, (quota[i] + alto) as f32, q.y as f32]);
+            a.posizioni
+                .push([q.x as f32, (quota[i] + alto) as f32, q.y as f32]);
             a.corrente.push([(d.x * v) as f32, (d.y * v) as f32]);
             a.uv.push([if m == 1 { h as f32 } else { 0.0 }, lunga as f32]);
         }
@@ -197,7 +208,8 @@ impl Acqua {
         // vertici interi già copiati: solo quelli tagliati sono nuovi
         let mut copiati: HashMap<u32, u32> = HashMap::new();
         for r in rettangoli {
-            let dentro = |p: &Punto| p.0[0] >= r[0] && p.0[0] <= r[1] && p.0[2] >= r[2] && p.0[2] <= r[3];
+            let dentro =
+                |p: &Punto| p.0[0] >= r[0] && p.0[0] <= r[1] && p.0[2] >= r[2] && p.0[2] <= r[3];
             for t in self.indici.chunks_exact(3) {
                 let tre = [t[0], t[1], t[2]].map(|i| self.punto(i));
                 if tre.iter().all(dentro) {
@@ -208,7 +220,12 @@ impl Acqua {
                     continue;
                 }
                 let mut pol = tre.to_vec();
-                for (asse, limite, verso) in [(0, r[0], 1.0f32), (0, r[1], -1.0), (2, r[2], 1.0), (2, r[3], -1.0)] {
+                for (asse, limite, verso) in [
+                    (0, r[0], 1.0f32),
+                    (0, r[1], -1.0),
+                    (2, r[2], 1.0),
+                    (2, r[3], -1.0),
+                ] {
                     let mut tagliato = Vec::with_capacity(pol.len() + 1);
                     for i in 0..pol.len() {
                         let (p, q) = (pol[i], pol[(i + 1) % pol.len()]);
@@ -267,7 +284,11 @@ mod prove {
     #[test]
     fn un_lago_con_isola() {
         let q = |x: f64, z: f64, l: f64| vec![[x, z], [x + l, z], [x + l, z + l], [x, z + l]];
-        let s = Specchio { contorno: q(0.0, 0.0, 100.0), buchi: vec![q(40.0, 40.0, 10.0)], quota: Some(193.3) };
+        let s = Specchio {
+            contorno: q(0.0, 0.0, 100.0),
+            buchi: vec![q(40.0, 40.0, 10.0)],
+            quota: Some(193.3),
+        };
         let a = specchio(&s, DVec2::ZERO, &|_, _| 0.0);
         let mut tot = 0.0;
         for t in a.indici.chunks(3) {
@@ -281,7 +302,10 @@ mod prove {
 
     #[test]
     fn un_fiume_non_risale() {
-        let f = Fiume { larghezza: 6.0, punti: (0..20).map(|i| [i as f64 * 5.0, 0.0]).collect() };
+        let f = Fiume {
+            larghezza: 6.0,
+            punti: (0..20).map(|i| [i as f64 * 5.0, 0.0]).collect(),
+        };
         let a = fiume(&f, DVec2::ZERO, &|x, _| 100.0 - x * 0.05 + (x * 0.7).sin());
         for w in a.posizioni.chunks(3).collect::<Vec<_>>().windows(2) {
             assert!(w[1][1][1] <= w[0][1][1] + 1e-4);
@@ -307,9 +331,15 @@ mod prove {
         let tutto = specchio(&s, DVec2::ZERO, &|_, _| 0.0);
         let ovest = tutto.ritaglia(&[[-1000.0, 0.0, -1000.0, 1000.0]]);
         let est = tutto.ritaglia(&[[0.0, 1000.0, -1000.0, 20.0], [0.0, 1000.0, 20.0, 1000.0]]);
-        assert!(ovest.posizioni.iter().all(|p| p[0] <= 0.0) && est.posizioni.iter().all(|p| p[0] >= 0.0));
+        assert!(
+            ovest.posizioni.iter().all(|p| p[0] <= 0.0)
+                && est.posizioni.iter().all(|p| p[0] >= 0.0)
+        );
         let (a, b, c) = (superficie(&tutto), superficie(&ovest), superficie(&est));
-        assert!(b > 100.0 && c > 100.0 && (a - b - c).abs() < 0.1, "{a} {b} {c}");
+        assert!(
+            b > 100.0 && c > 100.0 && (a - b - c).abs() < 0.1,
+            "{a} {b} {c}"
+        );
         assert!(ovest.posizioni.iter().all(|p| (p[1] - 193.3).abs() < 1e-3));
     }
 }

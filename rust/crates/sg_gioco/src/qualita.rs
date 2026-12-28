@@ -6,8 +6,8 @@ use bevy::camera::Camera;
 use bevy::light::{CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLightShadowMap};
 use bevy::post_process::bloom::Bloom;
 use bevy::prelude::*;
-use bevy::window::{MonitorSelection, PresentMode, PrimaryWindow, WindowMode};
 use bevy::render::renderer::RenderAdapterInfo;
+use bevy::window::{MonitorSelection, PresentMode, PrimaryWindow, WindowMode};
 use sg_dati::impostazioni::{Profilo, Scala};
 use sg_grafica::ambiente::{Ambiente, Meteo};
 use sg_grafica::effetti::EffettiAccesi;
@@ -70,7 +70,11 @@ fn applica(
         .build();
     }
     for (e, mut f, mut m, ha) in &mut occhi {
-        m.forza = if r.sfocatura { scelte.0.telecamera.sfocatura } else { 0.0 };
+        m.forza = if r.sfocatura {
+            scelte.0.telecamera.sfocatura
+        } else {
+            0.0
+        };
         m.campioni = if r.righe > 700.0 { 12 } else { 7 };
         f.nitidezza = if r.nitidezza { 0.35 } else { 0.0 };
         f.grana = if r.grana { 1.0 } else { 0.0 };
@@ -114,19 +118,34 @@ pub fn profilo_adatto(nome: &str, tipo: GenereScheda) -> Profilo {
     match tipo {
         GenereScheda::Dedicata => {
             // le schede da 8 GB in su della serie 40 e pari
-            let forte = ["rtx 40", "rtx 50", "rtx 3080", "rtx 3090", "rx 78", "rx 79", "rx 90", "rx 69", "rx 68"];
-            if forte.iter().any(|f| n.contains(f)) { Profilo::Ultra } else { Profilo::Alta }
+            let forte = [
+                "rtx 40", "rtx 50", "rtx 3080", "rtx 3090", "rx 78", "rx 79", "rx 90", "rx 69",
+                "rx 68",
+            ];
+            if forte.iter().any(|f| n.contains(f)) {
+                Profilo::Ultra
+            } else {
+                Profilo::Alta
+            }
         }
         GenereScheda::Integrata | GenereScheda::Virtuale => {
             // le integrate Intel prima delle Xe (UHD, HD) hanno un quarto della potenza
-            if n.contains("uhd") || n.contains("hd graphics") { Profilo::Bassa } else { Profilo::UltraPortatile }
+            if n.contains("uhd") || n.contains("hd graphics") {
+                Profilo::Bassa
+            } else {
+                Profilo::UltraPortatile
+            }
         }
         GenereScheda::Nessuna => Profilo::Bassa,
     }
 }
 
 /// Al primo avvio si sceglie da soli, e la scelta si salva.
-fn primo_avvio(scheda: Option<Res<RenderAdapterInfo>>, prova: Res<Prova>, mut scelte: ResMut<Scelte>) {
+fn primo_avvio(
+    scheda: Option<Res<RenderAdapterInfo>>,
+    prova: Res<Prova>,
+    mut scelte: ResMut<Scelte>,
+) {
     if prova.0 || scelte.0.grafica.profilo.is_some() {
         return;
     }
@@ -159,7 +178,11 @@ fn momento(
     amb.meteo = Meteo::da_chiave(&p.meteo).unwrap_or_default();
     amb.ciclo = p.ciclo;
     amb.realistico = p.realistico;
-    amb.giorno = if p.mese == 8 { 235.0 } else { (p.mese as f32 - 0.5) * 30.44 };
+    amb.giorno = if p.mese == 8 {
+        235.0
+    } else {
+        (p.mese as f32 - 0.5) * 30.44
+    };
     // all'avvio, e quando si sceglie dal menu a gioco fermo, si vede subito com'è
     let subito = prima.is_none() || pausa.0;
     *prima = Some(ora);
@@ -183,7 +206,11 @@ fn finestra(scelte: Res<Scelte>, mut f: Query<&mut Window, With<PrimaryWindow>>)
         if w.mode != modo {
             w.mode = modo;
         }
-        let p = if g.sincronia { PresentMode::AutoVsync } else { PresentMode::AutoNoVsync };
+        let p = if g.sincronia {
+            PresentMode::AutoVsync
+        } else {
+            PresentMode::AutoNoVsync
+        };
         if w.present_mode != p {
             w.present_mode = p;
         }
@@ -233,12 +260,21 @@ fn dinamica(
     if dt <= 0.0 || dt > 0.5 {
         return;
     }
-    d.media = if d.media == 0.0 { dt } else { d.media + (dt - d.media) * (dt * 3.0).min(0.5) };
+    d.media = if d.media == 0.0 {
+        dt
+    } else {
+        d.media + (dt - d.media) * (dt * 3.0).min(0.5)
+    };
     d.da_quando += dt;
     for (mut t, cam) in &mut occhi {
-        let Some(m) = cam.physical_viewport_size() else { continue };
+        let Some(m) = cam.physical_viewport_size() else {
+            continue;
+        };
         let righe = m.y.max(1) as f32;
-        let (voluta, minima) = ((regole.righe / righe).clamp(0.3, 1.0), (regole.righe_minime / righe).clamp(0.3, 1.0));
+        let (voluta, minima) = (
+            (regole.righe / righe).clamp(0.3, 1.0),
+            (regole.righe_minime / righe).clamp(0.3, 1.0),
+        );
         let scala = match scelte.0.grafica.scala {
             Scala::Fissa(s) => s.clamp(0.3, 1.0),
             Scala::Dinamica => {
@@ -246,7 +282,11 @@ fn dinamica(
                     d.scala = voluta;
                 }
                 let limite = scelte.0.grafica.limite_fps;
-                let fps = if limite > 0 { regole.fps.min(limite as f32) } else { regole.fps };
+                let fps = if limite > 0 {
+                    regole.fps.min(limite as f32)
+                } else {
+                    regole.fps
+                };
                 let obiettivo = 1.0 / fps;
                 // si cambia poco e di rado: un cambio di risoluzione non si deve vedere
                 if d.da_quando > 0.6 {
@@ -302,7 +342,12 @@ fn limita(scelte: Res<Scelte>, prova: Res<Prova>, mut prossimo: Local<Option<Ins
 }
 
 /// Salva poco dopo l'ultimo cambio, non a ogni scatto di un cursore.
-fn salva(tempo: Res<Time<Real>>, scelte: Res<Scelte>, prova: Res<Prova>, mut attesa: Local<Option<f32>>) {
+fn salva(
+    tempo: Res<Time<Real>>,
+    scelte: Res<Scelte>,
+    prova: Res<Prova>,
+    mut attesa: Local<Option<f32>>,
+) {
     if prova.0 {
         return;
     }
@@ -333,7 +378,10 @@ impl Plugin for QualitaPlugin {
             .init_resource::<Prova>()
             .init_resource::<sg_ui::Pausa>()
             .init_resource::<Dinamica>()
-            .add_systems(PreUpdate, (primo_avvio, (applica, momento, finestra)).chain())
+            .add_systems(
+                PreUpdate,
+                (primo_avvio, (applica, momento, finestra)).chain(),
+            )
             .add_systems(Last, (dinamica, salva, limita).chain());
     }
 }
@@ -346,11 +394,23 @@ mod prove {
     fn profilo_per_scheda() {
         let d = GenereScheda::Dedicata;
         let i = GenereScheda::Integrata;
-        assert_eq!(profilo_adatto("NVIDIA GeForce RTX 4060 Laptop GPU", d), Profilo::Ultra);
+        assert_eq!(
+            profilo_adatto("NVIDIA GeForce RTX 4060 Laptop GPU", d),
+            Profilo::Ultra
+        );
         assert_eq!(profilo_adatto("NVIDIA GeForce GTX 1660", d), Profilo::Alta);
-        assert_eq!(profilo_adatto("Intel(R) Graphics", i), Profilo::UltraPortatile);
+        assert_eq!(
+            profilo_adatto("Intel(R) Graphics", i),
+            Profilo::UltraPortatile
+        );
         assert_eq!(profilo_adatto("Apple M1", i), Profilo::UltraPortatile);
-        assert_eq!(profilo_adatto("Intel(R) UHD Graphics 620", i), Profilo::Bassa);
-        assert_eq!(profilo_adatto("llvmpipe (LLVM 18)", GenereScheda::Nessuna), Profilo::Bassa);
+        assert_eq!(
+            profilo_adatto("Intel(R) UHD Graphics 620", i),
+            Profilo::Bassa
+        );
+        assert_eq!(
+            profilo_adatto("llvmpipe (LLVM 18)", GenereScheda::Nessuna),
+            Profilo::Bassa
+        );
     }
 }

@@ -263,189 +263,191 @@ fn unisci_rilievi(tutti: &[&Rilievo]) -> Rilievo {
 
 impl Parte {
     fn nuova(mag: &Magazzino, r: &RegioneViva, lago: impl Fn(f64, f64) -> Option<String>) -> Self {
-            let g = &r.regione;
-            let mut a = Self {
-                area: g.area,
-                rilievo: ombreggia(&g.lontano),
-                ..Default::default()
-            };
-            // ogni regione disegna solo ciò che è suo: ai margini ci sono le stesse cose della vicina
-            let mio = |x: f32, z: f32| mag.e_di(r.numero, f64::from(x), f64::from(z));
-            let mia_cella =
-                |c: (i32, i32)| mio((c.0 as f32 + 0.5) * CELLA, (c.1 as f32 + 0.5) * CELLA);
-            for s in g.strade.iter().chain(&g.pedonali) {
-                if s.riempimento || s.punti.len() < 2 {
-                    continue;
+        let g = &r.regione;
+        let mut a = Self {
+            area: g.area,
+            rilievo: ombreggia(&g.lontano),
+            ..Default::default()
+        };
+        // ogni regione disegna solo ciò che è suo: ai margini ci sono le stesse cose della vicina
+        let mio = |x: f32, z: f32| mag.e_di(r.numero, f64::from(x), f64::from(z));
+        let mia_cella = |c: (i32, i32)| mio((c.0 as f32 + 0.5) * CELLA, (c.1 as f32 + 0.5) * CELLA);
+        for s in g.strade.iter().chain(&g.pedonali) {
+            if s.riempimento || s.punti.len() < 2 {
+                continue;
+            }
+            let punti = dall_alto(&s.punti);
+            let q = riquadro(&punti);
+            let n = a.strade.len() as u32;
+            let mut usata = false;
+            for c in celle_di(&q).filter(|c| mia_cella(*c)) {
+                a.celle.entry(c).or_default().push(n);
+                usata = true;
+            }
+            if !usata {
+                continue;
+            }
+            let nome: Arc<str> = s.nome.as_str().into();
+            let lunga: f32 = punti
+                .windows(2)
+                .map(|p| (p[1][0] - p[0][0]).hypot(p[1][1] - p[0][1]))
+                .sum();
+            let mezzo = punti[punti.len() / 2];
+            if !nome.is_empty() && mio(mezzo[0], mezzo[1]) {
+                let v = a.vie.entry(nome.clone()).or_insert((0.0, mezzo));
+                if lunga > v.0 {
+                    *v = (lunga, mezzo);
                 }
-                let punti = dall_alto(&s.punti);
-                let q = riquadro(&punti);
-                let n = a.strade.len() as u32;
-                let mut usata = false;
-                for c in celle_di(&q).filter(|c| mia_cella(*c)) {
-                    a.celle.entry(c).or_default().push(n);
-                    usata = true;
-                }
-                if !usata {
-                    continue;
-                }
-                let nome: Arc<str> = s.nome.as_str().into();
-                let lunga: f32 = punti
-                    .windows(2)
-                    .map(|p| (p[1][0] - p[0][0]).hypot(p[1][1] - p[0][1]))
-                    .sum();
-                let mezzo = punti[punti.len() / 2];
-                if !nome.is_empty() && mio(mezzo[0], mezzo[1]) {
-                    let v = a.vie.entry(nome.clone()).or_insert((0.0, mezzo));
-                    if lunga > v.0 {
-                        *v = (lunga, mezzo);
-                    }
-                }
-                let corda = (punti[0][0] - punti[punti.len() - 1][0])
-                    .hypot(punti[0][1] - punti[punti.len() - 1][1]);
-                if mio(mezzo[0], mezzo[1])
-                    && ((s.galleria && corda > 150.0) || (s.ponte && corda > 60.0))
-                {
-                    let (tipo, che) = if s.galleria {
-                        (Interesse::Galleria, "Galleria")
-                    } else {
-                        (Interesse::Ponte, "Ponte")
-                    };
-                    let nome = if nome.is_empty() {
-                        che.into()
-                    } else {
-                        format!("{che}, {nome}")
-                    };
-                    a.interesse.push(Arc::new(PuntoInteresse {
-                        tipo,
-                        nome,
-                        posto: mezzo,
-                    }));
-                }
-                a.strade.push(Arc::new(StradaMappa {
-                    r: q,
-                    classe: classe(s.tipo),
-                    ponte: s.ponte,
-                    galleria: s.galleria,
+            }
+            let corda = (punti[0][0] - punti[punti.len() - 1][0])
+                .hypot(punti[0][1] - punti[punti.len() - 1][1]);
+            if mio(mezzo[0], mezzo[1])
+                && ((s.galleria && corda > 150.0) || (s.ponte && corda > 60.0))
+            {
+                let (tipo, che) = if s.galleria {
+                    (Interesse::Galleria, "Galleria")
+                } else {
+                    (Interesse::Ponte, "Ponte")
+                };
+                let nome = if nome.is_empty() {
+                    che.into()
+                } else {
+                    format!("{che}, {nome}")
+                };
+                a.interesse.push(Arc::new(PuntoInteresse {
+                    tipo,
                     nome,
-                    punti,
+                    posto: mezzo,
                 }));
             }
-            for v in &g.aree {
-                let tipo = match v.tipo.as_str() {
-                    "parco" => Verde::Parco,
-                    "prato" => Verde::Prato,
-                    "cimitero" => Verde::Cimitero,
-                    "sport" => Verde::Sport,
-                    _ => continue,
-                };
-                let p = poligono(&v.contorno, &v.buchi);
-                let (cx, cz) = ((p.r[0] + p.r[1]) / 2.0, (p.r[2] + p.r[3]) / 2.0);
-                if !mio(cx, cz) {
-                    continue;
-                }
-                if !v.nome.is_empty() && tipo != Verde::Prato {
-                    let genere = match tipo {
-                        Verde::Parco => "Parco",
-                        Verde::Sport => "Campo sportivo",
-                        _ => "Luogo",
-                    };
-                    a.ricerca.push(Luogo::nuovo(
-                        &v.nome,
-                        genere,
-                        4,
-                        f64::from(cx),
-                        f64::from(cz),
-                        1.2,
-                    ));
-                }
-                a.verdi.push(Arc::new((tipo, p)));
-            }
-            a.acque
-                .extend(g.specchi.iter().map(|s| Arc::new(poligono(&s.contorno, &s.buchi))));
-            let linea = |punti: Vec<[f32; 2]>, largo: f32| {
-                Arc::new(Percorso {
-                    r: riquadro(&punti),
-                    largo,
-                    punti,
-                })
+            a.strade.push(Arc::new(StradaMappa {
+                r: q,
+                classe: classe(s.tipo),
+                ponte: s.ponte,
+                galleria: s.galleria,
+                nome,
+                punti,
+            }));
+        }
+        for v in &g.aree {
+            let tipo = match v.tipo.as_str() {
+                "parco" => Verde::Parco,
+                "prato" => Verde::Prato,
+                "cimitero" => Verde::Cimitero,
+                "sport" => Verde::Sport,
+                _ => continue,
             };
-            a.fiumi
-                .extend(g.fiumi.iter().map(|f| linea(piatti(&f.punti), f.larghezza)));
-            a.ferrovie.extend(
-                g.ferrovie
-                    .iter()
-                    .filter(|f| !f.galleria)
-                    .map(|f| linea(dall_alto(&f.punti), 2.4)),
-            );
-            for f in &g.funivie {
-                let p: Vec<[f32; 2]> = f
-                    .punti
-                    .iter()
-                    .map(|q| [q.0[0] as f32, q.0[2] as f32])
-                    .collect();
-                if p.len() < 2 {
-                    continue;
-                }
-                for (q, dove) in [(p[0], "partenza"), (p[p.len() - 1], "arrivo")] {
-                    if mio(q[0], q[1]) {
-                        let nome = if f.nome.is_empty() {
-                            "Stazione"
-                        } else {
-                            f.nome.as_str()
-                        };
-                        a.interesse.push(Arc::new(PuntoInteresse {
-                            tipo: Interesse::Stazione,
-                            nome: format!("{nome} ({dove})"),
-                            posto: q,
-                        }));
-                    }
-                }
-                if !f.nome.is_empty() && mio(p[0][0], p[0][1]) {
-                    let q = p[0];
-                    a.ricerca.push(Luogo::nuovo(
-                        &f.nome,
-                        "Stazione",
-                        4,
-                        f64::from(q[0]),
-                        f64::from(q[1]),
-                        1.2,
-                    ));
-                }
-                a.funivie.push(linea(p, 1.5));
+            let p = poligono(&v.contorno, &v.buchi);
+            let (cx, cz) = ((p.r[0] + p.r[1]) / 2.0, (p.r[2] + p.r[3]) / 2.0);
+            if !mio(cx, cz) {
+                continue;
             }
-            for l in g.localita.iter().filter(|l| mio(l.x as f32, l.z as f32)) {
-                let (genere, ordine, scala) = match l.tipo.as_str() {
-                    "city" => ("Città", 0, 0.35),
-                    "town" => ("Città", 1, 0.45),
-                    "village" => ("Paese", 2, 0.6),
-                    "suburb" | "quarter" | "neighbourhood" => ("Quartiere", 3, 1.0),
-                    "hamlet" => ("Frazione", 3, 1.0),
-                    _ => ("Luogo", 3, 1.0),
+            if !v.nome.is_empty() && tipo != Verde::Prato {
+                let genere = match tipo {
+                    Verde::Parco => "Parco",
+                    Verde::Sport => "Campo sportivo",
+                    _ => "Luogo",
                 };
                 a.ricerca.push(Luogo::nuovo(
-                    &l.nome,
+                    &v.nome,
                     genere,
-                    ordine.max(1),
-                    l.x,
-                    l.z,
-                    scala,
+                    4,
+                    f64::from(cx),
+                    f64::from(cz),
+                    1.2,
                 ));
-                a.luoghi.push(Arc::new(NomeLuogo {
-                    nome: l.nome.clone(),
-                    ordine,
-                    posto: [l.x as f32, l.z as f32],
-                }));
             }
-            for z in &g.zone {
-                let e = z.etichetta;
-                a.zone.push(Arc::new(NomeZona {
-                    nome: z.nome.clone(),
-                    posto: [e[0] as f32, e[1] as f32],
-                    verticale: z.verticale,
-                    confini: confini_veri(&piatti(&z.contorno), &g.area.map(|v| v as f32), mio),
-                }));
+            a.verdi.push(Arc::new((tipo, p)));
+        }
+        a.acque.extend(
+            g.specchi
+                .iter()
+                .map(|s| Arc::new(poligono(&s.contorno, &s.buchi))),
+        );
+        let linea = |punti: Vec<[f32; 2]>, largo: f32| {
+            Arc::new(Percorso {
+                r: riquadro(&punti),
+                largo,
+                punti,
+            })
+        };
+        a.fiumi
+            .extend(g.fiumi.iter().map(|f| linea(piatti(&f.punti), f.larghezza)));
+        a.ferrovie.extend(
+            g.ferrovie
+                .iter()
+                .filter(|f| !f.galleria)
+                .map(|f| linea(dall_alto(&f.punti), 2.4)),
+        );
+        for f in &g.funivie {
+            let p: Vec<[f32; 2]> = f
+                .punti
+                .iter()
+                .map(|q| [q.0[0] as f32, q.0[2] as f32])
+                .collect();
+            if p.len() < 2 {
+                continue;
             }
-            a.quartieri = Some(Arc::new((g.cuore, g.urbano.clone())));
+            for (q, dove) in [(p[0], "partenza"), (p[p.len() - 1], "arrivo")] {
+                if mio(q[0], q[1]) {
+                    let nome = if f.nome.is_empty() {
+                        "Stazione"
+                    } else {
+                        f.nome.as_str()
+                    };
+                    a.interesse.push(Arc::new(PuntoInteresse {
+                        tipo: Interesse::Stazione,
+                        nome: format!("{nome} ({dove})"),
+                        posto: q,
+                    }));
+                }
+            }
+            if !f.nome.is_empty() && mio(p[0][0], p[0][1]) {
+                let q = p[0];
+                a.ricerca.push(Luogo::nuovo(
+                    &f.nome,
+                    "Stazione",
+                    4,
+                    f64::from(q[0]),
+                    f64::from(q[1]),
+                    1.2,
+                ));
+            }
+            a.funivie.push(linea(p, 1.5));
+        }
+        for l in g.localita.iter().filter(|l| mio(l.x as f32, l.z as f32)) {
+            let (genere, ordine, scala) = match l.tipo.as_str() {
+                "city" => ("Città", 0, 0.35),
+                "town" => ("Città", 1, 0.45),
+                "village" => ("Paese", 2, 0.6),
+                "suburb" | "quarter" | "neighbourhood" => ("Quartiere", 3, 1.0),
+                "hamlet" => ("Frazione", 3, 1.0),
+                _ => ("Luogo", 3, 1.0),
+            };
+            a.ricerca.push(Luogo::nuovo(
+                &l.nome,
+                genere,
+                ordine.max(1),
+                l.x,
+                l.z,
+                scala,
+            ));
+            a.luoghi.push(Arc::new(NomeLuogo {
+                nome: l.nome.clone(),
+                ordine,
+                posto: [l.x as f32, l.z as f32],
+            }));
+        }
+        for z in &g.zone {
+            let e = z.etichetta;
+            a.zone.push(Arc::new(NomeZona {
+                nome: z.nome.clone(),
+                posto: [e[0] as f32, e[1] as f32],
+                verticale: z.verticale,
+                confini: confini_veri(&piatti(&z.contorno), &g.area.map(|v| v as f32), mio),
+            }));
+        }
+        a.quartieri = Some(Arc::new((g.cuore, g.urbano.clone())));
         // i laghi grandi portano il loro nome; ai margini tra due regioni una volta sola
         let acque = a.acque.clone();
         let mut grandi: Vec<&Arc<Poligono>> = acque.iter().filter(|l| area(&l.r) > 3e5).collect();
@@ -465,7 +467,11 @@ impl Parte {
 impl Atlante {
     /// Le regioni caricate adesso. Da chiamare fuori dal filo principale: qualche decimo di secondo per ogni regione che
     /// `prima` non aveva. `lago` dice come si chiama l'acqua in un punto.
-    pub fn nuovo(mag: Magazzino, prima: Option<&Atlante>, lago: impl Fn(f64, f64) -> Option<String>) -> Self {
+    pub fn nuovo(
+        mag: Magazzino,
+        prima: Option<&Atlante>,
+        lago: impl Fn(f64, f64) -> Option<String>,
+    ) -> Self {
         let parti: Vec<(usize, Arc<Parte>)> = mag
             .regioni()
             .iter()
@@ -507,7 +513,10 @@ impl Atlante {
             let da = a.strade.len() as u32;
             a.strade.extend(p.strade.iter().cloned());
             for (c, v) in &p.celle {
-                a.celle.entry(*c).or_default().extend(v.iter().map(|i| i + da));
+                a.celle
+                    .entry(*c)
+                    .or_default()
+                    .extend(v.iter().map(|i| i + da));
             }
             a.verdi.extend(p.verdi.iter().cloned());
             a.acque.extend(p.acque.iter().cloned());
@@ -529,14 +538,16 @@ impl Atlante {
                     }));
                 } else {
                     let e = z.posto.map(f64::from);
-                    a.ricerca.push(Luogo::nuovo(&z.nome, "Zona", 0, e[0], e[1], 0.09));
+                    a.ricerca
+                        .push(Luogo::nuovo(&z.nome, "Zona", 0, e[0], e[1], 0.09));
                     a.zone.push(z.clone());
                 }
             }
             for (posto, nome) in &p.laghi {
                 if !a.laghi.iter().any(|x| x.1 == *nome) {
                     let e = posto.map(f64::from);
-                    a.ricerca.push(Luogo::nuovo(nome, "Lago", 3, e[0], e[1], 0.12));
+                    a.ricerca
+                        .push(Luogo::nuovo(nome, "Lago", 3, e[0], e[1], 0.12));
                     a.laghi.push((*posto, nome.clone()));
                 }
             }
@@ -548,8 +559,14 @@ impl Atlante {
             }
         }
         for (nome, (_, p)) in vie {
-            a.ricerca
-                .push(Luogo::nuovo(&nome, "Strada", 5, f64::from(p[0]), f64::from(p[1]), 1.6));
+            a.ricerca.push(Luogo::nuovo(
+                &nome,
+                "Strada",
+                5,
+                f64::from(p[0]),
+                f64::from(p[1]),
+                1.6,
+            ));
         }
         // le strade grandi si disegnano sopra: l'ordine nelle celle è quello di disegno
         for c in a.celle.values_mut() {

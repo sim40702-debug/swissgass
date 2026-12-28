@@ -41,8 +41,18 @@ pub fn materiali_da_file(f: FileMateriali) -> Option<(Image, Image)> {
         return None;
     }
     Some((
-        pila(f.lato, f.livelli, f.colore.concat(), TextureFormat::Bc7RgbaUnormSrgb),
-        pila(f.lato, f.livelli, f.rilievo.concat(), TextureFormat::Bc7RgbaUnorm),
+        pila(
+            f.lato,
+            f.livelli,
+            f.colore.concat(),
+            TextureFormat::Bc7RgbaUnormSrgb,
+        ),
+        pila(
+            f.lato,
+            f.livelli,
+            f.rilievo.concat(),
+            TextureFormat::Bc7RgbaUnorm,
+        ),
     ))
 }
 

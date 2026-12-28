@@ -6,7 +6,7 @@ use crate::qualita::Scelte;
 use crate::sbuffi::Fiammata;
 use bevy::math::DVec3;
 use bevy::prelude::*;
-use sg_audio::{Audio, StatoSuono, Volumi, VoceMotore};
+use sg_audio::{Audio, StatoSuono, VoceMotore, Volumi};
 use sg_fisica::Suolo;
 use sg_grafica::ambiente::Ambiente;
 
@@ -72,7 +72,11 @@ fn racconta(
     }
     let k = (tempo.delta_secs() * 4.0).min(1.0);
     stato.muri_vicini += (*eco - stato.muri_vicini) * k;
-    stato.vista = if *vista == Vista::Casco { sg_audio::Vista::Casco } else { sg_audio::Vista::Esterna };
+    stato.vista = if *vista == Vista::Casco {
+        sg_audio::Vista::Casco
+    } else {
+        sg_audio::Vista::Esterna
+    };
     stato.pioggia = amb.pioggia;
     stato.vento = amb.vento;
     stato.bagnato = amb.bagnato;
@@ -85,7 +89,11 @@ fn racconta(
         interfaccia: s.interfaccia,
         muto: s.muto,
     });
-    audio.imposta_voce(if s.voce_ricca { VoceMotore::Ricca } else { VoceMotore::Predefinita });
+    audio.imposta_voce(if s.voce_ricca {
+        VoceMotore::Ricca
+    } else {
+        VoceMotore::Predefinita
+    });
     audio.imposta(stato);
     stato.eventi = sg_audio::Eventi::default();
     fiammata.0 = audio.scoppio_in_corso();

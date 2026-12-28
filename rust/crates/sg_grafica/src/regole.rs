@@ -113,7 +113,12 @@ mod prove {
 
     #[test]
     fn ultra_portatile_ha_tutti_gli_effetti_di_ultra() {
-        let di = |p| Regole::di(&Grafica { profilo: Some(p), ..default() });
+        let di = |p| {
+            Regole::di(&Grafica {
+                profilo: Some(p),
+                ..default()
+            })
+        };
         let (a, b) = (di(Profilo::UltraPortatile), di(Profilo::Ultra));
         for (x, y) in [
             (a.occlusione, b.occlusione),
@@ -126,8 +131,22 @@ mod prove {
             assert_eq!(x > 0.0, y > 0.0);
         }
         assert_eq!(
-            (a.stanze, a.ombre, a.nuvole, a.bagliore, a.gocce, a.sfocatura),
-            (b.stanze, b.ombre, b.nuvole, b.bagliore, b.gocce, b.sfocatura)
+            (
+                a.stanze,
+                a.ombre,
+                a.nuvole,
+                a.bagliore,
+                a.gocce,
+                a.sfocatura
+            ),
+            (
+                b.stanze,
+                b.ombre,
+                b.nuvole,
+                b.bagliore,
+                b.gocce,
+                b.sfocatura
+            )
         );
     }
 
@@ -138,6 +157,9 @@ mod prove {
         g.imposta(Effetto::Riflessi, false);
         g.imposta(Effetto::Erba, false);
         let r = Regole::di(&g);
-        assert_eq!((r.occlusione, r.contatto, r.riflessi, r.erba), (0.0, 0.0, 0.0, 0.0));
+        assert_eq!(
+            (r.occlusione, r.contatto, r.riflessi, r.erba),
+            (0.0, 0.0, 0.0, 0.0)
+        );
     }
 }

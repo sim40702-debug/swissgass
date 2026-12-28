@@ -107,7 +107,11 @@ pub struct Benchmark {
 impl Benchmark {
     /// Da far partire appena il gioco è pronto (avvio da riga di comando): alla fine si chiude tutto.
     pub fn all_avvio(richiesto: Option<Tipo>) -> Self {
-        Self { richiesto, poi_esci: richiesto.is_some(), ..default() }
+        Self {
+            richiesto,
+            poi_esci: richiesto.is_some(),
+            ..default()
+        }
     }
     pub fn in_corso(&self) -> bool {
         self.corso.is_some()
@@ -115,7 +119,12 @@ impl Benchmark {
     /// Testo da mostrare mentre gira.
     pub fn avanzamento(&self) -> Option<String> {
         let c = self.corso.as_ref()?;
-        Some(format!("Prova {} di {}: {}", c.quale + 1, c.passi.len(), c.passi.get(c.quale)?.nome))
+        Some(format!(
+            "Prova {} di {}: {}",
+            c.quale + 1,
+            c.passi.len(),
+            c.passi.get(c.quale)?.nome
+        ))
     }
 }
 
@@ -128,7 +137,11 @@ fn passi(tipo: Tipo, base: &Impostazioni) -> Vec<Passo> {
         Tipo::Percorso => {
             for (nome, ora, meteo) in [
                 ("Giro di Locarno, giorno", 15.0, "sereno"),
-                ("Giro di Locarno, notte con pioggia", 22.0, "pioggia_intensa"),
+                (
+                    "Giro di Locarno, notte con pioggia",
+                    22.0,
+                    "pioggia_intensa",
+                ),
             ] {
                 v.push(Passo {
                     nome: nome.into(),
@@ -157,20 +170,47 @@ fn passi(tipo: Tipo, base: &Impostazioni) -> Vec<Passo> {
             for righe in [0.45, 0.6, 0.75, 1.0] {
                 let mut s = portatile.clone();
                 s.grafica.scala = Scala::Fissa(righe);
-                v.push(p(format!("Lungolago, risoluzione interna {:.0} %", righe * 100.0), s, GIRO[1], 15.0, "sereno"));
+                v.push(p(
+                    format!("Lungolago, risoluzione interna {:.0} %", righe * 100.0),
+                    s,
+                    GIRO[1],
+                    15.0,
+                    "sereno",
+                ));
             }
             portatile.grafica.scala = Scala::Fissa(0.55);
             for pr in Profilo::TUTTI {
                 let mut s = portatile.clone();
                 s.grafica.profilo = Some(pr);
-                v.push(p(format!("Piazza Grande, {}", pr.nome()), s, GIRO[0], 15.0, "sereno"));
+                v.push(p(
+                    format!("Piazza Grande, {}", pr.nome()),
+                    s,
+                    GIRO[0],
+                    15.0,
+                    "sereno",
+                ));
             }
-            for (posto, ora, meteo) in [(GIRO[1], 15.0, "sereno"), (GIRO[3], 22.0, "pioggia_intensa")] {
-                v.push(p(format!("Tutto acceso ({meteo})"), portatile.clone(), posto, ora, meteo));
+            for (posto, ora, meteo) in [
+                (GIRO[1], 15.0, "sereno"),
+                (GIRO[3], 22.0, "pioggia_intensa"),
+            ] {
+                v.push(p(
+                    format!("Tutto acceso ({meteo})"),
+                    portatile.clone(),
+                    posto,
+                    ora,
+                    meteo,
+                ));
                 for e in Effetto::TUTTI {
                     let mut s = portatile.clone();
                     s.grafica.imposta(e, false);
-                    v.push(p(format!("Senza: {} ({meteo})", e.nome()), s, posto, ora, meteo));
+                    v.push(p(
+                        format!("Senza: {} ({meteo})", e.nome()),
+                        s,
+                        posto,
+                        ora,
+                        meteo,
+                    ));
                 }
             }
         }
@@ -220,8 +260,17 @@ fn gira(
         *vista = c.vista;
         guida.automatico = None;
         inq.segue = true;
-        let video = dispositivo.as_ref().and_then(|d| memoria_video(d)).map(|v| v.0);
-        let r = rapporto(&c, scheda.as_deref(), video, finestre.iter().next(), b.poi_esci);
+        let video = dispositivo
+            .as_ref()
+            .and_then(|d| memoria_video(d))
+            .map(|v| v.0);
+        let r = rapporto(
+            &c,
+            scheda.as_deref(),
+            video,
+            finestre.iter().next(),
+            b.poi_esci,
+        );
         match scrivi(&r) {
             Ok(f) => {
                 println!("{}", f.display());
@@ -261,14 +310,22 @@ fn gira(
         if p.guida && !pronto {
             guida.sim.imposta_velocita(0.0);
         }
-        c.tempo = if pronto { (c.tempo + dt.min(0.1)).min(0.0) } else { -1.5 };
+        c.tempo = if pronto {
+            (c.tempo + dt.min(0.1)).min(0.0)
+        } else {
+            -1.5
+        };
         if pronto && c.avvio.is_none() {
             c.avvio = Some(tempo.elapsed_secs());
         }
     } else {
         c.tempo += dt;
         c.tempi.push(dt * 1000.0);
-        let arrivato = p.guida && guida.automatico.as_ref().is_some_and(PilotaAutomatico::finito);
+        let arrivato = p.guida
+            && guida
+                .automatico
+                .as_ref()
+                .is_some_and(PilotaAutomatico::finito);
         if c.tempo >= p.secondi || arrivato {
             c.esiti.push(esito(&p, &mut c.tempi, &d));
             c.quale += 1;
@@ -296,18 +353,32 @@ fn esito(p: &Passo, tempi: &mut [f32], d: &DiagnosticsStore) -> Esito {
     }
 }
 
-fn rapporto(c: &InCorso, scheda: Option<&RenderAdapterInfo>, video: Option<f32>, f: Option<&Window>, da_riga: bool) -> Rapporto {
+fn rapporto(
+    c: &InCorso,
+    scheda: Option<&RenderAdapterInfo>,
+    video: Option<f32>,
+    f: Option<&Window>,
+    da_riga: bool,
+) -> Rapporto {
     let nome = scheda.map(|s| s.name.clone()).unwrap_or_default();
     Rapporto {
         versione: env!("CARGO_PKG_VERSION"),
         tipo: format!("{:?}", c.tipo),
         software: nome.to_lowercase().contains("llvmpipe") || nome.contains("Basic Render"),
-        driver: scheda.map(|s| format!("{:?} {} {}", s.backend, s.driver, s.driver_info)).unwrap_or_default(),
+        driver: scheda
+            .map(|s| format!("{:?} {} {}", s.backend, s.driver, s.driver_info))
+            .unwrap_or_default(),
         scheda: nome,
         sistema: format!("{} {}", std::env::consts::OS, std::env::consts::ARCH),
         processori: std::thread::available_parallelism().map_or(0, usize::from),
-        finestra: f.map(|f| [f.physical_width(), f.physical_height()]).unwrap_or_default(),
-        avvio_s: if da_riga { c.avvio.unwrap_or_default() } else { 0.0 },
+        finestra: f
+            .map(|f| [f.physical_width(), f.physical_height()])
+            .unwrap_or_default(),
+        avvio_s: if da_riga {
+            c.avvio.unwrap_or_default()
+        } else {
+            0.0
+        },
         video_mb: video,
         esiti: c.esiti.clone(),
     }
@@ -318,7 +389,11 @@ fn in_testo(r: &Rapporto) -> String {
     let mut s = String::new();
     let _ = writeln!(s, "Swissgass {}: {}", r.versione, r.tipo);
     let _ = writeln!(s, "scheda: {} ({})", r.scheda, r.driver);
-    let _ = writeln!(s, "sistema: {}, {} processori, finestra {} x {}", r.sistema, r.processori, r.finestra[0], r.finestra[1]);
+    let _ = writeln!(
+        s,
+        "sistema: {}, {} processori, finestra {} x {}",
+        r.sistema, r.processori, r.finestra[0], r.finestra[1]
+    );
     if r.avvio_s > 0.0 {
         let _ = writeln!(s, "pronto da guidare dopo {:.1} s dall'avvio", r.avvio_s);
     }
@@ -326,13 +401,24 @@ fn in_testo(r: &Rapporto) -> String {
         let _ = writeln!(s, "memoria della grafica: {v:.0} MB");
     }
     if r.software {
-        let _ = writeln!(s, "ATTENZIONE: disegna il processore, non una scheda video. Questi tempi non dicono niente del gioco vero.");
+        let _ = writeln!(
+            s,
+            "ATTENZIONE: disegna il processore, non una scheda video. Questi tempi non dicono niente del gioco vero."
+        );
     }
     for e in &r.esiti {
         let _ = writeln!(
             s,
             "\n{} [{}]\n  {:.1} FPS   media {:.1} ms   99° {:.1} ms   peggiore {:.1} ms   oltre 50 ms: {}   scheda {:.1} ms   memoria {:.0} MB",
-            e.nome, e.profilo, e.fps, e.media_ms, e.p99_ms, e.peggiore_ms, e.blocchi, e.scheda_ms, e.memoria_mb
+            e.nome,
+            e.profilo,
+            e.fps,
+            e.media_ms,
+            e.p99_ms,
+            e.peggiore_ms,
+            e.blocchi,
+            e.scheda_ms,
+            e.memoria_mb
         );
         for (n, ms) in &e.passaggi {
             let _ = writeln!(s, "    {ms:6.2} ms  {n}");
@@ -344,7 +430,9 @@ fn in_testo(r: &Rapporto) -> String {
 fn scrivi(r: &Rapporto) -> anyhow::Result<PathBuf> {
     let c = sg_dati::impostazioni::cartella();
     std::fs::create_dir_all(&c)?;
-    let ora = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_secs();
+    let ora = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)?
+        .as_secs();
     let f = c.join(format!("benchmark_{}_{ora}.txt", r.tipo.to_lowercase()));
     std::fs::write(&f, in_testo(r))?;
     std::fs::write(f.with_extension("json"), serde_json::to_string_pretty(r)?)?;
@@ -355,6 +443,7 @@ pub struct BenchmarkPlugin;
 
 impl Plugin for BenchmarkPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Benchmark>().add_systems(PreUpdate, gira);
+        app.init_resource::<Benchmark>()
+            .add_systems(PreUpdate, gira);
     }
 }
