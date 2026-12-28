@@ -63,14 +63,8 @@ modelli! {
     Direzioni1 [22., 80., 300.] 2, 0.8;
     Direzioni2 [22., 80., 300.] 2, 0.8;
     Direzioni3 [22., 80., 300.] 2, 0.8;
-    PaeseLocarno [20., 80., 280.] 2, 0.7;
-    PaeseMuralto [20., 80., 280.] 2, 0.7;
-    PaeseMinusio [20., 80., 280.] 2, 0.7;
-    PaeseOrselina [20., 80., 280.] 2, 0.7;
-    PaeseLosone [20., 80., 280.] 2, 0.7;
-    PaeseAscona [20., 80., 280.] 2, 0.7;
-    PaeseTenero [20., 80., 280.] 2, 0.7;
-    PaeseBrione [20., 80., 280.] 2, 0.7;
+    /// Ingresso di un paese: il nome lo scrive [`opere::nomi`]; `tinta` = numero della località.
+    Paese [20., 80., 280.] 2, 0.7;
     Specchio [16., 60., 200.] 2, 0.4;
     Paletto [12., 45., 120.] 1, 0.15;
     Dissuasore [12., 45., 130.] 2, 0.25;
@@ -178,14 +172,7 @@ impl Modello {
             M::Direzioni3 => {
                 strada::direzioni(&mut b, &[Faccia::DirOrselina, Faccia::DirCentro], liv)
             }
-            M::PaeseLocarno => strada::paese(&mut b, Faccia::PaeseLocarno, liv),
-            M::PaeseMuralto => strada::paese(&mut b, Faccia::PaeseMuralto, liv),
-            M::PaeseMinusio => strada::paese(&mut b, Faccia::PaeseMinusio, liv),
-            M::PaeseOrselina => strada::paese(&mut b, Faccia::PaeseOrselina, liv),
-            M::PaeseLosone => strada::paese(&mut b, Faccia::PaeseLosone, liv),
-            M::PaeseAscona => strada::paese(&mut b, Faccia::PaeseAscona, liv),
-            M::PaeseTenero => strada::paese(&mut b, Faccia::PaeseTenero, liv),
-            M::PaeseBrione => strada::paese(&mut b, Faccia::PaeseBrione, liv),
+            M::Paese => strada::paese(&mut b, liv),
             M::Specchio => strada::specchio(&mut b, liv),
             M::Paletto => strada::paletto(&mut b, liv),
             M::Dissuasore => strada::dissuasore(&mut b, liv),

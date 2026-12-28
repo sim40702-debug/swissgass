@@ -2,7 +2,6 @@
 //! rifanno due volte al secondo in secondo piano, e il suono le segue piano.
 
 use crate::guida::Guida;
-use bevy::prelude::*;
 use bevy::tasks::{AsyncComputeTaskPool, Task, block_on, poll_once};
 use glam::{DVec2, DVec3};
 use sg_audio::{EventoSuono, StatoSuono};
@@ -202,12 +201,8 @@ impl Dintorni {
             && let Some(m) = mag
         {
             self.attesa = 0.5;
-            let (m, io) = (
-                m.clone(),
-                DVec3::from_array(guida.posizione().to_array()),
-            );
-            self.lavoro =
-                Some(AsyncComputeTaskPool::get().spawn(async move { ascolta(&m, io) }));
+            let (m, io) = (m.clone(), DVec3::from_array(guida.posizione().to_array()));
+            self.lavoro = Some(AsyncComputeTaskPool::get().spawn(async move { ascolta(&m, io) }));
         }
         let v = self.voluto;
         stato.lago = v.lago;

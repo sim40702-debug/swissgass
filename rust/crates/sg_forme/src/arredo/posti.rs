@@ -468,16 +468,21 @@ fn strade(p: &mut Posatore) {
         .iter()
         .filter(|s| s.rotonda && s.punti.iter().any(|q| dentro(q, 60.0)))
         .collect();
-    let paesi: &[(&str, Modello, f64)] = &[
-        ("Locarno", Modello::PaeseLocarno, 500.0),
-        ("Muralto", Modello::PaeseMuralto, 380.0),
-        ("Minusio", Modello::PaeseMinusio, 380.0),
-        ("Orselina", Modello::PaeseOrselina, 380.0),
-        ("Losone", Modello::PaeseLosone, 380.0),
-        ("Ascona", Modello::PaeseAscona, 380.0),
-        ("Tenero", Modello::PaeseTenero, 380.0),
-        ("Brione sopra Minusio", Modello::PaeseBrione, 380.0),
-    ];
+    // i paesi con l'ingresso (distanza dal centro) che può cadere in questo tassello
+    let paesi: Vec<(usize, f64)> = reg
+        .localita
+        .iter()
+        .enumerate()
+        .filter_map(|(i, q)| {
+            let entrata = match q.tipo.as_str() {
+                "city" => 650.0,
+                "town" => 500.0,
+                "village" => 380.0,
+                _ => return None,
+            };
+            dentro(&[q.x, 0.0, q.z], entrata + 5.0).then_some((i, entrata))
+        })
+        .collect();
     let mut viste: Vec<(DVec2, u8)> = Vec::new();
     for (si, s) in reg.strade.iter().enumerate() {
         if !guida(s) || veloce(s) || s.punti.len() < 2 || !s.punti.iter().any(|q| dentro(q, 40.0)) {
@@ -575,10 +580,8 @@ fn strade(p: &mut Posatore) {
         }
         // ingressi dei paesi
         if (grande(s) || s.tipo == TipoStrada::Semiautostrada) && s.larghezza >= 5.5 && !s.ponte {
-            for (nome, modello, entrata) in paesi {
-                let Some(loc) = reg.localita.iter().find(|q| q.nome == *nome) else {
-                    continue;
-                };
+            for (quale, entrata) in &paesi {
+                let loc = &reg.localita[*quale];
                 let d = |k: usize| (s.punti[k][0] - loc.x).hypot(s.punti[k][2] - loc.z);
                 for k in 0..n - 1 {
                     let (a, b) = (d(k), d(k + 1));
@@ -597,7 +600,11 @@ fn strade(p: &mut Posatore) {
                     {
                         continue;
                     }
-                    p.segnale(*modello, i, &c, v);
+                    if p.segnale(Modello::Paese, i, &c, v)
+                        && let Some(o) = p.v.last_mut()
+                    {
+                        o.tinta = *quale as u32;
+                    }
                     let dopo = c.s + v * 22.0;
                     if dopo > 1.0 && dopo < tot - 1.0 {
                         p.segnale(Modello::Principale, i, &campiona_a(s, cum, dopo), v);
