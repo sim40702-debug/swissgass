@@ -97,7 +97,12 @@ fn boschi(fine: &[u8]) -> [u8; 64] {
 }
 
 /// Colori medi dai pacchetti già convertiti (tasselli del cuore): 8 x 8 pixel da 62,5 m, quasi il passo del rilievo.
-fn dalle_foto(cartella: &Path, o: &Orizzonte, colori: &mut [[f64; 3]], bosco: &mut [u8]) -> Result<usize> {
+fn dalle_foto(
+    cartella: &Path,
+    o: &Orizzonte,
+    colori: &mut [[f64; 3]],
+    bosco: &mut [u8],
+) -> Result<usize> {
     let mut elenco: Vec<_> = std::fs::read_dir(cartella)
         .with_context(|| format!("non leggo {}", cartella.display()))?
         .filter_map(|f| f.ok().map(|f| f.path()))
@@ -183,7 +188,10 @@ pub fn crea(cantone: &Path, uscita: &Path, pacchetti: Option<&Path>) -> Result<(
                 - vicino(if riga > 0 { i - w } else { i });
             let (x, z) = maglia.dove(i);
             let (h, pendenza, v) = (metri(i), gx.hypot(gz) / (2.0 * r.passo_m), onde(x, z));
-            (colore_calcolato(h, pendenza, v), bosco_calcolato(h, pendenza, v))
+            (
+                colore_calcolato(h, pendenza, v),
+                bosco_calcolato(h, pendenza, v),
+            )
         })
         .unzip();
     let Cantone { laghi } = leggi_json(&cantone.join("cantone.json"))?;
