@@ -140,7 +140,7 @@ fn principale(@builtin(global_invocation_id) id: vec3<u32>) {
         let grana = textureSampleLevel(rumore, camp, vec2(r.x / 31000.0, r.y / 5200.0) + storta * 0.30 + fibra * 0.05, 1.0).y;
         let velo = textureSampleLevel(rumore, camp, r / 61000.0 + 0.43, 1.0).x;
         let zona = smoothstep(0.48, 0.80, textureSampleLevel(rumore, camp, r / 143000.0 + 0.21, 0.0).x);
-        var a = (smoothstep(0.40, 0.95, velo) * 0.35 + smoothstep(0.45, 1.0, fibra * 0.62 + grana * 0.42) * 0.65) * zona * 0.42 * (1.0 - amb.nuvole.x * 0.5);
+        var a = (smoothstep(0.40, 0.95, velo) * 0.35 + smoothstep(0.45, 1.0, fibra * 0.62 + grana * 0.42) * 0.65) * zona * 0.27 * (1.0 - amb.nuvole.x * 0.5);
         a *= exp(-tc / 38000.0);
         let g = 0.6;
         let fase = 0.35 + 0.9 * (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * cos_s, 1.5) * 0.25;

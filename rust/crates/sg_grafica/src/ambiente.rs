@@ -366,7 +366,7 @@ impl Ambiente {
 
         // Esposizione: si conosce l'ora e il meteo, quindi non serve misurare lo schermo (e non "pompa" mai).
         let sereno = ev_da_elevazione(el);
-        let mut ev = sereno - self.adesso.grigio * 1.9 * (1.0 - self.notte);
+        let mut ev = sereno - self.adesso.grigio * 1.35 * (1.0 - self.notte);
         ev -= self.in_ombra * 0.9 * (1.0 - self.notte);
         ev = ev + (EV_GALLERIA - ev) * self.al_coperto * if ev > EV_GALLERIA { 1.0 } else { 0.3 };
         let ke = if self.pronto {
@@ -638,6 +638,10 @@ pub fn componi(amb: &Ambiente, volta: &CieloPronto, gpu: &mut AmbienteGpu) {
             // la volta coperta è più chiara in alto
             v += grigio / 0.488603 * 0.35 / std::f32::consts::PI;
         }
+        // La luce che arriva dal cielo rimbalza su case, strade e monti prima di finire nelle ombre: lì il blu è molto meno
+        // forte che nel cielo stesso (che si disegna da un'altra tabella).
+        let grigia = Vec3::splat(v.dot(Vec3::new(0.2126, 0.7152, 0.0722)));
+        let v = grigia.lerp(v, 0.52 + 0.28 * amb.notte);
         gpu.sh[k] = (v * espo3).extend(altri[k]);
     }
     gpu.origine.w = c.grigio;

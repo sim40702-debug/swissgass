@@ -93,7 +93,7 @@ fn fragment(in: V) -> @location(0) vec4<f32> {
     let lontano = view.world_position + d * 30000.0;
     if d.y < 0.35 { 
         let velato = aria(c, view.world_position + d * mix(9000.0, 30000.0, satura(d.y * 3.0)));
-        c = mix(c, velato, satura(amb.bruma.x * 260.0 + amb.origine.w * 0.4));
+        c = mix(c, velato, satura(amb.bruma.x * 260.0 + amb.origine.w * 0.4) * satura((0.35 - d.y) * 5.0));
     }
     return vec4(min(c, vec3(900.0)), 1.0);
 }
