@@ -84,7 +84,22 @@ impl Muratore<'_> {
             interno: f.indietro > 0.0,
         };
         let vicino = self.liv == Livello::Vicino;
-        for tratto in &f.tratti {
+        // un fronte lungo cambia tinta a pezzi
+        let mut pezzi: Vec<([f32; 3], [f32; 3])> = Vec::new();
+        for t in &f.tratti {
+            let mut da = t[0];
+            for (fine, m) in &f.sezioni {
+                if *fine > da + 0.01 && da < t[1] - 0.01 {
+                    let a = fine.min(t[1]);
+                    pezzi.push(([da, a, t[2]], *m));
+                    da = a;
+                }
+            }
+            if f.sezioni.is_empty() {
+                pezzi.push((*t, [1.0; 3]));
+            }
+        }
+        for (tratto, mult) in &pezzi {
             let [s0, s1, giu] = *tratto;
             // quote delle fasce, dal basso
             let mut q: Vec<f32> = vec![giu];
@@ -104,7 +119,9 @@ impl Muratore<'_> {
                     .filter(|a| {
                         a.mezzo() > s0 && a.mezzo() < s1 && a.y[1] > y0 + 0.02 && a.y[0] < y1 - 0.02
                     })
-                    .filter(|a| vicino || a.tipo == Tipo::Vuoto && a.larga() > 1.5)
+                    .filter(|a| {
+                        vicino || a.tipo == Tipo::Loggia || a.tipo == Tipo::Vuoto && a.larga() > 1.5
+                    })
                     .collect();
                 fori.sort_by(|a, b| a.s[0].total_cmp(&b.s[0]));
                 let primo = n == 0 && f.indietro == 0.0;
@@ -116,7 +133,13 @@ impl Muratore<'_> {
                     {
                         *v
                     }
-                    _ => self.st.muro,
+                    _ => {
+                        let v = match &self.st.attico {
+                            Some(v) if n + 2 == q.len() && n > 1 => *v,
+                            _ => self.st.muro,
+                        };
+                        v.tinta(std::array::from_fn(|i| v.tinta[i] * mult[i]))
+                    }
                 };
                 // l'arco del portico ha l'intonaco del palazzo
                 self.fascia(t, [s0, s1], [y0, y1], &fori, &vern, &usura);
@@ -232,6 +255,24 @@ impl Muratore<'_> {
     /// Tutto quello che riempie un'apertura.
     pub fn apertura(&mut self, a: &Apertura, l: &Lato, t: &Telaio, muro: &Vernice, c: &mut Caso) {
         let vicino = self.liv == Livello::Vicino;
+        if let Some(v) = &self.st.pannelli
+            && a.pannello
+        {
+            // dal davanzale alla finestra di sotto, senza finire nel terreno
+            let y0 = (a.pavimento - 0.3).max(l.terra(a.mezzo()) + 0.35);
+            t.piano(
+                self.muri,
+                a.s,
+                [y0, a.y[0] - 0.01],
+                0.012,
+                v,
+                [0.1, 0.35],
+                [0.95; 2],
+            );
+        }
+        if a.tipo == Tipo::Loggia {
+            return self.loggia(a, t, muro);
+        }
         let spess = if a.cornice > 0.0 {
             self.st.cornici.map_or(0.04, |c| c.1)
         } else {
@@ -264,14 +305,25 @@ impl Muratore<'_> {
                 );
             }
         } else if a.davanzale && a.cornice <= 0.0 {
-            t.piano(self.muri, [a.s[0] - 0.07, a.s[1] + 0.07], [a.y[0] - 0.1, a.y[0]], 0.035, &self.pietra(), [0.2; 2], [0.9; 2]);
+            t.piano(
+                self.muri,
+                [a.s[0] - 0.07, a.s[1] + 0.07],
+                [a.y[0] - 0.1, a.y[0]],
+                0.035,
+                &self.pietra(),
+                [0.2; 2],
+                [0.9; 2],
+            );
         }
         if !vicino && a.cornice > 0.0 {
             // cornice piatta: una lastra appena davanti al muro, il vetro le sta sopra
             t.piano(
                 self.muri,
                 [a.s[0] - a.cornice, a.s[1] + a.cornice],
-                [a.y[0] - if a.davanzale { 0.1 } else { 0.0 }, a.y[1] + a.cornice],
+                [
+                    a.y[0] - if a.davanzale { 0.1 } else { 0.0 },
+                    a.y[1] + a.cornice,
+                ],
                 0.02,
                 &self.st.rilievi,
                 [0.0; 2],
@@ -310,6 +362,44 @@ impl Muratore<'_> {
         self.scuri(a, t, l, spess, c);
         if a.fiori && vicino {
             self.fioriera(a, t, c);
+        }
+    }
+
+    /// Rientranza con la porta-finestra in fondo e la ringhiera sul filo del muro.
+    fn loggia(&mut self, a: &Apertura, t: &Telaio, muro: &Vernice) {
+        self.spallette(a, t, muro, 0.0);
+        t.piano(
+            self.muri,
+            a.s,
+            a.y,
+            -a.fondo,
+            &muro.modo(Modo::Semplice),
+            [0.1; 2],
+            [0.55, 0.42],
+        );
+        let vetro = Apertura {
+            s: [a.s[0] + 0.3, a.s[1] - 0.3],
+            y: [a.y[0] + 0.04, (a.y[0] + 2.25).min(a.y[1] - 0.05)],
+            tipo: Tipo::PortaFinestra,
+            ..*a
+        };
+        self.vetro(&vetro, t, 0.02 - a.fondo);
+        let ferro = Vernice::nuova(Strato::Metallo).colore(lineare(
+            [0x3a3f42, 0x6a6e72, 0x2c3a33][self.st.muro.seme as usize % 3],
+        ));
+        let vicino = self.liv == Livello::Vicino;
+        if self.st.muro.seme.is_multiple_of(2) {
+            t.blocco(
+                self.muri,
+                a.s,
+                [a.y[0], a.y[0] + 0.95],
+                [-0.1, 0.0],
+                &self.st.rilievi,
+                0b1_0011,
+                0.95,
+            );
+        } else {
+            ringhiera(self.muri, t, a.s, -0.04, a.y[0], 1.0, &ferro, false, vicino);
         }
     }
 
@@ -715,10 +805,10 @@ impl Muratore<'_> {
             0.9,
         );
         let colore = *c.scegli(&[0xb8283a, 0xc8465e, 0xb03050, 0xd8d0d4]);
-        let n = (a.larga() / 0.13) as usize;
+        let n = (a.larga() / 0.2) as usize;
         for k in 0..n {
             let s = a.s[0] + 0.14 + (a.larga() - 0.28) * k as f32 / (n.max(2) - 1) as f32;
-            let r = c.tra(0.06, 0.1);
+            let r = c.tra(0.09, 0.14);
             let giu = c.tra(-0.06, 0.08);
             let v =
                 Vernice::nuova(Strato::Muschio).esa(if c.capita(0.5) { 0x42602c } else { colore });
@@ -732,7 +822,7 @@ impl Muratore<'_> {
                 -f * r,
                 &v,
                 if (e.cross(Vec3::Y)).dot(-f) > 0.0 {
-                    TUTTE
+                    0b01_1101
                 } else {
                     0
                 },
@@ -906,7 +996,7 @@ fn ringhiera(
                 1.0,
             );
         }
-        let n_sbarre = (l / if legno { 0.17 } else { 0.135 }).round().max(1.0) as usize;
+        let n_sbarre = (l / if legno { 0.17 } else { 0.155 }).round().max(1.0) as usize;
         for k in 0..=n_sbarre {
             let p = a + u * (l * k as f32 / n_sbarre as f32);
             let w = if legno { 0.03 } else { 0.0075 };

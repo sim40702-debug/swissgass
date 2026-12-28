@@ -22,11 +22,28 @@ env:
   CARGO_INCREMENTAL: "0"
 
 jobs:
+  stile:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mold clang libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev libx11-dev
+          rustup component add rustfmt clippy
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+        working-directory: rust
+      - run: cargo fmt --all --check
+        if: always()
+        working-directory: rust
+
   prove:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest, macos-latest]
+        os: [ubuntu-24.04, windows-latest, macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     defaults:
@@ -43,15 +60,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
-      - name: Stile
-        if: runner.os == 'Linux'
-        run: |
-          rustup component add rustfmt clippy
-          cargo fmt --all --check
-      - name: Clippy
-        run: |
-          rustup component add clippy
-          cargo clippy --workspace --all-targets -- -D warnings
       - name: Prove
         run: cargo test --workspace
 
@@ -66,6 +74,7 @@ jobs:
       - id: salvati
         uses: actions/cache@v4
         with:
+          enableCrossOsArchive: true
           path: |
             rust/dati
             rust/risorse/materiali.sgm
@@ -80,13 +89,21 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq mold clang
           pip install --break-system-packages numpy pillow
+          # estrai.mjs esegue il codice della 0.18.0, che vuole three
+          (cd anteprima && npm ci --ignore-scripts)
       - name: Locarno e orizzonte
         if: steps.salvati.outputs.cache-hit != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           rust/strumenti/converti_regione.sh R_2696_1106
-          cd rust && cargo run --release -p sg_converti -- orizzonte ../anteprima/cantone dati/orizzonte.sgo dati
+          # il terreno lontano di tutto il cantone sta in cantone.tar.gz, non nella repository
+          mkdir -p /tmp/cantone
+          id=$(gh api repos/$GITHUB_REPOSITORY/releases/tags/ticino-completo-dati --jq '.assets[]|select(.name=="cantone.tar.gz")|.id')
+          gh api -H "Accept: application/octet-stream" repos/$GITHUB_REPOSITORY/releases/assets/$id | tar -xz -C /tmp/cantone
+          c=$(dirname "$(find /tmp/cantone -name rilievo.bin | head -1)")
+          [ -f "$c/stato.json" ] || gh release download ticino-completo-dati -R "$GITHUB_REPOSITORY" -p stato.json -D "$c"
+          cd rust && cargo run --release -p sg_converti -- orizzonte "$c" dati/orizzonte.sgo dati
       - name: Materiali
         if: steps.salvati.outputs.cache-hit != 'true'
         run: |
@@ -103,15 +120,17 @@ jobs:
           retention-days: 7
           compression-level: 0
 
+  # Il programma da provare si costruisce solo quando serve: il messaggio del commit contiene [consegna]
   programma:
     needs: dati
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[consegna]')
     strategy:
       fail-fast: false
       matrix:
         include:
           - { os: windows-latest, nome: Windows, bersaglio: x86_64-pc-windows-msvc }
-          - { os: macos-latest, nome: Mac-arm64, bersaglio: aarch64-apple-darwin }
-          - { os: macos-latest, nome: Mac-x64, bersaglio: x86_64-apple-darwin }
+          - { os: macos-15, nome: Mac-arm64, bersaglio: aarch64-apple-darwin }
+          - { os: macos-15, nome: Mac-x64, bersaglio: x86_64-apple-darwin }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     defaults:

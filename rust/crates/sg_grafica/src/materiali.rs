@@ -185,6 +185,10 @@ impl Material for Carrozzeria {
     fn fragment_shader() -> ShaderRef {
         "embedded://sg_grafica/shaders/carrozzeria.wesl".into()
     }
+    fn alpha_mode(&self) -> AlphaMode {
+        // i vetri: il riflesso resta pieno anche dove il vetro non copre niente
+        if self.dati.colore.w < 0.99 { AlphaMode::Premultiplied } else { AlphaMode::Opaque }
+    }
 }
 
 /// Mappe del suolo attorno alla telecamera: le riempie `sg_mondo` man mano che arrivano i tasselli.

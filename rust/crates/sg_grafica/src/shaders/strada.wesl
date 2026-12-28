@@ -1,5 +1,5 @@
 // La strada: è ciò che si guarda per tutto il tempo.
-import package::shaders::mondo::{amb, satura, quota, rumore4, rumore4_livello, caso2, tempo, pioggia, tab_rumore, ripeti};
+import package::shaders::mondo::{esposizione, sottoterra, amb, satura, quota, rumore4, rumore4_livello, caso2, tempo, pioggia, tab_rumore, ripeti};
 import package::shaders::luce::{Punto, punto_nuovo, colore_finale, bagna};
 import package::shaders::strati::{Materia, leggi, leggi_vario, mescola, mescola_altezza};
 import package::shaders::suolo::{materia_suolo, quanta_neve, strati, NEVE, GHIAIA, TERRA};
@@ -246,6 +246,20 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
             s.n = normalize(mix(s.n, piatta, pozza));
             s.ng = normalize(mix(s.ng, piatta, pozza));
         }
+    }
+    if fondo == 4u {
+        // dentro la montagna: niente cielo, solo le lampade (stessi numeri di `sg_forme::arredo::opere`)
+        let b = sottoterra(p);
+        var e = 80.0;
+        let k0 = round(lungo / 12.0);
+        for (var k = -2; k <= 2; k++) {
+            let v = vec3((k0 + f32(k)) * 12.0 - lungo, lat, 4.7);
+            let l2 = dot(v, v);
+            let c = v.z * inverseSqrt(l2);
+            e += 1700.0 * (0.25 + 0.75 * c) * c / l2;
+        }
+        s.ao *= 1.0 - b;
+        s.luce_propria = s.colore * (e * 0.3183 * esposizione() * b);
     }
     let neve = quanta_neve(m, ng, y);
     if neve > 0.01 && fondo != 4u {

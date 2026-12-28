@@ -1,6 +1,7 @@
 //! Grafica di Swissgass: cielo, luce, materiali, nuvole, upscaling e colore finale.
 
 pub mod ambiente;
+pub mod arredo;
 pub mod case;
 pub mod cielo;
 pub mod comune;
@@ -15,6 +16,7 @@ pub mod mosso;
 pub mod nuvole;
 pub mod regole;
 pub mod shader;
+pub mod tavola;
 pub mod temporale;
 pub mod verde;
 
@@ -31,6 +33,7 @@ impl Plugin for GraficaPlugin {
             materiali::MaterialiPlugin,
             verde::VerdePlugin,
             case::CasePlugin,
+            arredo::ArredoPlugin,
             temporale::TemporalePlugin,
             finale::FinalePlugin,
             dietro::DietroPlugin,

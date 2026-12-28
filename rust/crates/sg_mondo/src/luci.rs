@@ -13,8 +13,27 @@ use std::collections::HashMap;
 #[derive(Resource, Default)]
 pub struct Lampioni {
     pub per_tassello: HashMap<IdTassello, Vec<Lampione>>,
+    /// Vetrine accese, per gruppo di case.
+    pub negozi: HashMap<(i32, i32), Vec<Negozio>>,
+    /// Lampade che non stanno lungo le strade: stazione, giardini (le mette `arredo`).
+    pub arredo: HashMap<IdTassello, Vec<Lampione>>,
     /// Cresce quando ne arrivano o se ne vanno.
     pub versione: u32,
+}
+
+/// Una vetrina accesa: la sua luce cade sul marciapiede e sta nella mappa a terra.
+#[derive(Clone, Copy, Debug)]
+pub struct Negozio {
+    pub p: DVec3,
+    /// Verso la strada.
+    pub fuori: Vec2,
+    pub larga: f32,
+}
+
+impl Lampioni {
+    pub fn tutti(&self) -> impl Iterator<Item = (&IdTassello, &Vec<Lampione>)> {
+        self.per_tassello.iter().chain(&self.arredo)
+    }
 }
 
 /// Quante luci vere al massimo e fin dove (m): lo decide la qualità.
@@ -38,11 +57,19 @@ struct LuceViva;
 
 /// Candele della lampada verso il basso.
 pub fn candele(l: &Lampione) -> f32 {
-    if l.antico { 330.0 } else { 1300.0 }
+    if l.neon {
+        190.0
+    } else if l.antico {
+        330.0
+    } else {
+        1300.0
+    }
 }
 
 pub fn colore(l: &Lampione) -> Vec3 {
-    if l.antico {
+    if l.neon {
+        Vec3::new(0.86, 0.95, 1.0)
+    } else if l.antico {
         Vec3::new(1.0, 0.70, 0.38)
     } else {
         Vec3::new(1.0, 0.80, 0.55)
@@ -63,7 +90,7 @@ fn accendi(
     let o = occhio.0;
     let mut vicini: Vec<(f64, &Lampione)> = Vec::new();
     if accese > 0.0 {
-        for (id, v) in &lampioni.per_tassello {
+        for (id, v) in lampioni.tutti() {
             if crate::magazzino::distanza(*id, o.x, o.z) > quante.raggio {
                 continue;
             }
@@ -106,18 +133,47 @@ fn luce(l: &Lampione, d: f64, ultimo: f64, accese: f32) -> (Transform, CellCoord
         SpotLight {
             color: Color::linear_rgb(col.x, col.y, col.z),
             intensity: candele(l) * 4.0 * std::f32::consts::PI * accese * sfuma,
-            range: if l.antico { 17.0 } else { 26.0 },
-            outer_angle: if l.antico { 1.55 } else { 1.25 },
-            inner_angle: if l.antico { 0.9 } else { 0.55 },
+            range: if l.neon { 12.0 } else if l.antico { 17.0 } else { 26.0 },
+            outer_angle: if l.antico || l.neon { 1.5 } else { 1.25 },
+            inner_angle: if l.antico || l.neon { 0.9 } else { 0.55 },
             shadow_maps_enabled: false,
             ..default()
         },
     )
 }
 
-/// Mappa della luce a terra (RGBA8, lux / 40), con la stessa finestra della mappa vicina.
-pub fn mappa(lampioni: &[Lampione], x0: f64, z0: f64, lato: usize, passo: f64) -> Vec<u8> {
+/// Lux sul marciapiede appena fuori da una vetrina.
+const LUX_VETRINA: f32 = 65.0;
+/// Fin dove arriva la luce di una vetrina (m).
+const FINO_VETRINA: f64 = 9.0;
+
+/// Mappa della luce a terra (RGBA8, lux / 40; `a` = vetrine, lux / 80), con la stessa finestra della mappa vicina.
+pub fn mappa(lampioni: &[Lampione], negozi: &[Negozio], x0: f64, z0: f64, lato: usize, passo: f64) -> Vec<u8> {
     let mut e = vec![Vec3::ZERO; lato * lato];
+    let mut vetrine = vec![0f32; lato * lato];
+    for n in negozi {
+        let (cx, cz) = (n.p.x - x0, n.p.z - z0);
+        let raggio = FINO_VETRINA + n.larga as f64 / 2.0;
+        let da = |v: f64| ((v - raggio) / passo).floor().max(0.0) as usize;
+        let a = |v: f64| (((v + raggio) / passo).ceil().max(0.0) as usize).min(lato);
+        for r in da(cz)..a(cz) {
+            for c in da(cx)..a(cx) {
+                let d = Vec2::new(((c as f64 + 0.5) * passo - cx) as f32, ((r as f64 + 0.5) * passo - cz) as f32);
+                // davanti alla vetrina, che sta poco dietro il punto
+                let davanti = d.dot(n.fuori) + 0.7;
+                let lato_ = (d.perp_dot(n.fuori).abs() - n.larga / 2.0).max(0.0);
+                if davanti < -1.0 {
+                    continue;
+                }
+                let q = davanti.max(0.0);
+                let largo = (1.0 - lato_ / (1.0 + q * 0.9)).clamp(0.0, 1.0);
+                let sfuma = (1.0 - q / FINO_VETRINA as f32).max(0.0);
+                let k = LUX_VETRINA * largo * sfuma * sfuma / (1.0 + q * q * 0.12);
+                let v = &mut vetrine[r * lato + c];
+                *v = v.max(k);
+            }
+        }
+    }
     for l in lampioni {
         let alto = (l.lampada.y - l.piede.y).max(2.0);
         let raggio = alto * 2.6;
@@ -140,9 +196,10 @@ pub fn mappa(lampioni: &[Lampione], x0: f64, z0: f64, lato: usize, passo: f64) -
         }
     }
     e.iter()
-        .flat_map(|v| {
+        .zip(&vetrine)
+        .flat_map(|(v, n)| {
             let q = |x: f32| (x / 40.0 * 255.0).min(255.0) as u8;
-            [q(v.x), q(v.y), q(v.z), 255]
+            [q(v.x), q(v.y), q(v.z), q(n / 2.0)]
         })
         .collect()
 }

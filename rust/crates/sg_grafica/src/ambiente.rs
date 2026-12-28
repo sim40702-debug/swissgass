@@ -113,7 +113,7 @@ impl Meteo {
         };
         match self {
             Meteo::Sereno | Meteo::Automatico => {
-                c(0.18, 1.0, 0.0, 0.0, 0.0, 2.2e-5, 0.00006, 90.0)
+                c(0.30, 1.0, 0.0, 0.0, 0.0, 2.2e-5, 0.00006, 90.0)
             }
             Meteo::Variabile => c(0.5, 0.85, 0.1, 0.0, 0.0, 3.0e-5, 0.00012, 90.0),
             Meteo::Nuvoloso => c(0.92, 0.4, 0.55, 0.0, 0.0, 6.0e-5, 0.0003, 110.0),
@@ -385,9 +385,9 @@ const EV_GALLERIA: f32 = 6.2;
 /// Esposizione (EV a ISO 100) secondo l'altezza del sole in gradi, a cielo sereno.
 pub fn ev_da_elevazione(el: f32) -> f32 {
     const PUNTI: [(f32, f32); 9] = [
-        (-18.0, 3.1),
-        (-8.0, 3.6),
-        (-4.0, 6.2),
+        (-18.0, 2.3),
+        (-8.0, 3.0),
+        (-4.0, 5.9),
         (-1.0, 8.9),
         (3.0, 10.9),
         (8.0, 11.9),
@@ -451,6 +451,8 @@ pub struct AmbienteGpu {
     /// Regole di qualità: x campioni dell'occlusione, y passi dell'ombra di contatto, z passi dei riflessi sullo
     /// schermo, w stanze dietro i vetri (0 o 1).
     pub regole: Vec4,
+    /// x dentro una galleria 0-1, y ora del giorno 0-24 (orologi), zw liberi.
+    pub luogo: Vec4,
 }
 
 impl Default for AmbienteGpu {
@@ -626,6 +628,7 @@ pub fn componi(amb: &Ambiente, volta: &CieloPronto, gpu: &mut AmbienteGpu) {
         ((amb.ora - 12.0) / 24.0 + amb.giorno / 365.25) * std::f32::consts::TAU,
     ];
     gpu.luce = (luce * espo3).extend(amb.notte);
+    gpu.luogo = Vec4::new(amb.al_coperto, amb.ora, 0.0, 0.0);
     for k in 0..9 {
         let mut v = volta.sh[k] * spento;
         if k == 0 {

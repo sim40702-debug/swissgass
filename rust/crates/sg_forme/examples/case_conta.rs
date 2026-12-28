@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used)]
 //! Costruisce tutte le case di una regione a ogni livello: prova che non ci siano errori e misura triangoli e tempi.
 //! Uso: cargo run --release -p sg_forme --example case_conta -- dati/R_2696_1106.sgr [x z raggio]
 
@@ -95,6 +96,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         f.length() > 1e-3 && f.normalize().dot(n) < 0.0
                     })
                     .count();
+                if std::env::var("STORTI").is_ok() {
+                    // storti_modo: di che cosa sono fatti
+                    for t in g.indici.chunks(3) {
+                        let q = [t[0], t[1], t[2]].map(|i| Vec3::from(g.posizioni[i as usize]));
+                        let n = g.normali[t[0] as usize];
+                        let n = Vec3::new(n[0] as f32, n[1] as f32, n[2] as f32) / 127.0;
+                        let f = (q[1] - q[0]).cross(q[2] - q[0]);
+                        if f.length() > 1e-3 && f.normalize().dot(n) < 0.0 {
+                            let d = g.dati[t[0] as usize];
+                            println!(
+                                "  strato {} modo {} area {:.2} {:?}",
+                                d[0],
+                                d[1],
+                                f.length() / 2.0,
+                                q
+                            );
+                        }
+                    }
+                }
                 if storti > g.indici.len() / 3000 {
                     println!(
                         "{nome} {o}: {storti} triangoli al contrario su {}",
@@ -118,7 +138,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         v.sort_by_key(|q| std::cmp::Reverse(q.1));
         println!("    somma {}", v.iter().map(|q| q.1).sum::<usize>());
         for ((strato, modo), n) in v.iter().take(12) {
-            println!("    {:?} modo {modo}: {n}", sg_forme::strato::Strato::TUTTI[*strato as usize]);
+            println!(
+                "    {:?} modo {modo}: {n}",
+                sg_forme::strato::Strato::TUTTI[*strato as usize]
+            );
         }
         let ms = t0.elapsed().as_secs_f64() * 1000.0;
         println!(

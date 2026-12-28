@@ -21,6 +21,7 @@ struct Ambiente {
     faro_dir: vec4<f32>,
     vicina_prima: vec4<f32>,
     regole: vec4<f32>,
+    luogo: vec4<f32>,
 }
 
 @group(3) @binding(0) var<storage, read> amb: Ambiente;
@@ -101,6 +102,13 @@ fn luce_a_terra(p: vec2<f32>) -> vec3<f32> {
     return textureSampleLevel(mappa_luci, fermo, uv, i32(amb.strati.x), 0.0).rgb * 40.0;
 }
 
+/// Luce delle vetrine a terra (lux) nel punto.
+fn luce_negozi(p: vec2<f32>) -> f32 {
+    let uv = (p - amb.vicina.xy) * amb.vicina.z;
+    if any(uv < vec2(0.0)) || any(uv > vec2(1.0)) { return 0.0; }
+    return textureSampleLevel(mappa_luci, fermo, uv, i32(amb.strati.x), 0.0).a * 80.0;
+}
+
 /// Lontano (24 m): x = quota d'ombra dei monti, y = cielo visibile, z = quota del terreno, w = sole attorno.
 fn leggi_lontana(p: vec2<f32>) -> vec4<f32> {
     let uv = (p - amb.lontana.xy) * amb.lontana.z;
@@ -108,6 +116,11 @@ fn leggi_lontana(p: vec2<f32>) -> vec4<f32> {
     m.x += amb.lontana.w;
     m.z += amb.lontana.w;
     return m;
+}
+
+/// Quanto un punto è dentro la montagna (gallerie): 0 all'aperto, 1 al chiuso. Agli imbocchi passa piano.
+fn sottoterra(p: vec3<f32>) -> f32 {
+    return smoothstep(1.5, 6.5, leggi_lontana(p.xz).z - quota(p));
 }
 
 // ------------------------------------------------------------------------------------------------ cielo
@@ -183,5 +196,7 @@ fn aria(colore: vec3<f32>, p: vec3<f32>) -> vec3<f32> {
     let nebbia = volta * 0.72 + amb.luce.rgb * avanti * 0.25;
     let quota_bassa = bassa / max(bassa + sereno.g, 1e-6);
     luce = mix(luce, nebbia, quota_bassa * 0.7);
+    // dentro una galleria l'aria non vede il cielo
+    luce *= 1.0 - amb.luogo.x;
     return colore * passa + luce * (vec3(1.0) - passa);
 }

@@ -91,6 +91,7 @@ pub fn crea(mut commands: Commands, radice: Res<Radice>, scala: Res<ScalaInterna
             quality: bevy::pbr::ScreenSpaceTransmissionQuality::Low,
         },
     ));
+    e.insert(IsDefaultUiCamera);
     if let Some(p) = bersaglio {
         e.insert(RenderTarget::Image(p.0.clone().into()));
     }
@@ -122,15 +123,13 @@ fn trema(t: f32, k: f32) -> f32 {
     (t * 1.7 * k).sin() * 0.5 + (t * 2.9 * k + 1.3).sin() * 0.3 + (t * 5.3 * k + 4.1).sin() * 0.2
 }
 
-/// Occhi del pilota rispetto alla moto (`sm450.json`), un filo più avanti per non vedere l'interno del casco.
-const OCCHI: Vec3 = Vec3::new(0.0, 1.655, -0.17);
-
 fn segui(
     tempo: Res<Time>,
     guida: Res<Guida>,
     suolo: Res<SuoloVivo>,
     vista: Res<Vista>,
     scelte: Res<crate::qualita::Scelte>,
+    modello: Res<crate::modello::Modello>,
     mut inq: ResMut<Inquadratura>,
     mut stretta: Local<Option<Vista>>,
 ) {
@@ -159,9 +158,11 @@ fn segui(
     if *vista == Vista::Casco && v.caduta <= 0.0 {
         // la testa resta più dritta della moto e guarda verso la strada
         let su = (Vec3::Y * 0.42 + giro * Vec3::Y * 0.58).normalize();
-        let testa = giro * OCCHI;
+        let auto = v.scheda.carreggiata > 0.0;
+        // un po' più indietro degli occhi veri: così in fondo si vedono manubrio e strumenti
+        let testa = giro * (Vec3::from(modello.0.occhi) + if auto { Vec3::ZERO } else { Vec3::Z * 0.15 });
         inq.occhio = p + testa.as_dvec3();
-        let dir = giro * Vec3::new(-(v.sterzo_dolce as f32) * -0.10, -0.24, -1.0).normalize();
+        let dir = giro * Vec3::new(-(v.sterzo_dolce as f32) * -0.10, if auto { -0.06 } else { -0.27 }, -1.0).normalize();
         let dir = dir + Vec3::new(trema(t, 9.0), trema(t + 7.0, 11.0), 0.0) * scossa * 1.6;
         inq.guarda = inq.occhio + dir.as_dvec3();
         inq.su = su;

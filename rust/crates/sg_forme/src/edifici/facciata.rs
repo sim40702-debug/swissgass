@@ -2,8 +2,9 @@
 
 use super::guscio::Vernice;
 use super::pianta::{Lato, Pianta};
-use super::stile::{Balconi, Famiglia, FormaTetto, Oscuri, Stile};
+use super::stile::{Balconi, Famiglia, FormaTetto, Oscuri, Stile, TINTE_PIAZZA};
 use crate::caso::Caso;
+use crate::forma::lineare;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Arco {
@@ -38,6 +39,8 @@ pub enum Tipo {
     Vuoto = 22,
     /// Finestra murata: solo la rientranza.
     Cieca = 23,
+    /// Balcone rientrato nella facciata, con la porta-finestra in fondo.
+    Loggia = 24,
 }
 
 impl Tipo {
@@ -74,6 +77,8 @@ pub struct Apertura {
     /// Mensola di cornice sopra l'architrave.
     pub cimasa: bool,
     pub davanzale: bool,
+    /// Pannello colorato tra questa finestra e quella di sotto.
+    pub pannello: bool,
     pub fiori: bool,
     /// Asse e piano: da qui nasce la luce della stanza.
     pub seme: u8,
@@ -145,6 +150,8 @@ pub struct Facciata {
     pub insegne: Vec<Insegna>,
     pub principale: bool,
     pub seme: u8,
+    /// Un fronte molto lungo si legge come più case affiancate: fine del pezzo (m) e tinta rispetto al muro.
+    pub sezioni: Vec<(f32, [f32; 3])>,
     /// Finestre in fila e piani per la vista da lontano.
     pub campate: u8,
     pub piani: u8,
@@ -337,6 +344,7 @@ fn base_apertura(s: [f32; 2], y: [f32; 2], tipo: Tipo) -> Apertura {
         timpano: false,
         cimasa: false,
         davanzale: false,
+        pannello: false,
         fiori: false,
         seme: 0,
         pavimento: y[0],
@@ -411,6 +419,7 @@ impl Regole<'_> {
             insegne: Vec::new(),
             principale,
             seme,
+            sezioni: Vec::new(),
             campate: 0,
             piani: self.piani.iter().filter(|p| p.numero >= 0).count() as u8,
         };
@@ -423,7 +432,10 @@ impl Regole<'_> {
             Famiglia::Chiesa => self.chiesa(l, &mut f, c),
             Famiglia::Campanile => self.campanile(l, &mut f),
             Famiglia::Garage => self.garage(l, &mut f, c),
-            _ => self.civile(l, &mut f, c, 0),
+            _ => {
+                self.civile(l, &mut f, c, 0);
+                self.dividi(l, &mut f, c);
+            }
         }
         vec![f]
     }
@@ -450,6 +462,7 @@ impl Regole<'_> {
         sopra.fasce.insert(0, y + PORTICO_ALTO);
         sopra.fasce.insert(0, y - 0.7);
         self.civile(l, &mut sopra, c, 1);
+        self.dividi(l, &mut sopra, c);
         // il muro in fondo, con i negozi
         let mut dietro = Facciata {
             indietro: PORTICO_PROFONDO,
@@ -465,6 +478,48 @@ impl Regole<'_> {
         };
         self.negozi(l, &mut dietro, y + 0.05, y + PORTICO_ALTO, c, true);
         vec![sopra, dietro]
+    }
+
+    /// Un isolato dell'Ottocento è una fila di case: i fronti lunghi cambiano tinta dove non ci sono aperture.
+    fn dividi(&self, l: &Lato, f: &mut Facciata, c: &mut Caso) {
+        let vecchia = matches!(self.stile.famiglia, Famiglia::Palazzo | Famiglia::Popolare);
+        if !vecchia || l.l < 25.0 || f.piani < 3 {
+            return;
+        }
+        let n = (l.l / c.tra(13.0, 18.0)).round().clamp(2.0, 6.0) as usize;
+        let libero = |s: f32| {
+            f.aperture
+                .iter()
+                .all(|a| s < a.s[0] - 0.65 || s > a.s[1] + 0.65)
+                && f.balconi
+                    .iter()
+                    .all(|b| s < b.s[0] - 0.1 || s > b.s[1] + 0.1)
+                && f.insegne.iter().all(|i| s < i.s[0] || s > i.s[1])
+        };
+        let mut prima = 0usize;
+        for k in 0..n {
+            let fine = if k + 1 == n {
+                Some(l.l)
+            } else {
+                let voluta = l.l * (k + 1) as f32 / n as f32;
+                (0..32)
+                    .map(|i| voluta + (i / 2) as f32 * 0.2 * if i % 2 == 0 { 1.0 } else { -1.0 })
+                    .find(|s| libero(*s))
+            };
+            let Some(fine) = fine else { continue };
+            // mai la stessa tinta due volte di fila; il primo pezzo tiene quella della casa
+            let mult = if f.sezioni.is_empty() {
+                [1.0; 3]
+            } else {
+                prima = (prima + 1 + c.intero(TINTE_PIAZZA.len() - 1)) % TINTE_PIAZZA.len();
+                let v = lineare(TINTE_PIAZZA[prima]);
+                std::array::from_fn(|i| v[i] * 0.92 / self.stile.tinta_muro[i].max(0.05))
+            };
+            f.sezioni.push((fine, mult));
+        }
+        if f.sezioni.len() < 2 {
+            f.sezioni.clear();
+        }
     }
 
     /// Negozi affiancati su tutto il lato.
@@ -576,6 +631,13 @@ impl Regole<'_> {
             _ => Tipo::Finestra,
         };
         let nobile = if da > 0 { da } else { 1 };
+        // la scala comune dei condomini: una striscia di vetro da terra al tetto
+        let scala = (st.famiglia == Famiglia::Condominio
+            && f.principale
+            && ultimo >= 3
+            && assi.len() >= 4
+            && c.capita(0.6))
+        .then(|| if c.capita(0.5) { assi.len() / 2 } else { 1 });
         // quali assi hanno il balcone, uguali a ogni piano nei condomini
         let con_balcone: Vec<bool> = (0..assi.len())
             .map(|i| {
@@ -595,7 +657,8 @@ impl Regole<'_> {
             let [y0, y1] = p.y;
             let h = y1 - y0;
             let terra = p.numero == 0;
-            if terra && st.negozi && affaccio && (ultimo > 0 || h > 3.4) && f.principale && h > 3.0 {
+            if terra && st.negozi && affaccio && (ultimo > 0 || h > 3.4) && f.principale && h > 3.0
+            {
                 self.negozi(l, f, l.terra_max().max(y0 - 0.6) + 0.06, y1, c, false);
                 continue;
             }
@@ -677,6 +740,20 @@ impl Regole<'_> {
                     continue;
                 }
                 let bagno = asse.genere == 1;
+                if scala == Some(i) && p.numero > 0 {
+                    let mut a = base_apertura(
+                        [asse.s - 0.55, asse.s + 0.55],
+                        [y0 + 0.12, y1 - 0.2],
+                        Tipo::Ufficio,
+                    );
+                    if self.libera(l, a.s, a.y, false) {
+                        a.pavimento = y0;
+                        a.seme = seme_finestra(f.seme, i as u32, (p.numero + 4) as u32);
+                        a.pannello = true;
+                        f.aperture.push(a);
+                    }
+                    continue;
+                }
                 let cc = &mut Caso::nuovo(
                     self.id
                         ^ ((l_indice(f) as u64) << 40)
@@ -724,6 +801,13 @@ impl Regole<'_> {
                         a.s = [asse.s - largo / 2.0, asse.s + largo / 2.0];
                     }
                 }
+                let loggia = balcone && st.balconi == Balconi::Logge;
+                if loggia {
+                    let m = (st.passo * 0.5 - 0.25).clamp(1.2, 1.7);
+                    a.s = [asse.s - m, asse.s + m];
+                    a.y = [y0 + 0.05, y1 - 0.3];
+                    a.tipo = Tipo::Loggia;
+                }
                 if !self.libera(l, a.s, a.y, false) || k < 0.45 {
                     continue;
                 }
@@ -750,12 +834,13 @@ impl Regole<'_> {
                     _ => 0.17,
                 };
                 a.davanzale = !balcone && t != Tipo::Ufficio;
+                a.pannello = st.pannelli.is_some() && !balcone && !bagno;
                 if !bagno {
                     a.scuro = scuro(st, cc, balcone);
                 }
                 if let Some((largo, _)) = st.cornici {
                     a.cornice = largo;
-                    a.cimasa = st.famiglia == Famiglia::Palazzo && (p.numero == nobile || p.numero == nobile + 1) && !bagno;
+                    a.cimasa = st.famiglia == Famiglia::Palazzo && p.numero == nobile && !bagno;
                     a.timpano = st.famiglia == Famiglia::Palazzo
                         && p.numero == nobile
                         && !bagno
@@ -778,8 +863,12 @@ impl Regole<'_> {
                     && f.principale
                     && p.numero > 0
                     && cc.capita(0.13);
+                if loggia {
+                    a.fondo = 1.2;
+                    a.cornice = 0.0;
+                }
                 f.aperture.push(a);
-                if !balcone {
+                if !balcone || loggia {
                     continue;
                 }
                 let m = match st.balconi {

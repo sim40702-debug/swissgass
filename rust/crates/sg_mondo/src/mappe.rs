@@ -391,13 +391,18 @@ fn aggiorna(
             if vecchio {
                 let (fi, x0, z0) = (fissa.clone(), *x0, *z0);
                 let accesi: Vec<sg_forme::lampioni::Lampione> = if vicina {
-                    lampioni.per_tassello.values().flatten().copied().collect()
+                    lampioni.tutti().flat_map(|l| l.1).copied().collect()
+                } else {
+                    Vec::new()
+                };
+                let negozi: Vec<crate::luci::Negozio> = if vicina {
+                    lampioni.negozi.values().flatten().copied().collect()
                 } else {
                     Vec::new()
                 };
                 f.componi = Some(bacino.spawn(async move {
                     let luci = if vicina {
-                        crate::luci::mappa(&accesi, x0, z0, LATO_MAPPA, PASSO_VICINA as f64)
+                        crate::luci::mappa(&accesi, &negozi, x0, z0, LATO_MAPPA, PASSO_VICINA as f64)
                     } else {
                         Vec::new()
                     };

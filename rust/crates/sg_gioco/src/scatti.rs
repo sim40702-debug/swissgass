@@ -26,6 +26,8 @@ pub struct Opzioni {
     pub attesa: u32,
     /// Profilo ed effetti con cui fotografare.
     pub scelte: sg_dati::impostazioni::Impostazioni,
+    /// Con gli strumenti di guida sopra la scena.
+    pub strumenti: bool,
 }
 
 #[derive(Deserialize, Clone, Debug, Default)]
@@ -83,6 +85,11 @@ struct Corsa {
     peso_dietro: f64,
     /// `dietro`, `alta`, `casco`, `ruota`; vuoto = la telecamera dell'inquadratura, che segue la moto da ferma.
     vista: String,
+    /// Sequenza: quante fotografie, una ogni `ogni` fotogrammi (30 al secondo).
+    film: u32,
+    ogni: u32,
+    /// Invece dei comandi fissi guida il pilota automatico fino a qui.
+    verso: Option<[f64; 2]>,
 }
 
 #[derive(Deserialize)]
@@ -96,10 +103,13 @@ pub struct Rullino {
     cartella: PathBuf,
     misura: UVec2,
     attesa: u32,
+    veicolo: sg_fisica::IdVeicolo,
     attuale: usize,
     contati: u32,
     in_corso: bool,
     inizio: std::time::Instant,
+    /// Quando è stato disegnato il fotogramma 8 di questa scena: da lì si misura il tempo medio.
+    ottavo: std::time::Instant,
 }
 
 fn leggi(p: &Path) -> anyhow::Result<Vec<Voce>> {
@@ -136,10 +146,12 @@ impl Rullino {
             cartella: o.cartella.clone(),
             misura: o.misura,
             attesa: o.attesa,
+            veicolo: sg_fisica::IdVeicolo::da_sigla(&o.scelte.partita.veicolo).unwrap_or(sg_fisica::IdVeicolo::Sm450),
             attuale: 0,
             contati: 0,
             in_corso: false,
             inizio: std::time::Instant::now(),
+            ottavo: std::time::Instant::now(),
         })
     }
 }
@@ -153,7 +165,8 @@ pub fn prepara_pellicola(mut commands: Commands, mut immagini: ResMut<Assets<Ima
 }
 
 /// Chiede la fotografia e la salva in PNG.
-fn scatta(commands: &mut Commands, pellicola: &Pellicola, percorso: PathBuf) {
+/// `ultima`: dopo questa si passa all'inquadratura seguente.
+fn scatta(commands: &mut Commands, pellicola: &Pellicola, percorso: PathBuf, ultima: bool) {
     commands
         .spawn(Screenshot::image(pellicola.0.clone()))
         .observe(
@@ -172,8 +185,10 @@ fn scatta(commands: &mut Commands, pellicola: &Pellicola, percorso: PathBuf) {
                     rullino.inizio.elapsed().as_secs_f32()
                 );
                 rullino.in_corso = false;
-                rullino.attuale += 1;
-                rullino.contati = 0;
+                if ultima {
+                    rullino.attuale += 1;
+                    rullino.contati = 0;
+                }
             },
         );
 }
@@ -191,11 +206,12 @@ pub fn gira(
     mag: Res<Magazzino>,
     mut inq: ResMut<Inquadratura>,
     mondo: Res<Mondo>,
-    (mappe, acque, veicolo, case, verde, conti): (
+    (mappe, acque, veicolo, case, arredo, verde, conti): (
         Res<MappeVive>,
         Res<sg_mondo::acque::Acque>,
         Res<crate::veicolo::VeicoloPronto>,
         Res<sg_mondo::case::Case>,
+        Res<sg_mondo::arredo::ArredoVivo>,
         Res<sg_mondo::verde::VerdeVivo>,
         Res<sg_grafica::verde::ContiVerde>,
     ),
@@ -222,6 +238,8 @@ pub fn gira(
         // le scene con la neve della 0.18.0 sono in pianura: lì il meteo realistico era spento
         amb.realistico = !s.meteo.starts_with("neve");
         guida.attiva = false;
+        // ogni foto comincia con una moto intera: niente ferite della scena di prima
+        guida.sim = sg_fisica::Simulatore::new(r.veicolo, 1);
         let Some(q) = metti_su_strada(&mut guida, &mut suolo, &mag, s.x, s.z) else {
             error!("{}: nessuna strada vicina", s.id);
             r.attuale += 1;
@@ -241,6 +259,7 @@ pub fn gira(
         }
         inq.fov = 65.0;
         guida.fissi = None;
+        guida.automatico = None;
         if let Some(c) = &s.moto {
             *vista = match c.vista.as_str() {
                 "alta" => Vista::Alta,
@@ -267,7 +286,7 @@ pub fn gira(
     }
     r.contati += 1;
     // il mondo e le mappe devono essere pronti, poi l'upscaling si riempie
-    let pronto = mondo.pronto() && mappe.pronte() && acque.pronte() && veicolo.0 && case.pronte() && verde.pronto();
+    let pronto = mondo.pronto() && mappe.pronte() && acque.pronte() && veicolo.0 && case.pronte() && arredo.pronto() && verde.pronto();
     if !pronto && r.contati < 20_000 {
         r.contati = 2;
         nuvole.subito = 2;
@@ -343,10 +362,35 @@ pub fn gira(
                 sim.avanza(1.0 / 30.0, com, &suolo.suolo);
             }
             guida.attiva = true;
+            if let Some(v) = c.verso {
+                let p = guida.posizione();
+                let punti = sg_mondo::percorso::Grafo::nuovo(&mag).giro(&[[p.x, p.z], v]);
+                guida.automatico = Some(sg_mondo::percorso::PilotaAutomatico::nuovo(punti, c.kmh / 3.6));
+                guida.fissi = None;
+            }
             inq.segue = !c.vista.is_empty();
         }
     }
+    if let Some(c) = s.moto.as_ref().filter(|c| c.film > 0)
+        && r.contati > 14
+    {
+        let n = r.contati - 14;
+        if n.is_multiple_of(c.ogni.max(1)) {
+            r.in_corso = true;
+            let k = n / c.ogni.max(1);
+            let percorso = r.cartella.join(format!("{}_{k:03}.png", s.id));
+            scatta(&mut commands, &p, percorso, k >= c.film);
+        }
+        return;
+    }
+    if r.contati == 8 {
+        r.ottavo = std::time::Instant::now();
+    }
     if r.contati > attesa {
+        if r.contati > 10 {
+            let ms = r.ottavo.elapsed().as_secs_f32() * 1000.0 / (r.contati - 8) as f32;
+            println!("{}: {ms:.1} ms a fotogramma", s.id);
+        }
         r.in_corso = true;
         if std::env::var("SG_CONTI").is_ok()
             && let Ok(c) = conti.0.lock()
@@ -354,6 +398,6 @@ pub fn gira(
             println!("{}: {:?}", s.id, *c);
         }
         let percorso = r.cartella.join(format!("{}.png", s.id));
-        scatta(&mut commands, &p, percorso);
+        scatta(&mut commands, &p, percorso, true);
     }
 }

@@ -1,0 +1,128 @@
+# Fotografie della versione Rust. Parte quando cambia rust/strumenti/sg_prove/richiesta.txt.
+#   prima riga "mac: id,id… opzioni"     sul Mac di GitHub, che ha una scheda video (virtuale): serve per i tempi
+#   le altre   "id,id… opzioni"          una macchina Linux per ogni riga, tutte insieme (disegna il processore)
+# Non pubblica niente: le immagini sono artefatti temporanei.
+name: Rust (fotografie)
+
+on:
+  push:
+    branches: ["claude/**"]
+    paths: ["rust/strumenti/sg_prove/richiesta.txt"]
+  workflow_dispatch:
+
+concurrency:
+  group: foto
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+  CHIAVE: mondo-${{ github.sha }}
+
+jobs:
+  costruisci:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      righe: ${{ steps.righe.outputs.righe }}
+      mac: ${{ steps.righe.outputs.mac }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: righe
+        run: |
+          f=rust/strumenti/sg_prove/richiesta.txt
+          echo "righe=$(grep -vE '^#|^mac:|^\s*$' $f | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
+          echo "mac=$(sed -n 's/^mac: *//p' $f | head -1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            rust/dati
+            rust/risorse/materiali.sgm
+          key: mondo-${{ hashFiles('rust/crates/sg_dati/src/**', 'rust/strumenti/sg_converti/src/**', 'rust/strumenti/estrai/**', 'rust/strumenti/converti_regione.sh', 'rust/strumenti/sg_materiali/**', 'rust/crates/sg_forme/src/strato.rs') }}
+          restore-keys: mondo-
+          enableCrossOsArchive: true
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mold clang libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev libx11-dev
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          key: foto
+      - run: cd rust && cargo build -p sg_gioco --profile prova && strip -s target/prova/swissgass && mkdir -p porta && cp target/prova/swissgass porta/ && cp -r dati risorse porta/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gioco
+          path: rust/porta
+          retention-days: 1
+          compression-level: 1
+
+  foto:
+    needs: costruisci
+    strategy:
+      fail-fast: false
+      max-parallel: 18
+      matrix:
+        riga: ${{ fromJSON(needs.costruisci.outputs.righe) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: gioco
+          path: porta
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mesa-vulkan-drivers libasound2t64 libudev1 libwayland-client0 libxkbcommon0 libx11-6
+      - id: scatta
+        env:
+          RIGA: ${{ matrix.riga }}
+        run: |
+          chmod +x porta/swissgass
+          set -- $RIGA
+          quali=$1; shift
+          echo "nome=$(echo "$quali" | cut -c1-60 | tr ',' '+')-$(echo "$RIGA" | md5sum | cut -c1-6)" >> "$GITHUB_OUTPUT"
+          mkdir -p foto
+          export SG_DATI=$PWD/porta/dati SG_RISORSE=$PWD/porta/risorse RUST_LOG=warn NO_COLOR=1
+          timeout 3000 porta/swissgass --foto foto "$quali" "$@" > foto/registro.txt 2>&1 < /dev/null || echo "esito $?"
+          grep -E "ms a fotogramma|ERROR|fatta" foto/registro.txt | head -40
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: foto-${{ steps.scatta.outputs.nome }}
+          path: foto
+          retention-days: 5
+
+  mac:
+    if: needs.costruisci.outputs.mac != ''
+    needs: costruisci
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: gioco
+          path: porta
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          key: foto
+      - run: system_profiler SPDisplaysDataType; cd rust && cargo build -p sg_gioco --profile prova
+      - env:
+          RIGA: ${{ needs.costruisci.outputs.mac }}
+        run: |
+          set -- $RIGA
+          quali=$1; shift
+          mkdir -p foto
+          export SG_DATI=$PWD/porta/dati SG_RISORSE=$PWD/porta/risorse RUST_LOG=info NO_COLOR=1
+          perl -e 'alarm 2400; exec @ARGV' rust/target/prova/swissgass --foto foto "$quali" "$@" > foto/registro.txt 2>&1 < /dev/null || echo "esito $?"
+          grep -E "ms a fotogramma|ERROR|AdapterInfo|fatta" foto/registro.txt | head -80
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: foto-mac
+          path: foto
+          retention-days: 5

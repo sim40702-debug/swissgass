@@ -4700,6 +4700,7 @@ dependencies = [
  "sg_fisica",
  "sg_grafica",
  "sg_mondo",
+ "sg_ui",
 ]
 
 [[package]]
@@ -4760,6 +4761,22 @@ version = "0.19.0"
 dependencies = [
  "anyhow",
  "image",
+]
+
+[[package]]
+name = "sg_ui"
+version = "0.19.0"
+dependencies = [
+ "ab_glyph",
+ "bevy",
+ "rayon",
+ "serde",
+ "serde_json",
+ "sg_dati",
+ "sg_fisica",
+ "sg_grafica",
+ "sg_mondo",
+ "tiny-skia",
 ]
 
 [[package]]

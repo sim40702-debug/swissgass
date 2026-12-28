@@ -71,10 +71,14 @@ fn fragment(in: FullscreenVertexOutput) -> Uscita {
     var vicino = 0.0;
     var dove = vec2<i32>(base);
     var migliore = 0.0;
+    var mosso = 0.0;
     for (var y = -1; y <= 1; y++) {
         for (var x = -1; x <= 1; x++) {
             let t = clamp(vec2<i32>(base) + vec2(x, y), vec2(0), limite);
-            let c = a_ycc(stringi(max(textureLoad(adesso, t, 0).rgb, vec3(0.0))));
+            let letto = textureLoad(adesso, t, 0);
+            let c = a_ycc(stringi(max(letto.rgb, vec3(0.0))));
+            // gocce, fiocchi e fumo lasciano qui quanto hanno coperto
+            if abs(x) + abs(y) < 2 { mosso = max(mosso, 1.0 - letto.a); }
             // centro vero del campione: con questa proiezione il disegno si sposta di -scarto (in pixel interni)
             let d = (vec2<f32>(t) + 0.5 + par.scarto - q);
             let r2 = dot(d, d);
@@ -128,7 +132,7 @@ fn fragment(in: FullscreenVertexOutput) -> Uscita {
         let n = accumulo * 32.0;
         let minimo = mix(0.045, 0.12, clamp(velocita * 0.04, 0.0, 1.0));
         let alfa = clamp(max(migliore / (n + 1.0), minimo * migliore) + 0.004, 0.0, 1.0);
-        ris = mix(vecchio, ora, alfa);
+        ris = mix(vecchio, ora, max(alfa, clamp(mosso, 0.0, 1.0) * 0.55));
     }
     let lunga = min(accumulo + migliore / 32.0, 1.0);
     let c = allarga(clamp(da_ycc(ris), vec3(0.0), vec3(0.9995)));

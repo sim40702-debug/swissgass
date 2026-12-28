@@ -16,6 +16,8 @@ pub struct Lampione {
     pub verso: DVec2,
     /// Lanterna da centro storico invece del braccio moderno.
     pub antico: bool,
+    /// Plafoniera sotto una tettoia: luce fredda e vicina.
+    pub neon: bool,
 }
 
 /// Parametro del materiale per una superficie che si accende con i lampioni: centinaia di cd/m².
@@ -71,6 +73,7 @@ pub fn posti(rete: &Rete, id: IdTassello, att: &Attorno) -> Vec<Lampione> {
                     lampada: DVec3::new(l.x, p.y + alto, l.y),
                     verso: -n,
                     antico,
+                    neon: false,
                 });
                 fatto = true;
             }

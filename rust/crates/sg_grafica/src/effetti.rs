@@ -14,7 +14,9 @@ use bevy::mesh::{Indices, MeshVertexBufferLayoutRef, PrimitiveTopology};
 use bevy::pbr::{Material, MaterialPipeline, MaterialPipelineKey, MaterialPlugin};
 use bevy::prelude::*;
 use bevy::render::render_asset::RenderAssets;
-use bevy::render::render_resource::{RenderPipelineDescriptor, SpecializedMeshPipelineError};
+use bevy::render::render_resource::{
+    BlendComponent, BlendFactor, BlendOperation, RenderPipelineDescriptor, SpecializedMeshPipelineError,
+};
 use bevy::render::renderer::RenderQueue;
 use bevy::render::storage::{GpuShaderBuffer, ShaderBuffer};
 use bevy::render::{Extract, ExtractSchedule, Render, RenderApp, RenderSystems};
@@ -58,6 +60,17 @@ macro_rules! senza_ombra {
                 descrizione.vertex.buffers =
                     vec![forma.0.get_layout(&[Mesh::ATTRIBUTE_POSITION.at_shader_location(0)])?];
                 descrizione.primitive.cull_mode = None;
+                // nell'alfa dell'immagine resta scritto quanto si è coperto il fondo: l'upscaling temporale lì si fida
+                // meno dei fotogrammi passati, se no gocce e fumo sparirebbero nella media
+                if let Some(Some(t)) = descrizione.fragment.as_mut().and_then(|f| f.targets.first_mut())
+                    && let Some(b) = &mut t.blend
+                {
+                    b.alpha = BlendComponent {
+                        src_factor: BlendFactor::Zero,
+                        dst_factor: BlendFactor::OneMinusSrcAlpha,
+                        operation: BlendOperation::Add,
+                    };
+                }
                 Ok(())
             }
         }

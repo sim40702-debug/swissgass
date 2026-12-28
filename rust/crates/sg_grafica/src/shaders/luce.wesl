@@ -3,7 +3,7 @@
 
 import package::shaders::mondo::{
     amb, PI, satura, quota, puntini, leggi_vicina, leggi_lontana, luce_volta, cielo_con_nuvole, cielo_sereno, grigio,
-    rumore4_livello, aria, esposizione, qualita, luci_accese, luce_a_terra,
+    rumore4_livello, aria, esposizione, qualita, luci_accese, luce_a_terra, luce_negozi,
 };
 import bevy_pbr::render::mesh_view_bindings as vb;
 import bevy_pbr::render::mesh_view_bindings::view;
@@ -377,13 +377,24 @@ fn illumina(s_in: Punto) -> vec3<f32> {
     if s.vernice > 0.0 {
         let nvg = max(dot(s.ng, s.v), 1e-3);
         let fc = (0.04 + 0.96 * pow(1.0 - nvg, 5.0)) * s.vernice;
-        let rg = reflect(-s.v, s.ng);
+        var rg = reflect(-s.v, s.ng);
         var lucido = riflesso(s.p, rg, 0.05);
+        // l'asfalto bagnato non è uno specchio: allunga i riflessi in verticale
+        if s.vernice > 0.25 && s.ng.y > 0.7 {
+            let mosso = (1.0 - s.vernice) * 0.5 + 0.035;
+            rg = normalize(rg + vec3(0.0, (puntini(s.pixel.xy + 31.0) - 0.35) * mosso, 0.0) + (s.n - s.ng) * mosso);
+        }
         if s.vernice > 0.25 { lucido = riflesso_schermo(s.p, rg, lucido, s.pixel.xy, 0.05 + (1.0 - s.vernice) * 0.3); }
         c = c * (1.0 - fc) + lucido * fc * mix(chiuso, 1.0, 0.3);
     }
     if luci_accese() > 0.0 {
         c += lampade(s, f0, diffuso);
+        // la luce che esce dalle vetrine cade solo per terra: vicina o lontana viene sempre dalla mappa
+        let su = smoothstep(0.35, 0.8, s.ng.y);
+        if su > 0.0 {
+            let e = vec3(1.0, 0.82, 0.6) * (luce_negozi(s.p.xz) * esposizione() * luci_accese() * su);
+            c += (diffuso + vec3(0.12 * s.vernice)) / PI * e;
+        }
         // i lampioni oltre una settantina di metri non sono luci vere: resta la loro macchia di luce a terra
         let lontano = smoothstep(55.0, 85.0, distance(s.p, view.world_position));
         if lontano > 0.0 {

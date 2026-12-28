@@ -27,6 +27,19 @@ pub fn attacco(casa: &Casa, liv: Livello, s: &Sito, out: &mut Uscita) {
                 .filter(|a| matches!(a.tipo, Tipo::Portone | Tipo::PortaVetro))
             {
                 gradini(a.s, a.y[0], l, &t, s, g);
+                if a.tipo == Tipo::PortaVetro {
+                    // pensilina sopra l'atrio
+                    let v = casa.stile.rilievi;
+                    t.blocco(
+                        g,
+                        [a.s[0] - 0.7, a.s[1] + 0.7],
+                        [a.y[1] + 0.12, a.y[1] + 0.28],
+                        [0.0, 1.4],
+                        &v,
+                        SENZA_DIETRO,
+                        0.9,
+                    );
+                }
             }
         }
     }
@@ -37,6 +50,9 @@ pub fn attacco(casa: &Casa, liv: Livello, s: &Sito, out: &mut Uscita) {
 
 /// Fascia pavimentata lungo il muro: copre il taglio tra intonaco e prato.
 fn marciapiedino(casa: &Casa, l: &Lato, t: &Telaio, s: &Sito, g: &mut Guscio) {
+    if s.densita > 0.27 && casa.stile.famiglia != Famiglia::Capannone {
+        return lastrico(l, t, s, g);
+    }
     let c = Caso::nuovo(casa.id() ^ 0x31).intero(3);
     let (larga, v) = match casa.stile.famiglia {
         Famiglia::Rustico | Famiglia::Paese => (
@@ -125,6 +141,91 @@ fn marciapiedino(casa: &Casa, l: &Lato, t: &Telaio, s: &Sito, g: &mut Guscio) {
             &v,
             0.8,
         );
+    }
+}
+
+/// In centro tra le case non c'è prato: acciottolato fino alla strada o a metà strada con la casa di fronte.
+fn lastrico(l: &Lato, t: &Telaio, s: &Sito, g: &mut Guscio) {
+    const LARGO: f32 = 4.0;
+    const PASSO: f32 = 1.0;
+    let v = Vernice::nuova(Strato::Ciottoli).per(0.8);
+    let guida = Vernice::nuova(Strato::Granito).per(0.85);
+    let e = |k: usize| {
+        if l.convesso[k] && l.giro[k] > 0.5 {
+            LARGO
+        } else {
+            0.0
+        }
+    };
+    let (e0, e1) = (e(0), e(1));
+    let n = ((l.l + e0 + e1) / 1.3).ceil().max(1.0) as usize;
+    let y = |x: f32, d: f32| {
+        let q = t.p(x, 0.0, d);
+        (s.din.terreno)(q.x, q.z) + 0.05
+    };
+    // fin dove si arriva da ogni punto del muro
+    let arrivo = |x: f32| {
+        // sugli spigoli lo spicchio si divide a metà con il lato accanto
+        let limite = if x < 0.0 {
+            -x
+        } else if x > l.l {
+            x - l.l
+        } else {
+            0.0
+        };
+        let mut buono = 0.0;
+        let mut d = 0.2;
+        while d <= LARGO {
+            let q = t.p(x, 0.0, d);
+            let q2 = Vec2::new(q.x, q.z);
+            let mio = (d * d + limite * limite).sqrt();
+            let alto = y(x, d);
+            if s.altre
+                .iter()
+                .any(|w| w.distanza(q2) < mio.min(LARGO) - 0.15)
+                || (s.din.occupato)(q2, alto, 0.12)
+                || (alto - l.terra(x)).abs() > 0.9
+            {
+                break;
+            }
+            buono = d;
+            d += 0.4;
+        }
+        (buono, limite)
+    };
+    let xx = |k: usize| -e0 + (l.l + e0 + e1) * k as f32 / n as f32;
+    let fino: Vec<(f32, f32)> = (0..=n).map(|k| arrivo(xx(k))).collect();
+    for k in 0..n {
+        let (a, b) = (xx(k), xx(k + 1));
+        let ((fa, la), (fb, lb)) = (fino[k], fino[k + 1]);
+        if fa.max(fb) < 0.3 {
+            continue;
+        }
+        let righe = (fa.max(fb) / PASSO).ceil() as usize;
+        for j in 0..righe {
+            let (r0, r1) = (j as f32 / righe as f32, (j + 1) as f32 / righe as f32);
+            // tra lo spigolo (diagonale) e il bordo
+            let d = |f: f32, limite: f32, r: f32| limite.min(f) + (f - limite.min(f)) * r;
+            let q = [
+                (a, d(fa, la, r1)),
+                (b, d(fb, lb, r1)),
+                (b, d(fb, lb, r0)),
+                (a, d(fa, la, r0)),
+            ];
+            if q[0].1 - q[3].1 < 0.02 && q[1].1 - q[2].1 < 0.02 {
+                continue;
+            }
+            let p = q.map(|(x, d)| t.p(x, y(x, d), d));
+            let ao = q.map(|(_, d)| 0.6 + 0.4 * (d / 1.2).min(1.0));
+            g.quattro(p, p.map(|p| Vec2::new(p.x, p.z)), &v, [0.2; 4], ao);
+            if j + 1 == righe {
+                g.quadro(
+                    [p[0] - Vec3::Y * 0.3, p[1] - Vec3::Y * 0.3, p[1], p[0]],
+                    &guida,
+                    0.8,
+                );
+            }
+        }
     }
 }
 

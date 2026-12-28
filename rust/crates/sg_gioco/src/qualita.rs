@@ -7,7 +7,8 @@ use bevy::light::{CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLi
 use bevy::post_process::bloom::Bloom;
 use bevy::prelude::*;
 use bevy::window::{MonitorSelection, PresentMode, PrimaryWindow, WindowMode};
-use sg_dati::impostazioni::{Impostazioni, Scala};
+use bevy::render::renderer::RenderAdapterInfo;
+use sg_dati::impostazioni::{Profilo, Scala};
 use sg_grafica::ambiente::{Ambiente, Meteo};
 use sg_grafica::effetti::EffettiAccesi;
 use sg_grafica::finale::Finale;
@@ -19,8 +20,7 @@ use sg_mondo::luci::LuciVere;
 use std::time::{Duration, Instant};
 
 /// Le scelte di chi gioca. Chi le cambia non deve fare altro: qui si vede che sono cambiate e si applicano.
-#[derive(Resource, Clone, Debug, Default)]
-pub struct Scelte(pub Impostazioni);
+pub use sg_ui::Scelte;
 
 /// Vero nelle fotografie: niente risoluzione dinamica, niente salvataggi.
 #[derive(Resource, Default)]
@@ -87,8 +87,64 @@ fn applica(
     amb.correzione_ev = scelte.0.grafica.luminosita;
 }
 
+/// Che genere di scheda video è (lo stesso elenco di wgpu).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GenereScheda {
+    Dedicata,
+    Integrata,
+    Virtuale,
+    Nessuna,
+}
+
+impl GenereScheda {
+    pub fn di(i: &RenderAdapterInfo) -> Self {
+        match format!("{:?}", i.device_type).as_str() {
+            "DiscreteGpu" => Self::Dedicata,
+            "IntegratedGpu" => Self::Integrata,
+            "VirtualGpu" => Self::Virtuale,
+            _ => Self::Nessuna,
+        }
+    }
+}
+
+/// Il profilo per questo computer. Sulle schede integrate si parte da Ultra portatile: il benchmark o la risoluzione
+/// dinamica dicono poi se regge.
+pub fn profilo_adatto(nome: &str, tipo: GenereScheda) -> Profilo {
+    let n = nome.to_lowercase();
+    match tipo {
+        GenereScheda::Dedicata => {
+            // le schede da 8 GB in su della serie 40 e pari
+            let forte = ["rtx 40", "rtx 50", "rtx 3080", "rtx 3090", "rx 78", "rx 79", "rx 90", "rx 69", "rx 68"];
+            if forte.iter().any(|f| n.contains(f)) { Profilo::Ultra } else { Profilo::Alta }
+        }
+        GenereScheda::Integrata | GenereScheda::Virtuale => {
+            // le integrate Intel prima delle Xe (UHD, HD) hanno un quarto della potenza
+            if n.contains("uhd") || n.contains("hd graphics") { Profilo::Bassa } else { Profilo::UltraPortatile }
+        }
+        GenereScheda::Nessuna => Profilo::Bassa,
+    }
+}
+
+/// Al primo avvio si sceglie da soli, e la scelta si salva.
+fn primo_avvio(scheda: Option<Res<RenderAdapterInfo>>, prova: Res<Prova>, mut scelte: ResMut<Scelte>) {
+    if prova.0 || scelte.0.grafica.profilo.is_some() {
+        return;
+    }
+    if let Some(i) = scheda {
+        let p = profilo_adatto(&i.name, GenereScheda::di(&i));
+        info!("primo avvio su {}: profilo {}", i.name, p.nome());
+        scelte.0.grafica.profilo = Some(p);
+    }
+}
+
 /// Ora, meteo e stagione scelti (solo quando cambiano nelle impostazioni).
-fn momento(scelte: Res<Scelte>, prova: Res<Prova>, mut amb: ResMut<Ambiente>, mut prima: Local<Option<(f32, String, bool, bool, u32)>>) {
+fn momento(
+    scelte: Res<Scelte>,
+    prova: Res<Prova>,
+    pausa: Res<sg_ui::Pausa>,
+    mut amb: ResMut<Ambiente>,
+    mut prima: Local<Option<(f32, String, bool, bool, u32)>>,
+) {
     if prova.0 {
         return;
     }
@@ -104,9 +160,10 @@ fn momento(scelte: Res<Scelte>, prova: Res<Prova>, mut amb: ResMut<Ambiente>, mu
     amb.ciclo = p.ciclo;
     amb.realistico = p.realistico;
     amb.giorno = if p.mese == 8 { 235.0 } else { (p.mese as f32 - 0.5) * 30.44 };
-    let all_inizio = prima.is_none();
+    // all'avvio, e quando si sceglie dal menu a gioco fermo, si vede subito com'è
+    let subito = prima.is_none() || pausa.0;
     *prima = Some(ora);
-    if all_inizio {
+    if subito {
         amb.a_regime();
     }
 }
@@ -156,10 +213,20 @@ fn dinamica(
     scelte: Res<Scelte>,
     regole: Res<Regole>,
     prova: Res<Prova>,
+    carico: Option<Res<sg_ui::Avanzamento>>,
     mut d: ResMut<Dinamica>,
     mut occhi: Query<(&mut Temporale, &Camera)>,
 ) {
     if prova.0 {
+        return;
+    }
+    if carico.is_some_and(|c| !c.finito) {
+        // la scena è coperta dal caricamento: si disegna piccolissima e il mondo arriva prima
+        for (mut t, _) in &mut occhi {
+            if t.scala != 0.1 {
+                t.scala = 0.1;
+            }
+        }
         return;
     }
     let dt = tempo.delta_secs();
@@ -264,8 +331,26 @@ impl Plugin for QualitaPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Scelte>()
             .init_resource::<Prova>()
+            .init_resource::<sg_ui::Pausa>()
             .init_resource::<Dinamica>()
-            .add_systems(PreUpdate, (applica, momento, finestra))
+            .add_systems(PreUpdate, (primo_avvio, (applica, momento, finestra)).chain())
             .add_systems(Last, (dinamica, salva, limita).chain());
+    }
+}
+
+#[cfg(test)]
+mod prove {
+    use super::*;
+
+    #[test]
+    fn profilo_per_scheda() {
+        let d = GenereScheda::Dedicata;
+        let i = GenereScheda::Integrata;
+        assert_eq!(profilo_adatto("NVIDIA GeForce RTX 4060 Laptop GPU", d), Profilo::Ultra);
+        assert_eq!(profilo_adatto("NVIDIA GeForce GTX 1660", d), Profilo::Alta);
+        assert_eq!(profilo_adatto("Intel(R) Graphics", i), Profilo::UltraPortatile);
+        assert_eq!(profilo_adatto("Apple M1", i), Profilo::UltraPortatile);
+        assert_eq!(profilo_adatto("Intel(R) UHD Graphics 620", i), Profilo::Bassa);
+        assert_eq!(profilo_adatto("llvmpipe (LLVM 18)", GenereScheda::Nessuna), Profilo::Bassa);
     }
 }
