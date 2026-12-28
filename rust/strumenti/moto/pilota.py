@@ -23,11 +23,11 @@ Y = v3(0, 1, 0)
 
 # ------------------------------------------------------------------ scheletro (lato sinistro; il destro e' specchiato)
 
-BAC = v3(0.535, 0, 1.030)
-C1, C2, C3 = v3(0.528, 0, 1.085), v3(0.545, 0, 1.205), v3(0.592, 0, 1.335)
-COLLO, TESTA, CIMA = v3(0.700, 0, 1.500), v3(0.752, 0, 1.588), v3(0.800, 0, 1.810)
-CLAV, SPALLA = v3(0.712, 0.028, 1.462), v3(0.700, 0.186, 1.442)
-ANCA, CAVIGLIA = v3(0.545, 0.092, 1.020), v3(0.512, 0.208, 0.498)
+BAC = v3(0.503, 0, 1.030)
+C1, C2, C3 = v3(0.502, 0, 1.085), v3(0.527, 0, 1.205), v3(0.584, 0, 1.330)
+COLLO, TESTA, CIMA = v3(0.708, 0, 1.485), v3(0.764, 0, 1.562), v3(0.810, 0, 1.780)
+CLAV, SPALLA = v3(0.716, 0.028, 1.448), v3(0.702, 0.198, 1.428)
+ANCA, CAVIGLIA = v3(0.513, 0.092, 1.020), v3(0.512, 0.208, 0.498)
 PALLA, PUNTA = v3(0.652, 0.216, 0.424), v3(0.722, 0.218, 0.418)
 L_BRACCIO, L_AVAMB, L_COSCIA, L_STINCO = 0.295, 0.262, 0.445, 0.442
 D_MAN = unita(v3(-0.03, 1, 0.02))                          # asse della manopola sinistra (verso fuori)
@@ -35,6 +35,11 @@ F_MAN = unita(v3(1, 0, 0) - D_MAN * D_MAN[0])
 U_MAN = np.cross(F_MAN, D_MAN)
 POLSO = MANOPOLA - F_MAN * 0.080 + U_MAN * 0.026 - D_MAN * 0.004
 NOCCHE = MANOPOLA + U_MAN * 0.040
+
+
+def rampa(x, a, b):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
 
 
 def due_ossa(a, c, l1, l2, verso):
@@ -99,17 +104,18 @@ R_B = np.stack([AV_B, Y, SU_B], 1)
 def corpo_tronco(P):
     e, c, k = sdf.ellissoide, sdf.capsula, sdf.unione
     r1 = np.stack([AV_B, Y, SU_B], 1)
-    d = e(P, (0.532, 0, 1.060), (0.112, 0.158, 0.118))
+    d = e(P, (0.502, 0, 1.062), (0.112, 0.158, 0.116))
     for l in (1, -1):
-        d = k(d, e(P, (0.478, 0.074 * l, 1.030), (0.098, 0.088, 0.094)), 0.05)                 # glutei
-    d = k(d, e(P, (0.560, 0, 1.180), (0.104, 0.138, 0.130), r1), 0.06)                           # pancia e vita
-    d = k(d, e(P, (0.622, 0, 1.335), (0.116, 0.158, 0.170), r1), 0.05)                           # costato
+        d = k(d, e(P, (0.462, 0.072 * l, 1.030), (0.080, 0.088, 0.086)), 0.06)                 # glutei
+    d = k(d, e(P, (0.518, 0, 1.135), (0.114, 0.157, 0.105), r1), 0.06)                           # fianchi
+    d = k(d, e(P, (0.545, 0, 1.205), (0.113, 0.161, 0.135), r1), 0.06)                           # pancia e vita
+    d = k(d, e(P, (0.612, 0, 1.330), (0.120, 0.172, 0.165), r1), 0.05)                           # costato
     for l in (1, -1):
-        d = k(d, e(P, (0.706, 0.072 * l, 1.352), (0.064, 0.084, 0.080), r1), 0.045)              # petto
-        d = k(d, e(P, (0.590, 0.088 * l, 1.400), (0.076, 0.090, 0.115), r1), 0.05)               # scapole e dorsali
-        d = k(d, c(P, (0.690, 0.030 * l, 1.488), (0.700, 0.150 * l, 1.462), 0.058, 0.056), 0.05) # trapezi
-    d = k(d, e(P, (0.604, 0, 1.462), (0.075, 0.074, 0.105), r1 @ giro((0, 1, 0), 10)), 0.035)    # gobbetta aerodinamica
-    d = k(d, sdf.capsula_s(P, (0.700, 0, 1.480), (0.742, 0, 1.565), 0.064, 0.060, (0, 1, 0), 1.06), 0.025)   # collo
+        d = k(d, e(P, (0.674, 0.070 * l, 1.372), (0.050, 0.094, 0.086), r1), 0.06)               # petto, largo e piatto
+        d = k(d, e(P, (0.590, 0.096 * l, 1.395), (0.078, 0.098, 0.115), r1), 0.05)               # scapole e dorsali
+        d = k(d, c(P, (0.698, 0.030 * l, 1.468), (0.702, 0.158 * l, 1.448), 0.060, 0.060), 0.05) # trapezi
+    d = k(d, e(P, (0.606, 0, 1.448), (0.078, 0.078, 0.108), r1 @ giro((0, 1, 0), 10)), 0.035)    # gobbetta aerodinamica
+    d = k(d, sdf.capsula_s(P, (0.704, 0, 1.462), (0.752, 0, 1.545), 0.070, 0.064, (0, 1, 0), 1.06), 0.03)    # collo
     d = np.maximum(d, -(sdf.disco(P, COLLO + (TESTA - COLLO) * 0.62, COLLO + (TESTA - COLLO) * 2.4, 0.052, 0.004)))   # colletto aperto
     return d
 
@@ -119,14 +125,14 @@ def corpo_braccio(P, l):
     k = sdf.unione
     su = unita(g - s)
     fuori = unita(v3(0, l, 0) - su * su[1] * l)
-    d = sdf.capsula(P, s + su * 0.01, g, 0.0610, 0.0480)
-    d = k(d, sdf.ellissoide(P, s + su * 0.045 + fuori * 0.010 + v3(0, 0, 0.006), (0.066, 0.064, 0.078)), 0.03)       # deltoide
+    d = sdf.capsula(P, s + su * 0.01, g, 0.0650, 0.0510)
+    d = k(d, sdf.ellissoide(P, s + su * 0.045 + fuori * 0.010 + v3(0, 0, 0.006), (0.068, 0.066, 0.080)), 0.03)       # deltoide
     d = k(d, sdf.ellissoide(P, s + su * 0.155 + v3(0.012, 0, 0), (0.052, 0.050, 0.075), terna(su)), 0.03)             # bicipite
-    d = k(d, sdf.capsula(P, g, g + (w - g) * 0.45, 0.0465, 0.0475), 0.025)
-    d = k(d, sdf.capsula(P, g + (w - g) * 0.45, w, 0.0470, 0.0330), 0.025)
+    d = k(d, sdf.capsula(P, g, g + (w - g) * 0.45, 0.0495, 0.0505), 0.025)
+    d = k(d, sdf.capsula(P, g + (w - g) * 0.45, w, 0.0500, 0.0340), 0.025)
     est = unita(unita(g - s) - unita(w - g))                                                                            # punta del gomito
     d = k(d, sdf.ellissoide(P, g + est * 0.018, (0.034, 0.040, 0.044), terna(est)), 0.018)                              # protezione gomito
-    d = k(d, sdf.ellissoide(P, s + fuori * 0.030 + v3(-0.004, 0, 0.022), (0.052, 0.040, 0.050)), 0.014)                 # coppa spalla
+    d = k(d, sdf.ellissoide(P, s + fuori * 0.032 + v3(-0.004, 0, 0.006), (0.050, 0.042, 0.052)), 0.016)                 # coppa spalla
     return d
 
 
@@ -141,8 +147,8 @@ def corpo_gamba(P, l):
     d = k(d, sdf.ellissoide(P, a + t * 0.06 - av * 0.020, (0.086, 0.088, 0.120), terna(t)), 0.05)
     est = unita(t - s)
     d = k(d, sdf.ellissoide(P, g + est * 0.016 - s * -0.010, (0.052, 0.054, 0.066), terna(s)), 0.022)                    # ginocchiera
-    d = k(d, sdf.capsula(P, g + s * 0.02, g + s * 0.26, 0.0600, 0.0560), 0.03)
-    d = k(d, sdf.ellissoide(P, g + s * 0.135 - est * 0.022, (0.050, 0.052, 0.095), terna(s)), 0.03)                      # polpaccio
+    d = k(d, sdf.capsula(P, g + s * 0.02, g + s * 0.26, 0.0600, 0.0530), 0.03)
+    d = k(d, sdf.ellissoide(P, g + s * 0.120 - est * 0.016, (0.050, 0.050, 0.085), terna(s)), 0.03)                      # polpaccio
     slid = g + v3(0, 0.050 * l, 0.004) + est * 0.004
     d = k(d, sdf.ellissoide(P, slid, (0.036, 0.018, 0.044), giro((0, 1, 0), 35)), 0.006)                                 # saponetta
     return d
@@ -214,7 +220,7 @@ def stivale(P, l):
     su = unita(np.cross(pf, Y))
     su = su if su[2] > 0 else -su
     R = np.stack([pf, np.cross(su, pf), su], 1)
-    d = sdf.capsula_s(Q, c + s * 0.012, c - s * 0.235, 0.0480, 0.0640, Y, 0.94, 1.06)              # gambale
+    d = sdf.capsula_s(Q, c + s * 0.012, c - s * 0.235, 0.0480, 0.0720, Y, 0.95, 1.05)              # gambale
     d = k(d, sdf.ellissoide(Q, c - s * 0.150 - av * 0.016, (0.056, 0.052, 0.100), terna(s)), 0.03)
     tallone = v3(0.478, 0.208, 0.448)
     d = k(d, sdf.ellissoide(Q, tallone + su * 0.012, (0.046, 0.040, 0.050), R), 0.03)
@@ -233,23 +239,27 @@ def stivale(P, l):
     sp2 = sdf.poligono(np.stack([x, y], 1), pianta)
     suola = sdf.estruso(sp2, z - 0.001, 0.0065, 0.002)
     tacco = sdf.estruso(np.maximum(sp2, x + 0.125), z + 0.008, 0.0085, 0.002)
+    # tomaia: riempie tutta la pianta e si raccorda al collo del piede (niente vuoti tra piede e suola)
+    alto = 0.030 + 0.020 * rampa(-x, -0.02, 0.10)
+    tomaia = sdf.estruso(sp2 + 0.0035, z - alto / 2, alto / 2, 0.016)
+    d = k(d, tomaia, 0.022)
     d = k(k(d, suola, 0.004), tacco, 0.002)
     # tre fibbie con cinturino sul lato esterno
     for t, inc in ((0.050, 0.10), (0.115, 0.0), (0.180, -0.05)):
         o = c - s * t
         q = Q - o
         h = np.abs(q @ unita(-s + av * inc))
-        fascia = np.maximum(np.maximum(d - 0.0030, h - 0.0105), -(q @ av + 0.020))
+        fascia = np.maximum(np.maximum(np.maximum(d - 0.0030, h - 0.0105), np.maximum(-(q @ av + 0.020), q @ av - 0.066)), 0.040 - z)
         d = np.minimum(d, fascia)
         d = np.minimum(d, sdf.scatola(Q, o + v3(0.012, 0.0575 + t * 0.045, 0), (0.030, 0.010, 0.026), 0.003, np.stack([av, Y, -s], 1)))
     # imbocco aperto
-    d = np.maximum(d, -(sdf.disco(Q, c - s * 0.232, c - s * 0.40, 0.0585, 0.002)))
+    d = np.maximum(d, -(sdf.disco(Q, c - s * 0.238, c - s * 0.40, 0.0640, 0.003)))
     return np.maximum(d, (Q - (c - s * 0.246)) @ (-s))
 
 
 # ------------------------------------------------------------------ casco
 
-C_CASCO = v3(0.776, 0, 1.684)
+C_CASCO = v3(0.788, 0, 1.654)
 R_CASCO = giro((0, 1, 0), 4)
 
 
@@ -314,8 +324,8 @@ def imbottitura(P):
 
 
 def visiera():
-    a = np.linspace(-1, 1, O.n(30, 8))
-    b = np.linspace(-1, 1, O.n(12, 4))
+    a = np.linspace(-1, 1, O.n(24, 8))
+    b = np.linspace(-1, 1, O.n(8, 4))
     G = []
     for t in b:
         riga = []
@@ -341,7 +351,7 @@ def frontino():
             a_ = abs(t)
             riga.append((x - 0.028 * a_ ** 3, -w * t, z + 0.006 * (1 - a_) - ali * a_ ** 2.6 - (0.0045 if 0.3 < a_ < 0.5 else 0)))
         ctrl.append(riga)
-    G = superficie(np.array(ctrl), O.n(22, 5), O.n(26, 6))
+    G = superficie(np.array(ctrl), O.n(16, 5), O.n(20, 6))
     p = guscio(G[::-1], 0.003, "casco")
     p.V = dal_casco(p.V)
     return p
@@ -363,7 +373,7 @@ MATERIALI = {
 def forme():
     """Le parti del pilota a piena definizione: nome -> Pezzo (con normali dalla forma vera)."""
     f = {}
-    f["tuta"] = sdf.fondi(corpo, (0.34, -0.52, 0.55), (1.06, 0.52, 1.62), 0.0045, 15500, "tuta", organico=True)
+    f["tuta"] = sdf.fondi(corpo, (0.32, -0.56, 0.55), (1.06, 0.56, 1.60), 0.0045, 15500, "tuta", organico=True)
     # quello che sta dentro guanti, stivali e casco non serve
     t = f["tuta"]
     c = t.V[t.F].mean(axis=1)
@@ -373,16 +383,16 @@ def forme():
         s = unita(CAVIGLIA - GINOCCHIO)
         q = c * v3(1, l, 1)
         via |= ((q - POLSO) @ e < 0.055) & (np.linalg.norm(q - POLSO, axis=1) < 0.11)
-        via |= ((q - CAVIGLIA) @ -s < 0.205) & (np.linalg.norm(q - CAVIGLIA, axis=1) < 0.25) & (q[:, 2] < 0.80)
+        via |= ((q - CAVIGLIA) @ -s < 0.215) & (np.linalg.norm(q - CAVIGLIA, axis=1) < 0.26) & (q[:, 2] < 0.80)
     t.F = t.F[~via]
     usati, inv = np.unique(t.F, return_inverse=True)
     t.V, t.normali, t.F, t.uv = t.V[usati], t.normali[usati], inv.reshape(-1, 3), None
-    g = sdf.fondi(lambda P: guanto(P, 1), MANOPOLA - v3(0.19, 0.12, 0.09), MANOPOLA + v3(0.09, 0.14, 0.11), 0.0019, 3500, "guanto", organico=True)
-    s = sdf.fondi(lambda P: stivale(P, 1), (0.40, 0.13, 0.36), (0.82, 0.30, 0.74), 0.0028, 3000, "stivale", organico=True)
+    g = sdf.fondi(lambda P: guanto(P, 1), MANOPOLA - v3(0.19, 0.12, 0.09), MANOPOLA + v3(0.09, 0.14, 0.11), 0.0019, 3200, "guanto", organico=True)
+    s = sdf.fondi(lambda P: stivale(P, 1), (0.40, 0.13, 0.36), (0.82, 0.30, 0.74), 0.0024, 4200, "stivale", organico=False, angolo=48)
     from forme import specchio
     f["guanto_s"], f["guanto_d"] = g, specchio(g)
     f["stivale_s"], f["stivale_d"] = s, specchio(s)
-    f["casco"] = sdf.fondi(casco, C_CASCO - v3(0.18, 0.15, 0.17), C_CASCO + v3(0.21, 0.15, 0.17), 0.0026, 7200, "casco", organico=True)
+    f["casco"] = sdf.fondi(casco, C_CASCO - v3(0.18, 0.15, 0.17), C_CASCO + v3(0.21, 0.15, 0.17), 0.0026, 6400, "casco", organico=True)
     f["interno"] = sdf.fondi(imbottitura, C_CASCO - v3(0.15, 0.13, 0.14), C_CASCO + v3(0.15, 0.13, 0.13), 0.0045, 700, "interno", organico=True)
     f["frontino"] = frontino()
     f["visiera"] = visiera()
@@ -439,13 +449,18 @@ def zone_parte(n, p):
     if n.startswith("stivale"):
         y = C[:, 1] * l - 0.208
         d = np.where(N[:, 2] < -0.75, 2, (y > 0).astype(int))
+        s_ = unita(CAVIGLIA - GINOCCHIO)
+        q = C * v3(1, l, 1) - CAVIGLIA
+        n_ = N * v3(1, l, 1)
+        r = q - s_ * (q @ s_)[:, None]
+        d = np.where((q @ -s_ > 0.215) & ((n_ @ -s_ > 0.6) | (np.sum(n_ * r, 1) < 0)), 5, d)      # imbocco
         return zone(p.V, p.F, d, 70)
     if n == "casco":
         Q = nel_casco(C)
         dentro_ = sdf.ellissoide(Q, (-0.004, 0, 0.0), (0.123, 0.105, 0.117)) < 0
         d = np.where(Q[:, 2] > 0.075, 4, (Q[:, 1] > 0).astype(int))
-        d = np.where((Q[:, 0] > 0.10) & (Q[:, 2] < -0.03), 5, d)
-        return zone(p.V, p.F, d + 10 * dentro_, 60)
+        d = np.where((Q[:, 0] > 0.085) & (Q[:, 2] < -0.03), 5 + direzione(N, R_CASCO), d)
+        return zone(p.V, p.F, d + 20 * dentro_, 30, 3)
     if n == "frontino":
         return zone(p.V, p.F, (N[:, 2] > 0).astype(int), 60)
     return zone(p.V, p.F, direzione(N), 60)
@@ -468,9 +483,24 @@ def stendi(f):
         base += len(q.V)
         nz += z.max() + 1
     V, F, Z, chi = map(np.concatenate, (V, F, Z, chi))
-    uv = foglio.stendi(V, F, Z)
+    N = unita(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]))
+    for _ in range(4):
+        uv = foglio.stendi(V, F, Z)
+        # se una zona si accavalla su se stessa la divido per direzione e riprovo
+        ar = 0.5 * ((uv[:, 1, 0] - uv[:, 0, 0]) * (uv[:, 2, 1] - uv[:, 0, 1]) - (uv[:, 1, 1] - uv[:, 0, 1]) * (uv[:, 2, 0] - uv[:, 0, 0]))
+        vera = 0.5 * np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1)
+        k = np.median(np.abs(ar) / np.maximum(vera, 1e-12))
+        male = (ar <= 0) | (np.abs(ar) > 4 * k * vera) | (np.abs(ar) < 0.12 * k * vera)
+        quota = np.bincount(Z, male * vera) / np.maximum(np.bincount(Z, vera), 1e-12)
+        brutte = np.nonzero(quota > 0.03)[0]
+        print("foglio: %d zone, %d da rifare" % (len(np.unique(Z)), len(brutte)), flush=True)
+        if len(brutte) == 0:
+            break
+        m = np.isin(Z, brutte)
+        Z = np.where(m, nz + Z * 7 + direzione(N), Z)
+        Z = zone(V, F, Z, 12, 1)
+        nz = Z.max() + 1
     uv[..., 1] = 1 - uv[..., 1]                       # nel glb v va verso il basso
-    print("foglio: %d zone" % nz)
     return {n: uv[chi == i] for i, n in enumerate(PARTI)}
 
 
@@ -529,11 +559,6 @@ _R3 = np.random.default_rng(7).random((24, 24, 24))
 def rumore(P, passo):
     q = (P / passo) % 24
     return ndimage.map_coordinates(_R3, q.T, order=1, mode="grid-wrap")
-
-
-def rampa(x, a, b):
-    t = np.clip((x - a) / (b - a), 0, 1)
-    return t * t * (3 - 2 * t)
 
 
 class Tela:
@@ -724,7 +749,7 @@ def pelle_tuta(P):
         # coppa della spalla e del gomito: guscio rigido con bordo
         su_ = unita(g - s)
         fuori = unita(v3(0, l, 0) - su_ * su_[1] * l)
-        for cc, rr in ((s + fuori * 0.052 + v3(-0.004, 0, 0.030), 0.046), (g + est * 0.050, 0.034)):
+        for cc, rr in ((s + fuori * 0.060 + v3(-0.004, 0, 0.018), 0.044), (g + est * 0.050, 0.034)):
             d = rr - np.linalg.norm(P - cc, axis=1)
             T.h += 0.0022 * rampa(d, -0.001, 0.0012) * (d > -0.002) * mm
             T.tinta(np.minimum(dn, d), v3(0.022, 0.022, 0.025), 0.26)
@@ -734,7 +759,7 @@ def pelle_tuta(P):
         lar = 0.060
         alt = lar * im.shape[0] / im.shape[1]
         f2 = P[:, 0]
-        T.scritta(im, 0.5 - l * ((P - (s + su_ * 0.125)) @ unita(np.cross(fuori, v3(0, 0, 1)) * -l * 1.0)) / lar * 1.0, 0.5 - ((P - (s + su_ * 0.125)) @ unita(v3(0, 0, 1) - fuori * fuori[2])) / alt, BIANCO, m & ~sotto & (((P - s) @ fuori) > 0.02))
+        T.scritta(im, 0.5 + l * ((P - (s + su_ * 0.125)) @ unita(np.cross(fuori, v3(0, 0, 1)) * -l * 1.0)) / lar * 1.0, 0.5 - ((P - (s + su_ * 0.125)) @ unita(v3(0, 0, 1) - fuori * fuori[2])) / alt, BIANCO, m & ~sotto & (((P - s) @ fuori) > 0.02))
     # attaccatura delle maniche e delle gambe: cucitura dove le due forme si incontrano
     for j, l in ((1, 1), (2, -1)):
         d = (A[:, 0] - A[:, j]) * 0.62
@@ -850,11 +875,11 @@ def pelle_stivale(P, l):
     y = Q[:, 1] - 0.208
     gamba = t > 0.02
     # tibiera bianca, fianco rosso, punta bianca
-    T.tinta(np.minimum(np.where(gamba, 1, -1), np.minimum(np.minimum(a - 0.024, t - 0.022), 0.034 - np.abs(y))), BIANCO, 0.34)
+    T.tinta(np.minimum(np.where(gamba, 1, -1), np.minimum(np.minimum(a - 0.024, t - 0.022), 0.030 - np.abs(y))), BIANCO, 0.34)
     T.cucitura(np.where(gamba, np.minimum(np.minimum(a - 0.022, t - 0.020), 0.036 - np.abs(y)), 1), t, gamba.astype(float), doppia=False)
     T.tinta(np.minimum(np.where(gamba & (y > 0), 1, -1), np.minimum(0.012 - np.abs(a + 0.026 - 0.05 * t), t - 0.03)), ROSSO, 0.42)
-    T.tinta(np.minimum(x - 0.018 - 0.35 * np.abs(y - 0.005), z - 0.012), BIANCO, 0.36)
-    T.cucitura(x - 0.016 - 0.35 * np.abs(y - 0.005), y, (z > 0.01).astype(float) * ~gamba)
+    T.tinta(np.minimum(x - 0.030 - 0.35 * np.abs(y - 0.005), z - 0.012), BIANCO, 0.36)
+    T.cucitura(x - 0.028 - 0.35 * np.abs(y - 0.005), y, (z > 0.01).astype(float) * ~gamba)
     T.cucitura(z - 0.018, x, (~gamba).astype(float) * (x < 0.0))
     T.pieghe(np.exp(-((t - 0.002) / 0.022) ** 2) * (a > -0.01) * 1.2, t, y, 0.012, 0.0026)
     # suola
@@ -863,7 +888,7 @@ def pelle_stivale(P, l):
     # fibbie d'alluminio e cinturini grigi
     for tt, inc in ((0.050, 0.10), (0.115, 0.0), (0.180, -0.05)):
         h = (Q - (CAVIGLIA - s * tt)) @ unita(-s + av * inc)
-        T.tinta(np.minimum(0.0105 - np.abs(h), np.where(a > -0.021, 1, -1)), v3(0.075, 0.075, 0.080), 0.45)
+        T.tinta(np.minimum(np.minimum(0.0105 - np.abs(h), np.where((a > -0.021) & (a < 0.067), 1, -1)), z - 0.040), v3(0.075, 0.075, 0.080), 0.45)
         cc = CAVIGLIA - s * tt + v3(0.012, 0.0575 + tt * 0.045, 0)
         w = np.stack([(Q - cc) @ av, (Q - cc) @ Y, (Q - cc) @ -s], 1)
         d = 0.0005 - sdf.scatola(w, (0, 0.002, 0), (0.032, 0.012, 0.028), 0.003)
@@ -1005,9 +1030,9 @@ def cuoci(f, uv, cartella):
     print("atlante pilota: occupato %.0f%%" % (100 * (1 - vuoto.mean())))
     srgb = np.where(col <= 0.0031308, col * 12.92, 1.055 * np.power(np.clip(col, 0.0031308, 1), 1 / 2.4) - 0.055)
     salva = lambda A, nome, q: Image.fromarray(np.round(np.clip(A, 0, 1) * 255).astype(np.uint8)).save(cartella / nome, quality=q, subsampling=0)
-    salva(srgb, "pilota_colore.jpg", 88)
-    salva(nor * 0.5 + 0.5, "pilota_normale.jpg", 90)
-    salva(orm, "pilota_orm.jpg", 82)
+    salva(srgb, "pilota_colore.jpg", 85)
+    salva(nor * 0.5 + 0.5, "pilota_normale.jpg", 84)
+    salva(orm, "pilota_orm.jpg", 78)
 
 
 # ------------------------------------------------------------------ uscita
@@ -1050,6 +1075,7 @@ def crea(fuori, tmp, aggiungi_materiali):
             V, F, U1, N1 = P[primo], i2.reshape(-1, 3), U[primo], N[primo]
             if lod:
                 obiettivo = max(24, int(len(F) * meta / tot * (0.4 if n == "interno" else 1.0)))
+                print('  riduco', n, len(F), '->', obiettivo, flush=True)
                 V, F, u2 = sdf.alleggerisci(V, F, obiettivo, U1)
                 from scipy.spatial import cKDTree
                 j = cKDTree(P).query(V)[1]

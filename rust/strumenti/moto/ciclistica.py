@@ -121,6 +121,10 @@ def gomma(centro, raggio, larghezza, cerchio_l, passi_n):
     for lato in (1, -1):
         A = np.array([[(math.cos(a) * rr, lato * yy, math.sin(a) * rr) for a in ang] for yy, rr in fianco]) + centro
         pezzi.append(lofto(A, "gomma", tappi=False, inverti=(lato < 0), angolo=60))
+        ff = fianco[::-1]
+        y_f = lambda r_, ff=ff: np.interp(r_, [b for _, b in ff], [a for a, _ in ff])
+        for q in scritta_gomma("MRW  RACING", centro, lato, 0.2478, 0.0125, y_f, (math.pi / 2, -math.pi / 2)):
+            pezzi.append(q)
         # cordolini in rilievo sul fianco
         for q_, sp in ((0.2445, 0.0007), (0.2365, 0.0006)):
             yy = np.interp(q_, [b for _, b in reversed(fianco)], [a for a, _ in reversed(fianco)])
@@ -435,7 +439,7 @@ def forcella_bassa():
             largo = math.radians(78 - 10 * t)
             r = 0.0345 - 0.001 * t + 0.010 * math.exp(-((t - 0.02) / 0.18) ** 2)
             A.append([forc(s, math.cos(a) * r, y + math.sin(a) * r) for a in np.linspace(-largo, largo, O.n(13, 5))])
-        g = guscio(np.array(A), 0.0025, "vernice_grafica", uv_fn=uv_parasteli(l))
+        g = guscio(np.array(A), 0.0025, "vernice_grafica", uv_fn=uv_parasteli(l), uv_sotto=tinta_unita("nero"))
         O.metti(g, lod=1)
         for s in (0.075, 0.125):
             O.metti(vite(forc(s, 0.0, y + l * 0.0355), Y * l, 0.0036), lod=0)
@@ -473,6 +477,39 @@ def forcella_bassa():
     # tubo freno: dalla pinza sale lungo lo stelo e segue la piastra
     O.metti(tubo([cc + R @ v3(0.050, 0.018, 0.020), forc(0.20, -0.062, 0.100), forc(0.30, -0.046, 0.118), forc(0.36, -0.034, 0.134)], 0.0034, "tubo_freno", 8), lod=1)
     O.metti(cilindro(cc + R @ v3(0.046, 0.018, 0.012), cc + R @ v3(0.050, 0.018, 0.026), 0.0062, "acciaio", 10), lod=0)
+
+
+def tinta_unita(nome):
+    from grafica import uv_zona
+    return uv_zona(nome, 0.5, 0.5)
+
+
+def scritta_gomma(testo, c, lato, r_base, alto, y_fn, angoli):
+    """Lettere in rilievo sul fianco della gomma, piegate lungo il cerchio."""
+    import bpy
+    cu = bpy.data.curves.new("t", "FONT")
+    cu.body, cu.size, cu.resolution_u = testo, alto / 0.70, 2
+    cu.align_x = "CENTER"
+    ob = bpy.data.objects.new("t", cu)
+    bpy.context.collection.objects.link(ob)
+    me = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+    me.calc_loop_triangles()
+    P = np.array([v.co[:] for v in me.vertices])
+    F = np.array([t.vertices[:] for t in me.loop_triangles])
+    bpy.data.objects.remove(ob)
+    bpy.data.curves.remove(cu)
+    pz = []
+    for a0 in angoli:
+        r = r_base + P[:, 1]
+        # chi guarda la ruota da fuori legge in senso orario
+        a = a0 - lato * P[:, 0] / r_base * -1.0
+        V = np.column_stack([np.cos(a) * r, lato * (y_fn(r) + 0.0007), np.sin(a) * r]) + c
+        q = Pezzo(V, F, "gomma_scritte", None, None, 60)
+        n = np.cross(V[F[0][1]] - V[F[0][0]], V[F[0][2]] - V[F[0][0]])
+        if n[1] * lato < 0:
+            q.F = q.F[:, ::-1]
+        pz.append(q)
+    return pz
 
 
 def uv_parasteli(l):
@@ -664,7 +701,7 @@ def paramano(l, gc, d, av):
         G = G[::-1]
     def uv(V):
         return uv_zona("paramano", np.clip(((V[:, 1] * l) - 0.215) / 0.217, 0, 1) if l > 0 else 1 - np.clip(((V[:, 1] * l) - 0.215) / 0.217, 0, 1), 1 - np.clip((V[:, 2] - base[2] + 0.055) / 0.110, 0, 1))
-    O.metti(guscio(G, 0.0028, "vernice_grafica", uv_fn=uv))
+    O.metti(guscio(G, 0.0028, "vernice_grafica", uv_fn=uv, uv_sotto=tinta_unita("nero")))
     m = gc - d * 0.140
     O.metti(tubo([m, m + av * 0.05 + v3(0, 0, 0.006), v3(base[0] + 0.106, 0.232 * l, base[2] - 0.010)], 0.0065, "plastica_nera", 8), lod=1)
     O.metti(vite(v3(base[0] + 0.119, 0.240 * l, base[2] - 0.012), (1, 0, 0), 0.0042), lod=0)
@@ -840,19 +877,19 @@ def parafango_davanti():
     from grafica import uv_zona
     # stazioni da dietro a davanti: x, z del colmo, mezza larghezza, quanto scendono i fianchi
     st = [(1.095, 0.700, 0.050, 0.020), (1.150, 0.738, 0.060, 0.030), (1.220, 0.768, 0.070, 0.036), (1.300, 0.783, 0.074, 0.034), (1.400, 0.783, 0.070, 0.028),
-          (1.500, 0.768, 0.060, 0.021), (1.590, 0.744, 0.046, 0.014), (1.650, 0.722, 0.026, 0.008)]
+          (1.500, 0.770, 0.062, 0.022), (1.575, 0.754, 0.053, 0.016), (1.632, 0.738, 0.036, 0.009), (1.660, 0.730, 0.016, 0.004)]
     ctrl = []
     for x, z, w, h in st:
         riga = []
         for t in (-1, -0.93, -0.62, -0.25, 0, 0.25, 0.62, 0.93, 1):
             a = abs(t)
             giu = h * (0.0 if a < 0.01 else (0.10 if a < 0.3 else (0.30 if a < 0.7 else (0.66 if a < 0.95 else 1.0))))
-            riga.append((x - 0.010 * a * a, -w * (t if a < 0.95 else (1.0 if t > 0 else -1.0)), z - giu + (0.004 if a < 0.01 else 0)))
+            riga.append((x - 0.010 * a ** 2.4, -w * (t if a < 0.95 else (1.0 if t > 0 else -1.0)), z - giu + (0.004 if a < 0.01 else 0)))
         ctrl.append(riga)
     G = superficie(np.array(ctrl), O.n(40, 9), O.n(26, 7))
     def uv(V):
         return uv_zona("parafango", (V[:, 0] - 1.08) / 0.58, 0.5 - V[:, 1] / 0.16)
-    O.metti(guscio(G[::-1], 0.003, "vernice_grafica", uv_fn=uv))
+    O.metti(guscio(G[::-1], 0.003, "vernice_grafica", uv_fn=uv, uv_sotto=tinta_unita("bianco")))
     # rinforzo sotto e viti alla piastra
     pc = forc(0.575, 0.0, 0)
     O.metti(scatola(v3(1.245, 0, 0.782), (0.10, 0.075, 0.030), 0.010, "plastica_nera", giro((0, 1, 0), -8), 2), lod=1)

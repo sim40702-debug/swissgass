@@ -110,8 +110,11 @@ impl Vicina {
         self.quote.get(&id).map(|q| q[i])
     }
 
-    /// Quota e larghezza della stessa strada in questa regione: il pezzo più vicino entro mezzo metro, dello stesso tipo.
-    fn strada_in(&self, altra: &Strada, p: [f64; 3]) -> Option<(f64, f64)> {
+    /// Quota e larghezza della stessa strada in questa regione, cercata nel punto `p` dove è larga `larga`.
+    ///
+    /// Una via è fatta di più tratti con lo stesso nome e larghezze diverse, che nei nodi si toccano: tra i pezzi entro
+    /// mezzo metro vale quello più simile per posizione, quota e larghezza insieme, non il primo che si trova.
+    fn strada_in(&self, altra: &Strada, p: [f64; 3], larga: f64) -> Option<(f64, f64)> {
         let mut migliore: Option<(f64, f64, f64)> = None;
         let (cx, cz) = casella(p[0], p[2]);
         for k in 0..9 {
@@ -141,14 +144,18 @@ impl Vicina {
                 };
                 let d = (p[0] - a[0] - dx * t).hypot(p[2] - a[2] - dz * t);
                 let y = a[1] + (b[1] - a[1]) * t;
-                if d > 0.5 || (y - p[1]).abs() > 3.0 || migliore.is_some_and(|m| m.0 <= d) {
+                if d > 0.5 || (y - p[1]).abs() > 3.0 {
                     continue;
                 }
                 let (w0, w1) = (
                     strada.larghezza_in(i) as f64,
                     strada.larghezza_in(i + 1) as f64,
                 );
-                migliore = Some((d, y, w0 + (w1 - w0) * t));
+                let w = w0 + (w1 - w0) * t;
+                let diversa = d + (y - p[1]).abs() + (w - larga).abs();
+                if migliore.is_none_or(|m| diversa < m.0) {
+                    migliore = Some((diversa, y, w));
+                }
             }
         }
         migliore.map(|m| (m.1, m.2))
@@ -204,7 +211,7 @@ fn strade_unite(regioni: &[Vicina], io: usize) -> Option<Vec<Strada>> {
                 let Some(sua) = (if k == io {
                     Some(mia)
                 } else {
-                    v.strada_in(&originale, *p)
+                    v.strada_in(&originale, *p, mia.1)
                 }) else {
                     continue;
                 };
@@ -280,7 +287,7 @@ fn confronta(regioni: &[Vicina]) -> Differenze {
             }
         }
         for strada in &regioni[io].regione.strade {
-            for p in &strada.punti {
+            for (i, p) in strada.punti.iter().enumerate() {
                 for (k, v) in regioni.iter().enumerate() {
                     // il confine è vero solo dove si passa da un cuore all'altro
                     let passaggio = [io, k]
@@ -290,7 +297,7 @@ fn confronta(regioni: &[Vicina]) -> Differenze {
                         continue;
                     }
                     d.punti_strada += 1;
-                    match v.strada_in(strada, *p) {
+                    match v.strada_in(strada, *p, strada.larghezza_in(i) as f64) {
                         Some((y, _)) => d.peggio_strada = d.peggio_strada.max((y - p[1]).abs()),
                         None => d.senza_compagna += 1,
                     }
@@ -520,7 +527,13 @@ mod prove {
     use sg_dati::formato::{MASCHERA_LATO, Tassello};
 
     /// Regione finta di 1 km di cuore e 1 km di margine; `sopra` alza terreno e strade, come farebbe una rete stradale diversa.
-    fn regione(cartella: &Path, ix: i32, iz: i32, sopra: f64) -> PathBuf {
+    fn regione(
+        cartella: &Path,
+        ix: i32,
+        iz: i32,
+        sopra: f64,
+        strade: Option<Vec<Strada>>,
+    ) -> PathBuf {
         let (x, z) = (ix as f64 * 1000.0, iz as f64 * 1000.0);
         let area = [x - 1000.0, x + 2000.0, z - 1000.0, z + 2000.0];
         let suolo = |x: f64, z: f64| 400.0 + x * 0.05 + (z * 0.01).sin() * 8.0 + sopra;
@@ -555,6 +568,9 @@ mod prove {
             ],
             ..Default::default()
         };
+        if let Some(s) = strade {
+            r.strade = s;
+        }
         asfalto::correggi(&mut g, &r);
         let suolo = crate::suolo::Suolo::calcola(&g, &g, &r, None);
         r.urbano = sg_dati::formato::Griglia80 {
@@ -606,7 +622,7 @@ mod prove {
         std::fs::create_dir_all(&c).unwrap();
         let file: Vec<PathBuf> = [(0, 0, 0.0), (1, 0, 0.6), (0, 1, -0.4), (1, 1, 0.25)]
             .into_iter()
-            .map(|(x, z, s)| regione(&c, x, z, s))
+            .map(|(x, z, s)| regione(&c, x, z, s, None))
             .collect();
         assert!(!unisci(&c, true).unwrap(), "prima ci sono scalini");
         let lontano = |f: &Path| {
@@ -643,6 +659,34 @@ mod prove {
                 "la seconda volta {} è cambiato",
                 f.display()
             );
+        }
+        std::fs::remove_dir_all(&c).unwrap();
+    }
+
+    #[test]
+    fn regioni_gia_uguali_non_si_toccano() {
+        // la stessa via in tre tratti di larghezza diversa: nei nodi non bisogna confondere un tratto con l'altro
+        let c = std::env::temp_dir().join(format!("sg_uguali_{}", std::process::id()));
+        std::fs::create_dir_all(&c).unwrap();
+        let tratto = |da: f64, a: f64, larghezza: f32| Strada {
+            nome: "Via Lunga".into(),
+            larghezza,
+            punti: (0..=40)
+                .map(|k| da + (a - da) * k as f64 / 40.0)
+                .map(|x| [x, 480.0 + x * 0.01, 500.0])
+                .collect(),
+            ..Default::default()
+        };
+        let strade = vec![
+            tratto(700.0, 960.0, 5.0),
+            tratto(960.0, 1040.0, 8.0),
+            tratto(1040.0, 1300.0, 6.0),
+        ];
+        let file = [0, 1].map(|x| regione(&c, x, 0, 0.0, Some(strade.clone())));
+        let prima = file.each_ref().map(|f| std::fs::read(f).unwrap());
+        assert!(unisci(&c, false).unwrap());
+        for (f, p) in file.iter().zip(prima) {
+            assert!(std::fs::read(f).unwrap() == p, "{} è cambiato", f.display());
         }
         std::fs::remove_dir_all(&c).unwrap();
     }

@@ -13,6 +13,7 @@ struct Parametri { origine: vec2<u32>, lato: u32, passi: u32, subito: u32, attiv
 @group(0) @binding(3) var camp: sampler;
 @group(0) @binding(4) var verso: texture_storage_2d<rgba16float, write>;
 @group(0) @binding(5) var<uniform> par: Parametri;
+@group(0) @binding(6) var rumore3: texture_3d<f32>;
 
 const PI: f32 = 3.14159265;
 const BASE: f32 = 1300.0;
@@ -21,7 +22,7 @@ const CIMA: f32 = 2600.0;
 fn satura(x: f32) -> f32 { return clamp(x, 0.0, 1.0); }
 
 fn copertura(q: vec2<f32>) -> f32 {
-    let n = textureSampleLevel(rumore, camp, q, 0.0).x * 0.62 + textureSampleLevel(rumore, camp, q * 3.1 + 0.37, 0.0).y * 0.38;
+    let n = textureSampleLevel(rumore, camp, q, 3.0).x * 0.62 + textureSampleLevel(rumore, camp, q * 1.7 + 0.37, 3.5).y * 0.38;
     let soglia = 1.0 - amb.nuvole.x * 0.78;
     return smoothstep(soglia - 0.03, soglia + 0.14, n);
 }
@@ -34,14 +35,21 @@ fn densita(p: vec3<f32>, fine: bool) -> f32 {
     let c = copertura(q);
     if c <= 0.01 { return 0.0; }
     // base piatta, cima a cavolfiore più alta dove la nuvola è più piena
-    let alto = mix(0.25, 0.95, c * c);
-    let profilo = smoothstep(0.0, 0.07, h) * smoothstep(alto, alto * 0.45, h);
+    let alto = mix(0.22, 0.95, c * c);
+    let profilo = smoothstep(0.0, 0.08, h) * smoothstep(alto, alto * 0.35, h);
     var d = c * profilo;
-    if d <= 0.0 { return 0.0; }
-    let r = p.xz + amb.nuvole.yz * 1.15 + vec2(p.y * 0.83, -p.y * 0.61);
-    var e = textureSampleLevel(rumore, camp, r / 2300.0, 0.0).y * 0.6;
-    if fine { e += textureSampleLevel(rumore, camp, r / 610.0 + vec2(0.0, p.y / 900.0), 0.0).y * 0.4; } else { e += 0.2; }
-    return satura((d - e * 0.62 * (1.0 - d * 0.55)) * 2.2);
+    if d <= 0.02 { return 0.0; }
+    let r = vec3(p.x + amb.nuvole.y * 1.15, p.y, p.z + amb.nuvole.z * 1.15);
+    let largo = textureSampleLevel(rumore3, camp, r / 2600.0, 0.0).r;
+    // erosione: togliere palline dà bordi tondi, a cavolfiore
+    d = satura((d - (1.0 - largo) * 0.72) / 0.55);
+    if fine && d > 0.0 {
+        let f = textureSampleLevel(rumore3, camp, r / 620.0 + 0.3, 0.0).g;
+        // in basso i bordi sono sfilacciati, in alto tondi
+        let e = mix(f, 1.0 - f, satura(h * 5.0));
+        d = satura(d - e * 0.38 * (1.0 - d));
+    }
+    return d;
 }
 
 fn caso(p: vec2<u32>) -> f32 {
@@ -83,7 +91,7 @@ fn principale(@builtin(global_invocation_id) id: vec3<u32>) {
         let g2 = -0.18;
         let fase = (0.62 * (1.0 - g1 * g1) / pow(1.0 + g1 * g1 - 2.0 * g1 * cos_s, 1.5)
             + 0.55 * (1.0 - g2 * g2) / pow(1.0 + g2 * g2 - 2.0 * g2 * cos_s, 1.5)) / (4.0 * PI);
-        let sigma = 0.011;
+        let sigma = 0.02;
         for (var i = 0u; i < n; i++) {
             let p = occhio + d * t;
             let dens = densita(p, true);

@@ -11,8 +11,8 @@ A = sys.argv[sys.argv.index("--") + 1:]
 CART, USC, VISTE = Path(A[0]), Path(A[1]), A[2].split(",")
 CAMP = int(A[3]) if len(A) > 3 else 32
 LOD = A[4] if len(A) > 4 else "0"
-CIELO = A[5] if len(A) > 5 else None
-RIS = A[6] if len(A) > 6 else "900x600"
+CIELO = A[5] if len(A) > 5 and A[5] else None
+RIS = A[6] if len(A) > 6 else "600x400"
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 for f in ("sm450.glb", "pilota.glb"):
@@ -106,6 +106,7 @@ INQ = {   # posizione, punto guardato, lente (mm)
     "alto": ((-1.4, -0.4, 2.6), (0, 0.1, 0.8), 55),
     "pilota_d": ((-2.6, 3.0, 1.75), (0, 0.05, 1.02), 62), "pilota_p": ((2.4, -3.2, 1.85), (0, 0.0, 1.02), 62), "pilota_s": ((-5.0, 0.0, 1.2), (0, 0.05, 0.98), 72),
     "casco": ((-0.85, 1.25, 1.75), (0, 0.20, 1.58), 60), "mano": ((-0.95, 0.95, 1.50), (-0.30, 0.25, 1.14), 60), "schiena": ((0.7, -1.7, 1.9), (0, 0.0, 1.35), 55), "stivale": ((-1.2, 0.5, 0.75), (-0.2, 0.17, 0.50), 60),
+    "scarpa": ((-0.95, 0.75, 0.62), (-0.21, 0.13, 0.52), 75), "scarpa_d": ((-0.75, -0.45, 0.60), (-0.21, 0.13, 0.52), 60),
     "torso": ((-0.9, 1.5, 1.55), (0, 0.1, 1.25), 50), "copertina": ((-3.0, 3.3, 1.05), (0, 0.03, 0.88), 70),
 }
 cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam"))

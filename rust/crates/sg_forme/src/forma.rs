@@ -269,7 +269,9 @@ pub fn triangola(p: &[Vec2]) -> Vec<[usize; 3]> {
         let convesso = (pb - pa).perp_dot(pc - pb) > 1e-9;
         let libera = convesso
             && !idx.iter().any(|k| {
-                *k != a && *k != b && *k != c && dentro_triangolo(p[*k], pa, pb, pc)
+                let q = p[*k];
+                // i punti doppi (il taglio che unisce un'isola al contorno) non bloccano l'orecchio
+                q != pa && q != pb && q != pc && dentro_triangolo(q, pa, pb, pc)
             });
         if libera {
             out.push([a, b, c]);

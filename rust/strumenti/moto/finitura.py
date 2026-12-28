@@ -49,7 +49,7 @@ def normali_angoli(p):
 
 def salda(P, *altri, decimali=5):
     """Unisce gli angoli uguali. P e altri: (n, k). Restituisce indici unici e mappa."""
-    chiave = np.concatenate([np.round(P, 6)] + [np.round(a, decimali - 1) for a in altri], axis=1)
+    chiave = np.concatenate([np.round(P, 6)] + [np.round(a, decimali - 1) if a.shape[1] != 3 else np.round(a, min(2, decimali - 1)) for a in altri], axis=1)
     _, primo, inv = np.unique(chiave, axis=0, return_index=True, return_inverse=True)
     return primo, inv.reshape(-1)
 

@@ -35,6 +35,18 @@ pub struct MappeVive {
 }
 
 impl MappeVive {
+    /// Una riga per capire che cosa manca.
+    pub fn stato(&self) -> String {
+        format!(
+            "riquadri {} (lavori {}), vicina {}, lontana {}, in arrivo {}, miscela {:.1}",
+            self.riquadri.len(),
+            self.lavori.len(),
+            self.vicina.tranquilla(),
+            self.lontana.tranquilla(),
+            self.in_arrivo.is_some(),
+            self.miscela
+        )
+    }
     pub fn pronte(&self) -> bool {
         self.lavori.is_empty()
             && self.riquadri.len() >= RIQUADRI * RIQUADRI
@@ -283,6 +295,7 @@ fn aggiorna(
     comune: Option<Res<Comune>>,
     mappe: Option<Res<MappeSuolo>>,
     coda: Res<CodaScritture>,
+    raggi: Res<crate::pezzi::Raggi>,
     mut gpu: ResMut<AmbienteGpu>,
     mut primo: Local<bool>,
 ) {
@@ -323,7 +336,7 @@ fn aggiorna(
         for dx in 1 - mezza..=mezza {
             let id = IdTassello::new(centro.ix + dx, centro.iz + dz);
             let k = (indice(id.ix), indice(id.iz));
-            if vive.riquadri.get(&k).is_some_and(|q| q.0 == id) || vive.lavori.len() >= 3 {
+            if vive.riquadri.get(&k).is_some_and(|q| q.0 == id) || vive.lavori.len() >= raggi.lavori {
                 continue;
             }
             vive.riquadri.insert(k, (id, false));
@@ -387,6 +400,11 @@ fn aggiorna(
         if nuovo {
             metti_a_fette(&coda, mappe.lontano.id(), 0, &v, 4);
             vive.colore_fatto = true;
+        }
+        if std::env::var("SG_TEMPI").is_ok() {
+            let k = (512 * 1024 + 512) * 8;
+            let v: Vec<f32> = (0..4).map(|i| half::f16::from_le_bytes([m.dati[k + i * 2], m.dati[k + i * 2 + 1]]).to_f32()).collect();
+            println!("lontana: base {} centro {v:?} sole {:?}", m.base, vive.lontana.sole);
         }
         gpu.lontana.w = m.base;
     }

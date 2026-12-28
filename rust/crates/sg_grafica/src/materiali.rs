@@ -111,6 +111,82 @@ impl Material for MaterialeStrada {
     }
 }
 
+/// Velocità della corrente nel piano (x, z), m/s.
+pub const CORRENTE: bevy::mesh::MeshVertexAttribute = bevy::mesh::MeshVertexAttribute::new(
+    "Corrente",
+    7_340_021_553,
+    bevy::render::render_resource::VertexFormat::Float32x2,
+);
+
+materiale_mondo! {
+    /// Acqua di laghi e fiumi. Si disegna dopo il resto e legge ciò che ha dietro.
+    MaterialeAcqua {}
+}
+
+impl Material for MaterialeAcqua {
+    fn vertex_shader() -> ShaderRef {
+        "embedded://sg_grafica/shaders/acqua.wesl".into()
+    }
+    fn fragment_shader() -> ShaderRef {
+        "embedded://sg_grafica/shaders/acqua.wesl".into()
+    }
+    fn reads_view_transmission_texture(&self) -> bool {
+        true
+    }
+    fn enable_prepass() -> bool {
+        false
+    }
+    fn enable_shadows() -> bool {
+        false
+    }
+    fn specialize(
+        _: &MaterialPipeline,
+        descrizione: &mut RenderPipelineDescriptor,
+        forma: &MeshVertexBufferLayoutRef,
+        _: MaterialPipelineKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        let l = forma.0.get_layout(&[
+            Mesh::ATTRIBUTE_POSITION.at_shader_location(0),
+            CORRENTE.at_shader_location(1),
+            Mesh::ATTRIBUTE_UV_0.at_shader_location(2),
+        ])?;
+        descrizione.vertex.buffers = vec![l];
+        descrizione.primitive.cull_mode = None;
+        Ok(())
+    }
+}
+
+/// Valori di un materiale di moto, auto o pilota (presi dal modello).
+#[derive(Clone, Copy, Debug, Default, bevy::render::render_resource::ShaderType)]
+pub struct DatiCarrozzeria {
+    pub colore: Vec4,
+    /// x ruvidità, y metallo, z vernice trasparente, w quanto conta la normale (0 = niente immagine).
+    pub finitura: Vec4,
+    /// rgb luce propria in cd/m², w = 1 se c'è l'immagine ruvidità/metallo.
+    pub luce: Vec4,
+}
+
+materiale_mondo! {
+    /// Veicoli e piloti.
+    Carrozzeria {
+        #[uniform(10)]
+        dati: DatiCarrozzeria,
+        #[texture(11)]
+        #[sampler(12)]
+        colore: Option<Handle<Image>>,
+        #[texture(13)]
+        normale: Option<Handle<Image>>,
+        #[texture(14)]
+        orm: Option<Handle<Image>>,
+    }
+}
+
+impl Material for Carrozzeria {
+    fn fragment_shader() -> ShaderRef {
+        "embedded://sg_grafica/shaders/carrozzeria.wesl".into()
+    }
+}
+
 /// Mappe del suolo attorno alla telecamera: le riempie `sg_mondo` man mano che arrivano i tasselli.
 #[derive(Resource, Clone)]
 pub struct MappeSuolo {
@@ -132,9 +208,11 @@ pub struct Materiali {
     pub superficie: Handle<Superficie>,
     pub terreno: Handle<Terreno>,
     pub strada: Handle<MaterialeStrada>,
+    pub acqua: Handle<MaterialeAcqua>,
     pub strati: Handle<ShaderBuffer>,
 }
 
+#[allow(clippy::too_many_arguments)]
 fn prepara(
     mut commands: Commands,
     comune: Res<Comune>,
@@ -144,6 +222,7 @@ fn prepara(
     mut forme: ResMut<Assets<Mesh>>,
     mut terreni: ResMut<Assets<Terreno>>,
     mut strade: ResMut<Assets<MaterialeStrada>>,
+    mut acque: ResMut<Assets<MaterialeAcqua>>,
     mut immagini: ResMut<Assets<Image>>,
 ) {
     let lato_foto = sg_dati::formato::FOTO_LATO * RIQUADRI;
@@ -195,6 +274,7 @@ fn prepara(
             mappe.suolo.clone(),
             mappe.lontano.clone(),
         )),
+        acqua: acque.add(MaterialeAcqua::nuovo(&comune)),
         strati,
     });
     commands.insert_resource(mappe);
@@ -212,11 +292,15 @@ impl Plugin for MaterialiPlugin {
         crate::shader!(app, "terreno.wesl");
         crate::shader!(app, "terreno_prima.wesl");
         crate::shader!(app, "strada.wesl");
+        crate::shader!(app, "acqua.wesl");
+        crate::shader!(app, "carrozzeria.wesl");
         app.add_plugins((
             MaterialPlugin::<MaterialeCielo>::default(),
             MaterialPlugin::<Superficie>::default(),
             MaterialPlugin::<Terreno>::default(),
             MaterialPlugin::<MaterialeStrada>::default(),
+            MaterialPlugin::<MaterialeAcqua>::default(),
+            MaterialPlugin::<Carrozzeria>::default(),
         ))
         .add_systems(Startup, prepara);
     }

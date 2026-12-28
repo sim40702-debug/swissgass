@@ -34,10 +34,11 @@ struct Cantone {
 
 /// Un lago visto da lontano.
 pub const ACQUA: [f64; 3] = [44.0, 74.0, 92.0];
-const BOSCO: [f64; 3] = [58.0, 74.0, 46.0];
-const FONDOVALLE: [f64; 3] = [108.0, 122.0, 76.0];
-const PASCOLO: [f64; 3] = [116.0, 118.0, 78.0];
-const ROCCIA: [f64; 3] = [128.0, 125.0, 118.0];
+// medie misurate sulle foto ripulite di Locarno, così dove finiscono le foto non si vede un salto
+const BOSCO: [f64; 3] = [76.0, 86.0, 64.0];
+const FONDOVALLE: [f64; 3] = [114.0, 128.0, 88.0];
+const PASCOLO: [f64; 3] = [128.0, 133.0, 98.0];
+const ROCCIA: [f64; 3] = [136.0, 134.0, 126.0];
 
 fn mescola(a: [f64; 3], b: [f64; 3], t: f64) -> [f64; 3] {
     let t = t.clamp(0.0, 1.0);

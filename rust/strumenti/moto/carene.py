@@ -146,7 +146,7 @@ def coda():
     c = v3(-0.432, 0, 0.770)
     assi = np.stack([u, v, np.cross(u, v)], 1)
     n = assi[:, 2]
-    O.metti(lastra(raccorda([(-0.094, -0.074), (0.094, -0.074), (0.094, 0.074), (-0.094, 0.074)], 0.010, 4), [], 0.005, "plastica_nera", 0.0012, c - n * 0.0045, assi), lod=1)
+    O.metti(lastra(raccorda([(-0.094, -0.074), (0.094, -0.074), (0.094, 0.074), (-0.094, 0.074)], 0.010, 4), [], 0.005, "plastica_nera", 0.0012, c - n * 0.0045, assi), lod=2)
     t = lastra(raccorda([(-0.090, -0.070), (0.090, -0.070), (0.090, 0.070), (-0.090, 0.070)], 0.007, O.n(4, 2)), [], 0.0016, "targa", 0.0003, c, assi)
     t.uv = uv_zona("targa", t.uv[:, 0] / 0.180 + 0.5, 0.5 - t.uv[:, 1] / 0.140)
     O.metti(t)
@@ -171,20 +171,20 @@ def sella():
         A.append([(x, y, z) for y, z in raccorda([(-wb, z0, 0.004), (0, z0 - 0.002, 0.2), (wb, z0, 0.004), (wb * 1.01, z0 + h * 0.25, 0.02), (ws, z1 - h * 0.10, 0.022), (0, z1 + 0.003, 0.35), (-ws, z1 - h * 0.10, 0.022), (-wb * 1.01, z0 + h * 0.25, 0.02)], 0.02, O.n(7, 2))])
     A = np.array(A)
     O.metti(lofto(A, "sella", angolo=60))
-    # cuciture: filetto rosso a vista lungo gli spigoli e due cuciture di traverso
+    # cuciture: filetto rosso esattamente sullo spigolo della sella e tre cuciture di traverso
     from scipy.interpolate import interp1d
     fn = interp1d(q[:, 0], q[:, 1:], axis=0)
-    def bordo(x, l, alza=0.0008):
-        z0, z1, ws, wb = fn(x)
-        return (x, l * (ws + 0.0015), z1 - (z1 - z0) * 0.17 + alza)
-    for l in (1, -1):
-        P = [bordo(x, l) for x in np.linspace(-0.100, 0.840, 26)]
-        O.metti(tubo(P, 0.0021, "filo_rosso", 6), lod=0)
+    npt = A.shape[1] // 8                                   # punti per ogni angolo della sezione (8 angoli)
+    centro = A.mean(axis=1)
+    for ang in (4, 6):
+        i = ang * npt + npt // 2
+        k = (A[:, 0, 0] > -0.105) & (A[:, 0, 0] < 0.845)
+        P = A[k, i] + unita((A[k, i] - centro[k]) * v3(0, 1, 1)) * 0.0006
+        O.metti(tubo(P, 0.0019, "filo_rosso", 6), lod=0)
     for x in (0.255, 0.300, 0.700):
-        z0, z1, ws, wb = fn(x)
-        h = z1 - z0
-        sez = raccorda([(wb * 1.01, z0 + h * 0.10, 0.02), (wb * 1.01, z0 + h * 0.25, 0.02), (ws, z1 - h * 0.10, 0.022), (0, z1 + 0.003, 0.35), (-ws, z1 - h * 0.10, 0.022), (-wb * 1.01, z0 + h * 0.25, 0.02), (-wb * 1.01, z0 + h * 0.10, 0.02)], 0.02, 7, chiusa=False)
-        O.metti(tubo([(x, y, z + 0.0002) for y, z in sez], 0.0016, "filo_rosso", 5, morbido=False), lod=0)
+        S = np.array([np.interp(x, A[:, 0, 0], A[:, j, d]) for j in range(3 * npt, 8 * npt) for d in range(3)]).reshape(-1, 3)
+        c = S.mean(axis=0)
+        O.metti(tubo(S + unita((S - c) * v3(0, 1, 1)) * 0.0004, 0.0015, "filo_rosso", 5, morbido=False), lod=0)
     # bordo in plastica sotto la sella
     for l in (1, -1):
         O.metti(tubo([(x, l * (float(fn(x)[3]) + 0.0005), float(fn(x)[0]) + 0.001) for x in np.linspace(-0.12, 0.86, 18)], 0.0032, "plastica_nera", 6), lod=1)

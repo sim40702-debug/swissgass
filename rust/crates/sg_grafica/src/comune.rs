@@ -36,6 +36,8 @@ pub struct Comune {
     pub mat_colore: Handle<Image>,
     pub mat_rilievo: Handle<Image>,
     pub rumore: Handle<Image>,
+    /// Rumore in tre dimensioni, solo per le nuvole.
+    pub rumore3: Handle<Image>,
 }
 
 /// Definisce un materiale del mondo: i legami 0-9 sono quelli comuni (vedi `shaders/mondo.wesl`), poi i suoi.
@@ -120,7 +122,14 @@ impl CodaScritture {
 }
 
 /// Byte al massimo per fotogramma verso la scheda video (la guida non deve sentirlo).
-const BYTE_PER_FOTOGRAMMA: usize = 1_500_000;
+#[derive(Resource, Clone, Copy)]
+pub struct BytePerFotogramma(pub usize);
+
+impl Default for BytePerFotogramma {
+    fn default() -> Self {
+        Self(1_500_000)
+    }
+}
 
 pub fn immagine_vuota(
     l: usize,
@@ -258,6 +267,54 @@ fn crea_rumore() -> Image {
     i
 }
 
+/// Rumore a celle e liscio in tre dimensioni (64 punti per lato, si ripete): R cavolfiore largo, G fine.
+fn crea_rumore3() -> Image {
+    const N: usize = 64;
+    let caso = |x: i32, y: i32, z: i32, p: i32, s: u32| -> f32 {
+        let q = |v: i32| v.rem_euclid(p) as u32;
+        let mut h = q(x).wrapping_mul(374_761_393)
+            ^ q(y).wrapping_mul(668_265_263)
+            ^ q(z).wrapping_mul(2_147_483_647)
+            ^ s.wrapping_mul(1_013_904_223);
+        h = (h ^ (h >> 13)).wrapping_mul(1_274_126_177);
+        ((h ^ (h >> 16)) & 0xffff) as f32 / 65535.0
+    };
+    let celle = |v: Vec3, p: i32, s: u32| -> f32 {
+        let q = v * p as f32;
+        let b = q.floor();
+        let mut d: f32 = 9.0;
+        for k in 0..27 {
+            let c = b + Vec3::new((k % 3 - 1) as f32, (k / 3 % 3 - 1) as f32, (k / 9 - 1) as f32);
+            let (x, y, z) = (c.x as i32, c.y as i32, c.z as i32);
+            let punto = c + Vec3::new(caso(x, y, z, p, s), caso(x, y, z, p, s + 1), caso(x, y, z, p, s + 2));
+            d = d.min(punto.distance_squared(q));
+        }
+        1.0 - d.sqrt().min(1.0)
+    };
+    use rayon::prelude::*;
+    let mut dati = vec![0u8; N * N * N * 2];
+    dati.par_chunks_mut(2).enumerate().for_each(|(i, o)| {
+        let v = Vec3::new((i % N) as f32, (i / N % N) as f32, (i / N / N) as f32) / N as f32;
+        let a = celle(v, 4, 1) * 0.55 + celle(v, 8, 11) * 0.3 + celle(v, 16, 21) * 0.15;
+        let b = celle(v, 8, 31) * 0.6 + celle(v, 16, 41) * 0.4;
+        o[0] = (a.clamp(0.0, 1.0) * 255.0) as u8;
+        o[1] = (b.clamp(0.0, 1.0) * 255.0) as u8;
+    });
+    let mut i = Image::new(
+        Extent3d {
+            width: N as u32,
+            height: N as u32,
+            depth_or_array_layers: N as u32,
+        },
+        TextureDimension::D3,
+        dati,
+        TextureFormat::Rg8Unorm,
+        RenderAssetUsages::RENDER_WORLD,
+    );
+    i.sampler = campionatore(true, 1);
+    i
+}
+
 fn prepara_comune(
     mut commands: Commands,
     mut immagini: ResMut<Assets<Image>>,
@@ -296,6 +353,7 @@ fn prepara_comune(
         mat_colore,
         mat_rilievo,
         rumore: immagini.add(crea_rumore()),
+        rumore3: immagini.add(crea_rumore3()),
     });
     commands.insert_resource(AmbienteGpu::default());
 }
@@ -352,6 +410,7 @@ fn estrai(
     gpu: Extract<Res<AmbienteGpu>>,
     comune: Extract<Option<Res<Comune>>>,
     coda: Extract<Res<CodaScritture>>,
+    limite: Extract<Res<BytePerFotogramma>>,
     in_attesa: Option<Res<PerRender>>,
 ) {
     let Some(comune) = comune.as_ref() else {
@@ -373,7 +432,7 @@ fn estrai(
         .0
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    while byte < BYTE_PER_FOTOGRAMMA {
+    while byte < limite.0 {
         let Some(s) = c.pop_front() else { break };
         byte += s.dati.len();
         scritture.push(s);
@@ -430,6 +489,26 @@ fn scrivi(
     });
 }
 
+/// Quanti programmi della scheda video si stanno ancora compilando (caricamento e fotografie aspettano che sia 0).
+#[derive(Resource, Clone, Default)]
+pub struct InCompilazione(std::sync::Arc<std::sync::atomic::AtomicUsize>);
+
+impl InCompilazione {
+    pub fn quanti(&self) -> usize {
+        self.0.load(std::sync::atomic::Ordering::Relaxed)
+    }
+}
+
+fn conta_compilazioni(
+    cache: Res<bevy::render::render_resource::PipelineCache>,
+    n: Res<InCompilazione>,
+) {
+    n.0.store(
+        cache.waiting_pipelines().count(),
+        std::sync::atomic::Ordering::Relaxed,
+    );
+}
+
 /// L'insieme dei sistemi che calcolano l'ambiente: chi sposta la telecamera sta prima, chi disegna dopo.
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct AggiornaAmbiente;
@@ -440,14 +519,19 @@ impl Plugin for ComunePlugin {
     fn build(&self, app: &mut App) {
         crate::shader!(app, libreria "mondo.wesl");
         crate::shader!(app, libreria "luce.wesl");
-        app.init_resource::<Ambiente>()
+        let compilazione = InCompilazione::default();
+        app.insert_resource(compilazione.clone())
+            .init_resource::<Ambiente>()
             .init_resource::<Volta>()
             .init_resource::<CodaScritture>()
+            .init_resource::<BytePerFotogramma>()
             .init_resource::<AmbienteGpu>()
             .add_systems(PreStartup, prepara_comune)
             .add_systems(PostUpdate, aggiorna_ambiente.in_set(AggiornaAmbiente));
         if let Some(r) = app.get_sub_app_mut(RenderApp) {
-            r.add_systems(ExtractSchedule, estrai)
+            r.insert_resource(compilazione)
+                .add_systems(Render, conta_compilazioni.in_set(RenderSystems::Cleanup))
+                .add_systems(ExtractSchedule, estrai)
                 .add_systems(Render, scrivi.in_set(RenderSystems::PrepareResources));
         }
     }

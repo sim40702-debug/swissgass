@@ -12,7 +12,6 @@ sg_dati.workspace = true
 sg_forme.workspace = true
 bytemuck.workspace = true
 half.workspace = true
-bitcode.workspace = true
 rayon.workspace = true
 bevy = { workspace = true, features = [
   "std", "async_executor", "multi_threaded", "bevy_asset", "bevy_render", "bevy_core_pipeline",

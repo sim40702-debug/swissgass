@@ -82,7 +82,7 @@ fn prepara(
                 Transform::from_translation(scarto),
                 cella,
                 ChildOf(radice.0),
-                MeshTag(0),
+                MeshTag::new(0),
                 NotShadowCaster,
             ));
         }

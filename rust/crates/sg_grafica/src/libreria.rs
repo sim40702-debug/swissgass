@@ -6,19 +6,10 @@
 
 use bevy::prelude::*;
 use bevy::render::render_resource::{TextureFormat, TextureUsages};
-use bitcode::{Decode, Encode};
 
 pub use sg_forme::strato::Strato;
 
-/// Contenuto del file `materiali.sgm` preparato da `sg_materiali`.
-#[derive(Encode, Decode)]
-pub struct FileMateriali {
-    pub lato: u32,
-    pub livelli: u32,
-    /// Per ogni strato (ordine di [`Strato::TUTTI`]) i livelli uno dopo l'altro, BC7.
-    pub colore: Vec<Vec<u8>>,
-    pub rilievo: Vec<Vec<u8>>,
-}
+pub use sg_dati::formato::FileMateriali;
 
 /// Le due pile, se chi avvia il gioco le ha già caricate.
 #[derive(Resource, Clone)]

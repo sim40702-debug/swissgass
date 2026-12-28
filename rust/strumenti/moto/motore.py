@@ -77,7 +77,8 @@ def telaio():
         O.metti(cilindro(v3(a[0], -0.105 if a[2] > 0.3 else -0.088, a[2]), v3(a[0], 0.105 if a[2] > 0.3 else 0.088, a[2]), r, M, 12), lod=1)
     O.metti(cilindro((0.05, -0.078, 0.888), (0.05, 0.078, 0.888), 0.008, "alluminio", 8), lod=0)
     # paramotore in alluminio
-    C = [[(x, y, z) for y, z in ((-0.105, zz + 0.055), (-0.098, zz + 0.012), (-0.080, zz), (0.080, zz), (0.098, zz + 0.012), (0.105, zz + 0.055))] for x, zz in ((0.640, 0.215), (0.700, 0.180), (0.840, 0.168), (0.945, 0.186), (1.010, 0.240), (1.052, 0.330))]
+    C = [[(x, y * w, z) for y, z in ((-0.105, zz + 0.050 * h), (-0.099, zz + 0.012 * h), (-0.080, zz), (0.080, zz), (0.099, zz + 0.012 * h), (0.105, zz + 0.050 * h))]
+         for x, zz, w, h in ((0.655, 0.200, 0.92, 0.4), (0.720, 0.176, 1.0, 0.9), (0.840, 0.168, 1.0, 1.0), (0.945, 0.186, 0.99, 0.9), (1.012, 0.242, 0.92, 0.6), (1.052, 0.318, 0.74, 0.25))]
     G = superficie(np.array(C), O.n(14, 4), O.n(16, 6))
     O.metti(guscio(G, 0.0035, "alluminio"), lod=1)
 
@@ -107,6 +108,14 @@ def motore():
             c = sdf.unione(c, sdf.disco(P, (x, -0.030, z), (x, 0.034, z), 0.0095, 0.0015), 0.007)
         for x in (0.70, 0.76, 0.82, 0.88):                                                # nervature sotto
             c = sdf.unione(c, sdf.scatola(P, (x, 0, 0.226), (0.006, 0.120, 0.016), 0.002), 0.006)
+        # nervature a raggiera e tasche sui fianchi, come nelle fusioni vere
+        for x, z in bulloni[:4] + [(0.655, 0.445), (0.700, 0.250), (0.800, 0.480)]:
+            c = sdf.unione(c, sdf.capsula(P, (0.800, 0.0775, 0.362), (x + (0.800 - x) * 0.10, 0.0775, z + (0.362 - z) * 0.10), 0.0075, 0.0060), 0.007)
+        for x, z, r in ((0.690, 0.325, 0.030), (0.735, 0.285, 0.022), (0.655, 0.375, 0.018)):
+            c = sdf.togli(c, sdf.disco(P, (x, 0.0775, z), (x, 0.12, z), r, 0.004), 0.006)
+        c = sdf.unione(c, sdf.disco(P, (0.700, 0.060, 0.352), (0.700, 0.090, 0.352), 0.0170, 0.003), 0.007)       # supporto albero del cambio
+        c = sdf.unione(c, sdf.disco(P, (0.660, 0.060, 0.330), (0.660, 0.098, 0.330), 0.0150, 0.003), 0.007)
+        c = sdf.unione(c, sdf.capsula(P, (0.905, -0.055, 0.430), (0.905, 0.055, 0.430), 0.0200), 0.018)               # contralbero davanti
         c = sdf.unione(c, sdf.scatola(P, cil(0.045), (0.128, 0.124, 0.050), 0.012, giro((0, 1, 0), math.degrees(math.atan2(CIL[0], CIL[2])))), 0.018)
         c = sdf.unione(c, sdf.disco(P, (0.728, -0.060, 0.520), (0.728, 0.052, 0.520), 0.030, 0.006), 0.016)   # motorino d'avviamento
         c = sdf.togli(c, sdf.disco(P, (0.728, 0.034, 0.520), (0.728, 0.037, 0.520), 0.034), 0.001)

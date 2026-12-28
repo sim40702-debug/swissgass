@@ -85,21 +85,21 @@ def _fianco(lato, S):
     poli([(0.985, 0.52), (1.02, 0.52), (1.118, 0.735), (1.082, 0.735)], ROSSO)
     poli([(1.035, 0.52), (1.047, 0.52), (1.146, 0.735), (1.134, 0.735)], BIANCO)
     poli([(1.120, 1.02), (1.20, 0.90), (1.20, 1.02)], NERO)
-    _scritta(im, "MRW", p(0.985, 0.872), 0.082 * ppm, BIANCO, angolo=-6.0 * segno, largo=1.12)
+    _scritta(im, "MRW", p(0.992, 0.876), 0.074 * ppm, BIANCO, angolo=-6.0 * segno, largo=1.12)
     _scritta(im, "SM RACING", p(0.982, 0.632), 0.0125 * ppm, BIANCO, largo=1.05)
     # --- fianchetto: tabella portanumero bianca con taglio rosso e nero
     poli([(0.68, 1.02), (0.68, 0.52), (0.05, 0.52), (0.05, 0.893), (0.30, 0.893), (0.68, 0.893)], BIANCO)
     poli([(0.68, 0.893), (0.68, 0.52), (0.612, 0.52), (0.560, 0.70), (0.575, 0.893)], NERO)
     poli([(0.573, 0.893), (0.558, 0.70), (0.610, 0.52), (0.596, 0.52), (0.543, 0.70), (0.557, 0.893)], ROSSO)
-    _scritta(im, "450", p(0.415, 0.795), 0.112 * ppm, NERO, angolo=-3.0 * segno, largo=1.0)
+    _scritta(im, "450", p(0.402, 0.803), 0.086 * ppm, NERO, angolo=-3.0 * segno, largo=1.0)
     _scritta(im, "GASS FACTORY", p(0.335, 0.868), 0.0105 * ppm, ROSSO, angolo=0, largo=1.05)
     # --- codone bianco con freccia rossa e nera
     poli([(0.27, 1.02), (0.27, 0.885), (0.05, 0.845), (-0.42, 0.90), (-0.42, 1.02)], BIANCO)
-    poli([(0.16, 0.84), (-0.42, 0.905), (-0.42, 0.955), (-0.05, 0.897), (0.10, 0.872)], ROSSO)
-    poli([(-0.42, 0.962), (-0.42, 0.971), (-0.05, 0.912), (0.11, 0.881), (0.10, 0.875), (-0.05, 0.903)], NERO)
-    _scritta(im, "SM 450", p(-0.140, 0.902), 0.021 * ppm, BIANCO, angolo=(-9.5 * segno), largo=1.1)
+    poli([(0.24, 0.84), (-0.42, 0.915), (-0.42, 0.980), (-0.05, 0.924), (0.16, 0.888)], ROSSO)
+    poli([(-0.42, 0.984), (-0.42, 0.990), (-0.05, 0.934), (0.17, 0.895), (0.16, 0.890), (-0.05, 0.928)], NERO)
+    _scritta(im, "SM 450", p(-0.120, 0.9165), 0.0165 * ppm, BIANCO, angolo=8.7 * segno, largo=1.1)
     # piccoli sponsor inventati
-    _scritta(im, "AuraPostale", p(0.80, 0.905), 0.0135 * ppm, BIANCO, angolo=-14 * segno, largo=1.0, font="InterDisplay-BoldItalic.otf")
+    _scritta(im, "AuraPostale", p(0.795, 0.893), 0.0125 * ppm, BIANCO, angolo=-14 * segno, largo=1.0, font="InterDisplay-BoldItalic.otf")
     _scritta(im, "GAS GAS GAS", p(0.905, 0.690), 0.0115 * ppm, BIANCO, angolo=-17 * segno, largo=1.0)
     return im
 
@@ -127,7 +127,7 @@ def atlante(percorso):
     for l in (1, -1):
         d.polygon([q(l * 0.15, 1.08), q(l * 0.15, 0.78), q(l * 0.066, 0.78), q(l * 0.100, 0.875), q(l * 0.088, 0.945), q(l * 0.052, 1.08)], fill=ROSSO)
         d.polygon([q(l * 0.066, 0.78), q(l * 0.058, 0.78), q(l * 0.093, 0.875), q(l * 0.082, 0.945), q(l * 0.045, 1.08), q(l * 0.052, 1.08), q(l * 0.088, 0.945), q(l * 0.100, 0.875)], fill=NERO)
-    _scritta(im, "450", q(0, 0.985), 0.058 / 0.30 * W, NERO, largo=1.0)
+    _scritta(im, "450", q(0, 0.985), 0.046 / 0.30 * W, NERO, largo=1.0)
     _scritta(im, "MRW", q(0, 1.044), 0.016 / 0.30 * W, ROSSO, largo=1.15)
     incolla("tabella", im)
 
@@ -151,8 +151,8 @@ def atlante(percorso):
     incolla("paramano", im)
 
     im, d, W, H = _riquadro("paracolpi", S, NERO)
-    _scritta(im, "MRW", (W * 0.30, H * 0.5), H * 0.52, BIANCO, largo=1.15)
-    _scritta(im, "SM 450", (W * 0.70, H * 0.5), H * 0.34, (214, 24, 26), largo=1.1)
+    _scritta(im, "MRW", (W * 0.27, H * 0.5), H * 0.46, BIANCO, largo=1.15)
+    _scritta(im, "SM 450", (W * 0.74, H * 0.5), H * 0.30, (214, 24, 26), largo=1.1)
     incolla("paracolpi", im)
 
     im, d, W, H = _riquadro("forcella", S, (12, 12, 13))
@@ -163,8 +163,8 @@ def atlante(percorso):
 
     im, d, W, H = _riquadro("silenziatore", S, (14, 14, 15))
     d.polygon([(0, 0), (W * 0.10, 0), (W * 0.05, H), (0, H)], fill=ROSSO)
-    _scritta(im, "GASS", (W * 0.40, H * 0.5), H * 0.52, BIANCO, largo=1.25)
-    _scritta(im, "TITANIO", (W * 0.80, H * 0.62), H * 0.22, (200, 202, 206), largo=1.1)
+    _scritta(im, "GASS", (W * 0.36, H * 0.5), H * 0.50, BIANCO, largo=1.2)
+    _scritta(im, "TITANIO", (W * 0.82, H * 0.62), H * 0.19, (200, 202, 206), largo=1.1)
     incolla("silenziatore", im)
 
     im, d, W, H = _riquadro("motore", S, (14, 14, 15))
@@ -177,7 +177,7 @@ def atlante(percorso):
     d.rounded_rectangle([W * 0.012, H * 0.015, W * 0.988, H * 0.985], radius=int(H * 0.05), outline=(20, 20, 20), width=int(H * 0.012))
     f = "InterDisplay-SemiBold.otf"
     _scritta(im, "TI", (W * 0.5, H * 0.28), H * 0.27, (18, 18, 18), largo=1.0, font=f)
-    _scritta(im, "0450", (W * 0.5, H * 0.70), H * 0.34, (18, 18, 18), largo=1.05, font=f)
+    _scritta(im, "0450", (W * 0.5, H * 0.71), H * 0.31, (18, 18, 18), largo=1.05, font=f)
 
     def scudo(cx, cy, r):
         return [(cx - r, cy - r), (cx + r, cy - r), (cx + r, cy + r * 0.2), (cx + r * 0.55, cy + r * 0.85), (cx, cy + r * 1.2), (cx - r * 0.55, cy + r * 0.85), (cx - r, cy + r * 0.2)]

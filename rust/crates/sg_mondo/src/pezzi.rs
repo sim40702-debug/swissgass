@@ -37,6 +37,8 @@ pub struct Raggi {
     pub strade: f64,
     /// Lavori contemporanei in secondo piano.
     pub lavori: usize,
+    /// Pezzi finiti da mettere nel mondo a ogni fotogramma.
+    pub per_fotogramma: usize,
 }
 
 impl Default for Raggi {
@@ -44,6 +46,7 @@ impl Default for Raggi {
         Self {
             strade: 1100.0,
             lavori: 3,
+            per_fotogramma: 4,
         }
     }
 }
@@ -129,26 +132,28 @@ fn costruisci_terreno(mag: &Magazzino, id: IdTassello, livello: u8) -> Fatto {
     let (ax, az) = id.angolo();
     let (fine, celle) = LIVELLI_TERRENO[livello as usize];
     let larga = |x: f64, z: f64| mag.quota_larga(ax + x, az + z);
-    let vic = mag.vicinato(id);
-    let fine_q = |x: f64, z: f64| vic.quota(ax + x, az + z) as f32;
-    let fori: Vec<bool> = {
-        let mut v = vec![false; MASCHERA_LATO * MASCHERA_LATO];
+    let m = if livello >= 2 {
+        // bastano le quote larghe: il tassello non si apre nemmeno
+        maglia(LATO_TASSELLO, celle, &larga, Some((40.0, &larga)), &|_, _| false)
+    } else {
+        let vic = mag.vicinato(id);
+        let fine_q = |x: f64, z: f64| vic.quota(ax + x, az + z) as f32;
+        let mut fori = vec![false; MASCHERA_LATO * MASCHERA_LATO];
         if let Some(t) = vic.centro() {
             for f in &t.dati.fori {
-                if let Some(q) = v.get_mut(*f as usize) {
+                if let Some(q) = fori.get_mut(*f as usize) {
                     *q = true;
                 }
             }
         }
-        v
-    };
-    let foro = |x: f64, z: f64| {
-        livello == 0 && fori[(z / 4.0) as usize * MASCHERA_LATO + (x / 4.0) as usize]
-    };
-    let m = match livello {
-        0 => maglia(LATO_TASSELLO, celle, &fine_q, Some((10.0, &fine_q)), &foro),
-        1 => maglia(LATO_TASSELLO, celle, &fine_q, Some((20.0, &larga)), &foro),
-        _ => maglia(LATO_TASSELLO, celle, &larga, Some((40.0, &larga)), &foro),
+        let foro = |x: f64, z: f64| {
+            livello == 0 && fori[(z / 4.0) as usize * MASCHERA_LATO + (x / 4.0) as usize]
+        };
+        if livello == 0 {
+            maglia(LATO_TASSELLO, celle, &fine_q, Some((10.0, &fine_q)), &foro)
+        } else {
+            maglia(LATO_TASSELLO, celle, &fine_q, Some((20.0, &larga)), &foro)
+        }
     };
     Fatto {
         pezzi: vec![Pezzo {
@@ -204,9 +209,12 @@ fn costruisci_strade(mag: &Magazzino, id: IdTassello) -> Fatto {
             ombra: false,
         });
     }
-    if !s.superfici.vuota() {
+    let mut superfici = s.superfici;
+    superfici.unisci(&sg_forme::piazze::piazze(&reg.rete, id));
+    superfici.unisci(&sg_forme::piazze::pedonali(&reg.rete, id, &|x, z| vic.quota(x, z)));
+    if !superfici.vuota() {
         fatto.pezzi.push(Pezzo {
-            forma: a_mesh(s.superfici),
+            forma: a_mesh(superfici),
             tinta: Tinta::Superficie,
             tag: 0,
             ombra: true,
@@ -308,7 +316,7 @@ fn aggiorna(
     let mut in_corso = 0;
     for (k, p) in &mut mondo.posti {
         if let Some((l, t)) = &mut p.lavoro {
-            if finiti.len() < 6
+            if finiti.len() < raggi.per_fotogramma
                 && let Some(f) = block_on(poll_once(t))
             {
                 finiti.push((*k, *l, f));
@@ -328,7 +336,7 @@ fn aggiorna(
                     Transform::from_translation(scarto),
                     cella,
                     ChildOf(radice.0),
-                    MeshTag(p.tag),
+                    MeshTag::new(p.tag),
                 ));
                 match p.tinta {
                     Tinta::Terreno => e.insert(MeshMaterial3d(mat.terreno.clone())),

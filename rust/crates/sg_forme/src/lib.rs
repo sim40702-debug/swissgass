@@ -3,8 +3,10 @@
 //! Ogni generatore riempie una o più [`forma::Forma`] con posizioni relative all'angolo nord-ovest del tassello
 //! (x, z in metri da lì; y = quota vera). Stessi dati, stessa geometria: tutto ciò che è "a caso" nasce da un seme.
 
+pub mod acque;
 pub mod caso;
 pub mod forma;
+pub mod piazze;
 pub mod rete;
 pub mod strade;
 pub mod strato;

@@ -48,6 +48,7 @@ MATERIALI = {
     "cerchio": dict(colore=(0.022, 0.022, 0.025), metallo=0.5, ruvido=0.25, vernice=0.4),
     "mozzo": dict(colore=(0.52, 0.012, 0.016), metallo=0.9, ruvido=0.30),
     "gomma": dict(colore=(0.017, 0.017, 0.018), ruvido=0.82),
+    "gomma_scritte": dict(colore=(0.16, 0.16, 0.165), ruvido=0.75),
     "tubo_freno": dict(colore=(0.05, 0.05, 0.055), metallo=0.4, ruvido=0.35),
     "carbonio": dict(ruvido=0.30, tex="carbonio", vernice=1.0, vernice_ruvida=0.04),
     "sella": dict(colore=(0.020, 0.020, 0.022), ruvido=0.72, normale="grana_sella", forza_normale=0.9),
@@ -236,12 +237,53 @@ def uv_scatola_pezzo(q):
 
 CON_GRAFICA = ("vernice_grafica", "targa", "display")
 
+def scrivi_json(conteggi):
+    """Misure e punti utili al gioco, gia' nei suoi assi (metri; origine a terra a meta' del passo; -Z avanti)."""
+    import motore
+    import pilota
+    t = lambda v: [round(float(x), 4) for x in v]
+    q = lambda v: [round(float(x), 5) for x in v]
+    lati = {"sinistra": 1, "destra": -1}
+    sp = pilota.sp
+    d_sc = unita(motore.SIL_B - motore.SIL_A)
+    Rs = assi_sterzo_gioco()
+    ossa = {}
+    for n, (pa, a, b) in pilota.ossa().items():
+        R = dir_gioco(pilota.assi_osso(n).T).T
+        ossa[n] = {"padre": pa, "lunghezza": round(float(np.linalg.norm(b - a)), 4), "inizio": t(nel_gioco(a)), "fine": t(nel_gioco(b)), "rotazione_mondo": q(quaternione(R))}
+    dati = {
+        "nome": "MRW SM 450",
+        "assi": "metri; +X destra, +Y su, -Z avanti; origine a terra a meta' del passo",
+        "passo": PASSO, "raggio_davanti": R_DAV, "raggio_dietro": R_DIE, "larghezza_gomma_davanti": 0.122, "larghezza_gomma_dietro": 0.150,
+        "perno_ruota_davanti": t(nel_gioco(DAVANTI)), "perno_ruota_dietro": t(nel_gioco(DIETRO)),
+        "perno_forcellone": t(nel_gioco(PERNO_FORCELLONE)), "perno_sterzo": t(nel_gioco(PERNO_STERZO)),
+        "asse_sterzo": t(dir_gioco(ASSE)), "inclinazione_sterzo_gradi": 26.0, "sterzo_massimo_gradi": 40.0,
+        "corsa_forcella": 0.20, "corsa_ruota_dietro": 0.20,
+        "pignone": {"centro": t(nel_gioco(PIGNONE)), "denti": 14}, "corona": {"denti": 42},
+        "mani": {k: {"centro": t(nel_gioco(sp(MANOPOLA, l))), "asse_verso_fuori": t(dir_gioco(sp(pilota.D_MAN, l))), "polso": t(nel_gioco(sp(pilota.POLSO, l)))} for k, l in lati.items()},
+        "piedi": {k: {"pedana": t(nel_gioco(sp(PEDANA, l))), "caviglia": t(nel_gioco(sp(pilota.CAVIGLIA, l)))} for k, l in lati.items()},
+        "sella": t(nel_gioco(SELLA)), "bacino": t(nel_gioco(pilota.BAC)), "occhi": t(nel_gioco(pilota.dal_casco(np.array([[0.085, 0, 0.005]]))[0])),
+        "faro": {"centro": t(nel_gioco([1.375, 0, 0.872])), "direzione": t(dir_gioco(unita(np.array([1.0, 0, -0.03]))))},
+        "luce_stop": t(nel_gioco([-0.385, 0, 0.974])), "targa": t(nel_gioco([-0.432, 0, 0.770])),
+        "frecce": {"davanti": [t(nel_gioco([1.291, l * 0.162, 0.958])) for l in (1, -1)], "dietro": [t(nel_gioco([-0.411, l * 0.090, 0.865])) for l in (1, -1)]},
+        "scarichi": [{"uscita": t(nel_gioco(sp(motore.SIL_B + d_sc * 0.030, l))), "direzione": t(dir_gioco(sp(d_sc, l)))} for l in (1, -1)],
+        "nodi": {n: {"padre": p, "perno": t(nel_gioco(c)) if c is not None else [0, 0, 0]} for n, (p, c, _) in NODI.items()},
+        "pilota": {"altezza_in_piedi": 1.78, "ossa": ossa, "regola_assi": "Y = verso l'osso figlio; X = cerniera, rotazione positiva = piega di piu' (busto e testa: in avanti); Z = X x Y"},
+        "distanze_lod": [12.0, 45.0],
+        "triangoli": conteggi,
+    }
+    if (FUORI / "sm450.json").exists():
+        prima = json.load(open(FUORI / "sm450.json")).get("triangoli", {})
+        dati["triangoli"] = {**prima, **conteggi}
+    json.dump(dati, open(FUORI / "sm450.json", "w"), ensure_ascii=False, indent=1)
+
+
 if __name__ == "__main__":
     FUORI.mkdir(parents=True, exist_ok=True)
     esiti = {}
     if SOLO in ("tutto", "moto"):
-        esiti["moto"] = crea_moto()
+        esiti["moto"] = crea_moto()[0]
     if SOLO in ("tutto", "pilota"):
         import pilota
         esiti["pilota"] = pilota.crea(FUORI, TMP, aggiungi_materiali)
-    json.dump({k: str(v) for k, v in esiti.items()}, open(TMP / "esiti.json", "w"))
+    scrivi_json(esiti)

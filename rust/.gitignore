@@ -1,3 +1,5 @@
 target/
 dati/
 uscite/
+risorse/materiali.sgm
+__pycache__/

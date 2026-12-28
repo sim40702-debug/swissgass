@@ -137,6 +137,7 @@ mod prove {
         let f = std::env::temp_dir().join(format!("sg_case_{}.json", std::process::id()));
         std::fs::write(&f, format!("[{casa},{casa}]")).unwrap();
         let (t, scartati) = edifici(&f).unwrap();
+        std::fs::remove_file(&f).unwrap();
         assert_eq!(scartati, 0);
         let case = &t[&IdTassello::new(0, 0)];
         assert_eq!(case.len(), 2);

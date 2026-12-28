@@ -565,3 +565,13 @@ pub struct VoceIndice {
     /// Vero se il tassello sta nel cuore della regione (se no è margine: vale solo se nessun'altra regione lo ha nel cuore).
     pub cuore: bool,
 }
+
+/// Contenuto del file `materiali.sgm` preparato da `sg_materiali`.
+#[derive(Encode, Decode)]
+pub struct FileMateriali {
+    pub lato: u32,
+    pub livelli: u32,
+    /// Per ogni strato (ordine di `sg_forme::strato::Strato::TUTTI`) i livelli uno dopo l'altro, BC7.
+    pub colore: Vec<Vec<u8>>,
+    pub rilievo: Vec<Vec<u8>>,
+}

@@ -47,8 +47,8 @@ fn ombra_nuvole(p: vec3<f32>) -> f32 {
     if c > 0.88 || c < 0.05 { return 1.0; }
     let alto = (1500.0 - quota(p)) / max(amb.luce_dir.y, 0.12);
     let q = (p.xz + amb.origine.xz + amb.luce_dir.xz * alto + amb.nuvole.yz) / 9000.0;
-    let n = rumore4_livello(q, 0.0);
-    let forma = n.x * 0.62 + rumore4_livello(q * 3.1 + 0.37, 0.0).y * 0.38;
+    let n = rumore4_livello(q, 3.0);
+    let forma = n.x * 0.62 + rumore4_livello(q * 1.7 + 0.37, 3.5).y * 0.38;
     let soglia = 1.0 - c * 0.78;
     return 1.0 - 0.78 * smoothstep(soglia - 0.03, soglia + 0.14, forma);
 }

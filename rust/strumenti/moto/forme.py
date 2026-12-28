@@ -333,7 +333,7 @@ def pulisci(p):
     return p
 
 
-def tornio(profilo, base, asse, mat, lati=32, angolo=38.0, chiudi=False, su=(0, 0, 1), arco=None):
+def tornio(profilo, base, asse, mat, lati=32, angolo=50.0, chiudi=False, su=(0, 0, 1), arco=None):
     """Solido di rotazione: profilo = lista di (raggio, quota lungo l'asse)."""
     lati = O.n(lati, 6)
     P = np.asarray(profilo, dtype=np.float64)
@@ -404,7 +404,7 @@ def tubo(punti, raggio, mat, lati=12, passo=None, tappi=True, sezione=None, su=(
     return lofto(A, mat, tappi, angolo=50, tinta=tt)
 
 
-def lastra(contorno, fori, spessore, mat, smusso=0.0006, origine=(0, 0, 0), assi=None, interni=None, angolo=30.0):
+def lastra(contorno, fori, spessore, mat, smusso=0.0006, origine=(0, 0, 0), assi=None, interni=None, angolo=50.0):
     """Lastra piatta con fori e bordi smussati. Contorni in 2D; `assi` = matrice 3x3 (colonne x, y, normale)."""
     C = np.asarray(contorno, dtype=np.float64)
     if area2(C) < 0:
@@ -462,7 +462,7 @@ def asola(a, b, r, n=5):
                       np.stack([b[0] + r * np.cos(B), b[1] + r * np.sin(B)], 1)])
 
 
-def scatola(centro, misure, raggio, mat, assi=None, seg=2, angolo=38.0):
+def scatola(centro, misure, raggio, mat, assi=None, seg=2, angolo=50.0):
     """Scatola con spigoli tondi."""
     seg = max(1, O.n(seg, 1))
     m = v3(misure) / 2
@@ -566,7 +566,7 @@ def superficie(ctrl, nu, nv, chiuso_v=False):
     return CubicSpline(np.linspace(0, 1, n), a, axis=1, bc_type="natural")(np.linspace(0, 1, nv))
 
 
-def guscio(griglia, spessore, mat, uv_fn=None, bordo=True, angolo=40.0):
+def guscio(griglia, spessore, mat, uv_fn=None, bordo=True, angolo=40.0, uv_sotto=None):
     """Foglio con spessore: griglia (m, n, 3) = faccia di fuori (normale = d/dv x d/du)."""
     G = np.asarray(griglia)
     m, n = G.shape[:2]
@@ -596,6 +596,10 @@ def guscio(griglia, spessore, mat, uv_fn=None, bordo=True, angolo=40.0):
     F.append(q + base)
     V, F = np.concatenate(V), np.concatenate(F)
     p = Pezzo(V, F, mat, uv_scatola(V, F) if uv_fn is None else uv_fn(V), None, angolo)
+    if uv_sotto is not None:                       # la faccia nascosta ha un colore pieno, niente grafica rovescia
+        fuori_e_g = np.sum(N * (G - G.reshape(-1, 3).mean(axis=0))) > 0        # la faccia bombata e' quella che si vede
+        p.uv[k:2 * k] = uv_sotto if fuori_e_g else p.uv[k:2 * k]
+        p.uv[0:k] = p.uv[0:k] if fuori_e_g else uv_sotto
     return pulisci(p)
 
 

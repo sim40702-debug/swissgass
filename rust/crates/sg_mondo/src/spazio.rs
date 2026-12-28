@@ -27,7 +27,8 @@ pub struct PosizioneOcchio(pub DVec3);
 /// Cella e scarto per una posizione vera.
 pub fn posto(p: DVec3) -> (CellCoord, Vec3) {
     let l = LATO_CELLA as f64;
-    let c = (p / l).floor();
+    // big_space misura gli scarti dal centro della cella: si arrotonda, non si tronca
+    let c = (p / l).round();
     (
         CellCoord::new(c.x as GridPrecision, c.y as GridPrecision, c.z as GridPrecision),
         (p - c * l).as_vec3(),
@@ -43,6 +44,7 @@ fn prepara(mut commands: Commands) {
     let r = commands
         .spawn((
             Name::new("mondo"),
+            Visibility::default(),
             BigSpaceRootBundle {
                 grid: Grid::new(LATO_CELLA, 0.0),
                 ..default()
@@ -75,7 +77,7 @@ pub struct SpazioPlugin;
 
 impl Plugin for SpazioPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(BigSpaceMinimalPlugins)
+        app.add_plugins(BigSpaceDefaultPlugins)
             .init_resource::<PosizioneOcchio>()
             .add_systems(PreStartup, prepara)
             .add_systems(

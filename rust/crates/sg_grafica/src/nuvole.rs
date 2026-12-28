@@ -8,7 +8,7 @@ use bevy::prelude::*;
 use bevy::render::extract_resource::{ExtractResource, ExtractResourcePlugin};
 use bevy::render::render_asset::RenderAssets;
 use bevy::render::render_resource::binding_types::{
-    sampler, storage_buffer_read_only_sized, texture_2d, texture_storage_2d, uniform_buffer,
+    sampler, storage_buffer_read_only_sized, texture_2d, texture_3d, texture_storage_2d, uniform_buffer,
 };
 use bevy::render::render_resource::*;
 use bevy::render::renderer::{RenderContext, RenderDevice, RenderGraph, RenderQueue};
@@ -87,6 +87,7 @@ fn prepara(
                     StorageTextureAccess::WriteOnly,
                 ),
                 uniform_buffer::<Parametri>(false),
+                texture_3d(TextureSampleType::Float { filterable: true }),
             ),
         ),
     );
@@ -153,11 +154,12 @@ fn disegna(
     ) else {
         return;
     };
-    let (Some(amb), Some(cupola), Some(rumore), Some(cielo)) = (
+    let (Some(amb), Some(cupola), Some(rumore), Some(cielo), Some(rumore3)) = (
         tamponi.get(&comune.ambiente),
         immagini.get(&comune.nuvole),
         immagini.get(&comune.rumore),
         immagini.get(&comune.cielo),
+        immagini.get(&comune.rumore3),
     ) else {
         return;
     };
@@ -200,6 +202,7 @@ fn disegna(
                 &tubi.campionatore,
                 &base,
                 &u,
+                &rumore3.texture_view,
             )),
         ));
     }

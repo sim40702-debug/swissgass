@@ -75,8 +75,8 @@ fn fragment(in: FullscreenVertexOutput) -> Uscita {
         for (var x = -1; x <= 1; x++) {
             let t = clamp(vec2<i32>(base) + vec2(x, y), vec2(0), limite);
             let c = a_ycc(stringi(max(textureLoad(adesso, t, 0).rgb, vec3(0.0))));
-            // centro vero del campione: il disegno è stato spostato di scarto (in pixel interni)
-            let d = (vec2<f32>(t) + 0.5 - par.scarto - q);
+            // centro vero del campione: con questa proiezione il disegno si sposta di -scarto (in pixel interni)
+            let d = (vec2<f32>(t) + 0.5 + par.scarto - q);
             let r2 = dot(d, d);
             // più si ingrandisce, più il filtro è stretto attorno al pixel finale
             let w = exp(-2.3 * r2);

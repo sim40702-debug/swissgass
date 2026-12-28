@@ -1,0 +1,744 @@
+{
+ "nome": "MRW SM 450",
+ "assi": "metri; +X destra, +Y su, -Z avanti; origine a terra a meta' del passo",
+ "passo": 1.48,
+ "raggio_davanti": 0.3,
+ "raggio_dietro": 0.31,
+ "larghezza_gomma_davanti": 0.122,
+ "larghezza_gomma_dietro": 0.15,
+ "perno_ruota_davanti": [
+  -0.0,
+  0.3,
+  -0.74
+ ],
+ "perno_ruota_dietro": [
+  -0.0,
+  0.31,
+  0.74
+ ],
+ "perno_forcellone": [
+  -0.0,
+  0.415,
+  0.165
+ ],
+ "perno_sterzo": [
+  -0.0,
+  0.9129,
+  -0.3999
+ ],
+ "asse_sterzo": [
+  -0.0,
+  0.8988,
+  0.4384
+ ],
+ "inclinazione_sterzo_gradi": 26.0,
+ "sterzo_massimo_gradi": 40.0,
+ "corsa_forcella": 0.2,
+ "corsa_ruota_dietro": 0.2,
+ "pignone": {
+  "centro": [
+   -0.0,
+   0.425,
+   0.072
+  ],
+  "denti": 14
+ },
+ "corona": {
+  "denti": 42
+ },
+ "mani": {
+  "sinistra": {
+   "centro": [
+    -0.352,
+    1.14,
+    -0.272
+   ],
+   "asse_verso_fuori": [
+    -0.9994,
+    0.02,
+    0.03
+   ],
+   "polso": [
+    -0.3451,
+    1.1659,
+    -0.1922
+   ]
+  },
+  "destra": {
+   "centro": [
+    0.352,
+    1.14,
+    -0.272
+   ],
+   "asse_verso_fuori": [
+    0.9994,
+    0.02,
+    0.03
+   ],
+   "polso": [
+    0.3451,
+    1.1659,
+    -0.1922
+   ]
+  }
+ },
+ "piedi": {
+  "sinistra": {
+   "pedana": [
+    -0.205,
+    0.385,
+    0.195
+   ],
+   "caviglia": [
+    -0.208,
+    0.498,
+    0.228
+   ]
+  },
+  "destra": {
+   "pedana": [
+    0.205,
+    0.385,
+    0.195
+   ],
+   "caviglia": [
+    0.208,
+    0.498,
+    0.228
+   ]
+  }
+ },
+ "sella": [
+  -0.0,
+  0.93,
+  0.22
+ ],
+ "bacino": [
+  -0.0,
+  1.03,
+  0.237
+ ],
+ "occhi": [
+  -0.0,
+  1.6531,
+  -0.1331
+ ],
+ "faro": {
+  "centro": [
+   -0.0,
+   0.872,
+   -0.635
+  ],
+  "direzione": [
+   -0.0,
+   -0.03,
+   -0.9996
+  ]
+ },
+ "luce_stop": [
+  -0.0,
+  0.974,
+  1.125
+ ],
+ "targa": [
+  -0.0,
+  0.77,
+  1.172
+ ],
+ "frecce": {
+  "davanti": [
+   [
+    -0.162,
+    0.958,
+    -0.551
+   ],
+   [
+    0.162,
+    0.958,
+    -0.551
+   ]
+  ],
+  "dietro": [
+   [
+    -0.09,
+    0.865,
+    1.151
+   ],
+   [
+    0.09,
+    0.865,
+    1.151
+   ]
+  ]
+ },
+ "scarichi": [
+  {
+   "uscita": [
+    -0.1585,
+    0.8485,
+    0.9181
+   ],
+   "direzione": [
+    -0.0165,
+    0.3499,
+    0.9366
+   ]
+  },
+  {
+   "uscita": [
+    0.1585,
+    0.8485,
+    0.9181
+   ],
+   "direzione": [
+    0.0165,
+    0.3499,
+    0.9366
+   ]
+  }
+ ],
+ "nodi": {
+  "telaio": {
+   "padre": "moto",
+   "perno": [
+    0,
+    0,
+    0
+   ]
+  },
+  "forcellone": {
+   "padre": "moto",
+   "perno": [
+    -0.0,
+    0.415,
+    0.165
+   ]
+  },
+  "catena": {
+   "padre": "forcellone",
+   "perno": [
+    -0.0,
+    0.415,
+    0.165
+   ]
+  },
+  "ruota_dietro": {
+   "padre": "forcellone",
+   "perno": [
+    -0.0,
+    0.31,
+    0.74
+   ]
+  },
+  "sterzo": {
+   "padre": "moto",
+   "perno": [
+    -0.0,
+    0.9129,
+    -0.3999
+   ]
+  },
+  "forcella_bassa": {
+   "padre": "sterzo",
+   "perno": [
+    -0.0,
+    0.9129,
+    -0.3999
+   ]
+  },
+  "ruota_davanti": {
+   "padre": "forcella_bassa",
+   "perno": [
+    -0.0,
+    0.3,
+    -0.74
+   ]
+  }
+ },
+ "pilota": {
+  "altezza_in_piedi": 1.78,
+  "ossa": {
+   "bacino": {
+    "padre": null,
+    "lunghezza": 0.055,
+    "inizio": [
+     -0.0,
+     1.03,
+     0.237
+    ],
+    "fine": [
+     -0.0,
+     1.085,
+     0.238
+    ],
+    "rotazione_mondo": [
+     0.0,
+     0.99996,
+     0.00909,
+     0.0
+    ]
+   },
+   "colonna_1": {
+    "padre": "bacino",
+    "lunghezza": 0.1226,
+    "inizio": [
+     -0.0,
+     1.085,
+     0.238
+    ],
+    "fine": [
+     -0.0,
+     1.205,
+     0.213
+    ],
+    "rotazione_mondo": [
+     0.0,
+     0.99473,
+     -0.10252,
+     0.0
+    ]
+   },
+   "colonna_2": {
+    "padre": "colonna_1",
+    "lunghezza": 0.1374,
+    "inizio": [
+     -0.0,
+     1.205,
+     0.213
+    ],
+    "fine": [
+     -0.0,
+     1.33,
+     0.156
+    ],
+    "rotazione_mondo": [
+     0.0,
+     0.97721,
+     -0.21229,
+     0.0
+    ]
+   },
+   "colonna_3": {
+    "padre": "colonna_2",
+    "lunghezza": 0.1985,
+    "inizio": [
+     -0.0,
+     1.33,
+     0.156
+    ],
+    "fine": [
+     -0.0,
+     1.485,
+     0.032
+    ],
+    "rotazione_mondo": [
+     0.0,
+     0.94363,
+     -0.33101,
+     0.0
+    ]
+   },
+   "collo": {
+    "padre": "colonna_3",
+    "lunghezza": 0.0952,
+    "inizio": [
+     -0.0,
+     1.485,
+     0.032
+    ],
+    "fine": [
+     -0.0,
+     1.562,
+     -0.024
+    ],
+    "rotazione_mondo": [
+     0.0,
+     0.95098,
+     -0.30924,
+     0.0
+    ]
+   },
+   "testa": {
+    "padre": "collo",
+    "lunghezza": 0.2228,
+    "inizio": [
+     -0.0,
+     1.562,
+     -0.024
+    ],
+    "fine": [
+     -0.0,
+     1.78,
+     -0.07
+    ],
+    "rotazione_mondo": [
+     0.0,
+     0.9946,
+     -0.10379,
+     0.0
+    ]
+   },
+   "clavicola_s": {
+    "padre": "colonna_3",
+    "lunghezza": 0.1717,
+    "inizio": [
+     -0.028,
+     1.448,
+     0.024
+    ],
+    "fine": [
+     -0.198,
+     1.428,
+     0.038
+    ],
+    "rotazione_mondo": [
+     -0.1969,
+     0.22719,
+     0.72073,
+     0.62463
+    ]
+   },
+   "braccio_s": {
+    "padre": "clavicola_s",
+    "lunghezza": 0.295,
+    "inizio": [
+     -0.198,
+     1.428,
+     0.038
+    ],
+    "fine": [
+     -0.4461,
+     1.2687,
+     0.0266
+    ],
+    "rotazione_mondo": [
+     0.83932,
+     -0.46472,
+     0.25591,
+     0.11873
+    ]
+   },
+   "avambraccio_s": {
+    "padre": "braccio_s",
+    "lunghezza": 0.262,
+    "inizio": [
+     -0.4461,
+     1.2687,
+     0.0266
+    ],
+    "fine": [
+     -0.3451,
+     1.1659,
+     -0.1922
+    ],
+    "rotazione_mondo": [
+     -0.65653,
+     0.12716,
+     -0.51505,
+     0.5362
+    ]
+   },
+   "mano_s": {
+    "padre": "avambraccio_s",
+    "lunghezza": 0.0813,
+    "inizio": [
+     -0.3451,
+     1.1659,
+     -0.1922
+    ],
+    "fine": [
+     -0.3512,
+     1.18,
+     -0.272
+    ],
+    "rotazione_mondo": [
+     -0.57602,
+     0.39135,
+     -0.28521,
+     0.65856
+    ]
+   },
+   "coscia_s": {
+    "padre": "bacino",
+    "lunghezza": 0.445,
+    "inizio": [
+     -0.092,
+     1.02,
+     0.227
+    ],
+    "fine": [
+     -0.1916,
+     0.765,
+     -0.1238
+    ],
+    "rotazione_mondo": [
+     0.00462,
+     -0.44516,
+     0.88683,
+     0.12389
+    ]
+   },
+   "stinco_s": {
+    "padre": "coscia_s",
+    "lunghezza": 0.442,
+    "inizio": [
+     -0.1916,
+     0.765,
+     -0.1238
+    ],
+    "fine": [
+     -0.208,
+     0.498,
+     0.228
+    ],
+    "rotazione_mondo": [
+     0.10163,
+     0.4392,
+     0.8898,
+     0.071
+    ]
+   },
+   "piede_s": {
+    "padre": "stinco_s",
+    "lunghezza": 0.1586,
+    "inizio": [
+     -0.208,
+     0.498,
+     0.228
+    ],
+    "fine": [
+     -0.216,
+     0.424,
+     0.088
+    ],
+    "rotazione_mondo": [
+     0.01302,
+     -0.51592,
+     0.85626,
+     0.02162
+    ]
+   },
+   "punta_s": {
+    "padre": "piede_s",
+    "lunghezza": 0.0703,
+    "inizio": [
+     -0.216,
+     0.424,
+     0.088
+    ],
+    "fine": [
+     -0.218,
+     0.418,
+     0.018
+    ],
+    "rotazione_mondo": [
+     0.00962,
+     -0.67617,
+     0.73661,
+     0.01048
+    ]
+   },
+   "clavicola_d": {
+    "padre": "colonna_3",
+    "lunghezza": 0.1717,
+    "inizio": [
+     0.028,
+     1.448,
+     0.024
+    ],
+    "fine": [
+     0.198,
+     1.428,
+     0.038
+    ],
+    "rotazione_mondo": [
+     -0.1969,
+     -0.22719,
+     -0.72073,
+     0.62463
+    ]
+   },
+   "braccio_d": {
+    "padre": "clavicola_d",
+    "lunghezza": 0.295,
+    "inizio": [
+     0.198,
+     1.428,
+     0.038
+    ],
+    "fine": [
+     0.4461,
+     1.2687,
+     0.0266
+    ],
+    "rotazione_mondo": [
+     0.83932,
+     0.46472,
+     -0.25591,
+     0.11873
+    ]
+   },
+   "avambraccio_d": {
+    "padre": "braccio_d",
+    "lunghezza": 0.262,
+    "inizio": [
+     0.4461,
+     1.2687,
+     0.0266
+    ],
+    "fine": [
+     0.3451,
+     1.1659,
+     -0.1922
+    ],
+    "rotazione_mondo": [
+     -0.65653,
+     -0.12716,
+     0.51505,
+     0.5362
+    ]
+   },
+   "mano_d": {
+    "padre": "avambraccio_d",
+    "lunghezza": 0.0813,
+    "inizio": [
+     0.3451,
+     1.1659,
+     -0.1922
+    ],
+    "fine": [
+     0.3512,
+     1.18,
+     -0.272
+    ],
+    "rotazione_mondo": [
+     -0.57602,
+     -0.39135,
+     0.28521,
+     0.65856
+    ]
+   },
+   "coscia_d": {
+    "padre": "bacino",
+    "lunghezza": 0.445,
+    "inizio": [
+     0.092,
+     1.02,
+     0.227
+    ],
+    "fine": [
+     0.1916,
+     0.765,
+     -0.1238
+    ],
+    "rotazione_mondo": [
+     -0.00462,
+     -0.44516,
+     0.88683,
+     -0.12389
+    ]
+   },
+   "stinco_d": {
+    "padre": "coscia_d",
+    "lunghezza": 0.442,
+    "inizio": [
+     0.1916,
+     0.765,
+     -0.1238
+    ],
+    "fine": [
+     0.208,
+     0.498,
+     0.228
+    ],
+    "rotazione_mondo": [
+     -0.10163,
+     0.4392,
+     0.8898,
+     -0.071
+    ]
+   },
+   "piede_d": {
+    "padre": "stinco_d",
+    "lunghezza": 0.1586,
+    "inizio": [
+     0.208,
+     0.498,
+     0.228
+    ],
+    "fine": [
+     0.216,
+     0.424,
+     0.088
+    ],
+    "rotazione_mondo": [
+     -0.01302,
+     -0.51592,
+     0.85626,
+     -0.02162
+    ]
+   },
+   "punta_d": {
+    "padre": "piede_d",
+    "lunghezza": 0.0703,
+    "inizio": [
+     0.216,
+     0.424,
+     0.088
+    ],
+    "fine": [
+     0.218,
+     0.418,
+     0.018
+    ],
+    "rotazione_mondo": [
+     -0.00962,
+     -0.67617,
+     0.73661,
+     -0.01048
+    ]
+   }
+  },
+  "regola_assi": "Y = verso l'osso figlio; X = cerniera, rotazione positiva = piega di piu' (busto e testa: in avanti); Z = X x Y"
+ },
+ "distanze_lod": [
+  12.0,
+  45.0
+ ],
+ "triangoli": {
+  "moto": {
+   "lod0": {
+    "telaio": 58693,
+    "forcellone": 3882,
+    "catena": 8572,
+    "ruota_dietro": 17295,
+    "sterzo": 16243,
+    "forcella_bassa": 4446,
+    "ruota_davanti": 18868
+   },
+   "lod1": {
+    "telaio": 12476,
+    "forcellone": 1086,
+    "catena": 152,
+    "ruota_dietro": 2974,
+    "sterzo": 4381,
+    "forcella_bassa": 1188,
+    "ruota_davanti": 2742
+   },
+   "lod2": {
+    "telaio": 1766,
+    "forcellone": 160,
+    "catena": 58,
+    "ruota_dietro": 676,
+    "sterzo": 608,
+    "forcella_bassa": 276,
+    "ruota_davanti": 656
+   }
+  },
+  "pilota": {
+   "lod0": 38698,
+   "lod1": 9839,
+   "lod2": 1968
+  }
+ }
+}

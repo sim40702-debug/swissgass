@@ -65,3 +65,11 @@ lto = false
 codegen-units = 16
 strip = "none"
 incremental = true
+
+# Le parti che cambiano spesso si compilano in fretta; i calcoli pesanti restano ottimizzati
+[profile.prova.package.sg_gioco]
+opt-level = 1
+[profile.prova.package.sg_mondo]
+opt-level = 1
+[profile.prova.package.sg_grafica]
+opt-level = 1

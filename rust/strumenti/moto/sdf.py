@@ -211,6 +211,8 @@ def alleggerisci(V, F, triangoli, uv=None, simmetrico=False, gruppi=None):
         li = np.empty(len(me.loops), dtype=np.int32)
         me.loops.foreach_get("vertex_index", li)
         strato.data.foreach_set("uv", np.asarray(uv)[li].astype(np.float32).ravel())
+    if gruppi is None:
+        me.validate()                                 # via i triangoli doppi: manderebbero in tilt la riduzione
     if gruppi is not None:                            # a quale pezzo appartiene ogni triangolo
         for _ in range(int(max(gruppi)) + 1):
             me.materials.append(None)

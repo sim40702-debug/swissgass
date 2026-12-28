@@ -23,7 +23,9 @@ impl Bosco {
         let u = ((x - self.x0) / self.passo).clamp(0.0, self.colonne as f64 - 1.001);
         let v = ((z - self.z0) / self.passo).clamp(0.0, self.righe as f64 - 1.001);
         let (c, r) = (u as usize, v as usize);
-        let (fx, fz) = (u - c as f64, v - r as f64);
+        // arrotondato al milionesimo: due regioni contano da origini diverse, il risultato deve essere lo stesso
+        let frazione = |v: f64| (v * 1e6).round() / 1e6;
+        let (fx, fz) = (frazione(u - c as f64), frazione(v - r as f64));
         let q = |c: usize, r: usize| f64::from(self.valori[r * self.colonne + c].min(1));
         let sopra = q(c, r) * (1.0 - fx) + q(c + 1, r) * fx;
         let sotto = q(c, r + 1) * (1.0 - fx) + q(c + 1, r + 1) * fx;
