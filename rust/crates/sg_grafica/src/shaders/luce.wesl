@@ -54,6 +54,24 @@ fn ombra_nuvole(p: vec3<f32>) -> f32 {
     return 1.0 - 0.78 * smoothstep(soglia - 0.03, soglia + 0.14, forma);
 }
 
+/// Sotto questa distanza (le braccia e il manubrio dal casco) un punto della mappa d'ombra è grande come molti pixel.
+const VICINISSIMO: f32 = 2.2;
+
+/// Media su un dischetto largo un paio di punti della mappa: il bordo diventa una penombra invece di una scala.
+fn ombra_vicina(p: vec3<f32>, ng: vec3<f32>, vista: f32, pixel: vec2<f32>) -> f32 {
+    let t = normalize(cross(ng, select(vec3(0.0, 1.0, 0.0), vec3(1.0, 0.0, 0.0), abs(ng.y) > 0.9)));
+    let b = cross(ng, t);
+    let largo = 0.020 * smoothstep(VICINISSIMO, 1.2, vista);
+    let giro = puntini(pixel) * 6.2831853;
+    var somma = 0.0;
+    for (var i = 0; i < 8; i++) {
+        let a = giro + f32(i) * 2.3999632;
+        let r = largo * sqrt((f32(i) + 0.5) / 8.0);
+        somma += fetch_directional_shadow(0u, vec4(p + (t * cos(a) + b * sin(a)) * r, 1.0), ng, -vista, pixel);
+    }
+    return somma / 8.0;
+}
+
 /// Quanto sole e quanto cielo arrivano in un punto.
 fn visibilita(p: vec3<f32>, ng: vec3<f32>, pixel: vec4<f32>, sole_serve: bool) -> Visibile {
     var r: Visibile;
@@ -74,7 +92,11 @@ fn visibilita(p: vec3<f32>, ng: vec3<f32>, pixel: vec4<f32>, sole_serve: bool) -
             let f = satura((vista - fine * 0.8) / (fine * 0.2));
             var ombra = 1.0;
             if f < 1.0 && n_cascate > 0u {
-                ombra = fetch_directional_shadow(0u, vec4(p, 1.0), ng, -vista, pixel.xy);
+                if vista < VICINISSIMO {
+                    ombra = ombra_vicina(p, ng, vista, pixel.xy);
+                } else {
+                    ombra = fetch_directional_shadow(0u, vec4(p, 1.0), ng, -vista, pixel.xy);
+                }
             }
             if f > 0.0 {
                 let larga = smoothstep(v.x - 0.6, v.x + 1.4, y + 0.6);

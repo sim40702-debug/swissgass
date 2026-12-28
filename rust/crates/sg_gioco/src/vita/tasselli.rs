@@ -242,23 +242,29 @@ fn stazione(
         Option<Res<FormeMezzi>>,
     ),
     mut mostra: Local<Mostra>,
-    mut auto: Local<Option<Vec<Ferma>>>,
+    mut auto: Local<(Option<u32>, Vec<Ferma>)>,
     mut fatto: Local<Option<DVec3>>,
     mut pose: Query<(&mut Transform, &mut CellCoord, Option<&mut MeshTag>)>,
 ) {
     let (Some(mag), Some(vetro), Some(vita), Some(forme)) = (mag, vetro, vita, forme) else {
         return;
     };
-    if fatto.is_some_and(|p| p.distance(inq.occhio) < 1.5) {
+    // le regioni arrivano e se ne vanno mentre si guida
+    let nuove = auto.0 != Some(mag.generazione());
+    if !nuove && fatto.is_some_and(|p| p.distance(inq.occhio) < 1.5) {
         return;
     }
     *fatto = Some(inq.occhio);
-    let auto = auto.get_or_insert_with(|| {
-        mag.regioni()
-            .iter()
-            .flat_map(|r| della_stazione(&r.rete))
-            .collect()
-    });
+    if nuove {
+        let g = mag.generazione();
+        *auto = (
+            Some(g),
+            mag.regioni()
+                .iter()
+                .flat_map(|r| della_stazione(&r.rete))
+                .collect(),
+        );
+    }
     let a = Attrezzi {
         forme: &forme,
         vita: &vita,
@@ -267,7 +273,7 @@ fn stazione(
         occhio: inq.occhio,
         k: regole.case * 0.75,
     };
-    let copie = auto.iter().enumerate().map(|(i, f)| Copia {
+    let copie = auto.1.iter().enumerate().map(|(i, f)| Copia {
         id: i as u64,
         mezzo: f.mezzo,
         posa: f.posa,
