@@ -464,7 +464,7 @@ pub fn a_mano() {
         title: "Swissgass: prova dell'interfaccia".into(),
         ..default()
     })));
-    let (magazzino, _) = Magazzino::apri(&percorsi::dati());
+    let (magazzino, _) = Magazzino::apri_da(&percorsi::cartelle_dati());
     // qui non c'è il mondo che carica da sé
     magazzino.prepara(804.0, -18.0);
     app.insert_resource(magazzino)
@@ -503,7 +503,7 @@ pub fn fotografa(o: Opzioni) -> anyhow::Result<()> {
         .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
             std::time::Duration::from_millis(33),
         ));
-    let (magazzino, errori) = Magazzino::apri(&percorsi::dati());
+    let (magazzino, errori) = Magazzino::apri_da(&percorsi::cartelle_dati());
     for e in &errori {
         error!("{e}");
     }

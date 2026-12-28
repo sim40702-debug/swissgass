@@ -405,6 +405,12 @@ pub fn cartella() -> PathBuf {
     base.unwrap_or_else(|| PathBuf::from(".")).join("Swissgass")
 }
 
+/// Dove si mettono le regioni scaricate ([`crate::scarico`]). Il gioco le legge all'avvio insieme a quelle installate, e a
+/// parità di regione preferisce queste.
+pub fn cartella_scaricate() -> PathBuf {
+    cartella().join("regioni")
+}
+
 pub fn file() -> PathBuf {
     cartella().join("impostazioni.json")
 }
