@@ -4695,6 +4695,7 @@ dependencies = [
  "big_space",
  "serde",
  "serde_json",
+ "sg_audio",
  "sg_dati",
  "sg_fisica",
  "sg_grafica",

@@ -20,6 +20,7 @@ struct Ambiente {
     faro_pos: vec4<f32>,
     faro_dir: vec4<f32>,
     vicina_prima: vec4<f32>,
+    regole: vec4<f32>,
 }
 
 @group(3) @binding(0) var<storage, read> amb: Ambiente;

@@ -3,9 +3,11 @@
 //! ```text
 //! swissgass                                   gioca
 //! swissgass --foto CARTELLA [ID,ID…] [--misura 960x540] [--scala 0.67] [--attesa 24]
+//!                 [--profilo bassa|media|ultra_portatile|alta|ultra] [--senza effetto,effetto]
 //! ```
 use anyhow::Context;
 use bevy::math::UVec2;
+use sg_dati::impostazioni::{Effetto, Impostazioni, Profilo};
 use sg_gioco::{app, scatti::Opzioni};
 use std::path::PathBuf;
 
@@ -27,6 +29,15 @@ fn main() -> anyhow::Result<()> {
             .filter(|q| !q.starts_with("--"))
             .map(|q| q.split(',').map(str::to_string).collect())
             .unwrap_or_default();
+        let mut scelte = Impostazioni::default();
+        scelte.grafica.profilo = match dopo("--profilo") {
+            Some(p) => Some(Profilo::da_chiave(&p).with_context(|| format!("profilo sconosciuto: {p}"))?),
+            None => Some(Profilo::Alta),
+        };
+        for nome in dopo("--senza").iter().flat_map(|e| e.split(',')) {
+            let e: Effetto = serde_json::from_value(nome.into()).with_context(|| format!("effetto sconosciuto: {nome}"))?;
+            scelte.grafica.imposta(e, false);
+        }
         return app::fotografa(Opzioni {
             inquadrature: PathBuf::from(env!("CARGO_MANIFEST_DIR"))
                 .join("../../../tools/grafica/inquadrature.json"),
@@ -35,6 +46,7 @@ fn main() -> anyhow::Result<()> {
             misura: UVec2::new(l.parse()?, a.parse()?),
             scala: dopo("--scala").map_or(Ok(0.67), |s| s.parse())?,
             attesa: dopo("--attesa").map_or(Ok(24), |s| s.parse())?,
+            scelte,
         });
     }
     app::gioca();

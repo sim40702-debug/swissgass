@@ -58,9 +58,13 @@ fn segui(
     occhio: Query<(&CellCoord, &Transform), With<Occhio>>,
     mut pos: ResMut<PosizioneOcchio>,
     gpu: Option<ResMut<AmbienteGpu>>,
+    vero: Option<ResMut<sg_grafica::effetti::OcchioVero>>,
 ) {
     let Ok((c, t)) = occhio.single() else { return };
     pos.0 = vera(c, t.translation);
+    if let Some(mut v) = vero {
+        v.0 = pos.0;
+    }
     if let Some(mut g) = gpu {
         let o = DVec3::new(c.x as f64, c.y as f64, c.z as f64) * LATO_CELLA as f64;
         g.origine.x = o.x as f32;

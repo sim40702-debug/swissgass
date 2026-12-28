@@ -23,6 +23,8 @@ pub struct Opzioni {
     pub misura: UVec2,
     pub scala: f32,
     pub attesa: u32,
+    /// Profilo ed effetti con cui fotografare.
+    pub scelte: sg_dati::impostazioni::Impostazioni,
 }
 
 #[derive(Deserialize, Clone, Debug)]

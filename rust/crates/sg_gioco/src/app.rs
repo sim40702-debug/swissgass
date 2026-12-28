@@ -6,6 +6,7 @@ use bevy::prelude::*;
 use bevy::transform::TransformPlugin;
 use bevy::window::ExitCondition;
 use bevy::winit::WinitPlugin;
+use sg_dati::impostazioni::Impostazioni;
 use sg_mondo::Magazzino;
 
 fn base(finestra: Option<Window>) -> PluginGroupBuilder {
@@ -45,6 +46,9 @@ fn comune(app: &mut App) {
         guida::GuidaPlugin,
         occhio::OcchioPlugin,
         crate::veicolo::VeicoloPlugin,
+        crate::qualita::QualitaPlugin,
+        crate::sbuffi::SbuffiPlugin,
+        crate::diagnosi::DiagnosiPlugin,
     ))
     .insert_resource(magazzino);
 }
@@ -75,14 +79,29 @@ pub fn gioca() {
         title: "Swissgass".into(),
         ..default()
     })))
-    .insert_resource(occhio::ScalaInterna(0.6));
+    .insert_resource(occhio::ScalaInterna(0.6))
+    .insert_resource(crate::qualita::Scelte(Impostazioni::leggi(&sg_dati::impostazioni::file())));
     comune(&mut app);
-    app.add_systems(PostStartup, partenza).run();
+    app.add_plugins((crate::suono::SuonoPlugin, crate::tasti::TastiPlugin))
+        .add_systems(PostStartup, partenza)
+        .run();
 }
 
-fn partenza(mut g: ResMut<guida::Guida>, mut s: ResMut<guida::SuoloVivo>, mag: Res<Magazzino>) {
-    // Piazza Grande
-    guida::metti_su_strada(&mut g, &mut s, &mag, 804.0, -18.0);
+fn partenza(
+    mut g: ResMut<guida::Guida>,
+    mut s: ResMut<guida::SuoloVivo>,
+    mag: Res<Magazzino>,
+    scelte: Res<crate::qualita::Scelte>,
+) {
+    if let Some(id) = sg_fisica::IdVeicolo::da_sigla(&scelte.0.partita.veicolo) {
+        g.sim.cambia_veicolo(id);
+    }
+    // l'ultima partenza scelta, altrimenti Piazza Grande
+    let salvata = scelte.0.partita.partenza.map(|[e, n]| sg_dati::coord::da_lv95(e, n));
+    let messa = salvata.and_then(|(x, z)| guida::metti_su_strada(&mut g, &mut s, &mag, x, z));
+    if messa.is_none() {
+        guida::metti_su_strada(&mut g, &mut s, &mag, 804.0, -18.0);
+    }
 }
 
 /// Fotografie senza finestra.
@@ -100,6 +119,8 @@ pub fn fotografa(o: scatti::Opzioni) -> anyhow::Result<()> {
     })
     .insert_resource(sg_grafica::comune::BytePerFotogramma(400_000_000))
     .insert_resource(rullino)
+    .insert_resource(crate::qualita::Prova(true))
+    .insert_resource(crate::qualita::Scelte(o.scelte.clone()))
         .add_systems(PreStartup, scatti::prepara_pellicola)
         .add_systems(First, scatti::gira)
         .run();
