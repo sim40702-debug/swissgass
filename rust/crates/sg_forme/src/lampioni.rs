@@ -41,10 +41,12 @@ pub fn posti(rete: &Rete, id: IdTassello, att: &Attorno) -> Vec<Lampione> {
         }
         let passo = if urbano > 0.24 { 24.0 } else { 31.0 };
         let (d0, d1) = (cum[*i as usize], cum[*i as usize + 1]);
-        let k0 = (d0 / passo).ceil() as i64;
-        let k1 = (d1 / passo).ceil() as i64;
+        // la fila comincia a mezzo passo dall'inizio della strada, non sull'incrocio
+        let inizio = passo * 0.5;
+        let k0 = ((d0 - inizio) / passo).ceil() as i64;
+        let k1 = ((d1 - inizio) / passo).ceil() as i64;
         for k in k0..k1 {
-            let t = (k as f64 * passo - d0) / (d1 - d0);
+            let t = (k as f64 * passo + inizio - d0) / (d1 - d0);
             let p = a.lerp(b, t);
             let d = DVec2::new(b.x - a.x, b.z - a.z).normalize_or(DVec2::X);
             // strade larghe: alternati sui due lati; strette: sempre dalla stessa parte

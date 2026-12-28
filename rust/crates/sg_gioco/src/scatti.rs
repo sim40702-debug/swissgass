@@ -254,6 +254,9 @@ pub fn gira(
                 return;
             }
         };
+        if trovata.is_none() {
+            guida.sim.posiziona(q);
+        }
         let m = DVec3::from(q.posizione);
         let ang = guida.sim.veicolo().angolo;
         let c = &s.cam;
