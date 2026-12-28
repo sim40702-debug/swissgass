@@ -124,18 +124,20 @@ fn fondo_di(s: &Strada) -> Fondo {
 }
 
 /// Un punto campionato lungo una strada.
-#[derive(Clone, Copy)]
-struct Campione {
-    p: DVec3,
+#[derive(Clone, Copy, Debug)]
+pub struct Campione {
+    pub p: DVec3,
     /// Verso destra (-dz, dx).
-    lato: DVec2,
-    mezza: f64,
-    s: f64,
-    seg: usize,
+    pub lato: DVec2,
+    /// Mezza carreggiata.
+    pub mezza: f64,
+    /// Distanza dall'inizio della strada.
+    pub s: f64,
+    pub seg: usize,
 }
 
 impl Campione {
-    fn a(&self, lat: f64) -> DVec2 {
+    pub fn a(&self, lat: f64) -> DVec2 {
         DVec2::new(self.p.x, self.p.z) + self.lato * lat
     }
 }
@@ -161,7 +163,7 @@ fn campiona(s: &Strada, cum: &[f64], i: usize, t: f64) -> Campione {
     }
 }
 
-fn campiona_a(s: &Strada, cum: &[f64], dist: f64) -> Campione {
+pub fn campiona_a(s: &Strada, cum: &[f64], dist: f64) -> Campione {
     let i = cum
         .partition_point(|c| *c <= dist)
         .saturating_sub(1)
@@ -928,13 +930,23 @@ impl Cantiere<'_> {
             }
         }
         for p in stop {
-            let Some((c, verso)) = self.verso_incrocio(p) else { continue };
+            let Some((_, c, verso)) = verso_incrocio(self.rete, p) else { continue };
             // si ferma chi arriva: riga larga 50 cm sulla sua metà di strada (a destra nel suo verso)
             let largo = c.mezza - 0.25;
             self.decalco(&c, verso * largo * 0.5 + verso * 0.1, 0.0, largo * 0.5 - 0.1, 0.25, segno::BIANCO);
         }
+        for q in crate::arredo::semafori::posti(self.rete, Some(self.id)) {
+            let c = q.linea;
+            let p = c.p;
+            if IdTassello::che_contiene(p.x, p.z) != self.id {
+                continue;
+            }
+            // davanti al semaforo: tutta la carreggiata se è a senso unico, se no la propria metà
+            let (centro, mezza) = if q.unico { (0.0, c.mezza - 0.3) } else { (q.verso * c.mezza * 0.5, c.mezza * 0.5 - 0.2) };
+            self.decalco(&c, centro, 0.0, mezza, 0.25, segno::BIANCO);
+        }
         for p in prec {
-            let Some((c, verso)) = self.verso_incrocio(p) else { continue };
+            let Some((_, c, verso)) = verso_incrocio(self.rete, p) else { continue };
             // dare precedenza: quadretti di 50 cm
             let largo = c.mezza - 0.25;
             let n = (largo / 0.75).floor().max(1.0) as i32;
@@ -954,43 +966,54 @@ impl Cantiere<'_> {
         Some(campiona(strada, &self.rete.progressive[s as usize], i as usize, t))
     }
 
-    /// Punto di stop o precedenza: campione arretrato fuori dall'incrocio e lato (+1 se si arriva nel verso dei punti).
-    fn verso_incrocio(&self, p: [f64; 2]) -> Option<(Campione, f64)> {
-        let (s, i, t, _) = self.rete.piu_vicina(p[0], p[1], 5.0)?;
-        let strada = &self.rete.regione.strade[s as usize];
-        let cum = &self.rete.progressive[s as usize];
-        let qui = campiona(strada, cum, i as usize, t).s;
-        let tot = cum[cum.len() - 1];
-        // incrocio più vicino lungo la strada
-        let mut meglio: Option<(f64, f64)> = None;
-        for n in &self.rete.regione.incroci {
-            for b in n.bracci.iter().filter(|b| b.strada == s) {
-                let d = cum[b.punto as usize] - qui;
-                if d.abs() < 30.0 && meglio.is_none_or(|m| d.abs() < m.0.abs()) {
-                    meglio = Some((d, cum[b.punto as usize]));
-                }
+}
+
+/// Punto di stop o precedenza: campione arretrato fuori dall'incrocio e lato (+1 se si arriva nel verso dei punti).
+pub fn verso_incrocio(rete: &Rete, p: [f64; 2]) -> Option<(u32, Campione, f64)> {
+    let (s, i, t, _) = rete.piu_vicina(p[0], p[1], 5.0)?;
+    let strada = &rete.regione.strade[s as usize];
+    let cum = &rete.progressive[s as usize];
+    let qui = campiona(strada, cum, i as usize, t).s;
+    let tot = cum[cum.len() - 1];
+    // incrocio più vicino lungo la strada
+    let mut meglio: Option<(f64, f64)> = None;
+    for n in &rete.regione.incroci {
+        for b in n.bracci.iter().filter(|b| b.strada == s) {
+            let d = cum[b.punto as usize] - qui;
+            if d.abs() < 30.0 && meglio.is_none_or(|m| d.abs() < m.0.abs()) {
+                meglio = Some((d, cum[b.punto as usize]));
             }
         }
-        let (d, nodo) = meglio?;
-        let verso = if d.abs() < 0.5 {
-            if nodo > tot / 2.0 { 1.0 } else { -1.0 }
-        } else {
-            d.signum()
-        };
-        // si arretra finché non si è più sopra l'altra strada
-        let mut q = qui.min(tot).max(0.0);
-        for _ in 0..24 {
-            let c = campiona_a(strada, cum, q);
-            if !self.rete.coperto(c.p.x, c.p.z, c.p.y, s, 1.4, false) {
-                return Some((c, verso));
-            }
-            q -= verso * 0.5;
-            if q < 0.0 || q > tot {
-                return None;
-            }
-        }
-        None
     }
+    let (d, nodo) = meglio?;
+    let verso = if d.abs() < 0.5 {
+        if nodo > tot / 2.0 { 1.0 } else { -1.0 }
+    } else {
+        d.signum()
+    };
+    // si arretra finché non si è più sopra l'altra strada
+    let mut q = qui.min(tot).max(0.0);
+    for _ in 0..24 {
+        let c = campiona_a(strada, cum, q);
+        if !rete.coperto(c.p.x, c.p.z, c.p.y, s, 1.4, false) {
+            return Some((s, c, verso));
+        }
+        q -= verso * 0.5;
+        if q < 0.0 || q > tot {
+            return None;
+        }
+    }
+    None
+}
+
+/// Larghezza del marciapiede costruito a `dist` metri dall'inizio della strada, sul lato dato (0 = non c'è).
+pub fn marciapiede_qui(rete: &Rete, id: IdTassello, att: &Attorno, strada: u32, dist: f64, lato: f64) -> f64 {
+    let s = &rete.regione.strade[strada as usize];
+    if s.punti.len() < 2 {
+        return 0.0;
+    }
+    let c = Cantiere { rete, att, origine: DVec2::ZERO, id, out: StradeTassello::default() };
+    c.marciapiede(strada, s, &campiona_a(s, &rete.progressive[strada as usize], dist), lato)
 }
 
 fn normale_strada(camp: &[Campione], k: usize, _att: &Attorno, _lat: f64) -> Vec3 {

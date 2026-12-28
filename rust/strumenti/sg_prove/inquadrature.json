@@ -218,6 +218,159 @@
     "guardaAvanti": 18,
     "guardaAlt": 3
    }
+  },
+  {
+   "id": "stazione_piazza",
+   "nome": "Stazione di Locarno, la piazza e l'edificio",
+   "x": 1201.62,
+   "z": -310.76,
+   "ora": 10.5,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 5.38,
+    "dy": 2.18,
+    "dz": 10.76,
+    "gx": 38.38,
+    "gy": 5.58,
+    "gz": -21.24
+   }
+  },
+  {
+   "id": "stazione_binari",
+   "nome": "Stazione di Locarno, dal marciapiede 2-3",
+   "x": 1298.9,
+   "z": -339.27,
+   "ora": 15,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 1.1,
+    "dy": 1.92,
+    "dz": -20.93,
+    "gx": -48.9,
+    "gy": 1.32,
+    "gz": -17.23
+   }
+  },
+  {
+   "id": "stazione_marciapiede_notte",
+   "nome": "Stazione di Locarno, sotto la tettoia del binario 1 di notte",
+   "x": 1184.96,
+   "z": -378.55,
+   "ora": 22.5,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 21.04,
+    "dy": 1.31,
+    "dz": 28.05,
+    "gx": 75.04,
+    "gy": 1.41,
+    "gz": 31.05
+   }
+  },
+  {
+   "id": "stazione_posteggio",
+   "nome": "Stazione di Locarno, posteggio e deposito delle bici",
+   "x": 1296.0,
+   "z": -414.6,
+   "ora": 17,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 0.0,
+    "dy": -0.84,
+    "dz": 22.6,
+    "gx": 34.0,
+    "gy": -2.34,
+    "gz": 30.6
+   }
+  },
+  {
+   "id": "semaforo_vicino",
+   "nome": "Semaforo e lanterna dei pedoni a due metri",
+   "x": 1202.31,
+   "z": -133.11,
+   "ora": 18.9,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": -2.26,
+    "dy": 2.44,
+    "dz": -2.26,
+    "gx": -4.89,
+    "gy": 2.84,
+    "gz": -0.42
+   }
+  },
+  {
+   "id": "semaforo_nebbia",
+   "nome": "Semafori nella nebbia di notte",
+   "x": 1212.26,
+   "z": -142.89,
+   "ora": 22,
+   "meteo": "nebbia",
+   "cam": {
+    "assoluto": true,
+    "dx": -2.03,
+    "dy": 1.88,
+    "dz": -1.96,
+    "gx": -14.84,
+    "gy": 2.78,
+    "gz": 9.36
+   }
+  },
+  {
+   "id": "bar_piazza",
+   "nome": "Tavolini in Piazza Grande",
+   "x": 810.05,
+   "z": -22.66,
+   "ora": 11,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 4.95,
+    "dy": 1.43,
+    "dz": -16.34,
+    "gx": 31.95,
+    "gy": 0.83,
+    "gz": -27.34
+   }
+  },
+  {
+   "id": "lungolago_panchine",
+   "nome": "Passeggiata del lungolago, panchine e lampioni",
+   "x": 1260.03,
+   "z": -220.59,
+   "ora": 17,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": -2.03,
+    "dy": 1.72,
+    "dz": -1.41,
+    "gx": 24.97,
+    "gy": 0.42,
+    "gz": -19.41
+   }
+  },
+  {
+   "id": "incrocio_orelli",
+   "nome": "Incrocio con i semafori in Via Orelli",
+   "x": 1019.86,
+   "z": 164.37,
+   "ora": 12,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 0.14,
+    "dy": 1.81,
+    "dz": 0.43,
+    "gx": 40.14,
+    "gy": 2.01,
+    "gz": -11.37
+   }
   }
  ]
 }

@@ -4,6 +4,7 @@
 //! (x, z in metri da lì; y = quota vera). Stessi dati, stessa geometria: tutto ciò che è "a caso" nasce da un seme.
 
 pub mod acque;
+pub mod arredo;
 pub mod caso;
 pub mod edifici;
 pub mod forma;
