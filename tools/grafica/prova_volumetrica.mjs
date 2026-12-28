@@ -83,12 +83,12 @@ const fasce = await pagina.evaluate(() => {
   T.disegna(6);
   const a = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, a);
   m.ambiente.nuvole.visible = true;
-  // strisce verticali strette nella parte alta, media su 24 colonne (toglie il rumore anti-fasce)
+  // strisce verticali nella parte alta, media su 96 colonne: toglie il rumore anti-fasce (che vale fino a 0.3 con 24)
   const misura = function (v) {
     let peggio = 0;
-    for (let c = 0; c + 24 <= w; c += 24) {
+    for (let c = 0; c + 96 <= w; c += 96) {
       const r = [];
-      for (let y = Math.floor(h * 0.72); y < h; y++) { let s = 0; for (let x = c; x < c + 24; x++) { const i = (y * w + x) * 4; s += v(a[i]) + v(a[i + 1]) + v(a[i + 2]); } r.push(s / 72); }
+      for (let y = Math.floor(h * 0.72); y < h; y++) { let s = 0; for (let x = c; x < c + 96; x++) { const i = (y * w + x) * 4; s += v(a[i]) + v(a[i + 1]) + v(a[i + 2]); } r.push(s / 288); }
       // un gradino = differenza tra due righe vicine molto diversa dalla pendenza li' attorno
       for (let k = 4; k + 5 < r.length; k++) peggio = Math.max(peggio, Math.abs(r[k + 1] - r[k] - (r[k + 5] - r[k - 4]) / 9));
     }
@@ -97,7 +97,7 @@ const fasce = await pagina.evaluate(() => {
   // controprova: la stessa immagine con un quarto dei livelli deve risultare a fasce
   return { gradino_peggiore: misura((x) => x), controprova: misura((x) => Math.round(x / 4) * 4) };
 });
-controlla(fasce.gradino_peggiore < 0.35 && fasce.controprova > 0.7, "fasce: gradino peggiore " + fasce.gradino_peggiore + " su 255 (limite 0.35; la stessa immagine a fasce darebbe " + fasce.controprova + ")");
+controlla(fasce.gradino_peggiore < 0.3 && fasce.controprova > fasce.gradino_peggiore * 2, "fasce: gradino peggiore " + fasce.gradino_peggiore + " su 255 (limite 0.3; la stessa immagine a fasce darebbe " + fasce.controprova + ")");
 
 // --- 3. scie
 await vai("raggi_bosco_mattino");
