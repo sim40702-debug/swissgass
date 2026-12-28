@@ -109,12 +109,11 @@ fn filo(v: Vertice, r: Pianta, t: f32) -> vec3<f32> {
     // gli ultimi fili si accorciano fino a sparire prima che la zolla cambi livello
     var alto = satura((resto - mio) / (resto * 0.18 + 0.004)) * r.b.z * 2.0;
     alto *= 1.0 - smoothstep(gen.occhio.w * 0.62, gen.occhio.w * 0.97, d + (r.tono - 0.5) * 8.0);
-    // allargamento attorno all'asse del filo: mai più stretto di un punto dello schermo
+    // allargamento attorno all'asse del filo: mai più stretto di un punto e mezzo, se no l'upscaling lo perde
     let u = v.uv.x - 0.5;
     let largo = 0.0088;
-    let voluto = max(largo * min(pow(1.0 / max(resto, 0.02), 0.62), 7.0), d * gen.misure.y * 0.75);
-    var lato = v.p.xz - (v.p.xz - vec2(0.0));
-    lato = vec2(0.0);
+    let voluto = max(largo * min(pow(1.0 / max(resto, 0.02), 0.62), 7.0), d * gen.misure.y * 1.5);
+    var lato = vec2(0.0);
     let ang = f32(v.dati.z) * 0.39 + ordine * 47.0;
     if v.uv.y < 0.999 { lato = vec2(cos(ang), sin(ang)) * u * (voluto - largo) * (1.0 - v.uv.y * v.uv.y * 0.7); }
     let pendenza = (r.b.xy - vec2(0.50196)) * 4.0;
