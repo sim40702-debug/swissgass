@@ -852,12 +852,12 @@
    "meteo": "sereno",
    "cam": {
     "assoluto": true,
-    "dx": -22,
-    "dy": 7,
-    "dz": 26,
-    "gx": 26,
-    "gy": 10,
-    "gz": -34
+    "dx": -10,
+    "dy": 5,
+    "dz": 4,
+    "gx": 30,
+    "gy": 9,
+    "gz": -38
    }
   },
   {
@@ -914,18 +914,18 @@
   {
    "id": "torre_comune",
    "nome": "Torre del Comune da Piazza Grande",
-   "x": 790,
-   "z": -10,
+   "x": 770,
+   "z": -25,
    "ora": 15,
    "meteo": "sereno",
    "cam": {
     "assoluto": true,
-    "dx": -8,
-    "dy": 2,
-    "dz": 10,
-    "gx": -70,
+    "dx": 0,
+    "dy": 2.2,
+    "dz": 3,
+    "gx": -55,
     "gy": 17,
-    "gz": -8
+    "gz": 8
    }
   }
  ]

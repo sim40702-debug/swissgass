@@ -25,8 +25,8 @@ Per aggiungerne una: `Famiglia` e un ramo in `Stile::di`; se le finestre seguono
 
 | Livello | Fino a | Gruppi | Che cosa c'è |
 |---|---|---|---|
-| Vicino | 64 m × qualità | 62,5 m | fori veri, spallette, ante, cornici, ringhiere, gronde |
-| Medio | 200 m × qualità | 125 m | muri piani, vetri e ante negli stessi posti, balconi semplici |
+| Vicino | 60 m × qualità | 62,5 m | fori veri, spallette, ante, cornici, ringhiere, gronde |
+| Medio | 185 m × qualità | 125 m | muri piani, vetri e ante negli stessi posti, balconi semplici |
 | Lontano | 2400 m | 1 km | volume e tetto, finestre nello shader |
 | Sagoma | 8200 m | 4 km | scatola e tetto, solo case oltre 110 m² |
 

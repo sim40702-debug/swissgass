@@ -240,9 +240,9 @@ fn fragment(in: Passa) -> @location(0) vec4<f32> {
     }
     if modo == 4u || modo == 5u {
         // da lontano restano i colori d'insieme: tetti rossi e bruni, facciate con il loro tono
-        let k = smoothstep(350.0, 1700.0, vista);
+        let k = smoothstep(500.0, 3500.0, vista);
         let g = dot(s.colore, vec3(0.3, 0.6, 0.1));
-        s.colore = max(mix(vec3(g), s.colore, 1.0 + k * select(0.75, 0.9, modo == 4u)), vec3(0.01));
+        s.colore = max(mix(vec3(g), s.colore, 1.0 + k * select(0.5, 0.95, modo == 4u)), vec3(0.01));
         s.colore *= 1.0 - 0.12 * k;
     }
     let su = satura(ng.y * 2.0 - 0.4);
@@ -255,6 +255,13 @@ fn fragment(in: Passa) -> @location(0) vec4<f32> {
             s.ruvido = mix(s.ruvido, 0.75, t);
             s.n = normalize(mix(s.n, ng, t));
         }
+    }
+    if amb.suolo.z > 0.05 && su <= 0.0 && modo < 7u && vista < 300.0 {
+        // neve portata dal vento, attaccata ai muri a chiazze: di più in basso e verso nord-ovest
+        let r = rumore4(in.uv / vec2(2.3, 1.4) + seme * 0.21);
+        let vento_ = 0.35 + 0.65 * satura(dot(ng.xz, vec2(-0.6, -0.8)));
+        let t = amb.suolo.z * vento_ * smoothstep(0.6, 0.82, r.y * 0.55 + r.z * 0.45 + sporco * 0.16);
+        s.colore = mix(s.colore, vec3(0.78, 0.8, 0.83), t * 0.75);
     }
     bagna(&s, amb.suolo.x * mix(0.25, 1.0, su), dati.y);
     // luce delle lampade del portico già cotta nel vertice: extra.w = lux / 2

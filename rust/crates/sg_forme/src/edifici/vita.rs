@@ -97,10 +97,11 @@ pub fn vita(casa: &Casa, f: &Facciata, l: &Lato, t: &Telaio, liv: Livello, g: &m
         && let Some(y) = casa.piani.iter().find(|p| p.numero == 1).map(|p| p.y[0])
     {
         let nero = Vernice::nuova(Strato::Metallo).esa(0x26282a);
-        for (k, dy) in [(0, -0.42), (1, -0.46)] {
+        {
+            let (k, dy) = (0, -0.42);
             let d = 0.03 + 0.008 * k as f32;
             // tra un fissaggio e l'altro il cavo fa un po' di pancia
-            let n = (l.l / 2.2).ceil().max(1.0) as usize;
+            let n = (l.l / 4.0).ceil().max(1.0) as usize;
             for i in 0..n {
                 let (a, b) = (l.l * i as f32 / n as f32, l.l * (i + 1) as f32 / n as f32);
                 let m = (a + b) / 2.0;

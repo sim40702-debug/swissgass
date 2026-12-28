@@ -115,7 +115,7 @@ pub fn vesti(s: &mut Stile, m: Monumento) {
             .extra([eta, 0, 0, 0])
     };
     let sasso = Vernice::nuova(Strato::MuroRustico)
-        .tinta([1.02, 0.98, 0.9])
+        .tinta([1.55, 1.68, 1.8])
         .modo(Modo::Muro)
         .seme(seme)
         .extra([210, 0, 0, 0]);
