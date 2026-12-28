@@ -324,6 +324,26 @@
       "nome": "Via con lampioni a Solduno (notte, nebbia)",
       "x": 437, "z": 253, "ora": 22.5, "meteo": "nebbia",
       "cam": { "dist": 9, "alt": 3, "ang": 15, "guardaAvanti": 14, "guardaAlt": 1.8 }
+    },
+    {
+      "id": "valle_neve",
+      "nome": "Valle Verzasca, Lavertezzo sotto la neve intensa (giorno)",
+      "x": 3938,
+      "z": -10048,
+      "ora": 11,
+      "meteo": "neve_intensa",
+      "attesa": 45,
+      "cam": {"dist": 10, "alt": 3.5, "ang": -20, "guardaAvanti": 20, "guardaAlt": 2.5}
+    },
+    {
+      "id": "piazza_neve",
+      "nome": "Locarno, Piazza Grande con neve leggera (pomeriggio)",
+      "x": 804,
+      "z": -18,
+      "ora": 15,
+      "meteo": "neve_leggera",
+      "cam": {"dist": 10, "alt": 3.0, "ang": 25, "guardaAvanti": 14, "guardaAlt": 3.0},
+      "attesa": 45
     }
   ]
 }
