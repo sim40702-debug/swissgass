@@ -51,6 +51,52 @@ fn atlante() -> Atlante {
     Atlante { colore, rilievo }
 }
 
+/// Il trapezio più piccolo che contiene il disegno: (dal piede v0, v1, bordo sinistro in basso e in alto, destro in basso e
+/// in alto). Da copiare in `Rametto::sagoma`: fuori di lì la scheda video proverebbe punti vuoti per niente.
+fn sagoma(q: &Quadro) -> [f32; 6] {
+    let n = q.largo;
+    let righe: Vec<Option<(f32, f32)>> = (0..q.alto)
+        .rev()
+        .map(|y| {
+            let pieni: Vec<usize> = (0..n).filter(|x| q.v[y * n + x][3] > 0.12).collect();
+            Some((
+                *pieni.first()? as f32 / n as f32,
+                (*pieni.last()? + 1) as f32 / n as f32,
+            ))
+        })
+        .collect();
+    let h = righe.len() as f32;
+    let primo = righe.iter().position(Option::is_some).unwrap_or(0) as f32 / h;
+    let ultimo = (righe.iter().rposition(Option::is_some).unwrap_or(0) + 1) as f32 / h;
+    // bordo che lascia tutto dentro, con l'area minore: si prova ogni partenza in basso
+    let bordo = |lato: usize| -> (f32, f32) {
+        let mut m = (f32::MAX, 0.0, 0.0);
+        for k in -20..=70 {
+            let giu = k as f32 / 100.0;
+            // distanza dal bordo dell'immagine: più grande = trapezio più stretto
+            let mut su = 1.0f32;
+            for (y, r) in righe.iter().enumerate() {
+                let Some(r) = r else { continue };
+                let x = if lato == 0 { r.0 } else { 1.0 - r.1 };
+                let t = ((y as f32 + 0.5) / h - primo) / (ultimo - primo);
+                if t > 0.01 {
+                    su = su.min(giu + (x - giu) / t);
+                }
+                if t < 0.99 && giu * (1.0 - t) + su * t > x + 1e-4 && t < 0.02 {
+                    su = f32::MIN;
+                }
+            }
+            let su = su.min(0.6);
+            if su > -0.3 && -(giu + su) < m.0 {
+                m = (-(giu + su), giu, su);
+            }
+        }
+        (m.1, m.2)
+    };
+    let (l, r) = (bordo(0), bordo(1));
+    [primo, ultimo, l.0, l.1, 1.0 - r.0, 1.0 - r.1]
+}
+
 fn carte(dir: &Path) -> Result<()> {
     std::fs::create_dir_all(dir)?;
     Rametto::TUTTI.par_iter().try_for_each(|r| {
@@ -69,6 +115,9 @@ fn carte(dir: &Path) -> Result<()> {
             m.y,
             m.z
         );
+        let g = sagoma(&c);
+        let area = (g[1] - g[0]) * ((g[4] - g[2]) + (g[5] - g[3])) * 0.5;
+        println!("            Rametto::{r:?} => [{:.3}, {:.3}, {:.3}, {:.3}, {:.3}, {:.3}], // area {area:.2}", g[0], g[1], g[2], g[3], g[4], g[5]);
         // su fondo chiaro e schiarita: per guardarla
         for p in &mut c.v {
             for k in 0..3 {

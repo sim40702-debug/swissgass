@@ -10,6 +10,7 @@ use glam::{Vec2, Vec3};
 /// Fili per zolla nei tre livelli.
 pub const FILI: [usize; 3] = [240, 84, 26];
 
+#[derive(Clone, Copy)]
 struct Filo {
     x: f32,
     z: f32,
@@ -23,13 +24,16 @@ struct Filo {
 
 pub(super) fn costruisci(s: Specie, variante: usize, seme: u64) -> Vec<FormaVerde> {
     let mut caso = Caso::nuovo(seme);
+    if s == Specie::Canna {
+        return canna(variante, &mut caso);
+    }
     if s == Specie::Felce {
         return felce(variante, &mut caso);
     }
     let c = &mut caso;
     // altezza media, larghezza, piega
     let (alto, largo, piega, densita) = match s {
-        Specie::ErbaTosata => (0.070, 0.0050, 0.40, 1.0),
+        Specie::ErbaTosata => (0.105, 0.0072, 0.55, 1.0),
         Specie::ErbaPrato => (0.25, 0.0085, 0.62, 1.0),
         _ => (0.44, 0.0088, 0.78, 0.9),
     };
@@ -182,6 +186,67 @@ fn fiori(f: &mut FormaVerde, variante: usize, livello: usize, c: &mut Caso) {
             ]);
         }
     }
+}
+
+/// Un ciuffo di canne di palude: fusti alti con foglie strette e qualche pennacchio.
+fn canna(variante: usize, c: &mut Caso) -> Vec<FormaVerde> {
+    let alta = 1.55 + 0.3 * variante as f32;
+    let fili: Vec<Filo> = (0..46)
+        .map(|i| {
+            let (a, r) = (c.tra(0.0, std::f32::consts::TAU), 0.62 * c.uno().sqrt());
+            Filo {
+                x: a.cos() * r,
+                z: a.sin() * r,
+                alto: alta * c.tra(0.62, 1.15),
+                largo: if i % 3 == 0 { 0.016 } else { 0.026 },
+                ang: a + c.tra(-1.4, 1.4),
+                piega: c.tra(0.06, 0.42),
+                tono: c.tra(70.0, 190.0) as u8,
+            }
+        })
+        .collect();
+    [(46usize, 1.0f32, 3usize), (18, 1.7, 2), (7, 3.2, 1)]
+        .into_iter()
+        .enumerate()
+        .map(|(l, (quanti, largo, passi))| {
+            let mut f = FormaVerde::default();
+            for q in fili.iter().take(quanti) {
+                filo(
+                    &mut f,
+                    &Filo {
+                        largo: q.largo * largo,
+                        ..*q
+                    },
+                    passi,
+                    0,
+                );
+            }
+            let (w, h) = Rametto::Spiga.misura();
+            for q in fili.iter().take([5, 3, 1][l]) {
+                let lato = Vec3::new(q.ang.sin(), 0.0, q.ang.cos()) * w * 1.1;
+                let p = Vec3::new(q.x, q.alto * 0.62, q.z);
+                let v = |p: Vec3, u: f32, v: f32| Vertice {
+                    p,
+                    flette: 0.5,
+                    n: Vec3::Y,
+                    ao: 1.0,
+                    uv: Vec2::new(u, v),
+                    strato: Rametto::Spiga as u8,
+                    genere: Genere::Foglia,
+                    tono: 110,
+                    fase: 255,
+                };
+                let su = Vec3::Y * h;
+                f.quadro([
+                    v(p - lato, 0.0, 1.0),
+                    v(p + lato, 1.0, 1.0),
+                    v(p + lato + su, 1.0, 0.0),
+                    v(p - lato + su, 0.0, 0.0),
+                ]);
+            }
+            f
+        })
+        .collect()
 }
 
 /// Felce: una corona di fronde arcuate.

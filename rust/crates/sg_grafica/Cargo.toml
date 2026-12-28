@@ -12,6 +12,8 @@ sg_dati.workspace = true
 sg_forme.workspace = true
 bytemuck.workspace = true
 half.workspace = true
+# la stessa di Bevy: serve solo per i contatori dei punti (`SG_CONTI`)
+wgpu = { version = "30", default-features = false }
 rayon.workspace = true
 ab_glyph = "0.2.33"
 bevy = { workspace = true, features = [
