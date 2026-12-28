@@ -1,7 +1,8 @@
 //! Fotografie automatiche senza finestra: le stesse inquadrature della 0.18.0 (`tools/grafica/inquadrature.json`).
 
 use crate::guida::{Guida, SuoloVivo, metti_su_strada};
-use crate::occhio::Inquadratura;
+use crate::occhio::{Inquadratura, Vista};
+use sg_fisica::Comandi;
 use bevy::math::DVec3;
 use bevy::prelude::*;
 use bevy::render::render_resource::TextureFormat;
@@ -23,9 +24,11 @@ pub struct Opzioni {
     pub misura: UVec2,
     pub scala: f32,
     pub attesa: u32,
+    /// Profilo ed effetti con cui fotografare.
+    pub scelte: sg_dati::impostazioni::Impostazioni,
 }
 
-#[derive(Deserialize, Clone, Debug)]
+#[derive(Deserialize, Clone, Debug, Default)]
 struct Cam {
     #[serde(default)]
     assoluto: bool,
@@ -60,7 +63,26 @@ struct Voce {
     z: f64,
     ora: f32,
     meteo: String,
+    #[serde(default)]
     cam: Cam,
+    /// Fotografia in movimento: si guida per qualche secondo e si scatta senza fermarsi.
+    #[serde(default)]
+    moto: Option<Corsa>,
+}
+
+/// Comandi tenuti fissi per una fotografia in movimento.
+#[derive(Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+struct Corsa {
+    kmh: f64,
+    secondi: f32,
+    gas: f64,
+    freno: f64,
+    freno_dietro: f64,
+    sterzo: f64,
+    peso_dietro: f64,
+    /// `dietro`, `alta`, `casco`, `ruota`; vuoto = la telecamera dell'inquadratura, che segue la moto da ferma.
+    vista: String,
 }
 
 #[derive(Deserialize)]
@@ -176,9 +198,14 @@ pub fn gira(
         Res<sg_mondo::case::Case>,
     ),
     mut tmp: Query<(&mut Temporale, &mut Camera)>,
-    mut detto: Local<f32>,
-    compila: Res<sg_grafica::comune::InCompilazione>,
+    (mut detto, mut vista): (Local<f32>, ResMut<Vista>),
+    (compila, scala, mut sole): (
+        Res<sg_grafica::comune::InCompilazione>,
+        Res<crate::occhio::ScalaInterna>,
+        Query<&mut DirectionalLight, With<crate::occhio::LuceDelCielo>>,
+    ),
     mut esci: MessageWriter<AppExit>,
+
 ) {
     if r.in_corso {
         return;
@@ -211,6 +238,15 @@ pub fn gira(
             inq.guarda = m + avanti * c.guarda_avanti + DVec3::Y * c.guarda_alt;
         }
         inq.fov = 65.0;
+        guida.fissi = None;
+        if let Some(c) = &s.moto {
+            *vista = match c.vista.as_str() {
+                "alta" => Vista::Alta,
+                "casco" => Vista::Casco,
+                "ruota" => Vista::Ruota,
+                _ => Vista::Dietro,
+            };
+        }
         inq.segue = false;
         inq.su = Vec3::Y;
         amb.quota = inq.occhio.y as f32;
@@ -219,7 +255,10 @@ pub fn gira(
         nuvole.subito = 3;
         for (mut t, mut c) in &mut tmp {
             t.taglio += 1;
-            c.is_active = false;
+            // finché manca qualcosa si disegna piccolissimo: si fa prima. (Spegnere la telecamera no: Bevy perderebbe
+            // i cambi di visibilità avvenuti nel frattempo.)
+            t.scala = 0.08;
+            c.is_active = true;
         }
         r.contati = 1;
         return;
@@ -228,13 +267,24 @@ pub fn gira(
     // il mondo e le mappe devono essere pronti, poi l'upscaling si riempie
     let pronto = mondo.pronto() && mappe.pronte() && acque.pronte() && veicolo.0 && case.pronte();
     if !pronto && r.contati < 20_000 {
-        // finché manca qualcosa non si disegna: si fa prima
         r.contati = 2;
         nuvole.subito = 2;
+        // senza ombre finché si carica: con il disegno fatto dal processore costano più di tutto il resto
+        for mut l in &mut sole {
+            l.shadow_maps_enabled = false;
+        }
         let ora = r.inizio.elapsed().as_secs_f32();
         if ora - *detto > 5.0 {
             *detto = ora;
-            println!("{:.0} s: {} pezzi in corso, {} da fare, mappe {}", ora, mondo.in_corso, mondo.mancanti, mappe.stato());
+            println!(
+                "{ora:.0} s: {} pezzi in corso, {} da fare, mappe {}, acque {}, veicolo {}, case {}",
+                mondo.in_corso,
+                mondo.mancanti,
+                mappe.stato(),
+                acque.pronte(),
+                veicolo.0,
+                case.pronte()
+            );
         }
         std::thread::sleep(std::time::Duration::from_millis(5));
         return;
@@ -242,12 +292,23 @@ pub fn gira(
     if std::env::var("SG_TEMPI").is_ok() {
         println!("fotogramma {} a {:.1} s", r.contati, r.inizio.elapsed().as_secs_f32());
     }
-    for (_, mut c) in &mut tmp {
-        if !c.is_active {
-            c.is_active = true;
+    for mut l in &mut sole {
+        if !l.shadow_maps_enabled {
+            l.shadow_maps_enabled = true;
+        }
+    }
+    for (mut t, _) in &mut tmp {
+        if t.scala != scala.0 {
+            t.scala = scala.0;
+            t.taglio += 1;
         }
     }
     // i programmi della scheda video si compilano la prima volta che servono: finché mancano la foto sarebbe bucata
+    if compila.rotti() {
+        error!("un programma della scheda video è sbagliato: la foto non si può fare");
+        esci.write(AppExit::error());
+        return;
+    }
     if compila.quanti() > 0 && r.contati < 5000 {
         r.contati = r.contati.min(5);
         nuvole.subito = 2;
@@ -257,7 +318,32 @@ pub fn gira(
         std::thread::sleep(std::time::Duration::from_millis(30));
         return;
     }
-    if r.contati > r.attesa {
+    let mut attesa = r.attesa;
+    if let Some(c) = &s.moto {
+        // 30 fotogrammi al secondo di tempo del gioco, qualunque sia il tempo vero
+        // gli ultimi 20 si disegnano davvero (scie, fumo, telecamera); quelli prima solo la fisica
+        let tutti = (c.secondi * 30.0) as u32;
+        let disegnati = tutti.min(20);
+        attesa = 6 + disegnati;
+        if r.contati == 6 {
+            guida.sim.imposta_velocita(c.kmh / 3.6);
+            guida.fissi = Some(Comandi {
+                gas: c.gas,
+                freno_davanti: c.freno,
+                freno_dietro: c.freno_dietro,
+                sterzo: c.sterzo,
+                peso_dietro: c.peso_dietro,
+                peso_avanti: 0.0,
+            });
+            let Guida { sim, fissi: Some(com), .. } = &mut *guida else { return };
+            for _ in disegnati..tutti {
+                sim.avanza(1.0 / 30.0, com, &suolo.suolo);
+            }
+            guida.attiva = true;
+            inq.segue = !c.vista.is_empty();
+        }
+    }
+    if r.contati > attesa {
         r.in_corso = true;
         let percorso = r.cartella.join(format!("{}.png", s.id));
         scatta(&mut commands, &p, percorso);

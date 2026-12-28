@@ -14,6 +14,7 @@ path = "src/main.rs"
 [dependencies]
 sg_dati.workspace = true
 sg_fisica.workspace = true
+sg_audio.workspace = true
 sg_grafica.workspace = true
 sg_mondo.workspace = true
 big_space.workspace = true

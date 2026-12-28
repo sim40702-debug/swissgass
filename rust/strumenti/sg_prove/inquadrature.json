@@ -237,6 +237,78 @@
     "gy": 2.0,
     "gz": 20
    }
+  },
+  {
+   "id": "corsa_dietro",
+   "nome": "In movimento sul lungolago",
+   "x": 1247,
+   "z": 70,
+   "ora": 16,
+   "meteo": "sereno",
+   "moto": {
+    "kmh": 70,
+    "secondi": 1.5,
+    "gas": 0.5,
+    "vista": "dietro"
+   }
+  },
+  {
+   "id": "corsa_casco",
+   "nome": "Dal casco sul lungolago",
+   "x": 1247,
+   "z": 70,
+   "ora": 16,
+   "meteo": "sereno",
+   "moto": {
+    "kmh": 60,
+    "secondi": 1.2,
+    "gas": 0.5,
+    "vista": "casco"
+   }
+  },
+  {
+   "id": "corsa_ruota",
+   "nome": "Accanto alla ruota sotto la pioggia",
+   "x": 1200,
+   "z": -131,
+   "ora": 16,
+   "meteo": "pioggia_intensa",
+   "moto": {
+    "kmh": 80,
+    "secondi": 1.5,
+    "gas": 0.5,
+    "vista": "ruota"
+   }
+  },
+  {
+   "id": "corsa_derapata",
+   "nome": "Derapata con fumo",
+   "x": 1247,
+   "z": 70,
+   "ora": 16,
+   "meteo": "sereno",
+   "moto": {
+    "kmh": 70,
+    "secondi": 1.0,
+    "gas": 0.6,
+    "freno_dietro": 1.0,
+    "sterzo": 0.7,
+    "vista": "dietro"
+   }
+  },
+  {
+   "id": "corsa_pioggia_notte",
+   "nome": "Di notte sotto la pioggia, dal casco",
+   "x": 1188,
+   "z": -353,
+   "ora": 22.5,
+   "meteo": "pioggia_intensa",
+   "moto": {
+    "kmh": 45,
+    "secondi": 1.2,
+    "gas": 0.4,
+    "vista": "casco"
+   }
   }
  ]
 }

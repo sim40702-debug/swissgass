@@ -2,14 +2,15 @@
 // lampioni e faro. Costa meno di quello generico di Bevy e tutte le superfici risultano coerenti.
 
 import package::shaders::mondo::{
-    amb, PI, satura, quota, leggi_vicina, leggi_lontana, luce_volta, cielo_con_nuvole, cielo_sereno, grigio,
-    rumore4_livello, aria, esposizione, qualita, luci_accese,
+    amb, PI, satura, quota, puntini, leggi_vicina, leggi_lontana, luce_volta, cielo_con_nuvole, cielo_sereno, grigio,
+    rumore4_livello, aria, esposizione, qualita, luci_accese, luce_a_terra,
 };
 import bevy_pbr::render::mesh_view_bindings as vb;
 import bevy_pbr::render::mesh_view_bindings::view;
 import bevy_pbr::render::mesh_view_types as vt;
 import bevy_pbr::render::shadows::fetch_directional_shadow;
 import bevy_pbr::render::clustered_forward as cluster;
+import bevy_pbr::render::view_transformations::{position_ndc_to_world, position_world_to_ndc};
 
 struct Punto {
     p: vec3<f32>,          // posizione nello spazio di disegno
@@ -170,15 +171,16 @@ fn riflesso(p: vec3<f32>, r: vec3<f32>, ruvido: f32) -> vec3<f32> {
     return mix(c, giu, smoothstep(0.02 + ruvido * 0.3, -0.12 - ruvido * 0.5, r.y));
 }
 
-fn faro_moto(s: Punto, f0: vec3<f32>, diffuso: vec3<f32>) -> vec3<f32> {
-    if amb.faro_pos.w <= 0.0 { return vec3(0.0); }
-    let q = amb.faro_pos.xyz - s.p;
+/// Luce del faro della moto in un punto dell'aria o del suolo: xyz verso il faro, w = illuminamento (già esposto).
+fn luce_del_faro(p: vec3<f32>) -> vec4<f32> {
+    if amb.faro_pos.w <= 0.0 { return vec4(0.0); }
+    let q = amb.faro_pos.xyz - p;
     let d2 = dot(q, q);
-    if d2 > 14400.0 { return vec3(0.0); }
+    if d2 > 14400.0 { return vec4(0.0); }
     let l = q / sqrt(d2);
     let asse = amb.faro_dir.xyz;
     let c = dot(-l, asse);
-    if c < 0.5 { return vec3(0.0); }
+    if c < 0.5 { return vec4(0.0); }
     // profilo di un anabbagliante: largo e basso, con il taglio sfumato in alto e il centro più forte
     let destra = normalize(cross(asse, vec3(0.0, 1.0, 0.0)));
     let alto = cross(destra, asse);
@@ -186,16 +188,36 @@ fn faro_moto(s: Punto, f0: vec3<f32>, diffuso: vec3<f32>) -> vec3<f32> {
     let y = dot(-l, alto) / c;
     let largo = exp(-x * x * 3.2) * 0.35 + exp(-x * x * 22.0) * 0.9;
     let taglio = smoothstep(0.045 + abs(x) * 0.05, -0.035, y);
-    let sotto = exp(-max(-y - 0.02, 0.0) * 5.5);
+    let sotto = exp(-max(-y - 0.03, 0.0) * 8.0);
     let forza = largo * taglio * sotto + 0.012 * smoothstep(0.55, 0.95, c);
-    let e = vec3(1.0, 0.95, 0.86) * (amb.faro_pos.w * forza / max(d2, 1.0));
-    return una_luce(s, f0, diffuso, l, e, 0.0);
+    return vec4(l, amb.faro_pos.w * forza / max(d2, 1.0));
+}
+
+fn faro_moto(s: Punto, f0: vec3<f32>, diffuso: vec3<f32>) -> vec3<f32> {
+    let f = luce_del_faro(s.p);
+    if f.w <= 0.0 { return vec3(0.0); }
+    return una_luce(s, f0, diffuso, f.xyz, vec3(1.0, 0.95, 0.86) * f.w, 0.0);
+}
+
+/// Luce media che arriva da ogni parte in un punto dell'aria (gocce, fiocchi, fumo): già divisa per pi greco.
+/// `avanti`: quanto conta il sole quando sta dietro alla particella.
+fn luce_in_aria(p: vec3<f32>, v: vec3<f32>, avanti: f32) -> vec3<f32> {
+    let vic = leggi_vicina(p);
+    let lon = leggi_lontana(p.xz);
+    let y = quota(p);
+    let cielo = mix(1.0, vic.y, satura((vic.z - y) / 7.0)) * mix(1.0, lon.y, 0.85);
+    let sole = smoothstep(lon.x - 6.0, lon.x + 14.0, y + 4.0) * smoothstep(vic.x - 0.6, vic.x + 1.4, y + 0.6);
+    let fase = 0.22 + avanti * pow(satura(dot(-v, amb.luce_dir.xyz)), 6.0);
+    var c = luce_volta(vec3(0.0, 1.0, 0.0)) * 0.8 * cielo + amb.luce.rgb * sole * fase / PI * 1.6;
+    if luci_accese() > 0.0 { c += luce_a_terra(p.xz) * esposizione() * luci_accese() / PI * 0.7; }
+    c += vec3(1.0, 0.95, 0.86) * luce_del_faro(p).w / PI * 0.8;
+    return c;
 }
 
 fn lampade(s: Punto, f0: vec3<f32>, diffuso: vec3<f32>) -> vec3<f32> {
     var ris = vec3(0.0);
     let vista = (view.view_from_world * vec4(s.p, 1.0)).z;
-    let indice = cluster::view_fragment_cluster_index(s.pixel.xy, vista, false);
+    let indice = cluster::view_fragment_cluster_index(s.pixel.xy * view.viewport.zw / view.main_pass_viewport.zw, vista, false);
     let gruppi = cluster::unpack_clusterable_object_index_ranges(indice);
     for (var i = gruppi.first_point_light_index_offset; i < gruppi.first_reflection_probe_index_offset; i++) {
         let id = cluster::get_clusterable_object_id(i);
@@ -220,6 +242,107 @@ fn lampade(s: Punto, f0: vec3<f32>, diffuso: vec3<f32>) -> vec3<f32> {
     return ris;
 }
 
+// ------------------------------------------------------------------------------------- vicino, dallo schermo
+
+fn ndc_da_pixel(px: vec2<f32>, z: f32) -> vec3<f32> {
+    let uv = px / view.main_pass_viewport.zw;
+    return vec3(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, z);
+}
+
+/// Quanto gli oggetti vicini chiudono il cielo attorno al punto (1 = niente). Legge la profondità già disegnata: pochi
+/// campioni a caso per pixel, l'upscaling temporale li fonde.
+fn occlusione_vicina(p: vec3<f32>, n: vec3<f32>, pixel: vec2<f32>, vista: f32) -> f32 {
+    let giri = i32(amb.regole.x);
+    if giri <= 0 || vista > 90.0 { return 1.0; }
+    let raggio = 0.9;
+    let r_px = min(raggio * view.clip_from_view[1][1] * view.main_pass_viewport.w * 0.5 / vista, 90.0);
+    if r_px < 1.5 { return 1.0; }
+    let c1 = puntini(pixel);
+    let c2 = fract(c1 * 7.31 + 0.41);
+    var somma = 0.0;
+    for (var i = 0; i < giri; i++) {
+        let a = (f32(i) + c1) * 2.399963 + c2 * 6.2831853;
+        let r = r_px * sqrt((f32(i) + c2) / f32(giri));
+        let px = pixel + vec2(cos(a), sin(a)) * max(r, 1.0);
+        let q2 = clamp(px, vec2(0.0), view.main_pass_viewport.zw - 1.0);
+        let z = textureLoad(vb::depth_prepass_texture, vec2<i32>(q2), 0);
+        let v = position_ndc_to_world(ndc_da_pixel(q2, max(z, 1e-7))) - p;
+        let d2 = dot(v, v);
+        somma += max(dot(v, n) - 0.012 - vista * 0.0016, 0.0) / (d2 + 0.012) * satura(1.6 - d2 / (raggio * raggio));
+    }
+    let chiuso = satura(1.0 - somma * 0.62 / f32(giri) * raggio);
+    return mix(chiuso, 1.0, smoothstep(55.0, 90.0, vista));
+}
+
+/// Ombra di contatto: pochi passi verso il sole sulla profondità, dove le ombre a cascata non arrivano al dettaglio.
+fn ombra_contatto(p: vec3<f32>, ng: vec3<f32>, l: vec3<f32>, pixel: vec2<f32>, vista: f32) -> f32 {
+    let passi = i32(amb.regole.y);
+    if passi <= 0 || vista > 45.0 { return 1.0; }
+    let lunga = 0.05 + vista * 0.018;
+    let trema = puntini(pixel + 17.0);
+    var q = p + ng * (0.004 + vista * 0.0012);
+    let passo = l * lunga / f32(passi);
+    q += passo * trema;
+    for (var i = 0; i < passi; i++) {
+        q += passo;
+        let nd = position_world_to_ndc(q);
+        if any(abs(nd.xy) > vec2(1.0)) { return 1.0; }
+        let px = vec2(nd.x * 0.5 + 0.5, 0.5 - nd.y * 0.5) * view.main_pass_viewport.zw;
+        let z = textureLoad(vb::depth_prepass_texture, vec2<i32>(px), 0);
+        if z > nd.z {
+            // near / z = distanza: solo oggetti sottili o appoggiati, non quelli davanti
+            let dietro = view.clip_from_view[3][2] / nd.z - view.clip_from_view[3][2] / z;
+            if dietro < lunga * 0.9 + 0.02 { return smoothstep(30.0, 45.0, vista); }
+        }
+    }
+    return 1.0;
+}
+
+/// Riflesso di ciò che è sullo schermo, preso dal fotogramma di prima. Dove non si trova niente resta `base`.
+fn riflesso_schermo(p: vec3<f32>, r: vec3<f32>, base: vec3<f32>, pixel: vec2<f32>, ruvido: f32) -> vec3<f32> {
+    let passi = i32(amb.regole.z);
+    if passi <= 0 { return base; }
+    let d = distance(p, view.world_position);
+    if d > 160.0 { return base; }
+    let trema = puntini(pixel);
+    var a = 0.10 + d * 0.02;
+    var q = p + r * a * trema;
+    var prima = q;
+    for (var i = 0; i < passi; i++) {
+        prima = q;
+        q += r * a;
+        let nd = position_world_to_ndc(q);
+        if any(abs(nd.xy) > vec2(1.0)) || nd.z <= 0.0 { return base; }
+        let u = vec2(nd.x * 0.5 + 0.5, 0.5 - nd.y * 0.5);
+        let z = textureLoad(vb::depth_prepass_texture, vec2<i32>(u * view.main_pass_viewport.zw), 0);
+        if z > nd.z && z > 0.0 {
+            let near = view.clip_from_view[3][2];
+            let fuori = near / nd.z - near / z;
+            if fuori < a * 1.8 + 0.25 {
+                // due passi indietro a metà per centrare il punto
+                var lo = prima;
+                var hi = q;
+                for (var k = 0; k < 3; k++) {
+                    let m = (lo + hi) * 0.5;
+                    let nm = position_world_to_ndc(m);
+                    let zm = textureLoad(vb::depth_prepass_texture, vec2<i32>(vec2(nm.x * 0.5 + 0.5, 0.5 - nm.y * 0.5) * view.main_pass_viewport.zw), 0);
+                    if zm > nm.z { hi = m; } else { lo = m; }
+                }
+                let nh = position_world_to_ndc(hi);
+                let uh = vec2(nh.x * 0.5 + 0.5, 0.5 - nh.y * 0.5);
+                // dove stava quel punto nel fotogramma di prima
+                let uv = uh - textureLoad(vb::motion_vector_prepass_texture, vec2<i32>(uh * view.main_pass_viewport.zw), 0).xy;
+                if any(uv < vec2(0.0)) || any(uv > vec2(1.0)) { return base; }
+                let bordo = satura((1.0 - max(abs(nd.x), abs(nd.y))) * 7.0) * satura(2.0 - d / 80.0);
+                let col = textureSampleLevel(vb::view_transmission_texture, vb::view_transmission_sampler, uv * view.main_pass_viewport.zw / view.viewport.zw, 0.0).rgb;
+                return mix(base, col, bordo * smoothstep(0.55, 0.2, ruvido));
+            }
+        }
+        a *= 1.38;
+    }
+    return base;
+}
+
 /// Tutta la luce che un punto manda verso l'occhio, senza l'aria in mezzo.
 fn illumina(s_in: Punto) -> vec3<f32> {
     var s = s_in;
@@ -227,13 +350,12 @@ fn illumina(s_in: Punto) -> vec3<f32> {
     let diffuso = s.colore * (1.0 - s.metallo);
     let trasp = max(max(s.passa.r, s.passa.g), s.passa.b);
     let nl = dot(s.n, amb.luce_dir.xyz);
-    let vis = visibilita(s.p, s.ng, s.pixel, nl > 0.0 || trasp > 0.0);
+    var vis = visibilita(s.p, s.ng, s.pixel, nl > 0.0 || trasp > 0.0);
 
-    var ao = s.ao;
-    @if(SCREEN_SPACE_AMBIENT_OCCLUSION) {
-        ao *= textureLoad(vb::screen_space_ambient_occlusion_texture, vec2<i32>(s.pixel.xy), 0).r;
-    }
+    let vista = -(view.view_from_world * vec4(s.p, 1.0)).z;
+    let ao = s.ao * occlusione_vicina(s.p, s.ng, s.pixel.xy, vista);
     let cielo = vis.cielo * ao;
+    if vis.sole > 0.02 && nl > 0.0 { vis.sole *= ombra_contatto(s.p, s.ng, amb.luce_dir.xyz, s.pixel.xy, vista); }
 
     // diretta
     var c = una_luce(s, f0, diffuso, amb.luce_dir.xyz, amb.luce.rgb * vis.sole * mix(1.0, ao, 0.35), 0.0002);
@@ -255,10 +377,20 @@ fn illumina(s_in: Punto) -> vec3<f32> {
     if s.vernice > 0.0 {
         let nvg = max(dot(s.ng, s.v), 1e-3);
         let fc = (0.04 + 0.96 * pow(1.0 - nvg, 5.0)) * s.vernice;
-        var lucido = riflesso(s.p, reflect(-s.v, s.ng), 0.05);
+        let rg = reflect(-s.v, s.ng);
+        var lucido = riflesso(s.p, rg, 0.05);
+        if s.vernice > 0.25 { lucido = riflesso_schermo(s.p, rg, lucido, s.pixel.xy, 0.05 + (1.0 - s.vernice) * 0.3); }
         c = c * (1.0 - fc) + lucido * fc * mix(chiuso, 1.0, 0.3);
     }
-    if luci_accese() > 0.0 { c += lampade(s, f0, diffuso); }
+    if luci_accese() > 0.0 {
+        c += lampade(s, f0, diffuso);
+        // i lampioni oltre una settantina di metri non sono luci vere: resta la loro macchia di luce a terra
+        let lontano = smoothstep(55.0, 85.0, distance(s.p, view.world_position));
+        if lontano > 0.0 {
+            let e = luce_a_terra(s.p.xz) * esposizione() * luci_accese() * lontano;
+            c += diffuso / PI * e * (0.35 + 0.65 * satura(s.n.y));
+        }
+    }
     c += faro_moto(s, f0, diffuso);
     return c + s.luce_propria;
 }

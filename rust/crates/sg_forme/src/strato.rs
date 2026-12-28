@@ -27,7 +27,7 @@ strati! {
     Lastre = "lastre", 4.0, 0.6, [160, 157, 150];
     Porfido = "porfido", 2.0, 0.5, [112, 98, 92];
     Ciottoli = "ciottoli", 2.0, 0.5, [140, 134, 124];
-    Granito = "granito", 2.0, 0.4, [165, 163, 160];
+    Granito = "granito", 0.8, 0.4, [165, 163, 160];
     IntonacoLiscio = "intonaco_liscio", 4.0, 0.8, [225, 222, 215];
     IntonacoRuvido = "intonaco_ruvido", 2.0, 0.8, [222, 218, 208];
     IntonacoVecchio = "intonaco_vecchio", 4.0, 0.9, [205, 196, 178];

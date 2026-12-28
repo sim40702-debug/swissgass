@@ -1,0 +1,20 @@
+[package]
+name = "sg_audio"
+description = "Suono sintetizzato in tempo reale: motori, gomme, vento, ambiente (senza Bevy, nessun file audio)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sg_dati.workspace = true
+sg_fisica.workspace = true
+thiserror.workspace = true
+# Uscita verso la scheda audio
+cpal = "0.18"
+# Coda senza attese verso il filo del suono (ultimo stato, colpi, eventi)
+rtrb = "0.4"
+
+[lints]
+workspace = true

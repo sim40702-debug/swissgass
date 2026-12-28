@@ -76,8 +76,8 @@ fn halton(mut i: u32, base: u32) -> f32 {
 
 fn misura_interna(piena: UVec2, scala: f32) -> UVec2 {
     // multipli di 8: i passaggi a metà e un quarto di risoluzione combaciano
-    let m = (piena.as_vec2() * scala.clamp(0.4, 1.0) / 8.0).round() * 8.0;
-    m.as_uvec2().max(UVec2::splat(64)).min(piena)
+    let m = (piena.as_vec2() * scala.clamp(0.05, 1.0) / 8.0).round() * 8.0;
+    m.as_uvec2().max(UVec2::splat(32)).min(piena)
 }
 
 fn prepara_vista(

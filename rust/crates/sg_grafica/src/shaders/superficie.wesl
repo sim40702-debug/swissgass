@@ -1,5 +1,5 @@
 // Superficie generica del mondo.
-import package::shaders::mondo::{amb, satura, quota, rumore4, notte, caso2};
+import package::shaders::mondo::{amb, satura, quota, rumore4, luci_accese, esposizione, caso2};
 import package::shaders::luce::{Punto, punto_nuovo, colore_finale, bagna};
 import package::shaders::strati::{leggi, leggi_vario, mescola, terna};
 import bevy_pbr::render::{forward_io::VertexOutput, mesh_view_bindings::view};
@@ -46,5 +46,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) davanti: bool) -> @location
     s.ao = m.ao * in.color.a;
     let su = satura(s.ng.y * 2.0 - 0.6);
     bagna(&s, amb.suolo.x * mix(0.35, 1.0, su), dati.y);
+    if in.uv_b.y >= 10.0 {
+        // si accende con i lampioni: il parametro dice quante centinaia di cd/m2
+        s.luce_propria = in.color.rgb * ((in.uv_b.y - 10.0) * 100.0 * luci_accese() * esposizione());
+    }
     return colore_finale(s);
 }

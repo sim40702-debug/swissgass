@@ -436,9 +436,9 @@ fn luci(guida: Res<Guida>, amb: Res<Ambiente>, parti: Res<Parti>, mut mat: ResMu
     let dir = g * Vec3::new(0.0, -0.02, -1.0).normalize();
     let espo = gpu.sh[2].w;
     // 22 000 candele al centro del fascio
-    let forza = if v.caduta > 0.0 { 0.0 } else { 22_000.0 * buio * espo };
+    let forza = if v.caduta > 0.0 { 0.0 } else { 30_000.0 * buio * espo };
     gpu.faro_pos = p.extend(forza);
-    gpu.faro_dir = dir.extend(0.0);
+    gpu.faro_dir = dir.extend(gpu.faro_dir.w);
 }
 
 pub struct VeicoloPlugin;

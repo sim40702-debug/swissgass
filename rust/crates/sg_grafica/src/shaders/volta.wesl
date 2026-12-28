@@ -27,21 +27,21 @@ fn stelle(d: vec3<f32>) -> vec3<f32> {
     if m.x > m.y && m.x > m.z { uv = q.yz / m.x; faccia = select(0u, 1u, q.x < 0.0); }
     else if m.y > m.z { uv = q.xz / m.y; faccia = select(2u, 3u, q.y < 0.0); }
     else { uv = q.xy / m.z; faccia = select(4u, 5u, q.z < 0.0); }
-    let pixel = 1.4 / (view.clip_from_view[1][1] * view.main_pass_viewport.w * 0.5);
+    let pixel = 1.0 / (view.clip_from_view[1][1] * view.main_pass_viewport.w * 0.5);
     for (var k = 0u; k < 2u; k++) {
-        let n = select(26.0, 90.0, k == 1u);
+        let n = select(17.0, 60.0, k == 1u);
         let g = uv * n;
         let cella = floor(g);
         let seme = u32(i32(cella.x) + 512) * 7919u + u32(i32(cella.y) + 512) * 104729u + faccia * 15485863u + k * 31u;
         let cx = caso1(seme);
         let cy = caso1(seme + 1u);
         let forza = caso1(seme + 2u);
-        if forza < 0.45 { continue; }
         let dove = (cella + 0.15 + 0.7 * vec2(cx, cy) - g) / n;
         let r = length(dove) / pixel;
-        let mag = pow((forza - 0.45) / 0.55, select(5.0, 7.0, k == 1u));
+        // come nel cielo vero: per ogni stella forte ce ne sono molte sempre più deboli
+        let mag = min(0.012 / pow(1.0 - forza + 0.002, 0.85), 1.6);
         let tinta = mix(vec3(1.0, 0.82, 0.66), vec3(0.72, 0.84, 1.0), caso1(seme + 3u));
-        ris += tinta * mag * exp(-r * r * 1.6) * select(5.0, 1.6, k == 1u);
+        ris += tinta * mag * exp(-r * r * 3.4) * select(1.7, 0.6, k == 1u);
     }
     // via lattea: una fascia di stelle che non si distinguono
     let asse = normalize(vec3(0.45, 0.32, 0.83));

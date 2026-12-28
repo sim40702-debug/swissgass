@@ -321,10 +321,10 @@ impl Cantiere<'_> {
                         };
                         coperto = self.rete.coperto(q.x, q.y, c.p.y, indice, 0.0, false);
                     } else if !s.galleria
-                        && let Some(a) = rete.quota_su_altra(indice, q.x, q.y, y)
+                        && let Some((a, disegnata)) = rete.quota_su_altra(indice, q.x, q.y, y)
                     {
                         y = a - 0.012;
-                        coperto = true;
+                        coperto = disegnata;
                     } else if rete.quota_piazza(q.x, q.y, y).is_some_and(|p| (p - y).abs() < 0.6) {
                         y -= 0.05;
                         coperto = true;

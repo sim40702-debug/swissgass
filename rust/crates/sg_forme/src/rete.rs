@@ -389,13 +389,16 @@ impl Rete {
     }
 
     /// Quota della strada più importante di `s` la cui carreggiata copre il punto: i bordi di chi entra seguono quel piano.
-    pub fn quota_su_altra(&self, s: u32, x: f64, z: f64, y: f64) -> Option<f64> {
+    ///
+    /// Il secondo valore dice se lì l'altra è disegnata davvero: oltre la sua fine il nastro non c'è più, e scartare il
+    /// proprio pezzo lascerebbe un buco nell'asfalto.
+    pub fn quota_su_altra(&self, s: u32, x: f64, z: f64, y: f64) -> Option<(f64, bool)> {
         let strade = &self.regione.strade;
         let io = &strade[s as usize];
-        let (mut quota, mut grado) = (None, io.grado);
+        let (mut quota, mut grado, mut disegnata) = (None, io.grado, false);
         self.vicini(x, z, |o, i| {
             let altra = &strade[o as usize];
-            if o == s || altra.grado >= grado || altra.galleria {
+            if o == s || altra.grado >= grado || altra.galleria || altra.sotto_piazza {
                 return;
             }
             if altra.ponte && !io.riempimento {
@@ -408,11 +411,14 @@ impl Rete {
             }
             let q = a.y + (b.y - a.y) * t;
             if (q - y).abs() <= 3.0 {
+                let ultimo = altra.punti.len() as u32 - 2;
+                let oltre = (i == 0 && t <= 0.0) || (i == ultimo && t >= 1.0);
+                disegnata |= !oltre;
                 quota = Some(q);
                 grado = altra.grado;
             }
         });
-        quota
+        quota.map(|q| (q, disegnata))
     }
 
     /// Strada (non galleria) più vicina entro `raggio`: strada, segmento, t, distanza.
