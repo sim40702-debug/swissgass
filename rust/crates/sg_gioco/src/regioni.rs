@@ -4,11 +4,12 @@
 use crate::aggiornamenti::{PROGETTO, leggi};
 use bevy::prelude::*;
 use sg_dati::formato::VERSIONE_FORMATO;
+use sg_dati::impostazioni::cartella_scaricate;
 use sg_dati::scarico::{self, ErroreScarico, Manifesto, Voce};
 use sg_mondo::Magazzino;
 use sg_ui::{Avvisi, Regioni, Richiesta, StatoRegione};
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -16,11 +17,6 @@ use std::sync::{Arc, Mutex, PoisonError};
 /// Cartella dei dati sul sito; il numero è quello del formato: un gioco vecchio non trova dati che non sa leggere.
 fn sito() -> String {
     format!("https://github.com/{PROGETTO}/releases/download/swissgass-rs-dati-v{VERSIONE_FORMATO}")
-}
-
-/// Le regioni scaricate stanno nella cartella personale, mai nel programma: un aggiornamento non le cancella.
-pub fn cartella() -> PathBuf {
-    sg_dati::impostazioni::cartella().join("regioni")
 }
 
 enum Notizia {
@@ -102,9 +98,9 @@ impl Lavori {
         let manda = self.manda.clone();
         std::thread::spawn(move || {
             let r = match leggi(&format!("{}/manifesto.json", sito())) {
-                Ok((200, t)) => elenco(&t, &cartella()).inspect(|v| {
+                Ok((200, t)) => elenco(&t, &cartella_scaricate()).inspect(|v| {
                     for (voce, _) in v.iter().filter(|v| v.1 == StatoRegione::Arrivata) {
-                        if let Err(e) = mag.aggiungi(&cartella().join(&voce.nome)) {
+                        if let Err(e) = mag.aggiungi(&cartella_scaricate().join(&voce.nome)) {
                             warn!("{e}");
                         }
                     }
@@ -138,7 +134,7 @@ impl Lavori {
             let r = scarico::scarica(
                 &sito(),
                 &voce,
-                &cartella(),
+                &cartella_scaricate(),
                 &scarico::Opzioni::default(),
                 |fatti, tutti| {
                     let n = (fatti * 100 / tutti.max(1)) as u8;

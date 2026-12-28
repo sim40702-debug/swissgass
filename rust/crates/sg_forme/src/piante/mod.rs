@@ -18,7 +18,7 @@ pub mod scheletro;
 use glam::{Vec2, Vec3};
 
 /// Cambia quando cambia la forma delle piante: le immagini lontane di `natura.sgn` vanno rifatte.
-pub const VERSIONE_PIANTE: u32 = 3;
+pub const VERSIONE_PIANTE: u32 = 4;
 
 /// Che cosa rappresenta un vertice: lo shader si comporta di conseguenza.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -171,6 +171,8 @@ specie! {
     Ceppo = "ceppo", 2, 0;
     /// Canneto delle rive naturali.
     Canna = "canna", 3, 0;
+    /// Cedro alto 30 m, a palchi larghi e piatti: quello accanto alla stazione di Locarno.
+    Cedro = "cedro", 2, 1;
 }
 
 impl Specie {
@@ -204,7 +206,7 @@ impl Specie {
 pub fn costruisci(s: Specie, variante: usize) -> Pianta {
     let seme = 1000 * (s as u64 + 1) + variante as u64;
     let livelli = match s {
-        Specie::Abete | Specie::Larice | Specie::Cipresso => {
+        Specie::Abete | Specie::Larice | Specie::Cipresso | Specie::Cedro => {
             conifere::costruisci(s, variante, seme)
         }
         Specie::PalmaCinese | Specie::PalmaPennata => palme::costruisci(s, variante, seme),

@@ -4,6 +4,7 @@ pub mod app;
 pub mod benchmark;
 pub mod contorno;
 pub mod diagnosi;
+pub mod dintorni;
 pub mod foto;
 pub mod guida;
 pub mod interfaccia;

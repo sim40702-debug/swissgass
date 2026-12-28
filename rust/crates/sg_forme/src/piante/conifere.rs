@@ -15,6 +15,7 @@ pub(super) fn costruisci(s: Specie, variante: usize, seme: u64) -> Vec<FormaVerd
     let k = variante as f32 / (s.varianti() - 1) as f32;
     let i = match s {
         Specie::Cipresso => cipresso(k, c),
+        Specie::Cedro => cedro(k, c),
         Specie::Larice => palchi(false, k, c),
         _ => palchi(true, k, c),
     };
@@ -189,6 +190,115 @@ fn palchi(abete: bool, k: f32, c: &mut Caso) -> Impalcatura {
             tono: 150,
             fase: 100,
             ciuffo: sul_tronco(alta - 1.6),
+            specchio: false,
+        });
+    }
+    Impalcatura {
+        rami,
+        carte,
+        altezza: alta,
+    }
+}
+
+/// Cedro: un tronco grosso e palchi quasi orizzontali, larghi e staccati tra loro, con la cima appiattita.
+fn cedro(k: f32, c: &mut Caso) -> Impalcatura {
+    let alta = 29.0 + 1.5 * k;
+    let storto = c.tra(0.0, std::f32::consts::TAU);
+    let asse = |y: f32| {
+        let s = (y / alta).max(0.0);
+        Vec3::new(
+            (s * 3.1 + storto).sin() * 0.35 * s,
+            y,
+            (s * 2.3 + storto).cos() * 0.35 * s,
+        )
+    };
+    let grosso = |y: f32| 0.55 * (1.0 - (y / alta).clamp(0.0, 1.0)).powf(1.15) + 0.03;
+    let mut rami = vec![Ramo {
+        punti: (0..=20)
+            .map(|i| {
+                let y = -0.5 + (alta - 0.3) * i as f32 / 20.0;
+                (asse(y), grosso(y))
+            })
+            .collect(),
+        ordine: 0,
+    }];
+    let (rl, ra) = Rametto::Abete.misura();
+    let mut carte = Vec::new();
+    let palchi = 17;
+    let mut giro = c.tra(0.0, std::f32::consts::TAU);
+    for p in 0..palchi {
+        let t = 0.17 + 0.80 * (p as f32 / (palchi - 1) as f32).powf(0.92);
+        let largo = 7.2 * (1.0 - ((t - 0.17) / 0.86).powf(2.2)).max(0.03).sqrt();
+        let quanti = if t > 0.85 { 3 } else { 4 };
+        giro += 1.1;
+        for q in 0..quanti {
+            let ang =
+                giro + (q as f32 + c.tra(-0.25, 0.25)) / quanti as f32 * std::f32::consts::TAU;
+            let fuori = Vec3::new(ang.cos(), 0.0, ang.sin());
+            let fianco = Vec3::new(-ang.sin(), 0.0, ang.cos());
+            let l = largo * c.tra(0.72, 1.12);
+            let da = asse(alta * t - l * 0.10 + c.tra(-0.45, 0.45));
+            // sale un poco e poi si distende: la punta pende appena
+            let punto = |u: f32| da + fuori * (l * u) + Vec3::Y * (l * (0.22 * u - 0.13 * u * u));
+            let r0 = (grosso(da.y) * 0.42).min(0.16);
+            rami.push(Ramo {
+                punti: (0..=5)
+                    .map(|i| {
+                        let u = i as f32 / 5.0;
+                        (punto(u), r0 * (1.0 - u * 0.85))
+                    })
+                    .collect(),
+                ordine: 1,
+            });
+            // il palco: un ventaglio piatto di rametti sui due lati del ramo
+            let n = (5.5 + l * 3.9) as usize;
+            let tono = c.tra(70.0, 170.0);
+            for i in 0..n {
+                let u = 0.22 + 0.80 * (i as f32 + c.uno()) / n as f32;
+                let s = if i % 2 == 0 { 1.0 } else { -1.0 };
+                let apre = l * 0.36 * (1.0 - ((u - 0.55) / 0.6).powi(2)).max(0.05).sqrt();
+                let lato = s * apre * c.uno().sqrt();
+                let dove = punto(u) + fianco * lato + Vec3::Y * c.tra(-0.45, 0.35);
+                let pende = c.capita(0.42);
+                let verso = if pende {
+                    (Vec3::NEG_Y * 0.8 + fuori * 0.9 + sfera(c) * 0.4).normalize_or(Vec3::NEG_Y)
+                } else {
+                    (fuori + fianco * (s * c.tra(0.3, 1.0)) + Vec3::Y * c.tra(-0.12, 0.10))
+                        .normalize_or(fuori)
+                };
+                let faccia = if pende {
+                    (fuori + sfera(c) * 0.5).normalize_or(fuori)
+                } else {
+                    (Vec3::Y + sfera(c) * 0.55).normalize_or(Vec3::Y)
+                };
+                let sc = c.tra(1.75, 2.5);
+                carte.push(Carta {
+                    p: dove - verso * ra * sc * 0.4,
+                    verso,
+                    faccia,
+                    largo: rl * sc,
+                    lungo: ra * sc,
+                    strato: Rametto::Abete,
+                    tono: (tono + c.tra(-28.0, 28.0)).clamp(0.0, 255.0) as u8,
+                    fase: (c.uno() * 255.0) as u8,
+                    ciuffo: punto(u * 0.8) - Vec3::Y * 0.8,
+                    specchio: c.capita(0.5),
+                });
+            }
+        }
+    }
+    for _ in 0..14 {
+        let v = (sfera(c) + Vec3::Y * 0.7).normalize_or(Vec3::Y);
+        carte.push(Carta {
+            p: asse(alta - 0.9) + sfera(c) * 0.5,
+            verso: v,
+            faccia: sfera(c),
+            largo: rl,
+            lungo: ra,
+            strato: Rametto::Abete,
+            tono: 140,
+            fase: 100,
+            ciuffo: asse(alta - 2.0),
             specchio: false,
         });
     }

@@ -249,6 +249,7 @@ fn stazione(
     let (Some(mag), Some(vetro), Some(vita), Some(forme)) = (mag, vetro, vita, forme) else {
         return;
     };
+    // le regioni arrivano e se ne vanno mentre si guida
     let nuove = auto.0 != Some(mag.generazione());
     if !nuove && fatto.is_some_and(|p| p.distance(inq.occhio) < 1.5) {
         return;
