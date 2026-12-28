@@ -76,7 +76,9 @@ pub struct ArredoVivo {
     grezzi: Forme,
     pronti: HashMap<(Modello, u8), Pronta>,
     aloni: HashMap<Modello, Handle<Mesh>>,
-    linee: Option<Vec<Linea>>,
+    /// Funivie e funicolari delle regioni caricate, e la generazione con cui si sono contate.
+    linee: Vec<Linea>,
+    linee_di: Option<u32>,
     vetture: Vec<Copia>,
     mancanti: Option<usize>,
     /// L'ultimo giro ha ancora cambiato qualcosa.
@@ -451,13 +453,13 @@ fn aggiorna(
         for x in -3..=3 {
             let id = IdTassello::new(centro.ix + x, centro.iz + z);
             let d = distanza(id, o.x, o.z);
-            if mag.esiste(id) && d < RAGGIO {
+            if mag.viva(id) && d < RAGGIO {
                 voglie.push((d, id));
             }
         }
     }
     voglie.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let mut mancanti = 0;
+    let mut mancanti = mag.in_arrivo();
     for (_, id) in &voglie {
         if vivo.tasselli.contains_key(id) {
             continue;
@@ -547,13 +549,25 @@ fn aggiorna(
         }
     }
     // 4. funivie e funicolari
-    let linee = vivo.linee.get_or_insert_with(|| {
-        mag.regioni()
+    if vivo.linee_di != Some(mag.generazione()) {
+        vivo.linee_di = Some(mag.generazione());
+        // la stessa funivia può stare in due regioni: è di quella che ha il suo punto di mezzo
+        vivo.linee = mag
+            .regioni()
             .iter()
-            .flat_map(|r| opere::linee_mobili(&r.rete))
-            .collect()
-    });
-    let vicine: Vec<Oggetto> = linee
+            .flat_map(|r| {
+                let n = r.numero;
+                opere::linee_mobili(&r.rete).into_iter().map(move |l| (n, l))
+            })
+            .filter(|(n, l)| {
+                let v = &l.vie[0];
+                v.get(v.len() / 2).is_some_and(|p| mag.e_di(*n, p.x, p.z))
+            })
+            .map(|(_, l)| l)
+            .collect();
+    }
+    let vicine: Vec<Oggetto> = vivo
+        .linee
         .iter()
         .filter(|l| l.distanza_da(o.x, o.z) < RAGGIO_LINEE)
         .flat_map(|l| l.vetture(f64::from(amb.tempo) + 200.0))

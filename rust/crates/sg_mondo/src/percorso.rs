@@ -14,7 +14,7 @@ fn nodo(p: [f64; 3]) -> Nodo {
     ((p[0] * 5.0).round() as i64, (p[1] / 1.5).round() as i64, (p[2] * 5.0).round() as i64)
 }
 
-/// Grafo delle strade carrozzabili delle regioni caricate.
+/// Grafo delle strade carrozzabili. Ogni pezzo di strada viene dalla regione che ne possiede il punto di mezzo.
 #[derive(Default)]
 pub struct Grafo {
     punti: Vec<DVec3>,
@@ -37,36 +37,64 @@ fn costo(s: &Strada) -> f32 {
 }
 
 impl Grafo {
+    /// Le strade delle regioni caricate adesso.
     pub fn nuovo(mag: &Magazzino) -> Self {
         let mut g = Self::default();
-        for r in mag.regioni() {
-            for s in r.regione.strade.iter().filter(|s| carrozzabile(s)) {
-                let c = costo(s);
-                let mut prima: Option<u32> = None;
-                for p in &s.punti {
-                    let n = g.metti(*p);
-                    if let Some(a) = prima
-                        && a != n
-                    {
-                        let l = g.punti[a as usize].distance(g.punti[n as usize]) as f32;
-                        if s.senso_unico >= 0 {
-                            g.archi[a as usize].push((n, l * c, s.larghezza));
-                        }
-                        if s.senso_unico <= 0 {
-                            g.archi[n as usize].push((a, l * c, s.larghezza));
-                        }
-                    }
-                    prima = Some(n);
-                }
+        for r in mag.regioni().iter() {
+            g.aggiungi(mag, r.numero, &r.regione.strade);
+        }
+        g
+    }
+
+    /// Le strade di tutte le regioni sul disco, lette una alla volta e non tenute. Dura qualche decimo di secondo per
+    /// regione: non si chiama mentre si guida.
+    pub fn completo(mag: &Magazzino) -> Self {
+        let mut g = Self::default();
+        for i in 0..mag.scaffali().len() {
+            if let Some(r) = mag.di_passaggio(i) {
+                g.aggiungi(mag, i, &r.strade);
             }
         }
         g
     }
 
+    fn aggiungi(&mut self, mag: &Magazzino, numero: usize, strade: &[Strada]) {
+        for s in strade.iter().filter(|s| carrozzabile(s)) {
+            let c = costo(s);
+            for w in s.punti.windows(2) {
+                if !mag.e_di(numero, (w[0][0] + w[1][0]) / 2.0, (w[0][2] + w[1][2]) / 2.0) {
+                    continue;
+                }
+                let (a, n) = (self.metti(w[0]), self.metti(w[1]));
+                if a == n {
+                    continue;
+                }
+                let l = self.punti[a as usize].distance(self.punti[n as usize]) as f32;
+                if s.senso_unico >= 0 {
+                    self.archi[a as usize].push((n, l * c, s.larghezza));
+                }
+                if s.senso_unico <= 0 {
+                    self.archi[n as usize].push((a, l * c, s.larghezza));
+                }
+            }
+        }
+    }
+
+    /// Il nodo di un punto. Due regioni scrivono lo stesso punto con differenze minime, che in una griglia possono cadere in
+    /// due caselle: si guarda anche in quelle attorno.
     fn metti(&mut self, p: [f64; 3]) -> u32 {
         let k = nodo(p);
-        if let Some(i) = self.indice.get(&k) {
-            return *i;
+        for dx in -1..=1 {
+            for dy in -1..=1 {
+                for dz in -1..=1 {
+                    if let Some(i) = self.indice.get(&(k.0 + dx, k.1 + dy, k.2 + dz)) {
+                        let q = self.punti[*i as usize];
+                        if (q.x - p[0]).hypot(q.z - p[2]) < 0.12 && (q.y - p[1]).abs() < 0.75 {
+                            return *i;
+                        }
+                    }
+                }
+            }
         }
         let i = self.punti.len() as u32;
         self.punti.push(DVec3::from(p));
