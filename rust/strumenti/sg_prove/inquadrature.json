@@ -562,6 +562,74 @@
      -1102
     ]
    }
+  },
+  {
+   "id": "cielo_giorno",
+   "nome": "Solo cielo, pomeriggio",
+   "x": 1247,
+   "z": 70,
+   "ora": 15,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 0,
+    "dy": 4,
+    "dz": 0,
+    "gx": -40,
+    "gy": 24,
+    "gz": -60
+   }
+  },
+  {
+   "id": "cielo_variabile",
+   "nome": "Solo cielo, variabile",
+   "x": 1247,
+   "z": 70,
+   "ora": 11,
+   "meteo": "variabile",
+   "cam": {
+    "assoluto": true,
+    "dx": 0,
+    "dy": 4,
+    "dz": 0,
+    "gx": 40,
+    "gy": 20,
+    "gz": 60
+   }
+  },
+  {
+   "id": "cielo_sera",
+   "nome": "Solo cielo, tramonto",
+   "x": 1247,
+   "z": 70,
+   "ora": 18.5,
+   "meteo": "variabile",
+   "cam": {
+    "assoluto": true,
+    "dx": 0,
+    "dy": 4,
+    "dz": 0,
+    "gx": -60,
+    "gy": 14,
+    "gz": 10
+   }
+  },
+  {
+   "id": "cielo_notte",
+   "nome": "Solo cielo, notte",
+   "x": 1247,
+   "z": 70,
+   "ora": 23,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 0,
+    "dy": 4,
+    "dz": 0,
+    "gx": -40,
+    "gy": 30,
+    "gz": -60
+   }
   }
  ]
 }

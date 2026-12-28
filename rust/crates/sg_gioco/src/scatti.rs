@@ -240,10 +240,19 @@ pub fn gira(
         guida.attiva = false;
         // ogni foto comincia con una moto intera: niente ferite della scena di prima
         guida.sim = sg_fisica::Simulatore::new(r.veicolo, 1);
-        let Some(q) = metti_su_strada(&mut guida, &mut suolo, &mag, s.x, s.z) else {
-            error!("{}: nessuna strada vicina", s.id);
-            r.attuale += 1;
-            return;
+        let trovata = metti_su_strada(&mut guida, &mut suolo, &mag, s.x, s.z);
+        let q = match trovata {
+            Some(q) => q,
+            // senza dati si fotografa solo il cielo: serve a regolare nuvole e luce in pochi secondi
+            None if mag.regioni().is_empty() => sg_fisica::PuntoStrada {
+                posizione: [s.x, 205.0, s.z],
+                direzione: [0.0, -1.0],
+            },
+            None => {
+                error!("{}: nessuna strada vicina", s.id);
+                r.attuale += 1;
+                return;
+            }
         };
         let m = DVec3::from(q.posizione);
         let ang = guida.sim.veicolo().angolo;

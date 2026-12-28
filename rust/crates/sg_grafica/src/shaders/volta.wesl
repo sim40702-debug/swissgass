@@ -39,7 +39,7 @@ fn stelle(d: vec3<f32>) -> vec3<f32> {
         let dove = (cella + 0.15 + 0.7 * vec2(cx, cy) - g) / n;
         let r = length(dove) / pixel;
         // come nel cielo vero: per ogni stella forte ce ne sono molte sempre più deboli
-        let mag = min(0.012 / pow(1.0 - forza + 0.002, 0.85), 1.6);
+        let mag = min(0.0045 / pow(1.0 - forza + 0.001, 1.05), 1.8);
         let tinta = mix(vec3(1.0, 0.82, 0.66), vec3(0.72, 0.84, 1.0), caso1(seme + 3u));
         ris += tinta * mag * exp(-r * r * 3.4) * select(1.7, 0.6, k == 1u);
     }
@@ -58,9 +58,9 @@ fn stelle(d: vec3<f32>) -> vec3<f32> {
 fn fragment(in: V) -> @location(0) vec4<f32> {
     let vista = view.view_from_clip * vec4(in.ndc, 0.5, 1.0);
     let d = normalize((view.world_from_view * vec4(vista.xyz / vista.w, 0.0)).xyz);
-    var c = cielo_con_nuvole(d, 0.0);
+    var c = cielo_con_nuvole(d, 0.8);
     var passa = 1.0;
-    if d.y > 0.0 { passa = textureSampleLevel(tab_nuvole, fermo, verso_cupola(d), 0.0).a; }
+    if d.y > 0.0 { passa = textureSampleLevel(tab_nuvole, fermo, verso_cupola(d), 0.8).a; }
     // disco del sole, con il bordo più scuro del centro
     let cs = dot(d, amb.sole_vero.xyz);
     let ang = acos(clamp(cs, -1.0, 1.0));

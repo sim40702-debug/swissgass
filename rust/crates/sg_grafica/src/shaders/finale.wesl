@@ -33,7 +33,7 @@ fn agx(c_in: vec3<f32>) -> vec3<f32> {
     c = (c + 12.47393) / 16.5;
     c = agx_curva(c);
     // carattere: neri un po' più profondi, colori pieni
-    c = pow(max(c, vec3(0.0)), vec3(1.22 * f.contrasto));
+    c = pow(max(c, vec3(0.0)), vec3(1.14 * f.contrasto));
     let l2 = luma(c);
     c = vec3(l2) + (c - vec3(l2)) * (1.16 * f.saturazione);
     c = fuori * c;
