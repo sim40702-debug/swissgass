@@ -31,19 +31,23 @@
 
 | | Bassa | Media | Alta | Ultra | Cosa |
 |---|---|---|---|---|---|
-| `ricco` | - | 20 | 32 | 60 | persiane a stecche (oltre: anta liscia) |
-| `ombra` | - | 30 | 42 | 65 | fin dove davanzali, solette e cornicioni fanno ombra |
-| `ringhiere` | - | 30 | 50 | 90 | bacchette (oltre: pannello) |
-| `vicino` | - | 42 | 70 | 130 | cornici, stipiti, travetti, modiglioni, gerani; archi x 0,85 |
-| `medio` | - | 105 | 165 | 300 | davanzali, marcapiani, zoccoli, persiane; pluviali x 0,6, gronde x 0,75, porte x 0,7 |
-| `costruisci` | - | 150 | 225 | 370 | case preparate in anticipo (deve superare `medio`) |
+| `ricco` | - | 20 | 30 | 60 | persiane a stecche (oltre: anta liscia) |
+| `ombra` | - | 30 | 36 | 65 | fin dove davanzali, solette e cornicioni fanno ombra |
+| `ringhiere` | - | 30 | 48 | 90 | bacchette (oltre: pannello) |
+| `vicino` | - | 42 | 65 | 130 | cornici, stipiti, travetti, modiglioni, gerani; archi x 0,85 |
+| `medio` | - | 105 | 150 | 300 | davanzali, marcapiani, zoccoli, persiane; pluviali x 0,6, gronde x 0,75, porte x 0,7 |
+| `costruisci` | - | 150 | 208 | 370 | case preparate in anticipo (deve superare `medio`) |
 | `ms` | - | 1 | 1,2 | 1,6 | lavoro per fotogramma |
+
+**Il rilievo si disegna prima delle facciate** (`ordine: -1`): i punti di muro coperti non si calcolano due volte. In Piazza Grande vale
+quasi tutto il suo costo (misurato: 147 ms su 162 di processore del processo grafico): non togliere l'ordine.
+Le ringhierine dipinte sulle finestre storiche non si leggono entro la distanza di quelle vere (`ringhiereVere`, `SENZA_BACCHETTE` in `facciate.js`).
 
 Oltre `medio` resta la facciata dipinta di prima. Tra un livello e l'altro sfuma la dissolvenza a puntini dei campi di istanze.
 Per risparmiare triangoli: prima `medio`, poi `ricco`. Chi fa ombra si disegna due volte e anche alle spalle della telecamera.
 
 Il rilievo si spegne da solo quando i materiali PBR sono spenti (Bassa, o interruttore "Materiali"). L'interruttore proprio si chiama
-`rilievo`: il codice lo legge gia', basta la riga in `effetti.js`.
+`rilievo`: il codice lo legge gia', la riga e' in `effetti.js`.
 
 ## Arredo: come funziona
 

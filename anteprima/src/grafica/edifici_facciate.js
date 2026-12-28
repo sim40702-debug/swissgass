@@ -314,7 +314,7 @@ export function creaDisegnatore(raccolta, contesto) {
     prepara(x - ux * largo / 2, z - uz * largo / 2, x + ux * largo / 2, z + uz * largo / 2, nx, nz);
     if (moderno) {
       const vetro = colore("#9fb0b8"), ferro = colore("#5d6468");
-      for (const s of [0.03, largo - 0.03]) pezzo("medi", s, y + 0.08, y + 1.03, 0.05, profondo - 0.07, vetro);
+      for (const s of [0.03, largo - 0.03]) pezzo("vicini", s, y + 0.08, y + 1.03, 0.05, profondo - 0.07, vetro);
       pezzo("medi", largo / 2, y + 1.02, y + 1.08, largo + 0.04, 0.09, ferro, profondo - 0.085);
       for (const s of [0.03, largo - 0.03]) pezzo("vicini", s, y + 1.02, y + 1.08, 0.08, profondo - 0.08, ferro);
       const n = Math.max(2, Math.round(largo / 1.2));

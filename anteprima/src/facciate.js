@@ -816,6 +816,20 @@ export function varianteCampata(bx, by, sInt) {
   h = Math.imul(h, 1274126177);
   return (h ^ (h >>> 16)) & 3;
 }
+// Fin dove (metri) le ringhierine delle finestre storiche sono vere (grafica/edifici_rilievo.js; 0 = nessuna): li' le bacchette dipinte
+// non si leggono, perche' con la parallasse si vedevano ondulate dietro quelle vere. Ogni bacchetta (2 punti ogni 9,5 della tela, vedi
+// disegnaStorico) si copre con quello che ha accanto; colore, luce e rilievo leggono tutti lo stesso punto spostato.
+export const ringhiereVere = { value: 0 };
+const SENZA_BACCHETTE = `
+        uniform float uRingF;
+        vec2 senzaF(vec2 p) {
+          vec2 q = vec2(0.03 + p.x * 0.94, 0.97 - p.y * 0.94) * 256.0;
+          if (varF > 2.5 || q.y < 153.0 || q.y > 200.0 || q.x < 86.0 || q.x > 170.0 || length(vViewPosition) > uRingF * 0.9) return p;
+          float d = (fract((q.x - 90.0) / 9.5 + 0.5) - 0.5) * 9.5;
+          if (abs(d) < 2.4) q.x += (d < 0.0 ? -2.4 : 2.4) - d;
+          if (abs(q.y - 156.0) < 2.6) q.y = 153.2;
+          return vec2((q.x / 256.0 - 0.03) / 0.94, (0.97 - q.y / 256.0) / 0.94);
+        }`;
 const VARIANTE_GLSL = `
         float varianteF(vec2 b, float s) {
           uint h = (uint(int(b.x)) * 73856093u) ^ (uint(int(b.y)) * 19349663u) ^ (uint(int(s)) * 83492791u);
@@ -827,14 +841,15 @@ const VARIANTE_GLSL = `
 // --- Programma (shader) che sceglie variante e luce di ogni campata ------------------------------
 // Dalla qualita' Media la mappa della ruvidita' diventa quella PBR (normale XY, ruvidita', altezza). Da vicino, in Alta:
 // parallasse (il vetro sta 11 cm dentro il muro), ombra del vano calcolata verso il sole, intonaco con la sua grana.
-function modificaFacciata(materiale, atlante, notte, probabilitaLuce, ambiente, strato, vetrina) {
+function modificaFacciata(materiale, atlante, notte, probabilitaLuce, ambiente, strato, vetrina, storico) {
+  const pulita = function (p) { return storico ? "senzaF(" + p + ")" : p; };
   rendiPBR(materiale, {
     nome: "facciata" + strato, proiezione: "pareti", macchie: 0.2, colature: 0.3, distanza: 75,
     testa: `
       uniform vec3 uSoleF;
       float vetroF = 0.0;
       float ombraF = 1.0;
-      vec2 pianoF(vec2 bay) { vec2 p = fract(bay + 0.0005); return vec2((varF + 0.03 + p.x * 0.94) * 0.25, 0.03 + p.y * 0.94); }`,
+      vec2 pianoF(vec2 bay) { vec2 p = ${pulita("fract(bay + 0.0005)")}; return vec2((varF + 0.03 + p.x * 0.94) * 0.25, 0.03 + p.y * 0.94); }`,
     codice: function (livello) {
       const s = INDICE_STRATO[strato];
       return `
@@ -887,12 +902,13 @@ function modificaFacciata(materiale, atlante, notte, probabilitaLuce, ambiente, 
     },
     uniformi: { uSoleF: { value: ambiente ? ambiente.direzioneLuce : new THREE.Vector3(0, 1, 0) } }
   });
-  return concatena(materiale, function () { return "|facciata-v5" + (livelloPBR.valore > 0 ? strato + livelloPBR.valore : ""); }, function (shader) {
+  return concatena(materiale, function () { return "|facciata-v6" + (storico ? "s" : "") + (livelloPBR.valore > 0 ? strato + livelloPBR.valore : ""); }, function (shader) {
     const livello = livelloPBR.valore;
     shader.uniforms.tLuce = { value: atlante.luce };
     shader.uniforms.tRuvido = { value: atlante.ruvido };     // livello 0
     shader.uniforms.tRilievo = atlante.rilievo;              // dal livello 1 (tutte e due sempre: vedi rendiPBR)
     shader.uniforms.uLuceF = uniformeScala(vetrina ? "vetrina" : "finestra");
+    if (storico) shader.uniforms.uRingF = ringhiereVere;
     shader.uniforms.uProb = { value: probabilitaLuce };
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nattribute float seme;\nvarying vec2 vBay;\nflat varying float vSeme;")
@@ -911,7 +927,7 @@ function modificaFacciata(materiale, atlante, notte, probabilitaLuce, ambiente, 
         vec2 gradY;
         vec2 bayId;
         float varF = 0.0;
-        float ruvF = 0.9;`)
+        float ruvF = 0.9;${storico && livello > 0 ? SENZA_BACCHETTE : ""}`)
       .replace("#include <map_fragment>", `
         bayId = floor(vBay + 0.0005);
         vec2 fp = fract(vBay + 0.0005);
@@ -921,6 +937,7 @@ function modificaFacciata(materiale, atlante, notte, probabilitaLuce, ambiente, 
         gradX = dFdx(vBay) * vec2(0.235, 0.94);
         gradY = dFdy(vBay) * vec2(0.235, 0.94);
         varF = variante;
+        ${storico && livello > 0 ? "fp = senzaF(fp);\n        uvBay = vec2((variante + 0.03 + fp.x * 0.94) * 0.25, 0.03 + fp.y * 0.94);" : ""}
         ${livello >= 2 ? `
         // parallasse: il punto visto dentro il vano scorre rispetto al bordo (due passi bastano)
         {
@@ -933,7 +950,7 @@ function modificaFacciata(materiale, atlante, notte, probabilitaLuce, ambiente, 
             vec2 base = fp;
             for (int i = 0; i < ${livello >= 3 ? 2 : 1}; i++) {
               float giu = 0.5 - textureGrad(tRilievo, uvBay, gradX, gradY).a;       // 0.5 = piano del muro
-              fp = clamp(base + passo * giu, 0.0, 1.0);
+              fp = ${pulita("clamp(base + passo * giu, 0.0, 1.0)")};
               uvBay = vec2((variante + 0.03 + fp.x * 0.94) * 0.25, 0.03 + fp.y * 0.94);
             }
           }
@@ -1011,7 +1028,7 @@ export function creaMateriali(notte, anisotropia, ambiente) {
     const materiale = new THREE.MeshStandardMaterial({
       map: atlante.colore, vertexColors: true, roughness: 1, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 1.0
     });
-    modificaFacciata(materiale, atlante, notte, probabilita[nome], ambiente, STRATO_FACCIATA[nome] || "intonaco", nome === "negozio");
+    modificaFacciata(materiale, atlante, notte, probabilita[nome], ambiente, STRATO_FACCIATA[nome] || "intonaco", nome === "negozio", nome === "storico");
     aggiungiMeteo(materiale, ambiente, { neve: 0, bagnato: 0.7 });
     facciate[nome] = materiale;
   }
