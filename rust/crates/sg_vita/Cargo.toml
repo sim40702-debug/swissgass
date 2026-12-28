@@ -1,0 +1,16 @@
+[package]
+name = "sg_vita"
+description = "La vita del mondo: traffico, auto ferme, treni, battelli, passanti, uccelli (senza Bevy)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sg_dati.workspace = true
+sg_forme.workspace = true
+glam.workspace = true
+
+[lints]
+workspace = true
