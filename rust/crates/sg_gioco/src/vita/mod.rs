@@ -113,15 +113,14 @@ const OLTRE: f64 = 150.0;
 
 fn regione(mag: &Magazzino, attuale: Option<usize>, p: DVec3) -> Option<usize> {
     if let Some(i) = attuale
-        && let Some(r) = mag.regioni().get(i)
+        && let Some(r) = mag.viva_numero(i)
     {
         let c = r.regione.cuore;
         if p.x > c[0] - OLTRE && p.x < c[1] + OLTRE && p.z > c[2] - OLTRE && p.z < c[3] + OLTRE {
             return attuale;
         }
     }
-    let qui = mag.regione_qui(p.x, p.z)?;
-    mag.regioni().iter().position(|r| Arc::ptr_eq(r, &qui))
+    Some(mag.regione_qui(p.x, p.z)?.numero)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -162,8 +161,11 @@ fn traffico(
     let Some(r) = regione(&mag, vivo.regione, centro) else {
         return;
     };
+    let Some(reg) = mag.viva_numero(r) else {
+        return;
+    };
+    vivo.reti.retain(|n, _| mag.viva_numero(*n).is_some());
     let di_qui = match vivo.reti.entry(r).or_insert_with(|| {
-        let reg = mag.regioni()[r].clone();
         Rete::Lavora(AsyncComputeTaskPool::get().spawn(async move {
             DiRegione {
                 corsie: Arc::new(Corsie::nuove(&reg.rete)),

@@ -94,6 +94,7 @@ fn aggiorna(
     mut vivo: ResMut<VerdeVivo>,
     mut servono: Local<HashMap<Chiave, f64>>,
 ) {
+    let _orologio = crate::Orologio::di("verde");
     let Some(mag) = mag else { return };
     vivo.visto = true;
     if natura.is_none() {

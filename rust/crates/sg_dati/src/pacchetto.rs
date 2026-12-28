@@ -224,6 +224,7 @@ impl TasselloSuDisco {
             bc1.extend_from_slice(&foto[(blocchi + b) * 4..(blocchi + b) * 4 + 4]);
         }
         bc1.extend_from_slice(&foto[blocchi * 8..]);
+        crate::foto::completa(&mut bc1);
         tassello.foto_bc1 = bc1;
         tassello
     }
@@ -287,9 +288,15 @@ pub fn scrivi(
         tasselli: voci,
         lunghezza_file: 0,
     };
+    scrivi_file(percorso, &mut indice, &corpo)
+}
+
+/// Mette insieme testa, indice e corpo in un file provvisorio, poi lo scambia con quello vero.
+fn scrivi_file(percorso: &Path, indice: &mut Indice, corpo: &[u8]) -> Result<u64, Errore> {
+    let disco = |e| Errore::Disco(percorso.to_path_buf(), e);
     // le posizioni nel file dipendono dalla lunghezza dell'indice: si contano dall'inizio del corpo
     indice.lunghezza_file = corpo.len() as u64;
-    let byte_indice = comprimi(&indice).map_err(disco)?;
+    let byte_indice = comprimi(indice).map_err(disco)?;
 
     let provvisorio = percorso.with_extension("sgr.parziale");
     let mut file = File::create(&provvisorio).map_err(disco)?;
@@ -300,7 +307,7 @@ pub fn scrivi(
         .map_err(disco)?;
     file.write_all(&impronta(&byte_indice)).map_err(disco)?;
     file.write_all(&byte_indice).map_err(disco)?;
-    file.write_all(&corpo).map_err(disco)?;
+    file.write_all(corpo).map_err(disco)?;
     file.sync_all().map_err(disco)?;
     drop(file);
     std::fs::rename(&provvisorio, percorso).map_err(disco)?;
@@ -360,12 +367,13 @@ impl Pacchetto {
         })
     }
 
-    fn leggi_blocco<T: for<'a> bitcode::Decode<'a>>(
+    /// Un blocco compresso, controllato.
+    fn byte_blocco(
         &self,
         inizio: u64,
         lunghezza: u32,
         attesa: &[u8; 32],
-    ) -> Result<T, Errore> {
+    ) -> Result<Vec<u8>, Errore> {
         let mut byte = vec![0u8; lunghezza as usize];
         {
             let mut file = self
@@ -379,6 +387,16 @@ impl Pacchetto {
         if &impronta(&byte) != attesa {
             return Err(Errore::Rovinato(self.percorso.clone()));
         }
+        Ok(byte)
+    }
+
+    fn leggi_blocco<T: for<'a> bitcode::Decode<'a>>(
+        &self,
+        inizio: u64,
+        lunghezza: u32,
+        attesa: &[u8; 32],
+    ) -> Result<T, Errore> {
+        let byte = self.byte_blocco(inizio, lunghezza, attesa)?;
         apri_blocco(&byte).ok_or_else(|| Errore::Rovinato(self.percorso.clone()))
     }
 
@@ -403,6 +421,46 @@ impl Pacchetto {
             .ok_or_else(|| Errore::TasselloMancante(self.percorso.clone()))?;
         let t: TasselloSuDisco = self.leggi_blocco(voce.inizio, voce.lunghezza, attesa)?;
         Ok(t.apri())
+    }
+
+    /// Scrive un altro pacchetto con solo una parte dei tasselli. Delle foto resta solo il livello pieno: gli
+    /// altri si rifanno aprendo ([`crate::foto`]). Il blocco della regione resta intero.
+    pub fn riduci(
+        &self,
+        uscita: &Path,
+        tieni: impl Fn(&VoceIndice) -> bool,
+    ) -> Result<u64, Errore> {
+        let disco = |e| Errore::Disco(uscita.to_path_buf(), e);
+        let mut corpo = self.byte_blocco(self.regione.0, self.regione.1, &self.regione.2)?;
+        let mut voci: Vec<_> = self
+            .voci
+            .values()
+            .filter(|v| tieni(&v.0))
+            .copied()
+            .collect();
+        voci.sort_by_key(|v| (v.0.id.iz, v.0.id.ix));
+        let mut tasselli = Vec::with_capacity(voci.len());
+        for (v, _) in &voci {
+            let mut t = self.tassello(v.id)?;
+            t.foto_bc1.truncate(crate::foto::BYTE_PIENO);
+            tasselli.push((v.id, v.cuore, t));
+        }
+        let ordinati: Vec<_> = tasselli.iter().collect();
+        for ((v, impronta_nuova), blocco) in voci
+            .iter_mut()
+            .zip(comprimi_tasselli(&ordinati).map_err(disco)?)
+        {
+            v.inizio = corpo.len() as u64;
+            v.lunghezza = blocco.len() as u32;
+            *impronta_nuova = impronta(&blocco);
+            corpo.extend_from_slice(&blocco);
+        }
+        let mut indice = Indice {
+            regione: (0, self.regione.1, self.regione.2),
+            tasselli: voci,
+            lunghezza_file: 0,
+        };
+        scrivi_file(uscita, &mut indice, &corpo)
     }
 
     /// Controlla tutti i blocchi (dopo uno scaricamento, prima di usare il pacchetto).
@@ -484,6 +542,50 @@ mod prove {
             p.tassello(IdTassello::new(9, 9)),
             Err(Errore::TasselloMancante(_))
         ));
+    }
+
+    #[test]
+    fn un_pacchetto_ridotto_ha_gli_stessi_blocchi() {
+        let c = cartella("ridotto");
+        let (r, t) = esempio();
+        let (a, b, d) = (c.join("a.sgr"), c.join("b.sgr"), c.join("d.sgr"));
+        scrivi(&a, &r, &t).unwrap();
+        let p = Pacchetto::apri(&a).unwrap();
+        p.riduci(&b, |v| v.id.ix < 2).unwrap();
+        // come se si fosse scritto solo quello
+        scrivi(&d, &r, &t[..2]).unwrap();
+        assert_eq!(std::fs::read(&b).unwrap(), std::fs::read(&d).unwrap());
+        let q = Pacchetto::apri(&b).unwrap();
+        assert!(q.verifica().is_ok() && q.voci().count() == 2);
+        std::fs::remove_dir_all(&c).unwrap();
+    }
+
+    #[test]
+    fn i_livelli_della_foto_si_rifanno_aprendo() {
+        let c = cartella("livelli");
+        // una sfumatura: colori veri, non blocchi a caso
+        let rgba: Vec<u8> = (0..256 * 256u32)
+            .flat_map(|i| [(i % 256) as u8, 120, 90, 255])
+            .collect();
+        let mut foto = vec![0; crate::foto::BYTE_PIENO];
+        let parametri = texpresso::Params::default();
+        texpresso::Format::Bc1.compress(&rgba, 256, 256, parametri, &mut foto);
+        let t = Tassello {
+            foto_bc1: foto.clone(),
+            ..Default::default()
+        };
+        let id = IdTassello::new(0, 0);
+        let (a, b) = (c.join("a.sgr"), c.join("b.sgr"));
+        scrivi(&a, &Regione::default(), &[(id, true, t)]).unwrap();
+        Pacchetto::apri(&a).unwrap().riduci(&b, |_| true).unwrap();
+        let f = Pacchetto::apri(&b).unwrap().tassello(id).unwrap().foto_bc1;
+        assert_eq!(f.len(), 43_688);
+        assert_eq!(f[..foto.len()], foto);
+        // l'ultimo livello, 4 x 4: a sinistra scuro di rosso, a destra chiaro
+        let mut punti = vec![0; 64];
+        texpresso::Format::Bc1.decompress(&f[43_680..], 4, 4, &mut punti);
+        assert!(punti[0] < 60 && punti[12] > 190, "{punti:?}");
+        std::fs::remove_dir_all(&c).unwrap();
     }
 
     #[test]
