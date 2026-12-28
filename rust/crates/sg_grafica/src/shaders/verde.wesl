@@ -135,7 +135,7 @@ fn mezza_misura(f: Famiglia, e: f32) -> vec2<f32> {
 }
 
 /// Quanto si diradano gli alberi lontani, e quanto crescono quelli che restano per coprire lo stesso bosco.
-fn resta_lontano(d: f32) -> f32 { return mix(1.0, 0.24, smoothstep(280.0, 1300.0, d)); }
+fn resta_lontano(d: f32) -> f32 { return mix(1.0, 0.21, smoothstep(250.0, 1200.0, d)); }
 
 fn posa(v: Vertice, con_prima: bool) -> Posato {
     var o: Posato;

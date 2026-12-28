@@ -1,7 +1,7 @@
 //! Alberi a foglia larga e arbusti: la forma della chioma è fatta di masse di rami irregolari dentro una sagoma tipica
 //! della specie; i rami crescono davvero verso quelle masse e le foglie stanno sui rami sottili.
 
-use super::chioma::{Carta, Carte, Massa, dirada, metti, sfera};
+use super::chioma::{Carta, Carte, Massa, dirada, metti, rombi, sfera};
 use super::rametti::Rametto;
 use super::scheletro::{Crescita, Nodo, Ramo, Tubi, colonizza, ingrossa, legno, rami};
 use super::{FormaVerde, Specie};
@@ -629,7 +629,13 @@ pub(super) fn livelli(
 ) -> Vec<FormaVerde> {
     let massa = Massa::nuova(&i.carte, if basso { 0.35 } else { 0.8 }, 0.42);
     let tubi = if basso {
-        [(0.007, 5, 2), (0.018, 3, 3), (0.05, 3, 5), (0.05, 3, 6)]
+        [
+            (0.007, 5, 2),
+            (0.018, 3, 3),
+            (0.05, 3, 5),
+            (0.05, 3, 6),
+            (0.05, 3, 8),
+        ]
     } else {
         // il livello lontano tiene il tronco e i rami grossi, anche negli alberi sottili
         let grosso = i.rami.first().map_or(0.2, |r| r.punti[r.punti.len() / 3].1);
@@ -638,6 +644,7 @@ pub(super) fn livelli(
             (0.045f32.min(grosso * 0.3), 5, 3),
             (0.10f32.min(grosso * 0.6), 4, 5),
             (0.12f32.min(grosso * 0.7), 3, 8),
+            (0.12f32.min(grosso * 0.7), 3, 9),
         ]
     };
     let n = i.carte.len();
@@ -662,13 +669,13 @@ pub(super) fn livelli(
             1 => {
                 let c = dirada(
                     &i.carte,
-                    (n as f32 * if aghi { 0.42 } else { 0.36 }) as usize,
+                    (n as f32 * if aghi { 0.43 } else { 0.42 }) as usize,
                     if basso {
                         1.6
                     } else if aghi {
                         1.45
                     } else {
-                        1.55
+                        1.42
                     },
                     &mut c2,
                 );
@@ -680,16 +687,22 @@ pub(super) fn livelli(
                 let c = dirada(&i.carte, quante, 3.0, &mut c2);
                 metti(&mut f, &c, &massa, Carte::Piatte, gonfia, i.altezza);
             }
+            // come la forma d'ombra, ma con rombi pieni al posto delle carte: nelle ombre lontane un punto copre 7 cm, le foglie
+            // non si distinguono e la scheda video fa a meno di leggere le immagini
+            4 => {
+                let quante = ((n as f32 * if aghi { 0.062 } else { 0.042 }) as usize).max(10);
+                rombi(&mut f, &dirada(&i.carte, quante, 3.0, &mut c2), i.altezza);
+            }
             _ => {
                 let c = dirada(
                     &i.carte,
-                    ((n as f32 * if aghi { 0.15 } else { 0.115 }) as usize).max(12),
+                    ((n as f32 * if aghi { 0.155 } else { 0.13 }) as usize).max(12),
                     if basso {
                         2.7
                     } else if aghi {
                         2.05
                     } else {
-                        2.4
+                        2.2
                     },
                     &mut c2,
                 );

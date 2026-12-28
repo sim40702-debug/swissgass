@@ -538,6 +538,7 @@ pub fn alberi(mag: &Magazzino, id: IdTassello) -> Option<Mazzo> {
     bosco(&s, &mut cesto, ax, az);
     singoli(&s, &t, &mut cesto, ax, az);
     paese(&s, &mut cesto, id);
+    riva(&s, &mut cesto, id);
     Some(cesto.mazzo(62.5))
 }
 
@@ -612,6 +613,124 @@ fn bosco(s: &Suolo, cesto: &mut Cesto, ax: f64, az: f64) {
                 tinta,
                 &mut c,
             );
+        }
+    }
+}
+
+/// Il bordo dei laghi: scogliera di massi come a Locarno, canneti e sassi sparsi dove la riva è naturale.
+fn riva(s: &Suolo, cesto: &mut Cesto, id: IdTassello) {
+    let (ax, az) = id.angolo();
+    let qui =
+        |p: DVec2| p.x >= ax && p.y >= az && p.x < ax + LATO_TASSELLO && p.y < az + LATO_TASSELLO;
+    const PASSO: f64 = 0.7;
+    let mut gia = std::collections::HashSet::new();
+    for i in &s.specchi {
+        let lago = &s.reg().specchi[*i];
+        let Some(pelo) = lago.quota else { continue };
+        for (anello, buco) in
+            std::iter::once((&lago.contorno, false)).chain(lago.buchi.iter().map(|b| (b, true)))
+        {
+            let n = anello.len();
+            let area: f64 = (0..n)
+                .map(|k| DVec2::from(anello[k]).perp_dot(DVec2::from(anello[(k + 1) % n])))
+                .sum();
+            // verso la terraferma: fuori dal contorno, dentro nelle isole
+            let segno = if (area > 0.0) != buco { 1.0 } else { -1.0 };
+            for k in 0..n {
+                let (a, b) = (DVec2::from(anello[k]), DVec2::from(anello[(k + 1) % n]));
+                let lunga = a.distance(b);
+                if lunga < 1e-3 || (!qui(a) && !qui(b) && lunga < LATO_TASSELLO) {
+                    continue;
+                }
+                let dir = (b - a) / lunga;
+                let terra = DVec2::new(dir.y, -dir.x) * segno;
+                for j in 0..(lunga / PASSO).ceil() as usize {
+                    let p = a + dir * (j as f64 * PASSO);
+                    if !qui(p) {
+                        continue;
+                    }
+                    // il bordo dei dati non è una riva: a pochi metri ci deve essere terra
+                    let dentro = p + terra * 5.0;
+                    if s.quota(dentro.x, dentro.y).is_none_or(|q| q < pelo + 0.2) {
+                        continue;
+                    }
+                    let mut c =
+                        Caso::da_posto((p.x * 4.0).round() as i64, (p.y * 4.0).round() as i64, 91);
+                    let citta = s.reg().urbano.qui(p.x, p.y).0 > 0.035;
+                    let tratto = macchie(p.x, p.y, 38.0, 92);
+                    let canne = !citta && tratto > 0.52;
+                    let fitta = if citta {
+                        0.92
+                    } else if canne {
+                        0.10
+                    } else {
+                        0.55 * liscio(0.1, 0.5, tratto) + 0.15
+                    };
+                    if canne && c.capita(0.8) {
+                        let q = p + terra * c.tra(-1.9, 0.7) as f64 + dir * c.tra(-0.4, 0.4) as f64;
+                        if s.nastro(q.x, q.y, pelo) > 1.0
+                            && s.strada(q.x, q.y, pelo).0 > 1.0
+                            && !s.edificio(q.x, q.y, pelo, 0.6)
+                            && !s.edificio(q.x, q.y, pelo + 1.4, 0.6)
+                        {
+                            let y = s
+                                .quota(q.x, q.y)
+                                .unwrap_or(pelo)
+                                .clamp(pelo - 0.35, pelo + 0.5);
+                            cesto.pianta(
+                                Specie::Canna,
+                                c.intero(3),
+                                DVec3::new(q.x, y, q.y),
+                                c.tra(0.75, 1.2),
+                                c.tra(0.85, 1.15),
+                                c.uno(),
+                                &mut c,
+                            );
+                        }
+                    }
+                    // la riva vera è dove il terreno incontra l'acqua, anche a qualche metro dal contorno dei dati: si cerca lì
+                    for t in -8..=8 {
+                        let q = p + terra * (t as f64 * 1.05);
+                        let cella = ((q.x / 1.05).floor() as i64, (q.y / 1.05).floor() as i64);
+                        if !gia.insert(cella) {
+                            continue;
+                        }
+                        let mut c = Caso::da_posto(cella.0, cella.1, 93);
+                        let q = DVec2::new(
+                            cella.0 as f64 + c.uno() as f64,
+                            cella.1 as f64 + c.uno() as f64,
+                        ) * 1.05;
+                        let Some(h) = s.quota(q.x, q.y) else { continue };
+                        let su = h - pelo;
+                        if !(-0.8..2.0).contains(&su) {
+                            continue;
+                        }
+                        // dove è piatto resta spiaggia o prato, con qualche sasso
+                        let ripido = liscio(0.10, 0.28, s.pendenza(q.x, q.y, 1.5).length());
+                        let cima = 1.0 - liscio(1.0, 2.0, su as f32);
+                        if !c.capita(fitta * (0.10 + 0.80 * ripido * cima))
+                            || s.nastro(q.x, q.y, h) < 0.7
+                            || s.strada(q.x, q.y, h).0 < 0.7
+                            || s.rete().in_piazza(q.x, q.y)
+                            || s.edificio(q.x, q.y, h, 0.4)
+                            || s.edificio(q.x, q.y, h + 1.2, 0.4)
+                        {
+                            continue;
+                        }
+                        // pochi massi grandi, molti medi
+                        let grande = 0.55 + 0.50 * c.uno() + 0.80 * c.uno().powi(3);
+                        cesto.pianta(
+                            Specie::Masso,
+                            c.intero(4),
+                            DVec3::new(q.x, h - 0.16 * grande as f64, q.y),
+                            grande,
+                            c.tra(0.7, 1.1),
+                            c.uno(),
+                            &mut c,
+                        );
+                    }
+                }
+            }
         }
     }
 }
@@ -981,8 +1100,9 @@ pub fn sottobosco(mag: &Magazzino, ix: i32, iz: i32) -> Option<Mazzo> {
         let dentro = liscio(0.35, 0.7, b);
         // felci a colonie, all'ombra e al fresco; rovi al bordo e nelle radure
         let colonia = macchie(x, z, 13.0, 62);
-        let felci = dentro * liscio(0.50, 0.78, colonia) * 0.62;
-        let rovi = bordo * 0.30 + dentro * liscio(0.62, 0.85, macchie(x, z, 17.0, 63)) * 0.16;
+        let felci = dentro * (0.10 + 0.62 * liscio(0.40, 0.72, colonia));
+        let rovi =
+            bordo * 0.30 + dentro * (0.03 + 0.18 * liscio(0.55, 0.82, macchie(x, z, 17.0, 63)));
         let massi = 0.0022
             + dentro * 0.007
             + liscio(0.55, 1.1, ripido) * 0.05
@@ -1007,7 +1127,7 @@ pub fn sottobosco(mag: &Magazzino, ix: i32, iz: i32) -> Option<Mazzo> {
             (Specie::Ceppo, 0.8, c.tra(0.8, 1.3))
         } else if r < felci + rovi + massi + dentro * 0.0085 {
             (Specie::TroncoCaduto, 2.2, c.tra(0.8, 1.25))
-        } else if r < felci + rovi + massi + dentro * 0.030 {
+        } else if r < felci + rovi + massi + dentro * 0.050 {
             // rinnovo del bosco
             (
                 *c.scegli(&[Specie::Alberello, Specie::Nocciolo, Specie::Betulla]),
@@ -1113,7 +1233,7 @@ pub fn erba(mag: &Magazzino, ix: i32, iz: i32) -> Option<Mazzo> {
                     ru[0] * 0.45 + rf[1] * 0.35 + mossa * 0.25 + (abitato - 0.5) * 0.35,
                 ));
             }
-            let vita = (1.0 - roccia) * (1.0 - foglie * 0.62) * (1.0 - nuda.min(1.0));
+            let vita = (1.0 - roccia) * (1.0 - foglie * 0.62) * (1.0 - nuda.min(1.0) * 0.85);
             if vita < 0.12 || matches!(uso, 10 | 11) {
                 continue;
             }
@@ -1145,7 +1265,12 @@ pub fn erba(mag: &Magazzino, ix: i32, iz: i32) -> Option<Mazzo> {
             // vicino alla strada si taglia
             let ciglio = liscio(0.0, 2.2, (d.min(dn) - margine) as f32);
             let (specie, mut h) = if curato {
-                (Specie::ErbaTosata, c.tra(0.8, 1.25))
+                // tosata, con ciuffi più alti dove la macchina non arriva
+                if macchie(x, z, 5.5, 76) + 0.4 * (c.uno() - 0.5) > 0.40 {
+                    (Specie::ErbaPrato, c.tra(0.45, 0.95))
+                } else {
+                    (Specie::ErbaTosata, c.tra(0.85, 1.5))
+                }
             } else if inc + (c.uno() - 0.5) * 0.35 > 0.55 && foglie < 0.4 && ciglio > 0.3 {
                 (Specie::ErbaAlta, c.tra(0.62, 1.12) * (1.0 - 0.35 * alto))
             } else {

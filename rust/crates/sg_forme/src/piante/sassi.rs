@@ -114,7 +114,7 @@ fn masso(variante: usize, c: &mut Caso) -> Vec<FormaVerde> {
         }
         d * r * misura
     };
-    [3usize, 2, 1]
+    [2usize, 1, 0]
         .into_iter()
         .map(|n| {
             let (v, t) = sfera(n);

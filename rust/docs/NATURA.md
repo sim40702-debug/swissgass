@@ -39,19 +39,57 @@ illumina **una volta sola**, senza ridisegni.
 
 | Livello | Fin dove (albero di 14 m) | Triangoli per albero |
 |---|---|---|
-| ricco | 30 m | 3 000 - 11 000 |
-| medio | 78 m | 400 - 1 800 |
-| semplice | 165 m | 75 - 330 |
-| immagine | 1900 m, sempre più rade da 420 m | 2 |
-| macchia (20 alberi insieme) | da 1180 a 7000 m | 2 |
-| ombra | 130 m, forma propria con metà delle foglie | 50 - 170 |
+| ricco | 25 m | 3 000 - 11 700 |
+| medio | 62 m | 600 - 2 300 |
+| semplice | 132 m | 180 - 640 |
+| immagine | 1900 m, sempre più rade da 280 m | 2 |
+| macchia (20 alberi insieme) | da 1180 a 10 500 m | 2 |
+| ombra vicina / lontana | 110 m, forme proprie | 60 - 200 |
 
-Le distanze crescono con la misura della pianta e si spostano un poco da pianta a pianta. `QualitaVerde` le regola; per le prove
-`SG_VERDE=dettaglio=0.7,erba=40,ombre=60 ./foto.sh …`, e `SG_CONTI=1` stampa i triangoli davvero disegnati.
+Le distanze crescono con la misura della pianta e si spostano un poco da pianta a pianta. `QualitaVerde` le regola e segue
+`Regole` (`erba`, `alberi`, `ombre_lontane`). Dalla terza cascata le ombre sono rombi pieni: niente immagini da leggere.
+Le carte sono tagliate sul disegno (`Rametto::sagoma`): se cambiano i rametti, ricopiare i numeri stampati da `sg_natura carte`.
+
+Per le prove: `SG_VERDE=dettaglio=0.7,erba=40,ombre=60 ./foto.sh …` cambia i valori; `SG_CONTI=1` rilegge dalla scheda i triangoli e i
+**punti** davvero elaborati (con `SG_CONTI` la diagnosi dei tempi è spenta: usano gli stessi contatori).
+
+## Misure
+
+Profilo Ultra portatile, senza foschia, 28 dicembre 2026. Punti a 640x360 con scala 0,67 (430x240 interni); quelli delle ombre non
+dipendono dallo schermo. Il tempo su una grafica Intel **non è misurato**: qui il disegno lo fa il processore.
+
+| Scena | Triangoli in vista | Triangoli nelle ombre | Punti provati / colorati | Punti nelle ombre |
+|---|---|---|---|---|
+| bosco_orselina (la più pesante) | 587 000 | 217 000 | 109 000 / 47 000 | 11,6 milioni |
+| diga_verzasca | 397 000 | 96 000 | 114 000 / 51 000 | 3,0 milioni |
+| valle_neve | 372 000 | 42 000 | 96 000 / 39 000 | 0,5 milioni |
+| lampioni_notte | 239 000 | 14 000 | 6 000 / 4 000 | 1,9 milioni |
+| viale_vicino | 183 000 | 6 000 | 35 000 / 18 000 | 0,4 milioni |
+| riva_giorno | 148 000 | 12 000 | 23 000 / 13 000 | 1,3 milioni |
+
+Nella vista ogni punto coperto dal verde si prova in media due volte e si illumina una. **Il costo maggiore sono le prime due cascate
+d'ombra nel bosco fitto**: se serve togliere, si comincia da lì (`ombre_lato`, o `CASCATA_PIENA` a 1).
+
+Memoria della scheda: immagini 32 MB, forme 17 MB, piante 16 MB. Preparare le piante di un tassello di bosco costa 130-270 ms in secondo
+piano, una cella d'erba circa 5 ms.
 
 **Erba**: una zolla per metro quadrato, fino a 240 fili veri. I fili sono in ordine d'importanza: con la distanza gli ultimi si accorciano
 fino a zero e gli altri si allargano, così non c'è mai un cambio di livello che si veda. Il colore alla base è quello del terreno
 (`colore_prato` ripete i conti di `materia_suolo`), e l'erba manca dove il terreno mostra roccia, terra nuda o foglie: il processore legge
 lo stesso rumore degli shader (`comune::rumore_qui`). **Se cambia `materia_suolo` vanno cambiati anche `colore_prato` e `verde_posti::erba`.**
 
+**Riva**: `verde_posti::riva` cerca dove il terreno incontra davvero l'acqua (non il contorno dei dati, che dista anche qualche metro) e
+mette massi sulle sponde ripide; canneti dove non ci sono case.
+
+**Controllo dei posti**: `cargo run -p sg_mondo --profile prova --example verde -- uscite/loc X Z` conta le piante in strada o in casa.
+Nei sei posti provati sono zero; le macchie lontane non si controllano (cominciano oltre 1,1 km). L'acqua si evita ma non è contata.
+
 **Stagioni**: dal giorno dell'anno (`verde::stagione`): tinte d'autunno per specie, foglie che cadono, verde chiaro di primavera.
+
+## Limiti
+
+- Autunno, inverno spoglio e primavera sono calcolati ma mai guardati in foto (le inquadrature sono tutte ad agosto). Da lontano un albero
+  spoglio resta una chioma grigio bruna: le immagini sono fatte con le foglie.
+- Gli alberi lontani e le macchie non fanno ombra propria: la fa la mappa a 2 m del terreno.
+- Il passaggio tra i livelli è una dissolvenza a puntini sciolta dall'upscaling: provata solo da fermo, non guidando.
+- I tronchi non fermano la moto: gli alberi non sono ancora nella fisica.

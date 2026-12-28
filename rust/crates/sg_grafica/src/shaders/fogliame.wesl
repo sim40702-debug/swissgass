@@ -85,8 +85,8 @@ fn vertex(v: Vertice) -> Uscita {
         let suolo = colore_prato(s.p, s.p.xz + amb.origine.xz, y, d, tosata);
         // alla base il colore del terreno, in punta più chiaro e più secco
         let secco = satura((r.tinta - 0.55) * 1.2 + ramo * 0.35) * select(1.0, 0.25, tosata);
-        let punta = mix(suolo * vec3(1.18, 1.22, 0.95), dot(suolo, LUMA) * vec3(2.2, 1.65, 0.75), secco * 0.75 * v.uv.y);
-        tinta = mix(suolo * 0.9, punta, v.uv.y) * (1.0 + 0.35 * ramo);
+        let punta = mix(suolo * vec3(1.30, 1.34, 1.0), dot(suolo, LUMA) * vec3(2.2, 1.65, 0.75), secco * 0.75 * v.uv.y);
+        tinta = mix(suolo * 0.85, punta, v.uv.y) * (1.0 + 0.55 * ramo * (0.4 + 0.6 * v.uv.y));
         autunno = gen.stagione.x * 0.45 * step(0.0, 1.0 - 0.0);
         autunno = max(autunno, smoothstep(1700.0, 2200.0, y) * 0.5);
     } else if v.dati.y != LEGNO {
@@ -205,7 +205,11 @@ fn fragment(in: Uscita) -> @location(0) vec4<f32> {
         // l'autunno non tocca il legno dei rametti: si riconosce perché non lascia passare luce
         let secca = in.autunno.a * satura(r.b * 4.0);
         col = mix(col, in.autunno.rgb * (0.45 + 0.8 * satura(dot(c.rgb, LUMA) / 0.055)) * in.tinta.g, secca);
-        let xy = r.rg * 2.0 - 1.0;
+        // ciuffi di 20-40 cm più chiari o più scuri e girati diversamente: una carta grande non è mai un colore solo.
+        // (0,21875 x 1024 m è intero: il disegno non salta quando si sposta l'origine)
+        let ciuffi = rumore4_livello(vec2(in.p.x + in.p.y * 0.5, in.p.z + in.p.y * 0.25) * 0.21875, 0.0);
+        col *= 0.52 + 0.96 * ciuffi.y;
+        let xy = r.rg * 2.0 - 1.0 + (ciuffi.xz - 0.5) * 0.9;
         s.n = normalize(terna(n0, in.p, in.uv) * vec3(xy * vec2(1.0, -1.0) * 1.15, 1.0));
         s.passa = col * vec3(1.02, 1.06, 0.66) * r.b * 1.12;
         s.colore = innevata(col, neve * smoothstep(0.1, 0.7, n0.y) * 0.85);

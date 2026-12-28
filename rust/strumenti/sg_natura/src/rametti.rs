@@ -431,7 +431,12 @@ fn robinia(
 ) {
     let b = a + dir * lungo;
     d.legno(a, b, 0.004, 0.0015, [0.045, 0.036, 0.027]);
-    let n = (lungo / 0.050) as usize;
+    let n = (lungo
+        / if r == Rametto::RobiniaFronda {
+            0.085
+        } else {
+            0.050
+        }) as usize;
     let mut l = 1.0;
     for i in 0..=n {
         let t = 0.08 + 0.92 * i as f32 / n.max(1) as f32;
@@ -892,8 +897,16 @@ pub fn disegna(r: Rametto) -> (Quadro, Quadro) {
             }
         }
         _ => {
-            let m = modo(r);
+            let mut m = modo(r);
             let fronda = h > 1.2;
+            if fronda {
+                // più rada: la massa la fanno tante carte una dietro l'altra
+                m.ogni *= if r == Rametto::CastagnoFronda || r == Rametto::BetullaFronda {
+                    1.35
+                } else {
+                    1.9
+                };
+            }
             ramo(
                 &mut d,
                 &m,
