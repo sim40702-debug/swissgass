@@ -20,6 +20,7 @@ import { casuale, creaCampo, parametri } from "./istanze_campo.js";
 import { formaMasso, formaGhiaione, formaTroncoCaduto, MUSCHIO_TRONCO } from "./natura_rocce.js";
 import { materialeNatura, ombraNatura } from "./natura_materiale.js";
 import { cuociImpostor } from "./natura_impostor.js";
+import { naturaLeggera } from "./natura_texture.js";
 import { distanzaTorrente, dentroAcqua, distanzaBinari } from "./istanze_zone.js";
 
 const CELLA = 80;
@@ -160,6 +161,8 @@ export function creaNatura(ctx, mondo) {
   }
 
   natura.imposta = function () {
+    // Bassa (nessuna forma ricca): texture a meta' misura; cambiando qualita' dal menu si rifanno anche le foto degli alberi
+    naturaLeggera(parametri.alberi.ricco === 0).then(function (nuove) { if (nuove && ctx.disegnatore) cuociImpostor(ctx.disegnatore); });
     const p = parametri.natura;
     natura.attiva = p.raggio > 0;
     const r = Math.max(p.raggio, 1);

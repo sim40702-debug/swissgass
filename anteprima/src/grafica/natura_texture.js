@@ -12,13 +12,15 @@ export const STRATI = ["castagno", "faggio", "betulla", "tiglio", "platano", "ab
   "felci", "erba", "prato", "c_castagno", "c_faggio", "c_betulla", "c_platano", "c_abete", "c_palma"];
 export const STRATO = Object.fromEntries(STRATI.map(function (n, i) { return [n, i]; }));
 export const PRIMA_CORTECCIA = STRATO.c_castagno;
+// In qualita' Bassa meta' risoluzione e nessuna normale: 7 MB sulla scheda video invece di 32 (vedi naturaLeggera)
 const LATO = 512, LATO_N = 256;
 
 export const uniformiNatura = { tNatura: { value: null }, tNaturaN: { value: null } };
-export const statoNatura = { pronte: false, ripiego: false, ms: 0 };
+export const statoNatura = { pronte: false, ripiego: false, ms: 0, leggera: false };
+try { statoNatura.leggera = localStorage.getItem("mrw-qualita") === "bassa"; } catch (errore) { /* memoria non disponibile: misura piena */ }
 
 function array(dati, lato, srgb) {
-  const t = new THREE.DataArrayTexture(dati, lato, lato, STRATI.length);
+  const t = new THREE.DataArrayTexture(dati, lato, lato, dati.length / (lato * lato * (srgb ? 4 : 2)));
   t.format = THREE.RGBAFormat;
   t.type = THREE.UnsignedByteType;
   if (!srgb) t.format = THREE.RGFormat;
@@ -36,8 +38,21 @@ function array(dati, lato, srgb) {
 
 function monta(colore, forma) {
   if (uniformiNatura.tNatura.value) { uniformiNatura.tNatura.value.dispose(); uniformiNatura.tNaturaN.value.dispose(); }
-  uniformiNatura.tNatura.value = array(colore, LATO, true);
-  uniformiNatura.tNaturaN.value = array(forma, LATO_N, false);
+  const l = statoNatura.leggera;
+  uniformiNatura.tNatura.value = array(l ? dimezza(colore) : colore, l ? LATO / 2 : LATO, true);
+  uniformiNatura.tNaturaN.value = l ? array(new Uint8Array([128, 128]), 1, false) : array(forma, LATO_N, false);
+}
+
+// Media di quattro punti: il colore si pesa con la trasparenza, cosi' i bordi delle foglie non scuriscono
+function dimezza(c) {
+  const m = LATO / 2, n = STRATI.length, r = new Uint8Array(m * m * 4 * n), riga = LATO * 4;
+  for (let k = 0; k < n; k++) for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) {
+    const i = (k * LATO * LATO + y * 2 * LATO + x * 2) * 4, j = (k * m * m + y * m + x) * 4, p = [i, i + 4, i + riga, i + riga + 4];
+    let a = 0, q = 0, rr = 0, g = 0, b = 0;
+    for (const o of p) { const w = c[o + 3] + 1; a += c[o + 3]; q += w; rr += c[o] * w; g += c[o + 1] * w; b += c[o + 2] * w; }
+    r[j] = rr / q; r[j + 1] = g / q; r[j + 2] = b / q; r[j + 3] = a >> 2;
+  }
+  return r;
 }
 
 // Pezzi in colonna -> numeri. "leggi(k)" ritorna i punti RGBA dello strato k (riga 0 = in alto nell'immagine).
@@ -86,6 +101,14 @@ export function caricaNatura(cartella) {
     ripiego();
   }).then(function () { statoNatura.ms = Math.round(performance.now() - t0); return statoNatura; });
   return promessa;
+}
+
+// Cambio di qualita' dal menu: se serve l'altra misura si rileggono i file (promessa vera = texture nuove, foto da rifare)
+export function naturaLeggera(si) {
+  if (si === statoNatura.leggera) return Promise.resolve(false);
+  statoNatura.leggera = si;
+  promessa = null;
+  return caricaNatura().then(function () { return true; });
 }
 
 // Se nessuno ha aspettato caricaNatura (prove, errori) le forme hanno comunque una texture

@@ -61,6 +61,12 @@ La specie si ricava dalla lista scelta da `alberi.js`, dalla quota e dalla tinta
 | `medio` (poi cartellone) | 60 | 100 | 170 | 260 |
 | `cespugli` | 60 | 110 | 170 | 260 |
 
+## Cosa cambia in Bassa
+
+Texture a meta' misura (256 punti, nessuna normale) e foto degli alberi a 56 punti: 13 MB in tutto invece di circa 50. Luce solo
+diffusa (`lucePiante`), niente controluce. Cambiando qualita' dal menu si rileggono i file e si rifanno le foto (`naturaLeggera`).
+In tutte le qualita' le foglie non calcolano il riflesso del cielo ne' quello dei fari: costavano a ogni strato della chioma.
+
 ## Regolazioni utili
 
 - Chioma piu' fitta o piu' rada: `carte` e `carta` (lato in metri) in `SPECIE_NATURA`; piu' "a nuvole": `masse`.
