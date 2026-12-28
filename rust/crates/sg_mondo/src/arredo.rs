@@ -557,7 +557,9 @@ fn aggiorna(
             .iter()
             .flat_map(|r| {
                 let n = r.numero;
-                opere::linee_mobili(&r.rete).into_iter().map(move |l| (n, l))
+                opere::linee_mobili(&r.rete)
+                    .into_iter()
+                    .map(move |l| (n, l))
             })
             .filter(|(n, l)| {
                 let v = &l.vie[0];

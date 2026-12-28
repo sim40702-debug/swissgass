@@ -133,7 +133,13 @@ fn luce(l: &Lampione, d: f64, ultimo: f64, accese: f32) -> (Transform, CellCoord
         SpotLight {
             color: Color::linear_rgb(col.x, col.y, col.z),
             intensity: candele(l) * 4.0 * std::f32::consts::PI * accese * sfuma,
-            range: if l.neon { 12.0 } else if l.antico { 17.0 } else { 26.0 },
+            range: if l.neon {
+                12.0
+            } else if l.antico {
+                17.0
+            } else {
+                26.0
+            },
             outer_angle: if l.antico || l.neon { 1.5 } else { 1.25 },
             inner_angle: if l.antico || l.neon { 0.9 } else { 0.55 },
             shadow_maps_enabled: false,
@@ -148,7 +154,14 @@ const LUX_VETRINA: f32 = 65.0;
 const FINO_VETRINA: f64 = 9.0;
 
 /// Mappa della luce a terra (RGBA8, lux / 40; `a` = vetrine, lux / 80), con la stessa finestra della mappa vicina.
-pub fn mappa(lampioni: &[Lampione], negozi: &[Negozio], x0: f64, z0: f64, lato: usize, passo: f64) -> Vec<u8> {
+pub fn mappa(
+    lampioni: &[Lampione],
+    negozi: &[Negozio],
+    x0: f64,
+    z0: f64,
+    lato: usize,
+    passo: f64,
+) -> Vec<u8> {
     let mut e = vec![Vec3::ZERO; lato * lato];
     let mut vetrine = vec![0f32; lato * lato];
     for n in negozi {
@@ -158,7 +171,10 @@ pub fn mappa(lampioni: &[Lampione], negozi: &[Negozio], x0: f64, z0: f64, lato: 
         let a = |v: f64| (((v + raggio) / passo).ceil().max(0.0) as usize).min(lato);
         for r in da(cz)..a(cz) {
             for c in da(cx)..a(cx) {
-                let d = Vec2::new(((c as f64 + 0.5) * passo - cx) as f32, ((r as f64 + 0.5) * passo - cz) as f32);
+                let d = Vec2::new(
+                    ((c as f64 + 0.5) * passo - cx) as f32,
+                    ((r as f64 + 0.5) * passo - cz) as f32,
+                );
                 // davanti alla vetrina, che sta poco dietro il punto
                 let davanti = d.dot(n.fuori) + 0.7;
                 let lato_ = (d.perp_dot(n.fuori).abs() - n.larga / 2.0).max(0.0);

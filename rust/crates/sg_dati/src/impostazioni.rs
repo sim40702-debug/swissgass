@@ -5,7 +5,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Default, PartialOrd, Ord)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Default, PartialOrd, Ord,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum Profilo {
     Bassa,
@@ -17,7 +19,13 @@ pub enum Profilo {
 }
 
 impl Profilo {
-    pub const TUTTI: [Self; 5] = [Self::Bassa, Self::Media, Self::UltraPortatile, Self::Alta, Self::Ultra];
+    pub const TUTTI: [Self; 5] = [
+        Self::Bassa,
+        Self::Media,
+        Self::UltraPortatile,
+        Self::Alta,
+        Self::Ultra,
+    ];
     pub fn nome(self) -> &'static str {
         match self {
             Self::Bassa => "Bassa",
@@ -379,7 +387,9 @@ pub fn cartella() -> PathBuf {
     if let Ok(c) = std::env::var("SG_CARTELLA") {
         return c.into();
     }
-    if let Some(accanto) = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf))
+    if let Some(accanto) = std::env::current_exe()
+        .ok()
+        .and_then(|e| e.parent().map(Path::to_path_buf))
         && accanto.join("portatile.txt").is_file()
     {
         return accanto.join("Dati personali");
@@ -426,7 +436,11 @@ mod prove {
         let c = std::env::temp_dir().join(format!("sg_rotto_{}", std::process::id()));
         std::fs::create_dir_all(&c).unwrap();
         let f = c.join("impostazioni.json");
-        std::fs::write(&f, r#"{"grafica":{"profilo":"fantastica"},"suono":{"generale":0.3}}"#).unwrap();
+        std::fs::write(
+            &f,
+            r#"{"grafica":{"profilo":"fantastica"},"suono":{"generale":0.3}}"#,
+        )
+        .unwrap();
         let i = Impostazioni::leggi(&f);
         assert_eq!(i.suono.generale, 0.3);
         assert_eq!(i.grafica, Grafica::default());

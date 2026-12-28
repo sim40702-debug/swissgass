@@ -29,13 +29,22 @@ fn confronta(nuove: &Path, uscita: &Path) -> Result<()> {
         .collect();
     file.sort();
     for f in file {
-        let id = f.file_stem().and_then(|s| s.to_str()).unwrap_or_default().to_string();
+        let id = f
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or_default()
+            .to_string();
         let n = image::open(&f)?.to_rgb8();
         let (l, a) = n.dimensions();
         let mut foglio = RgbImage::new(l * 2 + 8, a);
         if let Some(v) = vecchia(&id) {
             let v = image::open(v)?.to_rgb8();
-            imageops::overlay(&mut foglio, &imageops::resize(&v, l, a, imageops::FilterType::Lanczos3), 0, 0);
+            imageops::overlay(
+                &mut foglio,
+                &imageops::resize(&v, l, a, imageops::FilterType::Lanczos3),
+                0,
+                0,
+            );
         }
         imageops::overlay(&mut foglio, &n, l as i64 + 8, 0);
         let o = uscita.join(format!("{id}.jpg"));
@@ -47,7 +56,12 @@ fn confronta(nuove: &Path, uscita: &Path) -> Result<()> {
 
 fn main() -> Result<()> {
     let arg: Vec<String> = std::env::args().skip(1).collect();
-    match arg.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
+    match arg
+        .iter()
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .as_slice()
+    {
         ["confronta", nuove, uscita] => confronta(Path::new(nuove), Path::new(uscita)),
         _ => bail!("uso: sg_prove confronta CARTELLA_NUOVE CARTELLA_USCITA"),
     }

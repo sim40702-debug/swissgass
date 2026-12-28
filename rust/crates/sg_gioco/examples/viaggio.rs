@@ -19,7 +19,12 @@ const BELLINZONA: DVec2 = DVec2::new(18_300.0, -3_100.0);
 
 fn memoria() -> f64 {
     let s = std::fs::read_to_string("/proc/self/statm").unwrap_or_default();
-    s.split(' ').nth(1).and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0) * 4096.0 / 1e6
+    s.split(' ')
+        .nth(1)
+        .and_then(|v| v.parse::<f64>().ok())
+        .unwrap_or(0.0)
+        * 4096.0
+        / 1e6
 }
 
 fn main() {
@@ -38,12 +43,22 @@ fn main() {
         inizio.elapsed().as_secs_f64() * 1000.0,
         memoria()
     );
-    let punti = Grafo::completo(&mag).giro(&[LOCARNO.to_array(), BELLINZONA.to_array(), LOCARNO.to_array()]);
+    let punti = Grafo::completo(&mag).giro(&[
+        LOCARNO.to_array(),
+        BELLINZONA.to_array(),
+        LOCARNO.to_array(),
+    ]);
     let mut auto = PilotaAutomatico::nuovo(punti, kmh / 3.6);
     println!("percorso di {:.1} km", auto.lunghezza() / 1000.0);
-    assert!(auto.lunghezza() > 30_000.0, "manca la strada tra le due città");
+    assert!(
+        auto.lunghezza() > 30_000.0,
+        "manca la strada tra le due città"
+    );
 
-    let mut guida = Guida { sim: Simulatore::new(IdVeicolo::Sm450, 1), ..Default::default() };
+    let mut guida = Guida {
+        sim: Simulatore::new(IdVeicolo::Sm450, 1),
+        ..Default::default()
+    };
     let mut suolo = SuoloVivo::default();
     metti_su_strada(&mut guida, &mut suolo, &mag, LOCARNO.x, LOCARNO.y).unwrap();
     let rimetti = |guida: &mut Guida, suolo: &SuoloVivo, auto: &PilotaAutomatico, s: f64| {
@@ -84,14 +99,24 @@ fn main() {
         }
         let v = *guida.sim.veicolo();
         let c = auto.guida(p, v.angolo, v.velocita);
-        let com = Comandi { gas: c.gas, freno_davanti: c.freno, sterzo: c.sterzo, ..Default::default() };
+        let com = Comandi {
+            gas: c.gas,
+            freno_davanti: c.freno,
+            sterzo: c.sterzo,
+            ..Default::default()
+        };
         guida.sim.avanza(DT, &com, &suolo.suolo);
         let ora = guida.posizione();
         assert!(ora.is_finite(), "posizione impossibile");
         if mag.generazione() != generazione {
             generazione = mag.generazione();
             regioni_max = regioni_max.max(mag.regioni().len());
-            println!("  km {:5.1}: {} regioni caricate, {:.0} MB", auto.fatti / 1000.0, mag.regioni().len(), memoria());
+            println!(
+                "  km {:5.1}: {} regioni caricate, {:.0} MB",
+                auto.fatti / 1000.0,
+                mag.regioni().len(),
+                memoria()
+            );
         }
         if tempi.len() % 60 == 0 {
             massima = massima.max(memoria());
@@ -99,16 +124,27 @@ fn main() {
         if padrone(prima) != padrone(ora) {
             attraversati += 1;
             // la strada sotto le ruote vista un passo prima e uno dopo il confine
-            let (a, b) = (suolo.suolo.quota_suolo(prima.x, prima.z, prima.y).y, suolo.suolo.quota_suolo(ora.x, ora.z, ora.y).y);
+            let (a, b) = (
+                suolo.suolo.quota_suolo(prima.x, prima.z, prima.y).y,
+                suolo.suolo.quota_suolo(ora.x, ora.z, ora.y).y,
+            );
             let passo = (ora.x - prima.x).hypot(ora.z - prima.z);
             let resto = ((b - a).abs() - passo * 0.12).max(0.0);
             scalino = scalino.max(resto);
-            println!("  confine in {:.0} {:.0}: strada da {a:.3} a {b:.3} in {passo:.2} m, «{}»", ora.x, ora.z, suolo.suolo.nome(guida.sim.veicolo().strada));
+            println!(
+                "  confine in {:.0} {:.0}: strada da {a:.3} a {b:.3} in {passo:.2} m, «{}»",
+                ora.x,
+                ora.z,
+                suolo.suolo.nome(guida.sim.veicolo().strada)
+            );
         }
         for e in guida.sim.eventi() {
             if let Evento::Caduta { motivo, kmh } = e {
                 cadute += 1;
-                println!("  caduta {motivo:?} a {kmh:.0} km/h in {:.0} {:.0}", ora.x, ora.z);
+                println!(
+                    "  caduta {motivo:?} a {kmh:.0} km/h in {:.0} {:.0}",
+                    ora.x, ora.z
+                );
             }
         }
         if ora.y < suolo.suolo.quota_suolo(ora.x, ora.z, ora.y).y - 0.4 {
@@ -116,14 +152,28 @@ fn main() {
         }
         if v.velocita > 3.0 && (ora.y - prima.y).abs() > 0.5 && !v.in_aria {
             salti += 1;
-            println!("  salto di {:.2} m in {:.0} {:.0}", ora.y - prima.y, ora.x, ora.z);
+            println!(
+                "  salto di {:.2} m in {:.0} {:.0}",
+                ora.y - prima.y,
+                ora.x,
+                ora.z
+            );
         }
         prima = ora;
-        lento = if v.velocita.abs() < 0.6 { lento + DT } else { 0.0 };
+        lento = if v.velocita.abs() < 0.6 {
+            lento + DT
+        } else {
+            0.0
+        };
         if lento > 6.0 || guida.sim.veicolo().caduta > 0.0 {
             if lento > 6.0 {
                 fermi += 1;
-                println!("  fermo in {:.0} {:.0}, strada «{}»", ora.x, ora.z, suolo.suolo.nome(v.strada));
+                println!(
+                    "  fermo in {:.0} {:.0}, strada «{}»",
+                    ora.x,
+                    ora.z,
+                    suolo.suolo.nome(v.strada)
+                );
             }
             auto.fatti += 15.0;
             rimetti(&mut guida, &suolo, &auto, auto.fatti);
@@ -150,5 +200,8 @@ fn main() {
         peggio.1 / 1000.0,
         suolo.attese
     );
-    println!("memoria massima {massima:.0} MB, al massimo {regioni_max} regioni insieme; alla fine {:?}", suolo.quanti());
+    println!(
+        "memoria massima {massima:.0} MB, al massimo {regioni_max} regioni insieme; alla fine {:?}",
+        suolo.quanti()
+    );
 }

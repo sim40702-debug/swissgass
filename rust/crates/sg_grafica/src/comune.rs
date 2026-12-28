@@ -121,7 +121,10 @@ impl CodaScritture {
     /// Passa davanti a tutte (il cielo: deve arrivare insieme alla sua esposizione) e sostituisce quella uguale non ancora
     /// partita.
     pub fn metti_davanti(&self, s: Scrittura) {
-        let mut c = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut c = self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         c.retain(|v| (v.immagine, v.strato, v.livello) != (s.immagine, s.strato, s.livello));
         c.push_front(s);
     }
@@ -273,7 +276,14 @@ fn crea_rumore() -> Image {
         base = giu;
         lato = meta;
     }
-    let mut i = immagine_vuota(N, N, 1, TextureFormat::Rgba8Unorm, true, TextureUsages::empty());
+    let mut i = immagine_vuota(
+        N,
+        N,
+        1,
+        TextureFormat::Rgba8Unorm,
+        true,
+        TextureUsages::empty(),
+    );
     i.texture_descriptor.mip_level_count = 9;
     i.data = Some(dati);
     i
@@ -316,9 +326,17 @@ fn crea_rumore3() -> Image {
         let b = q.floor();
         let mut d: f32 = 9.0;
         for k in 0..27 {
-            let c = b + Vec3::new((k % 3 - 1) as f32, (k / 3 % 3 - 1) as f32, (k / 9 - 1) as f32);
+            let c = b + Vec3::new(
+                (k % 3 - 1) as f32,
+                (k / 3 % 3 - 1) as f32,
+                (k / 9 - 1) as f32,
+            );
             let (x, y, z) = (c.x as i32, c.y as i32, c.z as i32);
-            let punto = c + Vec3::new(caso(x, y, z, p, s), caso(x, y, z, p, s + 1), caso(x, y, z, p, s + 2));
+            let punto = c + Vec3::new(
+                caso(x, y, z, p, s),
+                caso(x, y, z, p, s + 1),
+                caso(x, y, z, p, s + 2),
+            );
             d = d.min(punto.distance_squared(q));
         }
         1.0 - d.sqrt().min(1.0)
@@ -386,7 +404,14 @@ fn prepara_comune(
         mat_rilievo,
         rumore: immagini.add(crea_rumore()),
         rumore3: immagini.add(crea_rumore3()),
-        luci: immagini.add(immagine_vuota(LATO_MAPPA, LATO_MAPPA, 2, TextureFormat::Rgba8Unorm, false, usi)),
+        luci: immagini.add(immagine_vuota(
+            LATO_MAPPA,
+            LATO_MAPPA,
+            2,
+            TextureFormat::Rgba8Unorm,
+            false,
+            usi,
+        )),
     });
     commands.insert_resource(AmbienteGpu::default());
 }
@@ -526,7 +551,12 @@ fn scrivi(
 
 /// Quanti programmi della scheda video si stanno ancora compilando (caricamento e fotografie aspettano che sia 0).
 #[derive(Resource, Clone, Default)]
-pub struct InCompilazione(std::sync::Arc<(std::sync::atomic::AtomicUsize, std::sync::atomic::AtomicBool)>);
+pub struct InCompilazione(
+    std::sync::Arc<(
+        std::sync::atomic::AtomicUsize,
+        std::sync::atomic::AtomicBool,
+    )>,
+);
 
 impl InCompilazione {
     pub fn quanti(&self) -> usize {

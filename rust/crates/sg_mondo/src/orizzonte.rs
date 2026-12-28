@@ -82,18 +82,27 @@ fn blocco(o: &Orizzonte, aree: &Aree, (bc, br): Blocco) -> Option<Mesh> {
             let dx = su_maglia(o, x + p, z) - su_maglia(o, x - p, z);
             let dz = su_maglia(o, x, z + p) - su_maglia(o, x, z - p);
             // sotto le regioni caricate la maglia larga scende: non spunta mai da quella fine
-            let dentro = aree.iter().any(|a| x > a[0] && x < a[1] && z > a[2] && z < a[3]);
-            pos.push([(i as f64 * p) as f32, if dentro { y - 60.0 } else { y }, (j as f64 * p) as f32]);
+            let dentro = aree
+                .iter()
+                .any(|a| x > a[0] && x < a[1] && z > a[2] && z < a[3]);
+            pos.push([
+                (i as f64 * p) as f32,
+                if dentro { y - 60.0 } else { y },
+                (j as f64 * p) as f32,
+            ]);
             nor.push(Vec3::new(-dx, 2.0 * p as f32, -dz).normalize().to_array());
         }
     }
     let n = pos.len();
     Some(
-        Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
-            .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, pos)
-            .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, nor)
-            .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, vec![[0.0f32; 2]; n])
-            .with_inserted_indices(Indices::U32(ind)),
+        Mesh::new(
+            PrimitiveTopology::TriangleList,
+            RenderAssetUsages::RENDER_WORLD,
+        )
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, pos)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, nor)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, vec![[0.0f32; 2]; n])
+        .with_inserted_indices(Indices::U32(ind)),
     )
 }
 
@@ -108,7 +117,11 @@ fn da_rifare(o: &Orizzonte, prima: &Aree, dopo: &Aree, tutti: bool) -> Vec<Blocc
     let lato = N as f64 * p;
     (0..o.righe as usize - 1)
         .step_by(N)
-        .flat_map(|br| (0..o.colonne as usize - 1).step_by(N).map(move |bc| (bc, br)))
+        .flat_map(|br| {
+            (0..o.colonne as usize - 1)
+                .step_by(N)
+                .map(move |bc| (bc, br))
+        })
         .filter(|(bc, br)| {
             let (x, z) = (o.x0 + *bc as f64 * p, o.z0 + *br as f64 * p);
             tutti
@@ -128,7 +141,9 @@ pub(crate) fn aggiorna(
     mut orizzonti: ResMut<Orizzonti>,
     mut forme: ResMut<Assets<Mesh>>,
 ) {
-    let (Some(mag), Some(mat)) = (mag, mat) else { return };
+    let (Some(mag), Some(mat)) = (mag, mat) else {
+        return;
+    };
     let Some(o) = mag.orizzonte() else {
         mondo.orizzonte = true;
         return;
@@ -154,7 +169,11 @@ pub(crate) fn aggiorna(
             }
             let Some(m) = forma else { continue };
             let p = o.passo as f64;
-            let (cella, scarto) = posto(DVec3::new(o.x0 + k.0 as f64 * p, 0.0, o.z0 + k.1 as f64 * p));
+            let (cella, scarto) = posto(DVec3::new(
+                o.x0 + k.0 as f64 * p,
+                0.0,
+                o.z0 + k.1 as f64 * p,
+            ));
             let e = commands.spawn((
                 Mesh3d(forme.add(m)),
                 MeshMaterial3d(mat.terreno.clone()),
@@ -183,8 +202,12 @@ pub(crate) fn aggiorna(
         let (o, aree) = (o.clone(), volute.clone());
         q.lavoro = Some((
             volute,
-            AsyncComputeTaskPool::get()
-                .spawn(async move { quali.into_iter().map(|k| (k, blocco(&o, &aree, k))).collect() }),
+            AsyncComputeTaskPool::get().spawn(async move {
+                quali
+                    .into_iter()
+                    .map(|k| (k, blocco(&o, &aree, k)))
+                    .collect()
+            }),
         ));
     }
     mondo.orizzonte = q.fatto && q.lavoro.is_none() && q.nuove.is_none();

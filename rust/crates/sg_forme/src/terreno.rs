@@ -113,14 +113,18 @@ mod prove {
         let q = |x: f64, z: f64| (200.0 + 10.0 * (x * 0.05).sin() + z * 0.1) as f32;
         let fine = maglia(100.0, 20, &q, Some((20.0, &q)), &|_, _| false);
         for t in fine.indici[..20 * 20 * 6].chunks(3) {
-            let [a, b, c] = [t[0], t[1], t[2]].map(|i| glam::Vec3::from(fine.posizioni[i as usize]));
+            let [a, b, c] =
+                [t[0], t[1], t[2]].map(|i| glam::Vec3::from(fine.posizioni[i as usize]));
             assert!((b - a).cross(c - a).y > 0.0);
         }
         // un vertice fine, trasformato, sta esattamente sulla maglia grossolana
         let grossa = maglia(100.0, 5, &q, None, &|_, _| false);
         let v = 10 * 21 + 4; // (20, 50): sulla griglia grossa solo in x
         let y = fine.posizioni[v][1] + fine.uv[v][0];
-        let (a, b) = (grossa.posizioni[2 * 6 + 1][1], grossa.posizioni[3 * 6 + 1][1]);
+        let (a, b) = (
+            grossa.posizioni[2 * 6 + 1][1],
+            grossa.posizioni[3 * 6 + 1][1],
+        );
         assert!((y - (a + b) / 2.0).abs() < 1e-3);
     }
 
@@ -128,7 +132,9 @@ mod prove {
     fn i_fori_tolgono_celle() {
         let q = |_: f64, _: f64| 0.0;
         let piena = maglia(40.0, 10, &q, None, &|_, _| false).indici.len();
-        let forata = maglia(40.0, 10, &q, None, &|x, z| x < 8.0 && z < 4.0).indici.len();
+        let forata = maglia(40.0, 10, &q, None, &|x, z| x < 8.0 && z < 4.0)
+            .indici
+            .len();
         assert_eq!(piena - forata, 2 * 6);
     }
 }

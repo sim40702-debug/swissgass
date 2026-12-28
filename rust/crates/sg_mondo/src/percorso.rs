@@ -11,7 +11,11 @@ type Nodo = (i64, i64, i64);
 
 fn nodo(p: [f64; 3]) -> Nodo {
     // le strade che si incontrano hanno lo stesso punto; la quota tiene separati i cavalcavia
-    ((p[0] * 5.0).round() as i64, (p[1] / 1.5).round() as i64, (p[2] * 5.0).round() as i64)
+    (
+        (p[0] * 5.0).round() as i64,
+        (p[1] / 1.5).round() as i64,
+        (p[2] * 5.0).round() as i64,
+    )
 }
 
 /// Grafo delle strade carrozzabili. Ogni pezzo di strada viene dalla regione che ne possiede il punto di mezzo.
@@ -107,7 +111,10 @@ impl Grafo {
         (0..self.punti.len() as u32)
             .filter(|i| !self.archi[*i as usize].is_empty())
             .min_by(|a, b| {
-                let d = |i: u32| DVec2::new(self.punti[i as usize].x, self.punti[i as usize].z).distance_squared(p);
+                let d = |i: u32| {
+                    DVec2::new(self.punti[i as usize].x, self.punti[i as usize].z)
+                        .distance_squared(p)
+                };
                 d(*a).total_cmp(&d(*b))
             })
     }
@@ -201,7 +208,13 @@ impl PilotaAutomatico {
             }
             lunghezze.push(l);
         }
-        Self { punti: fitti, lunghezze, fatti: 0.0, massima, destra: 0.5 }
+        Self {
+            punti: fitti,
+            lunghezze,
+            fatti: 0.0,
+            massima,
+            destra: 0.5,
+        }
     }
 
     pub fn lunghezza(&self) -> f64 {
@@ -249,12 +262,16 @@ impl PilotaAutomatico {
         let q = self.punto(self.fatti + avanti) + DVec3::new(-dir.y, 0.0, dir.x) * self.destra;
         let voluto = (-(q.x - p.x)).atan2(-(q.z - p.z));
         let mut errore = voluto - angolo;
-        errore = (errore + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI;
+        errore = (errore + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU)
+            - std::f64::consts::PI;
         // velocità sicura: la curva più stretta entro lo spazio di frenata
         let mut sicura = self.massima;
         let mut k = 3.0;
         while k < 12.0 + velocita * velocita / 7.0 {
-            let (a, b) = (self.direzione(self.fatti + k - 3.0), self.direzione(self.fatti + k + 3.0));
+            let (a, b) = (
+                self.direzione(self.fatti + k - 3.0),
+                self.direzione(self.fatti + k + 3.0),
+            );
             let curva = a.angle_to(b).abs() / 6.0;
             let v = (3.4 / curva.max(1e-4)).sqrt();
             sicura = sicura.min((v * v + 2.0 * 4.5 * (k - 3.0).max(0.0)).sqrt());
@@ -281,7 +298,11 @@ mod prove {
 
     #[test]
     fn segue_una_curva() {
-        let punti = vec![DVec3::ZERO, DVec3::new(0.0, 0.0, -100.0), DVec3::new(100.0, 0.0, -100.0)];
+        let punti = vec![
+            DVec3::ZERO,
+            DVec3::new(0.0, 0.0, -100.0),
+            DVec3::new(100.0, 0.0, -100.0),
+        ];
         let mut a = PilotaAutomatico::nuovo(punti, 15.0);
         let (mut p, mut ang, mut v) = (DVec3::ZERO, 0.0f64, 0.0f64);
         let dt = 1.0 / 60.0;

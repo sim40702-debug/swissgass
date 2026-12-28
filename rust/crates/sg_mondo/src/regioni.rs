@@ -18,7 +18,9 @@ pub struct Meta(pub Option<[f64; 2]>);
 pub fn segui(mag: &Magazzino, x: f64, z: f64) {
     for l in mag.da_fare(x, z) {
         let m = mag.clone();
-        AsyncComputeTaskPool::get().spawn(async move { m.esegui(l) }).detach();
+        AsyncComputeTaskPool::get()
+            .spawn(async move { m.esegui(l) })
+            .detach();
     }
 }
 
@@ -36,6 +38,7 @@ pub struct RegioniPlugin;
 
 impl Plugin for RegioniPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Meta>().add_systems(Update, aggiorna.in_set(SeguiRegioni).before(SeguiOcchio));
+        app.init_resource::<Meta>()
+            .add_systems(Update, aggiorna.in_set(SeguiRegioni).before(SeguiOcchio));
     }
 }

@@ -30,7 +30,11 @@ pub fn posto(p: DVec3) -> (CellCoord, Vec3) {
     // big_space misura gli scarti dal centro della cella: si arrotonda, non si tronca
     let c = (p / l).round();
     (
-        CellCoord::new(c.x as GridPrecision, c.y as GridPrecision, c.z as GridPrecision),
+        CellCoord::new(
+            c.x as GridPrecision,
+            c.y as GridPrecision,
+            c.z as GridPrecision,
+        ),
         (p - c * l).as_vec3(),
     )
 }
@@ -86,7 +90,9 @@ impl Plugin for SpazioPlugin {
             // sarebbe avanti di un fotogramma (mezzo metro a 60 km/h) e la moto tremerebbe.
             .configure_sets(
                 PostUpdate,
-                SeguiOcchio.before(BigSpaceSystems::Init).before(TransformSystems::Propagate),
+                SeguiOcchio
+                    .before(BigSpaceSystems::Init)
+                    .before(TransformSystems::Propagate),
             )
             .init_resource::<PosizioneOcchio>()
             .add_systems(PreStartup, prepara)

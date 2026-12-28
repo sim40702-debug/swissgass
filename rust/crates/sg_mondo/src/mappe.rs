@@ -96,7 +96,12 @@ fn greto(acqua: impl Fn(i64, i64) -> bool) -> u8 {
 }
 
 /// Prepara le scritture di foto e maschere di un tassello.
-fn carica_riquadro(mag: &Magazzino, id: IdTassello, foto: AssetId<Image>, suolo: AssetId<Image>) -> Option<(IdTassello, Vec<Scrittura>)> {
+fn carica_riquadro(
+    mag: &Magazzino,
+    id: IdTassello,
+    foto: AssetId<Image>,
+    suolo: AssetId<Image>,
+) -> Option<(IdTassello, Vec<Scrittura>)> {
     let t = mag.tassello(id)?;
     let reg = mag.regione_di(id)?;
     let (cx, cz) = (indice(id.ix) as u32, indice(id.iz) as u32);
@@ -166,7 +171,10 @@ fn griglia_vicina(mag: &Magazzino, x0: f64, z0: f64) -> Griglia {
     let n = LATO_MAPPA;
     let passo = PASSO_VICINA as f64;
     let lato = n as f64 * passo;
-    let (a, b) = (IdTassello::che_contiene(x0, z0), IdTassello::che_contiene(x0 + lato, z0 + lato));
+    let (a, b) = (
+        IdTassello::che_contiene(x0, z0),
+        IdTassello::che_contiene(x0 + lato, z0 + lato),
+    );
     let ids: Vec<IdTassello> = (a.iz..=b.iz)
         .flat_map(|iz| (a.ix..=b.ix).map(move |ix| IdTassello::new(ix, iz)))
         .collect();
@@ -199,9 +207,18 @@ fn griglia_vicina(mag: &Magazzino, x0: f64, z0: f64) -> Griglia {
                 };
                 rs[c] = h;
                 // chiome: alte 8-15 m, irregolari
-                let caso = sg_forme::caso::Caso::da_posto((x / 6.0).floor() as i64, (z / 6.0).floor() as i64, 3).uno();
+                let caso = sg_forme::caso::Caso::da_posto(
+                    (x / 6.0).floor() as i64,
+                    (z / 6.0).floor() as i64,
+                    3,
+                )
+                .uno();
                 // un quarto delle celle resta aperto: nel bosco arrivano macchie di sole e un po' di cielo
-                rc[c] = h + if bosco > 0.35 && caso > 0.25 { (4.0 + 10.0 * caso) * bosco } else { 0.0 };
+                rc[c] = h + if bosco > 0.35 && caso > 0.25 {
+                    (4.0 + 10.0 * caso) * bosco
+                } else {
+                    0.0
+                };
             }
         });
     for (id, t) in &tasselli {
@@ -210,7 +227,8 @@ fn griglia_vicina(mag: &Magazzino, x0: f64, z0: f64) -> Griglia {
             if e.solo_urti {
                 continue;
             }
-            let da = |v: f32, o: f64, z: f64| (((v as f64 + o - z) / passo).floor().max(0.0)) as usize;
+            let da =
+                |v: f32, o: f64, z: f64| (((v as f64 + o - z) / passo).floor().max(0.0)) as usize;
             let (c0, c1) = (da(p.min.x, ax, x0), da(p.max.x, ax, x0).min(n - 1));
             let (r0, r1) = (da(p.min.y, az, z0), da(p.max.y, az, z0).min(n - 1));
             let cima_e = p.cima + e.alzata * 0.6;
@@ -228,7 +246,12 @@ fn griglia_vicina(mag: &Magazzino, x0: f64, z0: f64) -> Griglia {
             }
         }
     }
-    Griglia { lato: n, passo: PASSO_VICINA, suolo, cima }
+    Griglia {
+        lato: n,
+        passo: PASSO_VICINA,
+        suolo,
+        cima,
+    }
 }
 
 fn griglia_lontana(mag: &Magazzino, x0: f64, z0: f64) -> Griglia {
@@ -276,7 +299,13 @@ fn colore_lontano(mag: &Magazzino, x0: f64, z0: f64) -> Vec<u8> {
     v
 }
 
-fn metti_a_fette(coda: &CodaScritture, immagine: AssetId<Image>, strato: u32, dati: &[u8], byte_punto: usize) {
+fn metti_a_fette(
+    coda: &CodaScritture,
+    immagine: AssetId<Image>,
+    strato: u32,
+    dati: &[u8],
+    byte_punto: usize,
+) {
     const RIGHE: usize = 128;
     let riga = LATO_MAPPA * byte_punto;
     for (k, pezzo) in dati.chunks(riga * RIGHE).enumerate() {
@@ -305,7 +334,11 @@ fn aggiorna(
     comune: Option<Res<Comune>>,
     mappe: Option<Res<MappeSuolo>>,
     coda: Res<CodaScritture>,
-    (raggi, lampioni, mondo): (Res<crate::pezzi::Raggi>, Res<crate::luci::Lampioni>, Res<crate::pezzi::Mondo>),
+    (raggi, lampioni, mondo): (
+        Res<crate::pezzi::Raggi>,
+        Res<crate::luci::Lampioni>,
+        Res<crate::pezzi::Mondo>,
+    ),
     mut luci_viste: Local<u32>,
     mut gpu: ResMut<AmbienteGpu>,
     mut primo: Local<bool>,
@@ -347,7 +380,8 @@ fn aggiorna(
         for dx in 1 - mezza..=mezza {
             let id = IdTassello::new(centro.ix + dx, centro.iz + dz);
             let k = (indice(id.ix), indice(id.iz));
-            if vive.riquadri.get(&k).is_some_and(|q| q.0 == id) || vive.lavori.len() >= raggi.lavori {
+            if vive.riquadri.get(&k).is_some_and(|q| q.0 == id) || vive.lavori.len() >= raggi.lavori
+            {
                 continue;
             }
             if mag.esiste(id) && !mag.viva(id) {
@@ -368,7 +402,11 @@ fn aggiorna(
         *luci_viste = lampioni.versione;
         vive.vicina.sole = None;
     }
-    let sole = if amb.sole.y > -0.05 { amb.sole } else { amb.luna };
+    let sole = if amb.sole.y > -0.05 {
+        amb.sole
+    } else {
+        amb.luna
+    };
     for vicina in [true, false] {
         let (passo, scatto, soglia) = if vicina {
             (PASSO_VICINA as f64, 64.0, 300.0)
@@ -376,7 +414,11 @@ fn aggiorna(
             (PASSO_LONTANA as f64, 1536.0, 5000.0)
         };
         let lato = LATO_MAPPA as f64 * passo;
-        let f = if vicina { &mut vive.vicina } else { &mut vive.lontana };
+        let f = if vicina {
+            &mut vive.vicina
+        } else {
+            &mut vive.lontana
+        };
         if let Some(t) = &mut f.prepara
             && let Some((fissa, x0, z0)) = block_on(poll_once(t))
         {
@@ -385,7 +427,10 @@ fn aggiorna(
             f.sole = None;
         }
         let spostato = f.fissa.as_ref().is_none_or(|(_, x0, z0)| {
-            (x0 + lato / 2.0 - o.x).abs().max((z0 + lato / 2.0 - o.z).abs()) > soglia
+            (x0 + lato / 2.0 - o.x)
+                .abs()
+                .max((z0 + lato / 2.0 - o.z).abs())
+                > soglia
         });
         // regioni nuove: da lontano le quote fini prendono il posto di quelle dell'orizzonte
         let cambiate = !vicina && f.generazione != mag.generazione() && mag.in_arrivo() == 0;
@@ -395,7 +440,11 @@ fn aggiorna(
             let z0 = ((o.z - lato / 2.0) / scatto).round() * scatto;
             let m = mag.clone();
             f.prepara = Some(bacino.spawn(async move {
-                let g = if vicina { griglia_vicina(&m, x0, z0) } else { griglia_lontana(&m, x0, z0) };
+                let g = if vicina {
+                    griglia_vicina(&m, x0, z0)
+                } else {
+                    griglia_lontana(&m, x0, z0)
+                };
                 (prepara_fissa(g, vicina), x0, z0)
             }));
         }
@@ -424,7 +473,14 @@ fn aggiorna(
                 let m = mag.clone();
                 f.componi = Some(bacino.spawn(async move {
                     let luci = if vicina {
-                        crate::luci::mappa(&accesi, &negozi, x0, z0, LATO_MAPPA, PASSO_VICINA as f64)
+                        crate::luci::mappa(
+                            &accesi,
+                            &negozi,
+                            x0,
+                            z0,
+                            LATO_MAPPA,
+                            PASSO_VICINA as f64,
+                        )
                     } else if rifai {
                         colore_lontano(&m, x0, z0)
                     } else {
@@ -447,8 +503,15 @@ fn aggiorna(
         }
         if std::env::var("SG_TEMPI").is_ok() {
             let k = (512 * 1024 + 512) * 8;
-            let v: Vec<f32> = (0..4).map(|i| half::f16::from_le_bytes([m.dati[k + i * 2], m.dati[k + i * 2 + 1]]).to_f32()).collect();
-            println!("lontana: base {} centro {v:?} sole {:?}", m.base, vive.lontana.sole);
+            let v: Vec<f32> = (0..4)
+                .map(|i| {
+                    half::f16::from_le_bytes([m.dati[k + i * 2], m.dati[k + i * 2 + 1]]).to_f32()
+                })
+                .collect();
+            println!(
+                "lontana: base {} centro {v:?} sole {:?}",
+                m.base, vive.lontana.sole
+            );
         }
         gpu.lontana.w = m.base;
     }
@@ -475,21 +538,39 @@ fn aggiorna(
         vive.strato = 1 - vive.strato;
         vive.centro_strato[vive.strato] = Some(d);
         vive.in_arrivo = None;
-        vive.miscela = if vive.centro_strato[1 - vive.strato].is_some() { 0.0 } else { 1.0 };
+        vive.miscela = if vive.centro_strato[1 - vive.strato].is_some() {
+            0.0
+        } else {
+            1.0
+        };
     }
     if vive.miscela < 1.0 {
         // nelle fotografie (tanti lavori insieme) il passaggio è immediato
-        let passo = if raggi.lavori > 12 { 1.0 } else { tempo.delta_secs().clamp(0.004, 0.1) / 1.2 };
+        let passo = if raggi.lavori > 12 {
+            1.0
+        } else {
+            tempo.delta_secs().clamp(0.004, 0.1) / 1.2
+        };
         vive.miscela = (vive.miscela + passo).min(1.0);
     }
     let org = DVec3::new(gpu.origine.x as f64, 0.0, gpu.origine.z as f64);
     let dove = |d: Option<Dove>| match d {
-        Some(d) => Vec4::new((d.x - org.x) as f32, (d.z - org.z) as f32, 1.0 / d.lato, d.base),
+        Some(d) => Vec4::new(
+            (d.x - org.x) as f32,
+            (d.z - org.z) as f32,
+            1.0 / d.lato,
+            d.base,
+        ),
         None => Vec4::new(1e7, 1e7, 1e-3, 0.0),
     };
     gpu.vicina = dove(vive.centro_strato[vive.strato]);
     gpu.vicina_prima = dove(vive.centro_strato[1 - vive.strato]);
-    gpu.strati = Vec4::new(vive.strato as f32, (1 - vive.strato) as f32, vive.miscela, gpu.strati.w);
+    gpu.strati = Vec4::new(
+        vive.strato as f32,
+        (1 - vive.strato) as f32,
+        vive.miscela,
+        gpu.strati.w,
+    );
     if let Some((_, x0, z0)) = &vive.lontana.fissa {
         gpu.lontana = Vec4::new(
             (x0 - org.x) as f32,
