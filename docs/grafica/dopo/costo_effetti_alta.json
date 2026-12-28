@@ -1,0 +1,388 @@
+{
+ "data": "2026-12-28T08:54:12.996Z",
+ "qualita": "alta",
+ "finestra": "960x540",
+ "caricamento_s": 36,
+ "fotogrammi_misurati": 14,
+ "ambiente": {
+  "scheda_video": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.112 Safari/537.36",
+  "core": 4
+ },
+ "nota": "Grafica software (SwiftShader): FPS e ms valgono solo come confronto sulla stessa macchina.",
+ "errori": [],
+ "inquadrature": [
+  {
+   "id": "piazza_giorno",
+   "nome": "Locarno, Piazza Grande (centro storico, giorno)",
+   "ora": 14,
+   "meteo": "sereno",
+   "fps": 1.56,
+   "ms_fotogramma": 640.8,
+   "ms_mediana": 0.2,
+   "ms_p95": 1391.1,
+   "ms_cpu_js": 5.7,
+   "ms_cpu_invio_disegni": 12.23,
+   "chiamate": 802,
+   "triangoli": 3229596,
+   "geometrie": 966,
+   "texture": 116,
+   "programmi": 236,
+   "gpu": {
+    "texture_MB": 481.6,
+    "buffer_MB": 245.8,
+    "renderbuffer_MB": 93.7,
+    "totale_MB": 821.1,
+    "n_texture": 120,
+    "n_buffer": 4554
+   },
+   "heap_js_MB": 931,
+   "pixel": [
+    960,
+    540
+   ],
+   "posa": {
+    "moto": [
+     803.5,
+     197.2,
+     -18.3
+    ],
+    "telecamera": [
+     797.3,
+     200.2,
+     -26.1
+    ],
+    "strada": ""
+   },
+   "costruzione_forzata": {
+    "giri": 228,
+    "ms": 43883,
+    "oggetti": "5141:966:10507:[{\"nome\":\"rilievo vicini\",\"totale\":52606,\"dis",
+    "mancanti": []
+   },
+   "assestamento_s": 124,
+   "costo_effetti": [
+    {
+     "effetto": "Oggetti lontani: livelli di dettaglio e dissolvenza",
+     "acceso_ms": 1298.8,
+     "spento_ms": 1339.5,
+     "costo_percento": -3
+    },
+    {
+     "effetto": "In galleria non si disegna il mondo esterno (piu' veloce)",
+     "acceso_ms": 1286.7,
+     "spento_ms": 1294.2,
+     "costo_percento": -0.6
+    },
+    {
+     "effetto": "Materiali: rilievo, usura e sporco",
+     "acceso_ms": 1272.8,
+     "spento_ms": 1137,
+     "costo_percento": 11.9
+    },
+    {
+     "effetto": "Edifici e arredo: rilievo vero da vicino",
+     "acceso_ms": 1295,
+     "spento_ms": 1220.2,
+     "costo_percento": 6.1
+    },
+    {
+     "effetto": "Riflessi su acqua e asfalto bagnato",
+     "acceso_ms": 1296,
+     "spento_ms": 1257.8,
+     "costo_percento": 3
+    },
+    {
+     "effetto": "Bagliore delle luci",
+     "acceso_ms": 1287.1,
+     "spento_ms": 1284.2,
+     "costo_percento": 0.2
+    },
+    {
+     "effetto": "Raggi di luce e foschia",
+     "acceso_ms": 1323.5,
+     "spento_ms": 1277.4,
+     "costo_percento": 3.6
+    },
+    {
+     "effetto": "Ombre di contatto",
+     "acceso_ms": 1280.9,
+     "spento_ms": 1266,
+     "costo_percento": 1.2
+    },
+    {
+     "effetto": "Correzione colore",
+     "acceso_ms": 1332,
+     "spento_ms": 1295.3,
+     "costo_percento": 2.8
+    },
+    {
+     "effetto": "Vignettatura",
+     "acceso_ms": 1292.9,
+     "spento_ms": 1269.5,
+     "costo_percento": 1.8
+    },
+    {
+     "effetto": "Grana",
+     "acceso_ms": 1321.6,
+     "spento_ms": 1279.8,
+     "costo_percento": 3.3
+    },
+    {
+     "effetto": "Bordi lisci (passaggio finale)",
+     "acceso_ms": 1329.6,
+     "spento_ms": 1249,
+     "costo_percento": 6.5
+    }
+   ]
+  },
+  {
+   "id": "lungolago_tramonto",
+   "nome": "Lungolago di Locarno (lago, tramonto)",
+   "ora": 18.4,
+   "meteo": "variabile",
+   "fps": 1.7,
+   "ms_fotogramma": 588.4,
+   "ms_mediana": 0.1,
+   "ms_p95": 1297.1,
+   "ms_cpu_js": 1.73,
+   "ms_cpu_invio_disegni": 15.85,
+   "chiamate": 1067,
+   "triangoli": 3553084,
+   "geometrie": 1850,
+   "texture": 149,
+   "programmi": 343,
+   "gpu": {
+    "texture_MB": 517.6,
+    "buffer_MB": 318.8,
+    "renderbuffer_MB": 93.7,
+    "totale_MB": 930.1,
+    "n_texture": 153,
+    "n_buffer": 8683
+   },
+   "heap_js_MB": 907,
+   "pixel": [
+    960,
+    540
+   ],
+   "posa": {
+    "moto": [
+     1246.7,
+     196.5,
+     70.3
+    ],
+    "telecamera": [
+     1237.7,
+     199.7,
+     63.3
+    ],
+    "strada": ""
+   },
+   "costruzione_forzata": {
+    "giri": 60,
+    "ms": 6142,
+    "oggetti": "5293:1850:10540:[{\"nome\":\"rilievo vicini\",\"totale\":29009,\"di",
+    "mancanti": []
+   },
+   "assestamento_s": 83,
+   "costo_effetti": [
+    {
+     "effetto": "Oggetti lontani: livelli di dettaglio e dissolvenza",
+     "acceso_ms": 1246.9,
+     "spento_ms": 1233.5,
+     "costo_percento": 1.1
+    },
+    {
+     "effetto": "In galleria non si disegna il mondo esterno (piu' veloce)",
+     "acceso_ms": 1249.4,
+     "spento_ms": 1241.8,
+     "costo_percento": 0.6
+    },
+    {
+     "effetto": "Materiali: rilievo, usura e sporco",
+     "acceso_ms": 1223,
+     "spento_ms": 1116.2,
+     "costo_percento": 9.6
+    },
+    {
+     "effetto": "Edifici e arredo: rilievo vero da vicino",
+     "acceso_ms": 1237.6,
+     "spento_ms": 1262.7,
+     "costo_percento": -2
+    },
+    {
+     "effetto": "Riflessi su acqua e asfalto bagnato",
+     "acceso_ms": 1265.8,
+     "spento_ms": 1149.8,
+     "costo_percento": 10.1
+    },
+    {
+     "effetto": "Bagliore delle luci",
+     "acceso_ms": 1275.5,
+     "spento_ms": 1261.2,
+     "costo_percento": 1.1
+    },
+    {
+     "effetto": "Raggi di luce e foschia",
+     "acceso_ms": 1297.1,
+     "spento_ms": 1229.3,
+     "costo_percento": 5.5
+    },
+    {
+     "effetto": "Ombre di contatto",
+     "acceso_ms": 1219.7,
+     "spento_ms": 1257.1,
+     "costo_percento": -3
+    },
+    {
+     "effetto": "Correzione colore",
+     "acceso_ms": 1265.7,
+     "spento_ms": 1213.2,
+     "costo_percento": 4.3
+    },
+    {
+     "effetto": "Vignettatura",
+     "acceso_ms": 1243.5,
+     "spento_ms": 1224.4,
+     "costo_percento": 1.6
+    },
+    {
+     "effetto": "Grana",
+     "acceso_ms": 1252,
+     "spento_ms": 1256.3,
+     "costo_percento": -0.3
+    },
+    {
+     "effetto": "Bordi lisci (passaggio finale)",
+     "acceso_ms": 1246.5,
+     "spento_ms": 1275.9,
+     "costo_percento": -2.3
+    }
+   ]
+  },
+  {
+   "id": "a13_pioggia",
+   "nome": "A13 a Tenero (pioggia intensa, asfalto bagnato)",
+   "ora": 16,
+   "meteo": "pioggia_intensa",
+   "fps": 1.78,
+   "ms_fotogramma": 562.2,
+   "ms_mediana": 0.1,
+   "ms_p95": 1223.9,
+   "ms_cpu_js": 1.69,
+   "ms_cpu_invio_disegni": 16.07,
+   "chiamate": 981,
+   "triangoli": 3298526,
+   "geometrie": 2278,
+   "texture": 153,
+   "programmi": 357,
+   "gpu": {
+    "texture_MB": 521.7,
+    "buffer_MB": 353.6,
+    "renderbuffer_MB": 93.7,
+    "totale_MB": 969,
+    "n_texture": 157,
+    "n_buffer": 10634
+   },
+   "heap_js_MB": 909,
+   "pixel": [
+    960,
+    540
+   ],
+   "posa": {
+    "moto": [
+     5756.4,
+     201.6,
+     -380.8
+    ],
+    "telecamera": [
+     5748.2,
+     204.2,
+     -384.5
+    ],
+    "strada": ""
+   },
+   "costruzione_forzata": {
+    "giri": 144,
+    "ms": 21820,
+    "oggetti": "5613:2278:10576:[{\"nome\":\"rilievo vicini\",\"totale\":751,\"dise",
+    "mancanti": []
+   },
+   "assestamento_s": 97,
+   "costo_effetti": [
+    {
+     "effetto": "Oggetti lontani: livelli di dettaglio e dissolvenza",
+     "acceso_ms": 1148.9,
+     "spento_ms": 1167,
+     "costo_percento": -1.5
+    },
+    {
+     "effetto": "In galleria non si disegna il mondo esterno (piu' veloce)",
+     "acceso_ms": 1166.5,
+     "spento_ms": 1173.8,
+     "costo_percento": -0.6
+    },
+    {
+     "effetto": "Materiali: rilievo, usura e sporco",
+     "acceso_ms": 1165,
+     "spento_ms": 1051.5,
+     "costo_percento": 10.8
+    },
+    {
+     "effetto": "Edifici e arredo: rilievo vero da vicino",
+     "acceso_ms": 1218.7,
+     "spento_ms": 1163.1,
+     "costo_percento": 4.8
+    },
+    {
+     "effetto": "Riflessi su acqua e asfalto bagnato",
+     "acceso_ms": 1159.9,
+     "spento_ms": 1070,
+     "costo_percento": 8.4
+    },
+    {
+     "effetto": "Bagliore delle luci",
+     "acceso_ms": 1214.1,
+     "spento_ms": 1192.7,
+     "costo_percento": 1.8
+    },
+    {
+     "effetto": "Raggi di luce e foschia",
+     "acceso_ms": 1187.4,
+     "spento_ms": 1152,
+     "costo_percento": 3.1
+    },
+    {
+     "effetto": "Ombre di contatto",
+     "acceso_ms": 1209.1,
+     "spento_ms": 1134.1,
+     "costo_percento": 6.6
+    },
+    {
+     "effetto": "Correzione colore",
+     "acceso_ms": 1209.5,
+     "spento_ms": 1132.4,
+     "costo_percento": 6.8
+    },
+    {
+     "effetto": "Vignettatura",
+     "acceso_ms": 1197.1,
+     "spento_ms": 1119.2,
+     "costo_percento": 7
+    },
+    {
+     "effetto": "Grana",
+     "acceso_ms": 1161.6,
+     "spento_ms": 1221.1,
+     "costo_percento": -4.9
+    },
+    {
+     "effetto": "Bordi lisci (passaggio finale)",
+     "acceso_ms": 1158.9,
+     "spento_ms": 1117.7,
+     "costo_percento": 3.7
+    }
+   ]
+  }
+ ]
+}
