@@ -13,6 +13,7 @@ sg_forme.workspace = true
 bytemuck.workspace = true
 half.workspace = true
 rayon.workspace = true
+ab_glyph = "0.2.33"
 bevy = { workspace = true, features = [
   "std", "async_executor", "multi_threaded", "bevy_asset", "bevy_render", "bevy_core_pipeline",
   "bevy_pbr", "bevy_anti_alias", "bevy_post_process", "bevy_log", "bevy_image", "png", "jpeg", "ktx2", "zstd_rust",

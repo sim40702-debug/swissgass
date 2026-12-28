@@ -1073,10 +1073,15 @@ pub fn erba(mag: &Magazzino, ix: i32, iz: i32) -> Option<Mazzo> {
             let b = s.bosco(x, z);
             let foglie = liscio(0.3, 0.6, b + (rf[0] - 0.5) * 0.35);
             let uso = s.uso(x, z);
-            let mut nuda = liscio(0.62, 0.8, rf[0] * 0.6 + ru[1] * 0.4);
+            let mossa = rumore_qui(x / 3.7, z / 3.7)[1];
+            let mut nuda = liscio(0.66, 0.95, rf[0] * 0.5 + ru[1] * 0.35 + mossa * 0.25) * 0.8;
             if matches!(uso, 5..=7) {
                 let abitato = (s.reg().urbano.qui(x, z).0 * 2.5).min(1.0);
-                nuda = nuda.max(liscio(0.35, 0.6, ru[2] * 0.5 + rf[1] * 0.5) * abitato * 2.2);
+                nuda = nuda.max(liscio(
+                    0.55,
+                    0.95,
+                    ru[0] * 0.45 + rf[1] * 0.35 + mossa * 0.25 + (abitato - 0.5) * 0.35,
+                ));
             }
             let vita = (1.0 - roccia) * (1.0 - foglie * 0.80) * (1.0 - nuda.min(1.0));
             if vita < 0.12 || matches!(uso, 10 | 11) {
@@ -1098,7 +1103,7 @@ pub fn erba(mag: &Magazzino, ix: i32, iz: i32) -> Option<Mazzo> {
                 continue;
             }
             let mut c = Caso::da_posto(i, j, 71);
-            let mut inc = liscio(0.42, 0.62, ru[0] + (rf[1] - 0.5) * 0.4).max(alto);
+            let mut inc = liscio(0.35, 0.75, ru[0] + (rf[1] - 0.5) * 0.5).max(alto);
             // nei paesi di montagna il "residenziale" è quasi tutto prato da sfalcio: rasato solo dove le case sono fitte
             let abitato = s.reg().urbano.qui(x, z).0;
             let curato = matches!(uso, 1 | 3 | 4)

@@ -1,11 +1,12 @@
 //! Montaggio del gioco: con finestra oppure senza (fotografie e prove).
 
 use crate::{guida, occhio, percorsi, scatti};
-use bevy::app::{PluginGroupBuilder, ScheduleRunnerPlugin};
+use bevy::app::{PluginGroupBuilder, ScheduleRunnerPlugin, TaskPoolOptions, TaskPoolPlugin, TaskPoolThreadAssignmentPolicy};
 use bevy::prelude::*;
 use bevy::transform::TransformPlugin;
 use bevy::window::ExitCondition;
 use bevy::winit::WinitPlugin;
+use sg_dati::impostazioni::Impostazioni;
 use sg_mondo::Magazzino;
 
 fn base(finestra: Option<Window>) -> PluginGroupBuilder {
@@ -20,6 +21,19 @@ fn base(finestra: Option<Window>) -> PluginGroupBuilder {
                 .to_string_lossy()
                 .into_owned(),
             ..default()
+        })
+        .set(TaskPoolPlugin {
+            task_pool_options: TaskPoolOptions {
+                // almeno due per costruire il mondo in secondo piano, anche sui processori piccoli
+                async_compute: TaskPoolThreadAssignmentPolicy {
+                    min_threads: if senza { 4 } else { 2 },
+                    max_threads: 6,
+                    percent: 0.35,
+                    on_thread_spawn: None,
+                    on_thread_destroy: None,
+                },
+                ..default()
+            },
         })
         .set(WindowPlugin {
             primary_window: finestra,
@@ -46,6 +60,11 @@ fn comune(app: &mut App) {
         guida::GuidaPlugin,
         occhio::OcchioPlugin,
         crate::veicolo::VeicoloPlugin,
+        crate::qualita::QualitaPlugin,
+        crate::sbuffi::SbuffiPlugin,
+        crate::diagnosi::DiagnosiPlugin,
+        crate::contorno::ContornoPlugin,
+        crate::benchmark::BenchmarkPlugin,
     ))
     .insert_resource(magazzino);
 }
@@ -83,20 +102,41 @@ fn carica_natura(app: &mut App) {
 }
 
 /// Il gioco vero, con la finestra.
-pub fn gioca() {
+pub fn gioca(prova: Option<crate::benchmark::Tipo>) {
     let mut app = App::new();
     app.add_plugins(base(Some(Window {
         title: "Swissgass".into(),
         ..default()
     })))
-    .insert_resource(occhio::ScalaInterna(0.6));
+    .insert_resource(occhio::ScalaInterna(0.6))
+    .insert_resource(crate::qualita::Scelte(Impostazioni::leggi(&sg_dati::impostazioni::file())));
     comune(&mut app);
-    app.add_systems(PostStartup, partenza).run();
+    app.add_plugins((crate::suono::SuonoPlugin, crate::tasti::TastiPlugin))
+        .insert_resource(crate::benchmark::Benchmark {
+            richiesto: prova,
+            poi_esci: prova.is_some(),
+            ..default()
+        })
+        .add_systems(PostStartup, partenza)
+        .run();
 }
 
-fn partenza(mut g: ResMut<guida::Guida>, mut s: ResMut<guida::SuoloVivo>, mag: Res<Magazzino>) {
-    // Piazza Grande
-    guida::metti_su_strada(&mut g, &mut s, &mag, 804.0, -18.0);
+fn partenza(
+    mut g: ResMut<guida::Guida>,
+    mut s: ResMut<guida::SuoloVivo>,
+    mag: Res<Magazzino>,
+    scelte: Res<crate::qualita::Scelte>,
+) {
+    if let Some(id) = sg_fisica::IdVeicolo::da_sigla(&scelte.0.partita.veicolo) {
+        g.sim.cambia_veicolo(id);
+    }
+    g.sim.imposta_mappa_impennate(scelte.0.partita.mappa_impennate);
+    // l'ultima partenza scelta, altrimenti Piazza Grande
+    let salvata = scelte.0.partita.partenza.map(|[e, n]| sg_dati::coord::da_lv95(e, n));
+    let messa = salvata.and_then(|(x, z)| guida::metti_su_strada(&mut g, &mut s, &mag, x, z));
+    if messa.is_none() {
+        guida::metti_su_strada(&mut g, &mut s, &mag, 804.0, -18.0);
+    }
 }
 
 /// Fotografie senza finestra.
@@ -108,12 +148,15 @@ pub fn fotografa(o: scatti::Opzioni) -> anyhow::Result<()> {
         .insert_resource(occhio::ScalaInterna(o.scala));
     comune(&mut app);
     app.insert_resource(sg_mondo::pezzi::Raggi {
-        lavori: 24,
-        per_fotogramma: 200,
+        lavori: 600,
+        per_fotogramma: 800,
         ..default()
     })
     .insert_resource(sg_grafica::comune::BytePerFotogramma(400_000_000))
     .insert_resource(rullino)
+    .insert_resource(crate::qualita::Prova(true))
+    .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::from_nanos(33_333_333)))
+    .insert_resource(crate::qualita::Scelte(o.scelte.clone()))
         .add_systems(PreStartup, scatti::prepara_pellicola)
         .add_systems(First, scatti::gira)
         .run();

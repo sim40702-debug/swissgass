@@ -6,11 +6,11 @@ import package::shaders::suolo::{strati, foto, lontano, FINESTRA, quanta_neve, P
 import package::shaders::verde::{Vertice, Pianta, Famiglia, posa, gen, famiglie, leggi_pianta, scegli_immagine, LEGNO, FOGLIA, FILO, IMMAGINE};
 import bevy_pbr::render::mesh_view_bindings::view;
 
-@group(3) @binding(14) var carte: texture_2d_array<f32>;
-@group(3) @binding(15) var carte_rilievo: texture_2d_array<f32>;
-@group(3) @binding(16) var lontane: texture_2d_array<f32>;
-@group(3) @binding(17) var lontane_rilievo: texture_2d_array<f32>;
-@group(3) @binding(18) var camp: sampler;
+@group(3) @binding(20) var carte: texture_2d_array<f32>;
+@group(3) @binding(21) var carte_rilievo: texture_2d_array<f32>;
+@group(3) @binding(22) var lontane: texture_2d_array<f32>;
+@group(3) @binding(23) var lontane_rilievo: texture_2d_array<f32>;
+@group(3) @binding(24) var camp: sampler;
 
 const CORTECCIA_PLATANO: i32 = 34;
 const CORTECCIA_BETULLA: i32 = 35;
@@ -48,7 +48,7 @@ fn colore_luogo(p: vec3<f32>, livello: f32) -> vec3<f32> {
 fn colore_prato(p: vec3<f32>, m: vec2<f32>, y: f32, d: f32, tosata: bool) -> vec3<f32> {
     let ru = rumore4_livello(m / 61.0, 0.0);
     let rf = rumore4_livello(m / 13.0, 0.0);
-    var t_inc = smoothstep(0.42, 0.62, ru.x + (rf.y - 0.5) * 0.4);
+    var t_inc = smoothstep(0.35, 0.75, ru.x + (rf.y - 0.5) * 0.5);
     if tosata { t_inc *= 0.25; }
     var c = mix(colore_medio(PRATO), colore_medio(PRATO_ALTO), max(t_inc, smoothstep(1500.0, 1900.0, y)));
     let k = colore_luogo(p, 1.0);

@@ -73,6 +73,7 @@ pub struct Fatto {
     pub angolo: DVec3,
     /// Piani dei marciapiedi, per la fisica.
     pub marciapiedi: Vec<[DVec3; 3]>,
+    pub lampioni: Vec<sg_forme::lampioni::Lampione>,
 }
 
 struct Posto {
@@ -164,6 +165,7 @@ fn costruisci_terreno(mag: &Magazzino, id: IdTassello, livello: u8) -> Fatto {
         }],
         angolo: DVec3::new(ax, 0.0, az),
         marciapiedi: Vec::new(),
+        lampioni: Vec::new(),
     }
 }
 
@@ -181,6 +183,7 @@ fn costruisci_lontano(mag: &Magazzino, q: IdTassello) -> Fatto {
         }],
         angolo: DVec3::new(ax, 0.0, az),
         marciapiedi: Vec::new(),
+        lampioni: Vec::new(),
     }
 }
 
@@ -190,6 +193,7 @@ fn costruisci_strade(mag: &Magazzino, id: IdTassello) -> Fatto {
         pezzi: Vec::new(),
         angolo: DVec3::new(ax, 0.0, az),
         marciapiedi: Vec::new(),
+        lampioni: Vec::new(),
     };
     let Some(reg) = mag.regione_di(id) else {
         return fatto;
@@ -212,6 +216,8 @@ fn costruisci_strade(mag: &Magazzino, id: IdTassello) -> Fatto {
     let mut superfici = s.superfici;
     superfici.unisci(&sg_forme::piazze::piazze(&reg.rete, id));
     superfici.unisci(&sg_forme::piazze::pedonali(&reg.rete, id, &|x, z| vic.quota(x, z)));
+    let lampioni = sg_forme::lampioni::posti(&reg.rete, id, &att);
+    sg_forme::lampioni::forma(&lampioni, id, &mut superfici);
     if !superfici.vuota() {
         fatto.pezzi.push(Pezzo {
             forma: a_mesh(superfici),
@@ -221,6 +227,7 @@ fn costruisci_strade(mag: &Magazzino, id: IdTassello) -> Fatto {
         });
     }
     fatto.marciapiedi = s.marciapiedi;
+    fatto.lampioni = lampioni;
     fatto
 }
 
@@ -306,6 +313,7 @@ fn aggiorna(
     mut forme: ResMut<Assets<Mesh>>,
     mut pronti: MessageWriter<MarciapiediPronti>,
     mut visibili: Query<&mut Visibility>,
+    mut lampioni: ResMut<crate::luci::Lampioni>,
 ) {
     let (Some(mag), Some(mat)) = (mag, mat) else {
         return;
@@ -346,11 +354,17 @@ fn aggiorna(
                 if !p.ombra {
                     e.insert(NotShadowCaster);
                 }
+                if genere == Genere::TerrenoLontano {
+                    // si accende al punto 4, se sotto non c'è già il terreno fine
+                    e.insert(Visibility::Hidden);
+                }
                 e.id()
             })
             .collect();
         if genere == Genere::Strade {
             pronti.write(MarciapiediPronti { id, piani: fatto.marciapiedi });
+            lampioni.per_tassello.insert(id, fatto.lampioni);
+            lampioni.versione += 1;
         }
         if let Some(p) = mondo.posti.get_mut(&(genere, id)) {
             for e in std::mem::replace(&mut p.entita, nuove) {
@@ -405,6 +419,8 @@ fn aggiorna(
             }
             if k.0 == Genere::Strade {
                 pronti.write(MarciapiediPronti { id: k.1, piani: Vec::new() });
+                lampioni.per_tassello.remove(&k.1);
+                lampioni.versione += 1;
             }
         }
     }

@@ -3,9 +3,9 @@ import package::shaders::mondo::{puntini, satura};
 import package::shaders::verde::{Vertice, posa, gen, scegli_immagine, FOGLIA, IMMAGINE, famiglie, leggi_pianta};
 import bevy_pbr::render::mesh_view_bindings::view;
 
-@group(3) @binding(14) var carte: texture_2d_array<f32>;
-@group(3) @binding(16) var lontane: texture_2d_array<f32>;
-@group(3) @binding(18) var camp: sampler;
+@group(3) @binding(20) var carte: texture_2d_array<f32>;
+@group(3) @binding(22) var lontane: texture_2d_array<f32>;
+@group(3) @binding(24) var camp: sampler;
 
 struct PrimaVista {
     view_from_world: mat4x4<f32>,

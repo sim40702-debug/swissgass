@@ -9,6 +9,7 @@ use crate::ambiente::{Ambiente, AmbienteGpu};
 use crate::comune::{Comune, campionatore, immagine_vuota};
 use crate::materiale_mondo;
 use crate::materiali::{MappeSuolo, Materiali};
+use crate::regole::Regole;
 use bevy::asset::AssetId;
 use bevy::core_pipeline::core_3d::{
     CORE_3D_DEPTH_FORMAT, Opaque3d, Opaque3dBatchSetKey, Opaque3dBinKey,
@@ -53,6 +54,7 @@ use bytemuck::{Pod, Zeroable};
 use half::f16;
 use rayon::prelude::*;
 use sg_dati::formato::FileNatura;
+use sg_forme::piante::erba::FILI;
 use sg_forme::piante::rametti::Rametto;
 use sg_forme::piante::{Specie, VERSIONE_PIANTE, Vertice, costruisci};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -102,9 +104,18 @@ impl Default for QualitaVerde {
 }
 
 impl QualitaVerde {
-    /// Per le prove: `SG_VERDE=ombre=0,erba=30` cambia i valori di partenza.
-    fn da_ambiente() -> Self {
-        let mut q = Self::default();
+    /// Dalle regole del profilo scelto. Per le prove `SG_VERDE=ombre=0,erba=30` cambia i singoli valori.
+    pub fn da_regole(r: &Regole) -> Self {
+        let b = Self::default();
+        let mut q = Self {
+            dettaglio: r.alberi,
+            alberi: b.alberi * r.alberi.clamp(0.7, 1.3),
+            // i profili alti allungano il raggio e infittiscono, quelli bassi fanno l'opposto
+            erba: b.erba * r.erba.sqrt(),
+            densita_erba: r.erba.sqrt(),
+            ombre: r.ombre_lontane.min(b.ombre * r.alberi.max(1.0)),
+            ..b
+        };
         let Ok(v) = std::env::var("SG_VERDE") else {
             return q;
         };
@@ -121,6 +132,12 @@ impl QualitaVerde {
             *campo = valore.parse().unwrap_or(*campo);
         }
         q
+    }
+}
+
+fn segui_regole(regole: Res<Regole>, mut q: ResMut<QualitaVerde>) {
+    if regole.is_changed() {
+        *q = QualitaVerde::da_regole(&regole);
     }
 }
 
@@ -572,9 +589,11 @@ fn famiglia_gpu(p: &Piante, i: usize, file: Option<&Immagini>, q: &QualitaVerde)
     let fine = if s.erba() {
         // i livelli dell'erba cambiano dove i fili in più sono già accorciati a zero (vedi `quanti_fili` nello shader)
         let e = q.erba;
+        let cambia = |resto: f32| 4.0 * (q.densita_erba / resto).powf(1.0 / 1.19);
+        let resto = |l: usize| FILI[l] as f32 / FILI[0] as f32;
         [
-            10.0,
-            26.0,
+            cambia(resto(1)),
+            cambia(resto(2)),
             if s == Specie::ErbaTosata { e * 0.62 } else { e },
             0.0,
         ]
@@ -704,14 +723,14 @@ materiale_mondo! {
         suolo: Handle<Image>,
         #[texture(13)]
         lontano: Handle<Image>,
-        #[texture(14, dimension = "2d_array")]
-        #[sampler(18)]
+        #[texture(20, dimension = "2d_array")]
+        #[sampler(24)]
         carte: Handle<Image>,
-        #[texture(15, dimension = "2d_array")]
+        #[texture(21, dimension = "2d_array")]
         carte_rilievo: Handle<Image>,
-        #[texture(16, dimension = "2d_array")]
+        #[texture(22, dimension = "2d_array")]
         lontane: Handle<Image>,
-        #[texture(17, dimension = "2d_array")]
+        #[texture(23, dimension = "2d_array")]
         lontane_rilievo: Handle<Image>,
     }
 }
@@ -1747,13 +1766,13 @@ impl Plugin for VerdePlugin {
         crate::shader!(app, "fogliame_prima.wesl");
         let conti = ContiVerde::default();
         app.init_resource::<Verde>()
-            .insert_resource(QualitaVerde::da_ambiente())
+            .insert_resource(QualitaVerde::da_regole(&Regole::default()))
             .insert_resource(conti.clone())
             .add_plugins((
                 ExtractResourcePlugin::<QualitaVerde>::default(),
                 ExtractResourcePlugin::<Vestito>::default(),
             ))
-            .add_systems(Update, prepara_vestito)
+            .add_systems(Update, (prepara_vestito, segui_regole))
             .add_systems(Last, aggiorna_elenco);
         let Some(r) = app.get_sub_app_mut(RenderApp) else {
             return;

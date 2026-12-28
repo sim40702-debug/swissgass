@@ -72,14 +72,16 @@ fn materia_suolo(p: vec3<f32>, m: vec2<f32>, n: vec3<f32>, y: f32, d: f32) -> Ma
         var a: Materia;
         let prato = leggi_vario(PRATO, uv * strati[PRATO].x, m / 23.0);
         let incolto = leggi_vario(PRATO_ALTO, uv * strati[PRATO_ALTO].x, m / 29.0);
-        var t_inc = smoothstep(0.42, 0.62, ru.x + (rf.y - 0.5) * 0.4);
+        var t_inc = smoothstep(0.35, 0.75, ru.x + (rf.y - 0.5) * 0.5);
         if k.uso == 1 || k.uso == 3 || k.uso == 4 { t_inc *= 0.25; }
-        a = mescola_altezza(prato, incolto, max(t_inc, alto), 0.3);
+        a = mescola_altezza(prato, incolto, max(t_inc, alto), 0.9);
         // terra nuda dove l'erba si dirada; nell'abitato cortili di ghiaia
-        var nuda = smoothstep(0.62, 0.8, rf.x * 0.6 + ru.y * 0.4);
-        if k.uso == 5 || k.uso == 6 || k.uso == 7 { nuda = max(nuda, smoothstep(0.35, 0.6, ru.z * 0.5 + rf.y * 0.5) * k.abitato * 2.2); }
-        let quale = select(TERRA, GHIAIA, k.uso == 6 || k.uso == 7 || (k.uso == 5 && ru.y > 0.5));
-        if nuda > 0.01 { a = mescola_altezza(a, leggi(quale, uv * strati[quale].x), satura(nuda), 0.25); }
+        // (il rumore sta quasi sempre tra 0,3 e 0,7: le soglie sono larghe perché le chiazze sfumino)
+        let mossa = rumore4(m / 3.7).y;
+        var nuda = smoothstep(0.66, 0.95, rf.x * 0.5 + ru.y * 0.35 + mossa * 0.25) * 0.8;
+        if k.uso == 5 || k.uso == 6 || k.uso == 7 { nuda = max(nuda, smoothstep(0.55, 0.95, ru.x * 0.45 + rf.y * 0.35 + mossa * 0.25 + (k.abitato - 0.5) * 0.35)); }
+        let quale = select(TERRA, GHIAIA, k.uso == 6 || k.uso == 7 || (k.uso == 5 && k.abitato > 0.5));
+        if nuda > 0.01 { a = mescola_altezza(a, leggi(quale, uv * strati[quale].x), satura(nuda), 0.7); }
         // --- sottobosco: foglie, muschio, terra
         let b = smoothstep(0.3, 0.6, k.bosco + (rf.x - 0.5) * 0.35);
         if b > 0.01 {

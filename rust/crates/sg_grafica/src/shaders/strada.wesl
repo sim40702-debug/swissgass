@@ -20,13 +20,19 @@ fn riga(d: f32, mezza: f32, px: f32) -> f32 {
     return smoothstep(m + w * 0.5, m - w * 0.5, abs(d)) * min(mezza / m, 1.0);
 }
 
-fn fessure(p: vec2<f32>) -> f32 {
-    // crepe: il confine tra due macchie di rumore, spezzato da un altro rumore. Mai due volte uguale.
-    let a = rumore4(p / 21.0);
-    let b = rumore4(p / 5.3 + 0.31);
-    let linea = abs(a.x + (b.y - 0.5) * 0.18 - 0.5);
-    let dove = smoothstep(0.56, 0.72, rumore4(p / 73.0).y);
-    return (1.0 - smoothstep(0.0, 0.006 + fwidth(linea) * 0.7, linea)) * dove;
+fn fessure(lat: f32, lungo: f32, m: vec2<f32>, seme: f32) -> f32 {
+    // crepe vere: lunghe nel verso della strada e di traverso ogni tanto, con tratti che si aprono e si chiudono
+    let onda = rumore4(m / 13.0 + seme).xyz - 0.5;
+    let fine = rumore4(m / 2.9 + 0.31).xyz - 0.5;
+    let a = lat - (rumore4(vec2(lungo / 190.0, seme)).x - 0.5) * 5.0 + onda.x * 1.5 + fine.y * 0.22;
+    let dove_a = smoothstep(0.52, 0.66, rumore4(vec2(lungo / 71.0, seme + 0.4)).y);
+    let c = (fract(lungo / 23.0 + seme * 7.0) - 0.5) * 23.0 + onda.y * 2.2 + fine.z * 0.3;
+    let dove_c = smoothstep(0.55, 0.65, rumore4(vec2(floor(lungo / 23.0 + seme * 7.0) * 0.137, lat / 40.0 + seme)).x);
+    let largo = 0.004 + 0.006 * rumore4(m / 1.3).y;
+    let px = length(fwidth(m)) * 0.6;
+    let k = min(largo / max(px, 1e-4), 1.0);
+    let l = max(largo, px);
+    return max((1.0 - smoothstep(l * 0.5, l * 1.4, abs(a))) * dove_a, (1.0 - smoothstep(l * 0.5, l * 1.4, abs(c))) * dove_c) * k;
 }
 
 @fragment
@@ -94,7 +100,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
             // sigillatura nera attorno
             crepa = max(crepa, smoothstep(0.045 + px, 0.02, abs(bordo)) * 0.75);
         }
-        crepa = max(crepa, fessure(m) * (0.35 + 0.65 * seme) * smoothstep(90.0, 30.0, d));
+        if !speciale && mezza < 40.0 { crepa = max(crepa, fessure(lat, lungo, m, seme) * (0.3 + 0.7 * seme) * smoothstep(120.0, 40.0, d)); }
         t.colore = mix(t.colore, vec3(0.018, 0.018, 0.019), crepa * 0.85);
         t.altezza *= 1.0 - crepa * 0.7;
         t.n = normalize(vec3(t.n.xy * 0.8, t.n.z));

@@ -92,7 +92,7 @@ fn soffio(piede: vec3<f32>, q: vec3<f32>, h: f32, flette: f32, fase: f32, foglia
 }
 
 /// Quanti fili d'erba restano a una certa distanza (0-1): si dirada piano e chi resta si allarga.
-fn quanti_fili(d: f32) -> f32 { return min(1.0, pow(4.0 / max(d, 0.1), 1.19)) * gen.stagione.w; }
+fn quanti_fili(d: f32) -> f32 { return min(1.0, pow(4.0 / max(d, 0.1), 1.19) * gen.stagione.w); }
 
 fn filo(v: Vertice, r: Pianta, t: f32) -> vec3<f32> {
     // giri di un quarto e specchi: le zolle combaciano sempre

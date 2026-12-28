@@ -36,11 +36,13 @@ pub struct Comune {
     pub mat_colore: Handle<Image>,
     pub mat_rilievo: Handle<Image>,
     pub rumore: Handle<Image>,
+    /// Luce dei lampioni a terra (lux / 40), stessa finestra della mappa vicina: per i lampioni lontani.
+    pub luci: Handle<Image>,
     /// Rumore in tre dimensioni, solo per le nuvole.
     pub rumore3: Handle<Image>,
 }
 
-/// Definisce un materiale del mondo: i legami 0-9 sono quelli comuni (vedi `shaders/mondo.wesl`), poi i suoi.
+/// Definisce un materiale del mondo: i legami 0-9 e 15 sono quelli comuni (vedi `shaders/mondo.wesl`), poi i suoi.
 #[macro_export]
 macro_rules! materiale_mondo {
     ($(#[$m:meta])* $nome:ident { $($(#[$a:meta])* $campo:ident : $tipo:ty),* $(,)? }) => {
@@ -65,6 +67,8 @@ macro_rules! materiale_mondo {
             pub mat_rilievo: Handle<Image>,
             #[texture(7)]
             pub rumore: Handle<Image>,
+            #[texture(15, dimension = "2d_array")]
+            pub luci: Handle<Image>,
             $($(#[$a])* pub $campo: $tipo),*
         }
         impl $nome {
@@ -79,6 +83,7 @@ macro_rules! materiale_mondo {
                     mat_colore: c.mat_colore.clone(),
                     mat_rilievo: c.mat_rilievo.clone(),
                     rumore: c.rumore.clone(),
+                    luci: c.luci.clone(),
                     $($campo),*
                 }
             }
@@ -374,6 +379,7 @@ fn prepara_comune(
         mat_rilievo,
         rumore: immagini.add(crea_rumore()),
         rumore3: immagini.add(crea_rumore3()),
+        luci: immagini.add(immagine_vuota(LATO_MAPPA, LATO_MAPPA, 2, TextureFormat::Rgba8Unorm, false, usi)),
     });
     commands.insert_resource(AmbienteGpu::default());
 }
@@ -386,6 +392,7 @@ fn aggiorna_ambiente(
     mut gpu: ResMut<AmbienteGpu>,
     comune: Res<Comune>,
     coda: Res<CodaScritture>,
+    regole: Res<crate::regole::Regole>,
     mut ultima: Local<u32>,
     mut fotogramma: Local<u32>,
 ) {
@@ -415,6 +422,7 @@ fn aggiorna_ambiente(
     }
     *fotogramma = (*fotogramma + 1) % 4096;
     gpu.sh[6].w = *fotogramma as f32;
+    gpu.regole = regole.per_shader();
     componi(&amb, pronto, &mut gpu);
 }
 
@@ -511,11 +519,15 @@ fn scrivi(
 
 /// Quanti programmi della scheda video si stanno ancora compilando (caricamento e fotografie aspettano che sia 0).
 #[derive(Resource, Clone, Default)]
-pub struct InCompilazione(std::sync::Arc<std::sync::atomic::AtomicUsize>);
+pub struct InCompilazione(std::sync::Arc<(std::sync::atomic::AtomicUsize, std::sync::atomic::AtomicBool)>);
 
 impl InCompilazione {
     pub fn quanti(&self) -> usize {
-        self.0.load(std::sync::atomic::Ordering::Relaxed)
+        self.0.0.load(std::sync::atomic::Ordering::Relaxed)
+    }
+    /// Qualche programma non si può compilare: aspettare sarebbe inutile.
+    pub fn rotti(&self) -> bool {
+        self.0.1.load(std::sync::atomic::Ordering::Relaxed)
     }
 }
 
@@ -523,10 +535,14 @@ fn conta_compilazioni(
     cache: Res<bevy::render::render_resource::PipelineCache>,
     n: Res<InCompilazione>,
 ) {
-    n.0.store(
-        cache.waiting_pipelines().count(),
-        std::sync::atomic::Ordering::Relaxed,
-    );
+    use bevy::render::render_resource::CachedPipelineState;
+    use bevy::shader::ShaderCacheError;
+    let ordine = std::sync::atomic::Ordering::Relaxed;
+    n.0.0.store(cache.waiting_pipelines().count(), ordine);
+    let rotto = cache.pipelines().any(|p| {
+        matches!(&p.state, CachedPipelineState::Err(e) if !matches!(e, ShaderCacheError::ShaderNotLoaded(_) | ShaderCacheError::ShaderImportNotYetAvailable))
+    });
+    n.0.1.store(rotto, ordine);
 }
 
 /// L'insieme dei sistemi che calcolano l'ambiente: chi sposta la telecamera sta prima, chi disegna dopo.
@@ -543,6 +559,7 @@ impl Plugin for ComunePlugin {
         app.insert_resource(compilazione.clone())
             .init_resource::<Ambiente>()
             .init_resource::<Volta>()
+            .init_resource::<crate::regole::Regole>()
             .init_resource::<CodaScritture>()
             .init_resource::<BytePerFotogramma>()
             .init_resource::<AmbienteGpu>()

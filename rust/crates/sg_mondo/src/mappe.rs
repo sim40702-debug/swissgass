@@ -1,13 +1,13 @@
 //! Mappe che accompagnano la telecamera: foto e uso del suolo dei tasselli vicini, colore lontano, ombre e visibilità.
 
-use crate::magazzino::{Magazzino, Vicinato, su_maglia};
+use crate::magazzino::Magazzino;
 use crate::spazio::{PosizioneOcchio, SeguiOcchio};
 use bevy::math::{DVec3, Vec4};
 use bevy::prelude::*;
 use bevy::tasks::{AsyncComputeTaskPool, Task, block_on, poll_once};
 use glam::Vec2;
 use rayon::prelude::*;
-use sg_dati::coord::{IdTassello, LATO_TASSELLO};
+use sg_dati::coord::IdTassello;
 use sg_dati::formato::{FOTO_LATO, MASCHERA_LATO};
 use sg_grafica::ambiente::{Ambiente, AmbienteGpu};
 use sg_grafica::comune::{AggiornaAmbiente, CodaScritture, Comune, LATO_MAPPA, Scrittura};
@@ -69,7 +69,7 @@ struct Dove {
 struct Finestra {
     fissa: Option<(Arc<Fissa>, f64, f64)>,
     prepara: Option<Task<(Fissa, f64, f64)>>,
-    componi: Option<Task<(MappaPronta, f64, f64, Vec3)>>,
+    componi: Option<Task<(MappaPronta, f64, f64, Vec<u8>)>>,
     sole: Option<(Vec3, f64, f64)>,
 }
 
@@ -296,7 +296,8 @@ fn aggiorna(
     comune: Option<Res<Comune>>,
     mappe: Option<Res<MappeSuolo>>,
     coda: Res<CodaScritture>,
-    raggi: Res<crate::pezzi::Raggi>,
+    (raggi, lampioni, mondo): (Res<crate::pezzi::Raggi>, Res<crate::luci::Lampioni>, Res<crate::pezzi::Mondo>),
+    mut luci_viste: Local<u32>,
     mut gpu: ResMut<AmbienteGpu>,
     mut primo: Local<bool>,
 ) {
@@ -309,7 +310,7 @@ fn aggiorna(
     if !*primo {
         *primo = true;
         vive.miscela = 1.0;
-        gpu.strati = Vec4::new(0.0, 0.0, 1.0, 0.0);
+        gpu.strati = Vec4::new(0.0, 0.0, 1.0, gpu.strati.w);
     }
     let vive = &mut *vive;
     let o = occhio.0;
@@ -350,6 +351,10 @@ fn aggiorna(
     }
 
     // --- ombre e visibilità
+    if *luci_viste != lampioni.versione && mondo.pronto() && vive.vicina.componi.is_none() {
+        *luci_viste = lampioni.versione;
+        vive.vicina.sole = None;
+    }
     let sole = if amb.sole.y > -0.05 { amb.sole } else { amb.luna };
     for vicina in [true, false] {
         let (passo, scatto, soglia) = if vicina {
@@ -385,7 +390,19 @@ fn aggiorna(
             });
             if vecchio {
                 let (fi, x0, z0) = (fissa.clone(), *x0, *z0);
-                f.componi = Some(bacino.spawn(async move { (componi(&fi, sole, vicina), x0, z0, sole) }));
+                let accesi: Vec<sg_forme::lampioni::Lampione> = if vicina {
+                    lampioni.per_tassello.values().flatten().copied().collect()
+                } else {
+                    Vec::new()
+                };
+                f.componi = Some(bacino.spawn(async move {
+                    let luci = if vicina {
+                        crate::luci::mappa(&accesi, x0, z0, LATO_MAPPA, PASSO_VICINA as f64)
+                    } else {
+                        Vec::new()
+                    };
+                    (componi(&fi, sole, vicina), x0, z0, luci)
+                }));
                 f.sole = Some((sole, x0, z0));
             }
         }
@@ -413,10 +430,11 @@ fn aggiorna(
     if vive.in_arrivo.is_none()
         && vive.miscela >= 1.0
         && let Some(t) = &mut vive.vicina.componi
-        && let Some((m, x0, z0, _)) = block_on(poll_once(t))
+        && let Some((m, x0, z0, luci)) = block_on(poll_once(t))
     {
         vive.vicina.componi = None;
         let libero = 1 - vive.strato;
+        metti_a_fette(&coda, comune.luci.id(), libero as u32, &luci, 4);
         metti_a_fette(&coda, comune.vicina.id(), libero as u32, &m.dati, 8);
         vive.in_arrivo = Some(Dove {
             x: x0,
@@ -434,7 +452,9 @@ fn aggiorna(
         vive.miscela = if vive.centro_strato[1 - vive.strato].is_some() { 0.0 } else { 1.0 };
     }
     if vive.miscela < 1.0 {
-        vive.miscela = (vive.miscela + tempo.delta_secs().clamp(0.004, 0.1) / 1.2).min(1.0);
+        // nelle fotografie (tanti lavori insieme) il passaggio è immediato
+        let passo = if raggi.lavori > 12 { 1.0 } else { tempo.delta_secs().clamp(0.004, 0.1) / 1.2 };
+        vive.miscela = (vive.miscela + passo).min(1.0);
     }
     let org = DVec3::new(gpu.origine.x as f64, 0.0, gpu.origine.z as f64);
     let dove = |d: Option<Dove>| match d {
@@ -443,7 +463,7 @@ fn aggiorna(
     };
     gpu.vicina = dove(vive.centro_strato[vive.strato]);
     gpu.vicina_prima = dove(vive.centro_strato[1 - vive.strato]);
-    gpu.strati = Vec4::new(vive.strato as f32, (1 - vive.strato) as f32, vive.miscela, 0.0);
+    gpu.strati = Vec4::new(vive.strato as f32, (1 - vive.strato) as f32, vive.miscela, gpu.strati.w);
     if let Some((_, x0, z0)) = &vive.lontana.fissa {
         gpu.lontana = Vec4::new(
             (x0 - org.x) as f32,
@@ -458,18 +478,7 @@ impl MappeVive {
     fn centro_lontana(&self) -> Option<(f64, f64)> {
         self.lontana.sole.map(|s| (s.1, s.2))
     }
-    /// Ombra e cielo attorno alla telecamera in questo momento, per l'esposizione (0 = pieno sole, 1 = ombra fitta).
-    pub fn ombra_qui(&self, _v: &Vicinato) -> f32 {
-        0.0
-    }
 }
-
-/// Usata dalle prove: quota larga della regione.
-pub fn quota_prova(o: &sg_dati::formato::Orizzonte, x: f64, z: f64) -> f32 {
-    su_maglia(o, x, z)
-}
-
-pub const LATO: f64 = LATO_TASSELLO;
 
 pub struct MappePlugin;
 

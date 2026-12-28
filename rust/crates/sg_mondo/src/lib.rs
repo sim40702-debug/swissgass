@@ -2,9 +2,12 @@
 //! di dettaglio a ogni distanza. Il mondo è uno solo: le regioni sono solo file diversi da cui arrivano i tasselli.
 
 pub mod acque;
+pub mod luci;
+pub mod case;
 pub mod magazzino;
 pub mod mappe;
 pub mod orizzonte;
+pub mod percorso;
 pub mod pezzi;
 pub mod spazio;
 pub mod verde;
@@ -26,6 +29,8 @@ impl Plugin for MondoPlugin {
             orizzonte::OrizzontePlugin,
             acque::AcquePlugin,
             verde::VerdePlugin,
+            luci::LuciPlugin,
+            case::CasePlugin,
         ));
     }
 }

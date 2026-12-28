@@ -11,6 +11,7 @@ use big_space::prelude::FloatingOrigin;
 use sg_fisica::Suolo;
 use sg_grafica::ambiente::Ambiente;
 use sg_grafica::finale::Finale;
+use sg_grafica::mosso::Mosso;
 use sg_grafica::temporale::Temporale;
 use sg_mondo::spazio::{Occhio, Radice, SeguiOcchio, posto};
 
@@ -53,6 +54,13 @@ pub struct LuceDelCielo;
 #[derive(Resource, Clone, Copy)]
 pub struct ScalaInterna(pub f32);
 
+pub fn bagliore() -> Bloom {
+    Bloom {
+        intensity: 0.10,
+        ..Bloom::NATURAL
+    }
+}
+
 pub fn crea(mut commands: Commands, radice: Res<Radice>, scala: Res<ScalaInterna>, bersaglio: Option<Res<crate::scatti::Pellicola>>) {
     let mut e = commands.spawn((
         Name::new("occhio"),
@@ -75,14 +83,11 @@ pub fn crea(mut commands: Commands, radice: Res<Radice>, scala: Res<ScalaInterna
             scala: scala.0,
             taglio: 0,
         },
-        Bloom {
-            intensity: 0.10,
-            ..Bloom::NATURAL
-        },
-        Finale::default(),
-        // l'acqua legge ciò che ha dietro
+        bagliore(),
+        (Finale::default(), Mosso { forza: 0.0, campioni: 8, dt: 0.0 }),
+        // l'acqua legge ciò che ha dietro; la copia la fa `sg_grafica::dietro`
         bevy::pbr::ScreenSpaceTransmission {
-            steps: 1,
+            steps: 0,
             quality: bevy::pbr::ScreenSpaceTransmissionQuality::Low,
         },
     ));
@@ -112,12 +117,22 @@ pub fn crea(mut commands: Commands, radice: Res<Radice>, scala: Res<ScalaInterna
     ));
 }
 
+/// Scossoni della strada e del motore: due rumori lisci, sempre diversi, mai a scatti.
+fn trema(t: f32, k: f32) -> f32 {
+    (t * 1.7 * k).sin() * 0.5 + (t * 2.9 * k + 1.3).sin() * 0.3 + (t * 5.3 * k + 4.1).sin() * 0.2
+}
+
+/// Occhi del pilota rispetto alla moto (`sm450.json`), un filo più avanti per non vedere l'interno del casco.
+const OCCHI: Vec3 = Vec3::new(0.0, 1.655, -0.17);
+
 fn segui(
     tempo: Res<Time>,
     guida: Res<Guida>,
     suolo: Res<SuoloVivo>,
     vista: Res<Vista>,
+    scelte: Res<crate::qualita::Scelte>,
     mut inq: ResMut<Inquadratura>,
+    mut stretta: Local<Option<Vista>>,
 ) {
     if !inq.segue {
         return;
@@ -125,12 +140,50 @@ fn segui(
     let v = guida.sim.veicolo();
     let p = guida.posizione();
     let posa = guida.sim.posa();
-    let ang = posa.rotazione[1] - v.derapata;
+    let q = posa.quaternione();
+    let giro = Quat::from_xyzw(q[0] as f32, q[1] as f32, q[2] as f32, q[3] as f32);
+    let ang = if v.scheda.carreggiata > 0.0 { v.direzione } else { v.angolo };
     let avanti = DVec3::new(-ang.sin(), 0.0, -ang.cos());
     let dt = tempo.delta_secs_f64();
+    let t = tempo.elapsed_secs_wrapped();
     let galleria = v.in_galleria;
+    let tel = &scelte.0.telecamera;
+    let vel = v.velocita.abs() as f32;
+    let corsa = (vel / 60.0).min(1.0);
+    let cambiata = *stretta != Some(*vista);
+    *stretta = Some(*vista);
+    let mut ripartito = guida.sim.eventi().contains(&sg_fisica::Evento::Ripartito);
+    ripartito |= cambiata;
+    let scossa = tel.vibrazione * (0.0016 * corsa * corsa + 0.0004 * corsa) * if v.in_aria { 0.0 } else { 1.0 };
+
+    if *vista == Vista::Casco && v.caduta <= 0.0 {
+        // la testa resta più dritta della moto e guarda verso la strada
+        let su = (Vec3::Y * 0.42 + giro * Vec3::Y * 0.58).normalize();
+        let testa = giro * OCCHI;
+        inq.occhio = p + testa.as_dvec3();
+        let dir = giro * Vec3::new(-(v.sterzo_dolce as f32) * -0.10, -0.24, -1.0).normalize();
+        let dir = dir + Vec3::new(trema(t, 9.0), trema(t + 7.0, 11.0), 0.0) * scossa * 1.6;
+        inq.guarda = inq.occhio + dir.as_dvec3();
+        inq.su = su;
+        let largo = 78.0 + 8.0 * tel.campo * corsa;
+        inq.fov += (largo - inq.fov) * if ripartito { 1.0 } else { 1.0 - (-dt as f32 * 3.0).exp() };
+        return;
+    }
+    if *vista == Vista::Ruota {
+        // accanto alla ruota dietro, rasoterra
+        let lato = giro * Vec3::X;
+        let dietro = avanti * -1.75 + lato.as_dvec3() * 0.62 + DVec3::Y * 0.42;
+        let mut o = p + dietro;
+        let suola = suolo.suolo.quota_suolo(o.x, o.z, o.y).y;
+        o.y = o.y.max(suola + 0.22);
+        inq.occhio = o;
+        inq.guarda = p + avanti * 3.2 + DVec3::Y * 0.62 + DVec3::new(0.0, (trema(t, 13.0) * scossa * 4.0) as f64, 0.0);
+        inq.su = (Vec3::Y * 0.8 + giro * Vec3::Y * 0.2).normalize();
+        let largo = 68.0 + 14.0 * tel.campo * corsa;
+        inq.fov += (largo - inq.fov) * if ripartito { 1.0 } else { 1.0 - (-dt as f32 * 3.0).exp() };
+        return;
+    }
     let (dietro, alto) = match (*vista, galleria) {
-        (Vista::Ruota, _) => (2.6, 0.55),
         (_, true) => (6.0, 2.2),
         (Vista::Alta, _) => (22.0, 10.0),
         _ => (6.2, 2.35),
@@ -138,7 +191,7 @@ fn segui(
     let mut voluto = p - avanti * dietro + DVec3::Y * alto;
     if !galleria {
         let t = suolo.suolo.quota_suolo(voluto.x, voluto.z, voluto.y).y;
-        voluto.y = voluto.y.max(t + if *vista == Vista::Ruota { 0.35 } else { 1.0 });
+        voluto.y = voluto.y.max(t + 1.0);
     }
     // un muro tra la moto e la telecamera: ci si ferma prima
     let testa = p + DVec3::Y * 1.6;
@@ -151,16 +204,18 @@ fn segui(
             break;
         }
     }
-    if bloccata || galleria || inq.occhio.distance(voluto) > 60.0 {
+    if bloccata || galleria || ripartito || inq.occhio.distance(voluto) > 60.0 {
         inq.occhio = voluto;
     } else {
         let k = 1.0 - (-dt * 6.5).exp();
         inq.occhio = inq.occhio.lerp(voluto, k);
     }
-    inq.guarda = p + avanti * 4.0 + DVec3::Y * 1.1;
+    let scosse = DVec3::new(trema(t, 8.0) as f64, trema(t + 3.0, 10.0) as f64, trema(t + 9.0, 7.0) as f64) * (scossa * 8.0) as f64;
+    inq.guarda = p + avanti * 4.0 + DVec3::Y * 1.1 + scosse;
+    inq.su = (Vec3::Y * 0.88 + giro * Vec3::Y * 0.12).normalize();
     // il campo visivo si allarga un po' con la velocità
-    let largo = 62.0 + 14.0 * (v.velocita.abs() / 60.0).min(1.0) as f32;
-    inq.fov += (largo - inq.fov) * (1.0 - (-dt as f32 * 3.0).exp());
+    let largo = tel.campo_base + 14.0 * tel.campo * corsa;
+    inq.fov += (largo - inq.fov) * if ripartito { 1.0 } else { 1.0 - (-dt as f32 * 3.0).exp() };
 }
 
 fn applica(
