@@ -1,0 +1,357 @@
+//! Le case attorno a chi gioca, in quattro livelli di dettaglio, e le luci dei negozi.
+//!
+//! Ogni livello ha i suoi gruppi (una geometria per i muri e una per i vetri). Quale livello si vede lo decide lo
+//! shader casa per casa (`case.wesl`): qui si costruiscono i gruppi prima che servano e si dice a ogni gruppo, con il
+//! suo `MeshTag`, quali gruppi più fini sono già pronti. Così un dettaglio in ritardo non lascia mai un buco.
+
+use crate::magazzino::Magazzino;
+use crate::pezzi::Raggi;
+use crate::spazio::{PosizioneOcchio, Radice, SeguiOcchio, posto};
+use bevy::light::NotShadowCaster;
+use bevy::math::{DVec2, DVec3};
+use bevy::mesh::MeshTag;
+use bevy::prelude::*;
+use bevy::tasks::{AsyncComputeTaskPool, Task, block_on, poll_once};
+use sg_dati::coord::{IdTassello, LATO_TASSELLO};
+use sg_forme::edifici::casa::{Luce, Uscita};
+use sg_forme::edifici::gruppo::{Dettaglio, Fonte, Mondo, costruisci};
+use sg_forme::edifici::luoghi::Paesi;
+use sg_forme::edifici::tetto::Livello;
+use sg_grafica::ambiente::{Ambiente, luci_accese};
+use sg_grafica::case::{MaterialiCase, a_mesh};
+use std::collections::HashMap;
+use std::sync::Arc;
+
+/// Lato dei gruppi e distanza a cui finisce ogni livello: gli stessi numeri di `case.wesl`.
+const LATI: [f64; 4] = [62.5, 125.0, 500.0, 2000.0];
+const FINE: [f64; 4] = [92.0, 340.0, 2500.0, 12000.0];
+/// Si comincia a costruire tanti metri prima (a 130 km/h sono 36 m al secondo).
+const ANTICIPO: [f64; 4] = [75.0, 130.0, 300.0, 0.0];
+
+/// Quante luci vere hanno i negozi, e fin dove.
+const LUCI: usize = 10;
+const RAGGIO_LUCI: f64 = 70.0;
+
+type Chiave = (u8, i32, i32);
+
+struct Gruppo {
+    muri: Option<Entity>,
+    vetri: Option<Entity>,
+    luci: Vec<(DVec3, Luce)>,
+    lavoro: Option<Task<Uscita>>,
+    pronto: bool,
+    tag: u32,
+}
+
+#[derive(Resource, Default)]
+pub struct Case {
+    gruppi: HashMap<Chiave, Gruppo>,
+    paesi: Option<Arc<Vec<Paesi>>>,
+    mancanti: Option<usize>,
+    /// Triangoli e gruppi caricati per livello, per i controlli.
+    pub conti: [[usize; 2]; 4],
+}
+
+impl Case {
+    /// Tutte le case che servono attorno al punto attuale ci sono.
+    pub fn pronte(&self) -> bool {
+        self.mancanti == Some(0)
+    }
+}
+
+fn origine(k: Chiave) -> DVec2 {
+    DVec2::new(k.1 as f64, k.2 as f64) * LATI[k.0 as usize]
+}
+
+/// Distanza in pianta dal quadrato del gruppo.
+fn distanza(k: Chiave, o: DVec3) -> f64 {
+    let (a, l) = (origine(k), LATI[k.0 as usize]);
+    let d = |v: f64, m: f64| (m - v).max(v - m - l).max(0.0);
+    d(o.x, a.x).hypot(d(o.z, a.y))
+}
+
+fn lavora(mag: &Magazzino, paesi: &[Paesi], k: Chiave) -> Uscita {
+    let o = origine(k);
+    let lato = LATI[k.0 as usize];
+    let primo = IdTassello::che_contiene(o.x + 0.1, o.y + 0.1);
+    let Some(reg) = (0..4)
+        .flat_map(|z| (0..4).map(move |x| IdTassello::new(primo.ix + x, primo.iz + z)))
+        .find_map(|id| mag.regione_di(id))
+    else {
+        return Uscita::default();
+    };
+    let regione = mag.regioni().iter().position(|r| Arc::ptr_eq(r, &reg)).unwrap_or(0);
+    let Some(paesi) = paesi.get(regione) else {
+        return Uscita::default();
+    };
+    let sagome = k.0 == 3;
+    // le sagome non guardano le case attorno: bastano i tasselli del gruppo
+    let bordo = if sagome { 0 } else { 1 };
+    let largo = (lato / LATO_TASSELLO).ceil() as i32;
+    let tasselli: Vec<_> = (-bordo..largo + bordo)
+        .flat_map(|z| (-bordo..largo + bordo).map(move |x| IdTassello::new(primo.ix + x, primo.iz + z)))
+        .filter_map(|id| mag.tassello(id))
+        .collect();
+    let fonti: Vec<Fonte> = tasselli.iter().map(|t| Fonte { id: t.id, edifici: &t.dati.edifici }).collect();
+    let fini: HashMap<IdTassello, usize> = tasselli.iter().enumerate().map(|(i, t)| (t.id, i)).collect();
+    let terreno = |x: f64, z: f64| {
+        let id = IdTassello::che_contiene(x, z);
+        match fini.get(&id) {
+            Some(i) => {
+                let (a, b) = id.angolo();
+                tasselli[*i].dati.quote.altezza(x - a, z - b)
+            }
+            None => mag.quota_larga(x, z) as f64,
+        }
+    };
+    let m = Mondo {
+        fonti: &fonti,
+        terreno: &terreno,
+        rete: &reg.rete,
+        urbano: &reg.regione.urbano,
+        paesi,
+    };
+    let dettaglio = match k.0 {
+        0 => Dettaglio::Casa(Livello::Vicino),
+        1 => Dettaglio::Casa(Livello::Medio),
+        2 => Dettaglio::Casa(Livello::Lontano),
+        _ => Dettaglio::Sagoma,
+    };
+    costruisci(&m, o, lato, dettaglio)
+}
+
+/// I gruppi che servono, con la loro urgenza.
+fn elenca(mag: &Magazzino, case: &Case, o: DVec3) -> Vec<(Chiave, f64)> {
+    let mut v = Vec::new();
+    for (l, lato) in LATI.iter().enumerate() {
+        let massimo = FINE[l] * 1.08 + ANTICIPO[l];
+        let n = (massimo / lato).ceil() as i32;
+        let (cx, cz) = ((o.x / lato).floor() as i32, (o.z / lato).floor() as i32);
+        for z in cz - n..=cz + n {
+            for x in cx - n..=cx + n {
+                let k = (l as u8, x, z);
+                let d = distanza(k, o);
+                // chi c'è già resta un po' più a lungo: niente avanti e indietro
+                let resta = if case.gruppi.contains_key(&k) { lato * 0.4 } else { 0.0 };
+                if d > massimo + resta {
+                    continue;
+                }
+                let a = origine(k);
+                let t = IdTassello::che_contiene(a.x + 0.1, a.y + 0.1);
+                let largo = (lato / LATO_TASSELLO).ceil() as i32;
+                if !(0..largo * largo).any(|i| mag.esiste(IdTassello::new(t.ix + i % largo, t.iz + i / largo))) {
+                    continue;
+                }
+                // prima i livelli larghi vicini, poi i dettagli: subito qualcosa da vedere
+                v.push((k, d + [120.0, 0.0, 40.0, 2500.0][l]));
+            }
+        }
+    }
+    v
+}
+
+#[allow(clippy::too_many_arguments)]
+fn aggiorna(
+    mut commands: Commands,
+    mag: Option<Res<Magazzino>>,
+    mat: Option<Res<MaterialiCase>>,
+    raggi: Res<Raggi>,
+    occhio: Res<PosizioneOcchio>,
+    radice: Res<Radice>,
+    mut case: ResMut<Case>,
+    mut forme: ResMut<Assets<Mesh>>,
+) {
+    let (Some(mag), Some(mat)) = (mag, mat) else { return };
+    let case = &mut *case;
+    let paesi = case
+        .paesi
+        .get_or_insert_with(|| Arc::new(mag.regioni().iter().map(|r| Paesi::nuovi(&r.regione.localita)).collect()))
+        .clone();
+    // 1. lavori finiti
+    let (mut finiti, mut in_corso) = (0, 0);
+    for (k, g) in &mut case.gruppi {
+        let Some(t) = &mut g.lavoro else { continue };
+        if finiti >= raggi.per_fotogramma {
+            in_corso += 1;
+            continue;
+        }
+        let Some(u) = block_on(poll_once(t)) else {
+            in_corso += 1;
+            continue;
+        };
+        finiti += 1;
+        g.lavoro = None;
+        g.pronto = true;
+        let o = origine(*k);
+        let (cella, scarto) = posto(DVec3::new(o.x, 0.0, o.y));
+        g.luci = u.luci.iter().map(|l| (DVec3::new(o.x, 0.0, o.y) + l.p.as_dvec3(), *l)).collect();
+        case.conti[k.0 as usize][0] += u.muri.triangoli() + u.vetri.triangoli();
+        case.conti[k.0 as usize][1] += 1;
+        let base = (Transform::from_translation(scarto), cella, ChildOf(radice.0), MeshTag::new(k.0 as u32));
+        g.tag = k.0 as u32;
+        if !u.muri.vuoto() {
+            let mut e = commands.spawn((Mesh3d(forme.add(a_mesh(u.muri))), MeshMaterial3d(mat.muri.clone()), base.clone()));
+            if k.0 > 1 {
+                e.insert(NotShadowCaster);
+            }
+            g.muri = Some(e.id());
+        }
+        if !u.vetri.vuoto() {
+            g.vetri = Some(
+                commands
+                    .spawn((Mesh3d(forme.add(a_mesh(u.vetri))), MeshMaterial3d(mat.vetri.clone()), base, NotShadowCaster))
+                    .id(),
+            );
+        }
+    }
+    // 2. che cosa serve
+    let mut voglie = elenca(&mag, case, occhio.0);
+    voglie.sort_by(|a, b| a.1.total_cmp(&b.1));
+    let mut mancanti = 0;
+    for (k, _) in &voglie {
+        if case.gruppi.contains_key(k) {
+            continue;
+        }
+        if in_corso >= raggi.lavori {
+            mancanti += 1;
+            continue;
+        }
+        in_corso += 1;
+        let (m, p, q) = (mag.clone(), paesi.clone(), *k);
+        case.gruppi.insert(
+            *k,
+            Gruppo {
+                muri: None,
+                vetri: None,
+                luci: Vec::new(),
+                lavoro: Some(AsyncComputeTaskPool::get().spawn(async move { lavora(&m, &p, q) })),
+                pronto: false,
+                tag: u32::MAX,
+            },
+        );
+    }
+    case.mancanti = Some(mancanti + in_corso);
+    // 3. via quello che non serve
+    let servono: std::collections::HashSet<Chiave> = voglie.iter().map(|v| v.0).collect();
+    case.gruppi.retain(|k, g| {
+        let tieni = servono.contains(k);
+        if !tieni {
+            for e in [g.muri, g.vetri].into_iter().flatten() {
+                commands.entity(e).despawn();
+            }
+        }
+        tieni
+    });
+    // 4. a ogni gruppo quali gruppi più fini ci sono
+    let mut nuovi = Vec::new();
+    for (k, g) in &case.gruppi {
+        if !g.pronto || k.0 == 0 {
+            continue;
+        }
+        let n = if k.0 == 1 { 2 } else { 4 };
+        let mut tag = k.0 as u32;
+        for i in 0..n * n {
+            let sotto = (k.0 - 1, k.1 * n + i % n, k.2 * n + i / n);
+            if case.gruppi.get(&sotto).is_some_and(|s| s.pronto) {
+                tag |= 1 << (2 + i);
+            }
+        }
+        if tag != g.tag {
+            nuovi.push((*k, tag));
+        }
+    }
+    for (k, tag) in nuovi {
+        if let Some(g) = case.gruppi.get_mut(&k) {
+            g.tag = tag;
+            for e in [g.muri, g.vetri].into_iter().flatten() {
+                commands.entity(e).insert(MeshTag::new(tag));
+            }
+        }
+    }
+}
+
+/// Le luci vere dei negozi: sempre le stesse entità, spostate sulle vetrine più vicine.
+#[derive(Component)]
+struct LuceNegozio(Option<DVec3>);
+
+fn prepara_luci(mut commands: Commands, radice: Res<Radice>) {
+    for _ in 0..LUCI {
+        commands.spawn((
+            Name::new("luce di negozio"),
+            LuceNegozio(None),
+            PointLight { intensity: 0.0, range: 9.0, shadow_maps_enabled: false, ..default() },
+            Transform::default(),
+            big_space::prelude::CellCoord::default(),
+            ChildOf(radice.0),
+            Visibility::Hidden,
+        ));
+    }
+}
+
+fn accendi(
+    case: Res<Case>,
+    amb: Res<Ambiente>,
+    occhio: Res<PosizioneOcchio>,
+    mut luci: Query<(&mut LuceNegozio, &mut PointLight, &mut Transform, &mut big_space::prelude::CellCoord, &mut Visibility)>,
+) {
+    let accese = luci_accese(&amb);
+    if accese <= 0.0 {
+        for (mut n, _, _, _, mut v) in &mut luci {
+            if n.0.is_some() {
+                n.0 = None;
+            }
+            v.set_if_neq(Visibility::Hidden);
+        }
+        return;
+    }
+    let mut vicine: Vec<(f64, DVec3, Luce)> = case
+        .gruppi
+        .iter()
+        .filter(|(k, _)| k.0 == 0)
+        .flat_map(|(_, g)| g.luci.iter())
+        .map(|(p, l)| (p.distance(occhio.0), *p, *l))
+        .filter(|l| l.0 < RAGGIO_LUCI)
+        .collect();
+    vicine.sort_by(|a, b| a.0.total_cmp(&b.0));
+    vicine.truncate(LUCI);
+    // chi è già acceso resta dov'è: si spostano solo le luci libere
+    let gia: Vec<DVec3> = luci.iter().filter_map(|l| l.0.0).collect();
+    let mut nuove: Vec<_> = vicine.iter().filter(|v| !gia.contains(&v.1)).collect();
+    for (mut n, mut luce, mut t, mut cella, mut vis) in &mut luci {
+        let mia = n.0.and_then(|p| vicine.iter().find(|v| v.1 == p));
+        let v = match mia {
+            Some(v) => v,
+            None => match nuove.pop() {
+                Some(v) => {
+                    n.0 = Some(v.1);
+                    let (c, s) = posto(v.1);
+                    cella.set_if_neq(c);
+                    t.translation = s;
+                    v
+                }
+                None => {
+                    n.0 = None;
+                    vis.set_if_neq(Visibility::Hidden);
+                    continue;
+                }
+            },
+        };
+        vis.set_if_neq(Visibility::Inherited);
+        // si spegne piano verso il limite: nessuna luce che appare di colpo
+        let f = (1.0 - ((v.0 - RAGGIO_LUCI * 0.7) / (RAGGIO_LUCI * 0.3)).clamp(0.0, 1.0)) as f32;
+        let [r, g, b] = v.2.colore;
+        luce.color = Color::linear_rgb(r, g, b);
+        luce.intensity = v.2.forza * f * accese;
+        luce.range = v.2.raggio;
+    }
+}
+
+pub struct CasePlugin;
+
+impl Plugin for CasePlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Case>()
+            .add_systems(Startup, prepara_luci)
+            .add_systems(Update, (aggiorna, accendi).chain().before(SeguiOcchio));
+    }
+}

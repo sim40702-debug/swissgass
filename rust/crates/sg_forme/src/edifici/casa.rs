@@ -1,0 +1,682 @@
+//! Una casa intera: si progetta una volta (stile, piani, facciate, tetto) e si disegna al livello di dettaglio che serve.
+//! Contorno e quote sono quelli della fisica: la moto urta il muro che si vede.
+
+use super::facciata::{self, Facciata, Insegna, PORTICO_ALTO, PORTICO_PROFONDO, Piano, Regole, Tipo, campate_portico, vernice_lontana};
+use super::guscio::{Guscio, Modo, SENZA_DIETRO, TUTTE, Telaio, Vernice};
+use super::insegne;
+use super::luoghi::Paese;
+use super::muri::{Muratore, tenda};
+use super::pianta::{Dintorni, Lato, Pianta, Vicina};
+use super::stile::{Famiglia, FormaTetto, Indizi, Stile};
+use super::tetto::{self, Copertura, Livello, Tetto, Voluto};
+use crate::caso::Caso;
+use crate::strato::Strato;
+use glam::{Vec2, Vec3};
+use sg_dati::formato::Edificio;
+
+/// Una luce vera da accendere di notte.
+#[derive(Clone, Copy, Debug)]
+pub struct Luce {
+    pub p: Vec3,
+    /// Colore lineare.
+    pub colore: [f32; 3],
+    /// Lumen.
+    pub forza: f32,
+    pub raggio: f32,
+}
+
+/// Dove finisce una casa disegnata.
+#[derive(Default)]
+pub struct Uscita {
+    pub muri: Guscio,
+    pub vetri: Guscio,
+    pub luci: Vec<Luce>,
+}
+
+pub struct Casa {
+    pub stile: Stile,
+    pub pianta: Pianta,
+    pub piani: Vec<Piano>,
+    pub facciate: Vec<Facciata>,
+    pub tetto: Option<Tetto>,
+    pub cima: f32,
+    pub ingresso: Option<usize>,
+    id: u64,
+    punta: f32,
+    zona: u8,
+    densita: f32,
+    /// Angolo più alto di ogni lato di un rudere.
+    genere: u8,
+}
+
+/// Tutto quello che serve sapere di una casa e del posto.
+pub struct Sito<'a> {
+    pub dati: &'a Edificio,
+    /// Contorno in metri nel riferimento del gruppo.
+    pub contorno: &'a [Vec2],
+    pub altre: &'a [&'a Vicina],
+    pub din: &'a Dintorni<'a>,
+    pub paese: &'a Paese,
+    pub densita: f32,
+    pub zona: u8,
+}
+
+/// Quali lati hanno il timpano.
+fn timpani(p: &Pianta, st: &Stile, cima: f32, traverso: bool, id: u64) -> Vec<bool> {
+    let n = p.lati.len();
+    let mut v = vec![false; n];
+    if st.tetto == FormaTetto::Padiglione && st.famiglia != Famiglia::Chiesa {
+        // attaccata a un'altra casa: lì il tetto non scende
+        for (i, l) in p.lati.iter().enumerate() {
+            v[i] = l.attaccato(cima - 0.8) > 0.6 && l.giro[0] > 0.5 && l.giro[1] > 0.5 && l.convesso == [true, true];
+        }
+    } else {
+        let asse = if traverso { Vec2::new(-p.asse.y, p.asse.x) } else { p.asse };
+        let quadra = p.mezzi.x / p.mezzi.y.max(0.1) < 1.12 && id % 2 == 0 && !traverso;
+        let asse = if quadra { Vec2::new(-asse.y, asse.x) } else { asse };
+        for (i, l) in p.lati.iter().enumerate() {
+            if l.convesso != [true, true] || l.giro[0] < 0.6 || l.giro[1] < 0.6 {
+                continue;
+            }
+            let (a, b) = (p.lati[p.prima(i)].l, p.lati[p.dopo(i)].l);
+            let testata = l.n.dot(asse).abs() > 0.8;
+            // la testa di un'ala: corta, tra due lati più lunghi
+            let ala = n > 4 && l.l < 11.0 && l.l < a.min(b) * 1.15;
+            v[i] = testata && (n <= 5 || l.l < 13.0) || ala;
+        }
+    }
+    // due timpani di fila non si possono fare, e almeno un lato deve avere la gronda
+    for i in 0..n {
+        if v[i] && v[(i + 1) % n] {
+            let j = (i + 1) % n;
+            if p.lati[i].l < p.lati[j].l { v[j] = false } else { v[i] = false }
+        }
+    }
+    if v.iter().filter(|t| !**t).count() < 2 {
+        v.fill(false);
+    }
+    v
+}
+
+impl Casa {
+    pub fn progetta(s: &Sito) -> Option<Self> {
+        let e = s.dati;
+        if e.solo_urti {
+            return None;
+        }
+        let pianta = Pianta::nuova(s.contorno, &e.portici, s.altre, s.din, e.base + 0.5)?;
+        let mut cima = e.cima;
+        let alta = cima - pianta.terra[1].min(cima - 1.0);
+        let indizi = Indizi { area: pianta.area, alta, densita: s.densita, zona: s.zona, quota: e.base };
+        let mut stile = Stile::di(e, &indizi, s.paese);
+        // un tetto a falde su un edificio enorme non si è mai visto
+        if stile.tetto != FormaTetto::Piatto && !e.misurato && pianta.mezzi.y > 11.0 && stile.famiglia != Famiglia::Chiesa {
+            stile.tetto = FormaTetto::Piatto;
+        }
+        let ingresso = facciata::ingresso(&pianta, &stile, cima);
+        // il pavimento del piano terra: un gradino sopra il terreno davanti alla porta
+        let portico = pianta.lati.iter().filter_map(|l| l.portico).fold(f32::MAX, f32::min);
+        let c = &mut Caso::nuovo(e.id ^ 0x77);
+        let terra = if portico < f32::MAX {
+            stile.alto_terra = PORTICO_ALTO;
+            portico
+        } else {
+            let davanti = ingresso.map_or(pianta.terra[1], |i| {
+                let l = &pianta.lati[i];
+                l.terra(l.l / 2.0)
+            });
+            let gradino = match stile.famiglia {
+                Famiglia::Villa | Famiglia::Condominio => c.tra(0.15, 0.7),
+                Famiglia::Garage | Famiglia::Capannone => 0.03,
+                Famiglia::Rustico => 0.12,
+                _ if stile.negozi => 0.06,
+                _ => c.tra(0.12, 0.35),
+            };
+            davanti + gradino
+        };
+        if stile.famiglia == Famiglia::Rudere {
+            cima = cima.max(terra + 0.8);
+        }
+        let mut piani = facciata::piani(&stile, terra, pianta.terra[0], cima);
+        if portico < f32::MAX && piani.last().is_some_and(|p| p.numero > 0) {
+            // sopra il portico i piani si dividono quello che resta
+            let su: Vec<usize> = (0..piani.len()).filter(|i| piani[*i].numero > 0).collect();
+            let y0 = portico + PORTICO_ALTO;
+            let h = (cima - y0) / su.len() as f32;
+            for p in &mut piani {
+                if p.numero == 0 {
+                    p.y[1] = y0;
+                } else if p.numero > 0 {
+                    p.y = [y0 + h * (p.numero - 1) as f32, y0 + h * p.numero as f32];
+                }
+            }
+        }
+        let regole = Regole { stile: &stile, pianta: &pianta, piani: &piani, cima, id: e.id, ingresso };
+        let mut facciate = Vec::new();
+        for (i, l) in pianta.lati.iter().enumerate() {
+            if l.l < 0.25 || l.portico.is_none() && l.nascosto(cima) {
+                continue;
+            }
+            facciate.extend(regole.lato(i));
+        }
+        let falde = stile.tetto != FormaTetto::Piatto && !matches!(stile.famiglia, Famiglia::Rudere | Famiglia::Campanile) && e.punta <= 0.0;
+        let tetto = falde.then(|| {
+            Tetto::a_falde(
+                &pianta,
+                &Voluto {
+                    timpani: timpani(&pianta, &stile, cima, e.colmo_traverso, e.id),
+                    cima,
+                    pendenza: stile.pendenza,
+                    alzata: (e.misurato && e.alzata > 0.0).then_some(e.alzata),
+                    massima: match stile.famiglia {
+                        Famiglia::Chiesa => 7.0,
+                        Famiglia::Rustico => 4.2,
+                        _ => 4.8,
+                    },
+                    gronda: stile.gronda,
+                    sporto: stile.sporto,
+                },
+            )
+        });
+        Some(Self {
+            stile,
+            pianta,
+            piani,
+            facciate,
+            tetto,
+            cima,
+            ingresso,
+            id: e.id,
+            punta: e.punta,
+            zona: s.zona,
+            densita: s.densita,
+            genere: e.genere,
+        })
+    }
+
+    fn telaio(&self, f: &Facciata) -> Telaio {
+        let l = &self.pianta.lati[f.lato];
+        Telaio::nuovo(l.a - l.n * f.indietro, l.u, l.n)
+    }
+
+    pub fn disegna(&self, liv: Livello, s: &Sito, out: &mut Uscita) {
+        match self.stile.famiglia {
+            Famiglia::Rudere => return self.rudere(liv, out),
+            Famiglia::Campanile => self.punta(liv, out),
+            _ => {}
+        }
+        if liv == Livello::Lontano {
+            return self.lontano(out);
+        }
+        for f in &self.facciate {
+            let l = &self.pianta.lati[f.lato];
+            let t = self.telaio(f);
+            let c = &mut Caso::nuovo(self.id ^ (f.lato as u64 * 131 + 5));
+            let mut m = Muratore { st: &self.stile, liv, muri: &mut out.muri, vetri: &mut out.vetri };
+            m.parete(f, l, &t, self.tetto.is_some());
+            for a in &f.aperture {
+                m.apertura(a, l, &t, &self.stile.muro, c);
+            }
+            for b in &f.balconi {
+                m.balcone(b, &t);
+            }
+            for i in &f.insegne {
+                self.insegna(i, f, &t, liv, out);
+            }
+            if f.indietro == 0.0 {
+                self.fasce(f, l, &t, liv, &mut out.muri);
+                if l.portico.is_some() {
+                    self.portico(f, l, &t, liv, s, out);
+                }
+                self.sopra_la_gronda(l, &t, liv, &mut out.muri);
+            }
+        }
+        self.copri(liv, s, out);
+        super::attacco::attacco(self, liv, s, out);
+        if liv == Livello::Vicino {
+            self.pluviali(&mut out.muri);
+        }
+    }
+
+    /// Zoccolo, marcapiani, cantonali, cornicione.
+    fn fasce(&self, f: &Facciata, l: &Lato, t: &Telaio, liv: Livello, g: &mut Guscio) {
+        let st = &self.stile;
+        let vicino = liv == Livello::Vicino;
+        let esce = |k: usize, d: f32| if l.convesso[k] { d } else { 0.0 };
+        // i pezzi di fascia non passano davanti alle aperture
+        let striscia = |g: &mut Guscio, y: [f32; 2], d: f32, v: &Vernice, facce: u8, ao: f32| {
+            for tr in &f.tratti {
+                if tr[2] > y[0] + 0.3 && tr[2] > y[1] - 0.1 {
+                    continue;
+                }
+                let (mut x, fine) = (
+                    if tr[0] < 0.01 { -esce(0, d) } else { tr[0] },
+                    if tr[1] > l.l - 0.01 { l.l + esce(1, d) } else { tr[1] },
+                );
+                let mut buchi: Vec<[f32; 2]> = f
+                    .aperture
+                    .iter()
+                    .filter(|a| a.y[0] < y[1] - 0.02 && a.y[1] > y[0] + 0.02 && a.mezzo() > tr[0] && a.mezzo() < tr[1])
+                    .map(|a| [a.s[0] - a.cornice, a.s[1] + a.cornice])
+                    .collect();
+                buchi.sort_by(|a, b| a[0].total_cmp(&b[0]));
+                for b in buchi {
+                    t.blocco(g, [x, b[0]], y, [0.0, d], v, facce, ao);
+                    x = b[1].max(x);
+                }
+                t.blocco(g, [x, fine], y, [0.0, d], v, facce, ao);
+            }
+        };
+        if st.zoccolo_alto > 0.0 {
+            let (min, max) = (l.terra_min(), l.terra_max());
+            let v = st.zoccolo;
+            let cima = |y: f32| (y + st.zoccolo_alto).min(self.cima - 0.4);
+            if max - min < 0.9 {
+                striscia(g, [min - 0.6, cima(max)], 0.035, &v, if vicino { 0b1_1101 } else { 1 }, 0.72);
+            } else {
+                // in salita lo zoccolo segue il terreno, a pezzi
+                let n = (l.l / 2.0).ceil().max(1.0) as usize;
+                for k in 0..n {
+                    let (a, b) = (l.l * k as f32 / n as f32, l.l * (k + 1) as f32 / n as f32);
+                    let m = (a + b) / 2.0;
+                    if f.aperture.iter().any(|q| q.s[1] > a && q.s[0] < b && q.y[0] < cima(l.terra(m))) {
+                        continue;
+                    }
+                    let (ya, yb) = (l.terra(a), l.terra(b));
+                    let q = [t.p(a, ya - 0.6, 0.035), t.p(b, yb - 0.6, 0.035), t.p(b, cima(yb), 0.035), t.p(a, cima(ya), 0.035)];
+                    g.quattro(q, [Vec2::new(a, 0.6 - ya), Vec2::new(b, 0.6 - yb), Vec2::new(b, -cima(yb)), Vec2::new(a, -cima(ya))], &v, [0.9, 0.9, 0.35, 0.35], [0.6, 0.6, 0.85, 0.85]);
+                    if vicino {
+                        let (u, w) = (t.p(b, cima(yb), 0.0), t.p(a, cima(ya), 0.0));
+                        g.quadro([q[3], q[2], u, w], &v, 0.9);
+                    }
+                }
+            }
+        }
+        let facce = if vicino { SENZA_DIETRO } else { 0b11_0001 };
+        if st.marcapiano {
+            for p in self.piani.iter().filter(|p| p.numero > 0) {
+                // sotto il primo piano la fascia è più ricca
+                let (h, d) = if p.numero == 1 { (0.26, 0.09) } else { (0.14, 0.045) };
+                if p.numero > 1 && st.famiglia != Famiglia::Palazzo {
+                    continue;
+                }
+                striscia(g, [p.y[0] - h, p.y[0] - 0.01], d, &st.rilievi, facce, 0.93);
+            }
+        }
+        if st.cornicione && l.attaccato(self.cima - 0.6) < 0.6 {
+            striscia(g, [self.cima - 0.52, self.cima - 0.28], 0.09, &st.rilievi, facce, 0.8);
+            striscia(g, [self.cima - 0.28, self.cima - 0.02], if self.tetto.is_some() { 0.24 } else { 0.32 }, &st.rilievi, facce, 0.75);
+        }
+        if st.cantonali {
+            let da = f.fasce.iter().copied().find(|y| *y > l.terra_max() + 0.4).unwrap_or(l.terra_max());
+            let da = if l.portico.is_some() { l.portico.map_or(da, |y| y + PORTICO_ALTO) } else { l.terra_max().min(da) + st.zoccolo_alto };
+            let v = st.rilievi.modo(Modo::Bugnato);
+            for (k, s) in [(0, [0.0, 0.42]), (1, [l.l - 0.42, l.l])] {
+                if l.convesso[k] && l.giro[k] > 0.7 && l.l > 3.0 && l.copertura(s[0], s[1]) < da {
+                    let s = if k == 0 { [-0.03, s[1]] } else { [s[0], s[1] + 0.03] };
+                    let libero = f.aperture.iter().all(|a| a.s[1] + a.cornice < s[0] || a.s[0] - a.cornice > s[1]);
+                    if libero {
+                        t.blocco(g, s, [da, self.cima - 0.05], [0.0, 0.03], &v, if vicino { 0b00_1101 } else { 1 }, 0.95);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Il muro tra la gronda e la falda: i timpani e i lati alti.
+    fn sopra_la_gronda(&self, l: &Lato, t: &Telaio, liv: Livello, g: &mut Guscio) {
+        let Some(tetto) = &self.tetto else { return };
+        let p = tetto.profilo(l.a, l.b);
+        let v = if self.stile.famiglia == Famiglia::Rustico { self.stile.muro.modo(Modo::Muro) } else { self.stile.muro };
+        let mut colmo: Option<(f32, f32)> = None;
+        for k in p.windows(2) {
+            let ((s0, y0), (s1, y1)) = (k[0], k[1]);
+            let (y0, y1) = (y0.max(self.cima), y1.max(self.cima));
+            if y0 - self.cima < 0.02 && y1 - self.cima < 0.02 {
+                continue;
+            }
+            for (s, y) in [(s0, y0), (s1, y1)] {
+                if colmo.is_none_or(|c| y > c.1) {
+                    colmo = Some((s, y));
+                }
+            }
+            let q = [t.p(s0, self.cima, 0.0), t.p(s1, self.cima, 0.0), t.p(s1, y1 + 0.02, 0.0), t.p(s0, y0 + 0.02, 0.0)];
+            let uv = [Vec2::new(s0, -self.cima), Vec2::new(s1, -self.cima), Vec2::new(s1, -y1), Vec2::new(s0, -y0)];
+            g.quattro(q, uv, &v, [0.0, 0.0, 0.3, 0.3], [0.95, 0.95, 0.7, 0.7]);
+        }
+        // l'occhio del sottotetto
+        if let Some((s, y)) = colmo
+            && liv == Livello::Vicino
+            && y - self.cima > 1.7
+            && l.copertura(s - 0.5, s + 0.5) < self.cima
+            && matches!(self.stile.famiglia, Famiglia::Paese | Famiglia::Villa | Famiglia::Rustico | Famiglia::Popolare)
+        {
+            let nero = Vernice::nuova(Strato::Cemento).per(0.05);
+            let y0 = self.cima + 0.35;
+            let m = Vernice::nuova(Strato::Legno).per(0.7).modo(Modo::Doghe);
+            t.piano(g, [s - 0.3, s + 0.3], [y0, y0 + 0.6], 0.012, &nero, [0.0; 2], [0.3; 2]);
+            t.piano(g, [s - 0.26, s + 0.26], [y0 + 0.04, y0 + 0.56], 0.02, &m, [0.0; 2], [0.6; 2]);
+        }
+    }
+
+    fn copri(&self, liv: Livello, s: &Sito, out: &mut Uscita) {
+        let g = &mut out.muri;
+        let st = &self.stile;
+        if let Some(t) = &self.tetto {
+            tetto::disegna(g, t, &self.copertura(), liv);
+            if liv == Livello::Vicino {
+                super::sopra::falde(self, t, g, &mut out.vetri);
+            } else {
+                super::sopra::comignoli_soli(self, t, g);
+            }
+            return;
+        }
+        if st.famiglia == Famiglia::Campanile {
+            return;
+        }
+        let lamiera = st.famiglia == Famiglia::Capannone;
+        let sopra = Vernice::nuova(if lamiera { Strato::Lamiera } else { Strato::TettoPiatto })
+            .colore(if lamiera { [0.36, 0.37, 0.38] } else { st.colore_tetto.map(|v| v.clamp(0.1, 0.3)) })
+            .modo(Modo::Tetto);
+        let sopra = if lamiera { sopra } else { sopra.colore([0.27, 0.26, 0.25]) };
+        let copertina = if st.famiglia == Famiglia::Palazzo { st.rilievi } else { Vernice::nuova(Strato::Metallo).esa(0x8e9296) };
+        let q = tetto::piatto(g, &self.pianta, self.cima, if self.pianta.area < 60.0 { 0.12 } else { 0.5 }, &st.muro.modo(Modo::Semplice), &sopra, &copertina, liv);
+        super::sopra::piatto(self, q, g, liv, s);
+    }
+
+    pub fn copertura(&self) -> Copertura {
+        let st = &self.stile;
+        let pietra = st.coperto == Strato::Piode;
+        let legno = Vernice::nuova(Strato::Legno).per(if st.famiglia == Famiglia::Villa { 0.9 } else { 0.55 });
+        let bordo = if pietra { Vernice::nuova(Strato::Piode).per(0.8) } else { Vernice::nuova(Strato::Coppi).colore(st.colore_tetto).per(0.8) };
+        let mut c = Copertura::nuova(st.coperto, st.colore_tetto, if st.famiglia == Famiglia::Condominio { st.rilievi } else { legno }, bordo);
+        if pietra {
+            c.canale = None;
+            c.colmi = false;
+            c.spesso = 0.14;
+        }
+        if st.famiglia == Famiglia::Garage {
+            c.spesso = 0.1;
+        }
+        c
+    }
+
+    fn pluviali(&self, g: &mut Guscio) {
+        let st = &self.stile;
+        if st.coperto == Strato::Piode && self.tetto.is_some() || matches!(st.famiglia, Famiglia::Campanile | Famiglia::Garage) {
+            return;
+        }
+        let v = Vernice::nuova(Strato::Metallo).esa(if self.id % 3 == 0 { 0x6f7478 } else { 0x7a5a48 });
+        let mut messi = 0;
+        for f in self.facciate.iter().filter(|f| f.indietro == 0.0) {
+            let l = &self.pianta.lati[f.lato];
+            if l.l < 4.0 || l.portico.is_some() || messi >= 4 || !(l.convesso[0] && l.giro[0] > 0.5) {
+                continue;
+            }
+            let s = if st.cantonali { 0.56 } else { 0.16 };
+            if l.copertura(0.0, 1.0) > l.terra(s) || f.aperture.iter().any(|a| a.s[0] - a.cornice < s + 0.1) || f.tratti.len() > 1 {
+                continue;
+            }
+            let t = self.telaio(f);
+            let d = 0.1 + if st.cornicione { 0.0 } else { -0.02 };
+            let y1 = self.cima - if st.cornicione { 0.5 } else { 0.35 };
+            g.tubo(t.p(s, y1, d), t.p(s, l.terra(s) - 0.05, d), 0.045, 6, &v, 0.9);
+            if self.tetto.is_some() {
+                g.tubo(t.p(s, self.cima - 0.02, st.gronda), t.p(s, y1, d), 0.045, 6, &v, 0.8);
+            }
+            messi += 1;
+        }
+    }
+
+    fn insegna(&self, i: &Insegna, f: &Facciata, t: &Telaio, liv: Livello, out: &mut Uscita) {
+        let v = &insegne::INSEGNE[i.numero as usize % insegne::INSEGNE.len()];
+        let n = (i.numero as usize % insegne::INSEGNE.len()) as u8;
+        // il pannello è largo quanto serve al testo, senza uscire dal negozio
+        let alta = i.y[1] - i.y[0];
+        let posto = i.s[1] - i.s[0];
+        let larga = (alta * insegne::RAPPORTO * (v.larghezza() + 0.12)).min(posto);
+        let m = (i.s[0] + i.s[1]) / 2.0;
+        let alta = (larga / (insegne::RAPPORTO * (v.larghezza() + 0.12))).min(alta);
+        let y0 = i.y[0] + (i.y[1] - i.y[0] - alta) / 2.0;
+        let s = [m - larga / 2.0, m + larga / 2.0];
+        let parte = (v.larghezza() + 0.12).min(1.0) / 2.0;
+        let d = if v.lettere { 0.04 } else { 0.12 };
+        let [r, gg, b] = v.fondo_colore();
+        if !v.lettere {
+            // cassonetto
+            let c = Vernice::nuova(Strato::Metallo).esa(0x3a3d40);
+            t.blocco(&mut out.muri, s, [y0, y0 + alta], [0.0, d - 0.005], &c, SENZA_DIETRO, 0.9);
+        }
+        let dati = [insegne::TIPO_INSEGNA, n, v.lettere as u8, i.numero];
+        let extra = [(larga / 0.05).min(255.0) as u8, (alta / 0.02) as u8, v.acceso as u8, 0];
+        let u = |k: f32| 0.5 + k * parte;
+        if !v.lettere || liv == Livello::Vicino || self.zona >= 2 {
+            out.vetri.vetro(
+                [t.p(s[0], y0, d), t.p(s[1], y0, d), t.p(s[1], y0 + alta, d), t.p(s[0], y0 + alta, d)],
+                [Vec2::new(u(-1.0), 0.0), Vec2::new(u(1.0), 0.0), Vec2::new(u(1.0), 1.0), Vec2::new(u(-1.0), 1.0)],
+                dati,
+                extra,
+                [r, gg, b, 255],
+            );
+        }
+        if i.tenda {
+            tenda(&mut out.muri, t, [i.s[0], i.s[1]], y0 - 0.06, 1.15, 0.5, v.tenda, i.numero & 4 != 0, liv == Livello::Vicino);
+        }
+        if i.bandiera && liv == Livello::Vicino {
+            // insegna a bandiera, perpendicolare al muro
+            let ferro = Vernice::nuova(Strato::Metallo).esa(0x2c2f32);
+            let y = i.y[1] + 0.25;
+            let (h, w) = (0.55, 0.55);
+            let a = i.s[1] - 0.3;
+            t.blocco(&mut out.muri, [a - 0.05, a + 0.05], [y, y + h], [0.25, 0.25 + w], &ferro, TUTTE, 1.0);
+            t.blocco(&mut out.muri, [a - 0.015, a + 0.015], [y + h * 0.5, y + h * 0.5 + 0.03], [0.0, 0.25], &ferro, SENZA_DIETRO, 1.0);
+            for segno in [1.0f32, -1.0] {
+                let s = a + 0.052 * segno;
+                let (d0, d1) = if segno > 0.0 { (0.27 + w - 0.04, 0.27) } else { (0.27, 0.27 + w - 0.04) };
+                out.vetri.vetro(
+                    [t.p(s, y + 0.02, d0), t.p(s, y + 0.02, d1), t.p(s, y + h - 0.02, d1), t.p(s, y + h - 0.02, d0)],
+                    [Vec2::ZERO, Vec2::X, Vec2::ONE, Vec2::Y],
+                    [insegne::TIPO_BANDIERA, n, v.simbolo as u8, i.numero],
+                    [10, 25, v.acceso as u8, 0],
+                    [r, gg, b, 255],
+                );
+            }
+        }
+        if liv == Livello::Vicino {
+            let (y, d) = if f.indietro > 0.0 { (y0 - 0.5, 1.2) } else { (y0 - 0.9, 0.7) };
+            let caldo = [1.0, 0.8, 0.55];
+            out.luci.push(Luce { p: t.p(m, y, d), colore: caldo, forza: 1600.0, raggio: 9.0 });
+        }
+    }
+
+    /// Volte a crociera, pavimento, retro degli archi, fianchi.
+    fn portico(&self, f: &Facciata, l: &Lato, t: &Telaio, liv: Livello, _s: &Sito, out: &mut Uscita) {
+        let Some(y) = l.portico else { return };
+        let g = &mut out.muri;
+        let vicino = liv == Livello::Vicino;
+        let pavimento = Vernice::nuova(Strato::Granito).per(0.85);
+        let p = |s: f32, d: f32| t.p(s, y + 0.015, d);
+        let q = [p(0.0, 0.02), p(l.l, 0.02), p(l.l, -PORTICO_PROFONDO), p(0.0, -PORTICO_PROFONDO)];
+        let uv = [Vec2::new(0.0, 0.0), Vec2::new(l.l, 0.0), Vec2::new(l.l, 3.2), Vec2::new(0.0, 3.2)];
+        g.quattro(q, uv, &pavimento, [0.1; 4], [0.75, 0.75, 0.45, 0.45]);
+        // gradino verso la piazza
+        g.quadro([t.p(0.0, y - 0.4, 0.02), t.p(l.l, y - 0.4, 0.02), p(l.l, 0.02), p(0.0, 0.02)], &pavimento, 0.7);
+        // l'altra faccia degli archi, vista da dentro
+        let dentro = Telaio::nuovo(l.b - l.n * 0.7, -l.u, -l.n);
+        let muro = self.stile.muro.modo(Modo::Semplice).per(0.95);
+        let specchio = Facciata {
+            tratti: vec![[0.0, l.l, y - 0.3]],
+            cima: y + PORTICO_ALTO,
+            fasce: vec![],
+            aperture: f
+                .aperture
+                .iter()
+                .filter(|a| a.tipo == Tipo::Vuoto)
+                .map(|a| facciata::Apertura { s: [l.l - a.s[1], l.l - a.s[0]], ..*a })
+                .collect(),
+            indietro: 0.7,
+            ..f.clone()
+        };
+        let mut st = self.stile.clone();
+        st.muro = muro;
+        st.terra = None;
+        Muratore { st: &st, liv, muri: g, vetri: &mut out.vetri }.parete(&specchio, l, &dentro, false);
+        // volte
+        let n = campate_portico(l.l);
+        let passo = l.l / n as f32;
+        let (ns, nd) = if vicino { (8, 6) } else { (4, 2) };
+        let (d0, d1) = (0.7, PORTICO_PROFONDO);
+        for k in 0..n {
+            let s0 = passo * k as f32;
+            let alto = |i: usize, j: usize| {
+                let a = (i as f32 / ns as f32 * 2.0 - 1.0).abs();
+                let b = (j as f32 / nd as f32 * 2.0 - 1.0).abs();
+                y + 2.85 + 1.08 * (1.0 - a * a).max(0.0).sqrt().max((1.0 - b * b).max(0.0).sqrt())
+            };
+            let punto = |i: usize, j: usize| t.p(s0 + passo * i as f32 / ns as f32, alto(i, j), -d0 - (d1 - d0) * j as f32 / nd as f32);
+            for i in 0..ns {
+                for j in 0..nd {
+                    // da sotto: antiorario visto dal basso
+                    let q = [punto(i, j), punto(i, j + 1), punto(i + 1, j + 1), punto(i + 1, j)];
+                    let q = if (q[1] - q[0]).cross(q[3] - q[0]).y < 0.0 { q } else { [q[0], q[3], q[2], q[1]] };
+                    g.quadro(q, &muro, 0.5);
+                }
+            }
+        }
+        // il fianco verso una casa senza portico è già disegnato da lei; se il lato è libero c'è l'arco laterale
+        if vicino {
+            let mut k = 0;
+            while k < n {
+                let c = t.p(passo * (k as f32 + 0.5), y + 3.2, -1.9);
+                out.luci.push(Luce { p: c, colore: [1.0, 0.76, 0.48], forza: 1300.0, raggio: 8.0 });
+                // lanterna appesa
+                let ferro = Vernice::nuova(Strato::Metallo).esa(0x1e2022);
+                out.muri.tubo(c + Vec3::Y * 0.7, c + Vec3::Y * 0.16, 0.012, 4, &ferro, 0.7);
+                out.muri.scatola(c + Vec3::Y * 0.17, t.u * 0.13, Vec3::Y * 0.02, t.n * 0.13, &ferro, TUTTE, 0.8);
+                for g in 0..4 {
+                    let a = g as f32 * std::f32::consts::FRAC_PI_2;
+                    let (e, f) = (t.u * a.cos() + t.n * a.sin(), t.n * a.cos() - t.u * a.sin());
+                    let q = [c + f * 0.1 + e * 0.1, c + f * 0.1 - e * 0.1];
+                    let q = if (q[1] - q[0]).cross(Vec3::Y).dot(f) > 0.0 { q } else { [q[1], q[0]] };
+                    out.vetri.vetro(
+                        [q[0] - Vec3::Y * 0.14, q[1] - Vec3::Y * 0.14, q[1] + Vec3::Y * 0.14, q[0] + Vec3::Y * 0.14],
+                        [Vec2::ZERO, Vec2::X, Vec2::ONE, Vec2::Y],
+                        [insegne::TIPO_LAMPADA, 0, 0, 0],
+                        [4, 14, 1, 0],
+                        [255, 200, 130, 255],
+                    );
+                }
+                k += 2;
+            }
+        }
+    }
+
+    /// Muri sbrecciati senza tetto, visti da fuori e da dentro.
+    fn rudere(&self, liv: Livello, out: &mut Uscita) {
+        let g = &mut out.muri;
+        let v = self.stile.muro;
+        let spesso = 0.45;
+        for (i, l) in self.pianta.lati.iter().enumerate() {
+            let c = &mut Caso::nuovo(self.id ^ i as u64);
+            let n = if liv == Livello::Lontano { 1 } else { (l.l / 0.9).ceil().max(1.0) as usize };
+            let t = Telaio::nuovo(l.a, l.u, l.n);
+            let alto = |k: usize, c: &mut Caso| {
+                let s = l.l * k as f32 / n as f32;
+                (self.cima - c.uno().powi(2) * 1.1).max(l.terra(s) + 0.25)
+            };
+            // gli spigoli combaciano con il lato vicino
+            let spigolo = |q: Vec2| self.cima - Caso::da_posto((q.x * 10.0) as i64, (q.y * 10.0) as i64, 1).uno() * 0.5;
+            let mut prima = spigolo(l.a);
+            for k in 0..n {
+                let (s0, s1) = (l.l * k as f32 / n as f32, l.l * (k + 1) as f32 / n as f32);
+                let dopo = if k + 1 == n { spigolo(l.b) } else { alto(k + 1, c) };
+                let (g0, g1) = (l.terra(s0) - 0.6, l.terra(s1) - 0.6);
+                let uv = |s: f32, y: f32| Vec2::new(s, -y);
+                let p = [t.p(s0, g0, 0.0), t.p(s1, g1, 0.0), t.p(s1, dopo, 0.0), t.p(s0, prima, 0.0)];
+                let z = [uv(s0, g0), uv(s1, g1), uv(s1, dopo), uv(s0, prima)];
+                g.quattro(p, z, &v, [0.8, 0.8, 0.4, 0.4], [0.6, 0.6, 1.0, 1.0]);
+                let d = -spesso;
+                let q = [t.p(s1, g1, d), t.p(s0, g0, d), t.p(s0, prima, d), t.p(s1, dopo, d)];
+                g.quattro(q, [z[1], z[0], z[3], z[2]], &v, [0.8, 0.8, 0.4, 0.4], [0.45, 0.45, 0.9, 0.9]);
+                g.quadro([p[3], p[2], q[3], q[2]], &v, 1.0);
+                prima = dopo;
+            }
+        }
+    }
+
+    /// Guglia di un campanile o di una torre.
+    fn punta(&self, liv: Livello, out: &mut Uscita) {
+        let alta = if self.punta > 0.0 { self.punta } else { (self.pianta.area.sqrt() * 1.15).clamp(1.8, 9.0) };
+        let g = &mut out.muri;
+        let c = self.copertura();
+        let cima = Vec3::new(self.pianta.centro.x, self.cima + alta, self.pianta.centro.y);
+        let orlo = tetto::rientra(&self.pianta, -0.35);
+        let n = orlo.len();
+        for i in 0..n {
+            let l = &self.pianta.lati[i];
+            let (a, b) = (orlo[i], orlo[(i + 1) % n]);
+            let (a, b) = (Vec3::new(a.x, self.cima, a.y), Vec3::new(b.x, self.cima, b.y));
+            let w = a.distance(b);
+            let h = cima.distance((a + b) / 2.0);
+            g.tre([a, b, cima], [Vec2::new(0.0, h), Vec2::new(w, h), Vec2::new(w / 2.0, 0.0)], &c.sopra, 0.0, 1.0);
+            if liv == Livello::Vicino {
+                let (e, f) = (Vec3::new(l.a.x, self.cima, l.a.y), Vec3::new(l.b.x, self.cima, l.b.y));
+                g.quadro([b, a, e, f], &self.stile.rilievi, 0.6);
+            }
+        }
+        if liv != Livello::Lontano {
+            let ferro = Vernice::nuova(Strato::Metallo).esa(0x4a4338);
+            g.tubo(cima - Vec3::Y * 0.2, cima + Vec3::Y * 1.3, 0.035, 5, &ferro, 1.0);
+            let u = Vec3::new(self.pianta.asse.x, 0.0, self.pianta.asse.y);
+            g.tubo(cima + Vec3::Y * 0.9 - u * 0.35, cima + Vec3::Y * 0.9 + u * 0.35, 0.03, 5, &ferro, 1.0);
+        }
+    }
+
+    /// Volume e tetto, con le finestre disegnate dallo shader.
+    fn lontano(&self, out: &mut Uscita) {
+        let g = &mut out.muri;
+        for f in self.facciate.iter().filter(|f| f.indietro == 0.0) {
+            let l = &self.pianta.lati[f.lato];
+            let t = self.telaio(f);
+            let terra = l.terra(l.l / 2.0);
+            let y0 = self.piani.iter().find(|p| p.numero == 0).map_or(terra, |p| p.y[0]).max(terra);
+            let finestre = f.campate > 0 && f.piani > 0 && !matches!(self.stile.famiglia, Famiglia::Chiesa | Famiglia::Garage);
+            // il muro scende molto sotto terra: da lontano il terreno ha meno punti
+            t.piano(g, [0.0, l.l], [l.terra_min() - 4.0, y0], 0.0, &self.stile.muro, [0.9, 0.5], [0.7, 0.8]);
+            if finestre {
+                let v = vernice_lontana(f, &self.stile, &self.stile.muro);
+                let (n, k) = (f.campate as f32, f.piani as f32);
+                g.quattro(
+                    [t.p(0.0, y0, 0.0), t.p(l.l, y0, 0.0), t.p(l.l, self.cima, 0.0), t.p(0.0, self.cima, 0.0)],
+                    [Vec2::ZERO, Vec2::new(n, 0.0), Vec2::new(n, k), Vec2::new(0.0, k)],
+                    &v,
+                    // qui lo sporco porta la larghezza di una campata e l'altezza di un piano
+                    [(l.l / n / 12.0).min(1.0); 4],
+                    [((self.cima - y0) / k / 8.0).min(1.0); 4],
+                );
+            } else {
+                t.piano(g, [0.0, l.l], [y0, self.cima], 0.0, &self.stile.muro, [0.4, 0.1], [0.85, 0.95]);
+            }
+            self.sopra_la_gronda(l, &t, Livello::Lontano, g);
+        }
+        match &self.tetto {
+            Some(t) => tetto::disegna(g, t, &self.copertura(), Livello::Lontano),
+            None if self.stile.famiglia != Famiglia::Campanile => {
+                let sopra = Vernice::nuova(Strato::TettoPiatto).colore([0.27, 0.26, 0.25]).modo(Modo::Tetto);
+                tetto::piatto(g, &self.pianta, self.cima, 0.0, &self.stile.muro, &sopra, &sopra, Livello::Lontano);
+            }
+            None => {}
+        }
+    }
+
+    pub fn id(&self) -> u64 {
+        self.id
+    }
+    /// Case con giardino: fuori dal centro.
+    pub fn con_giardino(&self) -> bool {
+        matches!(self.stile.famiglia, Famiglia::Villa | Famiglia::Paese | Famiglia::Condominio | Famiglia::Popolare)
+            && matches!(self.zona, 0 | 1)
+            && self.densita < 0.3
+            && self.genere == 0
+    }
+}
