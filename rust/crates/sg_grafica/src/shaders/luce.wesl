@@ -398,7 +398,7 @@ fn illumina(s_in: Punto) -> vec3<f32> {
     let verde = prato(s.ng, s.colore);
     let ao = s.ao * max(occlusione_vicina(s.p, s.ng, s.pixel.xy, vista), 0.55 * verde);
     // nemmeno sotto un bosco fitto o in fondo a un cortile il buio è completo
-    let cielo = max(vis.cielo, 0.11) * ao;
+    let cielo = max(vis.cielo, 0.24) * ao;
     if vis.sole > 0.02 && nl > 0.0 { vis.sole *= max(ombra_contatto(s.p, s.ng, amb.luce_dir.xyz, s.pixel.xy, vista), 0.4 * verde); }
 
     // diretta
