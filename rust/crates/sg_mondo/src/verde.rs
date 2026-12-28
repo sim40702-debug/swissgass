@@ -46,6 +46,8 @@ pub struct VerdeVivo {
     posti: HashMap<Chiave, Stato>,
     mancanti: usize,
     in_corso: usize,
+    /// [`Magazzino::confini`] all'ultimo giro.
+    confini: u32,
     /// Generazione delle regioni all'ultimo giro.
     regioni: u32,
     visto: bool,
@@ -103,6 +105,11 @@ fn aggiorna(
     let o = occhio.0;
     let vivo = &mut *vivo;
     // fermi e senza lavori: niente da decidere (i conti si rifanno ogni 3 m)
+    if vivo.confini != mag.confini() {
+        // dove prima non c'erano dati adesso possono esserci
+        vivo.confini = mag.confini();
+        vivo.posti.retain(|_, s| !matches!(s, Stato::Fatto(None)));
+    }
     let regioni = std::mem::replace(&mut vivo.regioni, mag.generazione());
     if regioni == vivo.regioni
         && vivo.in_corso == 0

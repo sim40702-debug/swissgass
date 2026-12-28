@@ -51,6 +51,8 @@ enum Stato {
     InArrivo,
     Viva,
     Guasta,
+    /// Al suo posto c'è un pacchetto più nuovo della stessa regione.
+    Sostituita,
 }
 
 /// Lavoro da fare in secondo piano ([`Magazzino::da_fare`], [`Magazzino::esegui`]).
@@ -111,7 +113,10 @@ impl TasselloVivo {
 pub struct Magazzino(Arc<Dentro>);
 
 struct Dentro {
-    scaffali: Vec<Scaffale>,
+    /// Si aggiungono soltanto: il numero di una regione non cambia mai.
+    scaffali: RwLock<Arc<Vec<Arc<Scaffale>>>>,
+    /// Cresce quando cambiano i padroni dei tasselli.
+    confini: AtomicU32,
     /// [`VICINA`] e [`LONTANA`]; le prove le accorciano con la variabile `SG_REGIONI=vicina,lontana` (metri).
     distanze: (f64, f64),
     /// Quale regione possiede un tassello: prima il cuore, poi il margine.
@@ -162,10 +167,10 @@ fn distanze() -> Option<(f64, f64)> {
     Some((a.parse().ok()?, b.parse().ok()?))
 }
 
-fn padroni(scaffali: &[Scaffale]) -> HashMap<IdTassello, usize> {
+fn padroni(scaffali: &[Arc<Scaffale>]) -> HashMap<IdTassello, usize> {
     let mut p: HashMap<IdTassello, (usize, bool)> = HashMap::new();
     for (i, s) in scaffali.iter().enumerate() {
-        if *chiave(&s.stato) == Stato::Guasta {
+        if matches!(*chiave(&s.stato), Stato::Guasta | Stato::Sostituita) {
             continue;
         }
         for v in s.pacchetto.voci() {
@@ -179,6 +184,24 @@ fn padroni(scaffali: &[Scaffale]) -> HashMap<IdTassello, usize> {
         }
     }
     p.into_iter().map(|(id, (i, _))| (id, i)).collect()
+}
+
+impl Scaffale {
+    fn apri(percorso: &Path) -> Result<Self, Errore> {
+        let pacchetto = Pacchetto::apri(percorso)?;
+        let area = rettangolo(pacchetto.voci().map(|v| v.id))
+            .ok_or_else(|| Errore::Rovinato(percorso.to_path_buf()))?;
+        let cuore = rettangolo(pacchetto.voci().filter(|v| v.cuore).map(|v| v.id)).unwrap_or(area);
+        let (est, nord) = a_lv95(cuore[0], cuore[3]);
+        Ok(Self {
+            id: format!("R_{:.0}_{:.0}", est / 1000.0, nord / 1000.0),
+            cuore,
+            area,
+            pacchetto,
+            stato: Mutex::new(Stato::Chiusa),
+            carico: Mutex::new(()),
+        })
+    }
 }
 
 impl Magazzino {
@@ -197,23 +220,8 @@ impl Magazzino {
         file.sort();
         let mut scaffali = Vec::new();
         for f in file {
-            match Pacchetto::apri(&f) {
-                Ok(pacchetto) => {
-                    let Some(area) = rettangolo(pacchetto.voci().map(|v| v.id)) else {
-                        continue;
-                    };
-                    let cuore = rettangolo(pacchetto.voci().filter(|v| v.cuore).map(|v| v.id))
-                        .unwrap_or(area);
-                    let (est, nord) = a_lv95(cuore[0], cuore[3]);
-                    scaffali.push(Scaffale {
-                        id: format!("R_{:.0}_{:.0}", est / 1000.0, nord / 1000.0),
-                        cuore,
-                        area,
-                        pacchetto,
-                        stato: Mutex::new(Stato::Chiusa),
-                        carico: Mutex::new(()),
-                    });
-                }
+            match Scaffale::apri(&f) {
+                Ok(s) => scaffali.push(Arc::new(s)),
                 Err(e) => errori.push(e),
             }
         }
@@ -228,7 +236,8 @@ impl Magazzino {
             Self(Arc::new(Dentro {
                 padrone: RwLock::new(padroni(&scaffali)),
                 distanze: distanze().unwrap_or((VICINA, LONTANA)),
-                scaffali,
+                scaffali: RwLock::new(Arc::new(scaffali)),
+                confini: AtomicU32::new(0),
                 vive: RwLock::default(),
                 cestino: Mutex::default(),
                 in_arrivo: AtomicUsize::new(0),
@@ -241,11 +250,74 @@ impl Magazzino {
     }
 
     /// Tutti i pacchetti sul disco, caricati o no.
-    pub fn scaffali(&self) -> &[Scaffale] {
-        &self.0.scaffali
+    pub fn scaffali(&self) -> Arc<Vec<Arc<Scaffale>>> {
+        self.0
+            .scaffali
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+    fn scaffale(&self, i: usize) -> Option<Arc<Scaffale>> {
+        self.scaffali().get(i).cloned()
+    }
+
+    /// Aggiunge un pacchetto appena scaricato, a gioco aperto. Si legge solo l'indice; la regione si carica quando serve, come
+    /// le altre. Se c'era già un pacchetto della stessa regione questo prende il suo posto. Ritorna il numero della regione.
+    /// Legge il disco: meglio non nel fotogramma.
+    pub fn aggiungi(&self, percorso: &Path) -> Result<usize, Errore> {
+        let nuovo = Arc::new(Scaffale::apri(percorso)?);
+        let (numero, vecchi) = {
+            let mut posto = self
+                .0
+                .scaffali
+                .write()
+                .unwrap_or_else(PoisonError::into_inner);
+            let vecchi: Vec<usize> = (0..posto.len())
+                .filter(|i| {
+                    posto[*i].id == nuovo.id && *chiave(&posto[*i].stato) != Stato::Sostituita
+                })
+                .collect();
+            for i in &vecchi {
+                *chiave(&posto[*i].stato) = Stato::Sostituita;
+            }
+            let mut tutti = (**posto).clone();
+            tutti.push(nuovo);
+            let numero = tutti.len() - 1;
+            *posto = Arc::new(tutti);
+            (numero, vecchi)
+        };
+        if !vecchi.is_empty() {
+            // chi c'era resta finché non è pronto il nuovo: si carica subito
+            self.carica(numero);
+        }
+        self.rifai_padroni();
+        let mut tolte = Vec::new();
+        self.cambia_vive(|v| {
+            tolte.extend(v.extract_if(.., |r| vecchi.contains(&r.numero)));
+        });
+        chiave(&self.0.cestino).extend(tolte);
+        Ok(numero)
+    }
+
+    /// Cresce quando un tassello cambia padrone: chi ha diviso qualcosa con [`Self::proprieta`] lo deve rifare.
+    pub fn confini(&self) -> u32 {
+        self.0.confini.load(Ordering::Acquire)
+    }
+
+    fn rifai_padroni(&self) {
+        let nuovi = padroni(&self.scaffali());
+        *self
+            .0
+            .padrone
+            .write()
+            .unwrap_or_else(PoisonError::into_inner) = nuovi;
+        // un tassello che non si leggeva, o che non c'era, adesso può esserci
+        chiave(&self.0.tasselli).retain(|_, t| t.is_some());
+        self.0.confini.fetch_add(1, Ordering::AcqRel);
+        self.0.generazione.fetch_add(1, Ordering::AcqRel);
     }
     pub fn vuoto(&self) -> bool {
-        self.0.scaffali.is_empty()
+        self.scaffali().is_empty()
     }
 
     /// Le regioni caricate adesso.
@@ -271,7 +343,8 @@ impl Magazzino {
         let mut v = Vec::new();
         let (mut mancano, mut occupato) = (0, false);
         let mut prossima: Option<(f64, usize)> = None;
-        for (i, s) in self.0.scaffali.iter().enumerate() {
+        let scaffali = self.scaffali();
+        for (i, s) in scaffali.iter().enumerate() {
             let d = fuori(&s.cuore, x, z);
             let mut stato = chiave(&s.stato);
             match *stato {
@@ -293,7 +366,7 @@ impl Magazzino {
             }
         }
         if let (Some((_, i)), false) = (prossima, occupato) {
-            *chiave(&self.0.scaffali[i].stato) = Stato::InArrivo;
+            *chiave(&scaffali[i].stato) = Stato::InArrivo;
             v.push(Lavoro::Carica(i));
         }
         self.0.in_arrivo.store(mancano, Ordering::Release);
@@ -337,7 +410,7 @@ impl Magazzino {
     /// Carica una regione adesso (o aspetta chi la sta caricando). `None` se il pacchetto è rovinato: da quel momento i
     /// suoi tasselli passano alle vicine che li hanno nel margine.
     pub fn carica(&self, i: usize) -> Option<Arc<RegioneViva>> {
-        let s = self.0.scaffali.get(i)?;
+        let s = self.scaffale(i)?;
         let _chiuso = chiave(&s.carico);
         if let Some(r) = self.viva_numero(i) {
             *chiave(&s.stato) = Stato::Viva;
@@ -353,26 +426,24 @@ impl Magazzino {
                     regione,
                 });
                 self.cambia_vive(|v| v.push(viva.clone()));
-                *chiave(&s.stato) = Stato::Viva;
+                let mut stato = chiave(&s.stato);
+                if *stato != Stato::Sostituita {
+                    *stato = Stato::Viva;
+                }
+                drop(stato);
                 Some(viva)
             }
             Err(e) => {
                 bevy::log::error!("{e}");
                 *chiave(&s.stato) = Stato::Guasta;
-                let nuovi = padroni(&self.0.scaffali);
-                *self
-                    .0
-                    .padrone
-                    .write()
-                    .unwrap_or_else(PoisonError::into_inner) = nuovi;
-                self.0.generazione.fetch_add(1, Ordering::AcqRel);
+                self.rifai_padroni();
                 None
             }
         }
     }
 
     fn libera(&self, i: usize) {
-        let Some(s) = self.0.scaffali.get(i) else {
+        let Some(s) = self.scaffale(i) else {
             return;
         };
         let _chiuso = chiave(&s.carico);
@@ -395,7 +466,7 @@ impl Magazzino {
     }
     /// Carica tutto ciò che c'è sul disco (strumenti e prove).
     pub fn carica_tutte(&self) {
-        for i in 0..self.0.scaffali.len() {
+        for i in 0..self.scaffali().len() {
             self.carica(i);
         }
     }
@@ -404,13 +475,7 @@ impl Magazzino {
         if let Some(r) = self.viva_numero(i) {
             return Some(r.regione.clone());
         }
-        self.0
-            .scaffali
-            .get(i)?
-            .pacchetto
-            .regione()
-            .ok()
-            .map(Arc::new)
+        self.scaffale(i)?.pacchetto.regione().ok().map(Arc::new)
     }
 
     pub fn orizzonte(&self) -> Option<Arc<Orizzonte>> {
@@ -453,7 +518,7 @@ impl Magazzino {
 
     /// I rettangoli di cui è padrona una regione, uniti il più possibile: di solito uno solo, il cuore.
     pub fn proprieta(&self, numero: usize) -> Vec<[f64; 4]> {
-        let Some(s) = self.0.scaffali.get(numero) else {
+        let Some(s) = self.scaffale(numero) else {
             return Vec::new();
         };
         let mut miei: std::collections::BTreeSet<(i32, i32)> = s
@@ -488,7 +553,7 @@ impl Magazzino {
             return t.clone();
         }
         let i = self.padrone(id)?;
-        let letto = match self.0.scaffali[i].pacchetto.tassello(id) {
+        let letto = match self.scaffale(i)?.pacchetto.tassello(id) {
             Ok(t) => Some(Arc::new(TasselloVivo::nuovo(id, t))),
             Err(e) => {
                 bevy::log::error!("tassello {id:?}: {e}");
@@ -504,7 +569,7 @@ impl Magazzino {
             return Some(t);
         }
         let i = self.padrone(id)?;
-        let t = self.0.scaffali[i].pacchetto.tassello(id).ok()?;
+        let t = self.scaffale(i)?.pacchetto.tassello(id).ok()?;
         Some(Arc::new(TasselloVivo::nuovo(id, t)))
     }
 
@@ -766,6 +831,37 @@ mod prove {
                 .iter()
                 .all(|l| *l == Lavoro::Carica(0))
         );
+        std::fs::remove_dir_all(&c).unwrap();
+    }
+
+    #[test]
+    fn una_regione_scaricata_si_aggiunge_a_gioco_aperto() {
+        let c = cartella("aggiungi");
+        let arrivo = c.join("arrivo");
+        std::fs::create_dir_all(&arrivo).unwrap();
+        std::fs::rename(c.join("b.sgr"), arrivo.join("b.sgr")).unwrap();
+        let (m, _) = Magazzino::apri(&c);
+        m.carica_tutte();
+        // il margine di A sta sul cuore di B: finché B non c'è è suo
+        assert_eq!(m.padrone(IdTassello::new(4, 1)), Some(0));
+        assert!(!m.esiste(IdTassello::new(7, 1)));
+        let confini = m.confini();
+        assert_eq!(m.aggiungi(&arrivo.join("b.sgr")).unwrap(), 1);
+        assert_eq!(m.padrone(IdTassello::new(4, 1)), Some(1));
+        assert!(m.esiste(IdTassello::new(7, 1)) && m.confini() > confini);
+        assert_eq!(m.regioni().len(), 1, "si carica quando serve");
+        assert_eq!(m.da_fare(3000.0, 1000.0), [Lavoro::Carica(1)]);
+        m.esegui(Lavoro::Carica(1));
+        // un pacchetto più nuovo della stessa regione prende il posto di quello caricato
+        assert_eq!(m.aggiungi(&arrivo.join("b.sgr")).unwrap(), 2);
+        let vive: Vec<usize> = m.regioni().iter().map(|r| r.numero).collect();
+        assert_eq!(vive, [0, 2]);
+        assert_eq!(m.padrone(IdTassello::new(7, 1)), Some(2));
+        assert!(m.da_fare(3000.0, 1000.0).is_empty());
+        // un file che non va non cambia niente
+        std::fs::write(c.join("rotto.sgr"), b"SGR1 a meta").unwrap();
+        assert!(m.aggiungi(&c.join("rotto.sgr")).is_err());
+        assert_eq!(m.scaffali().len(), 3);
         std::fs::remove_dir_all(&c).unwrap();
     }
 }
