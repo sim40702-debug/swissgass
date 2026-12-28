@@ -77,7 +77,7 @@ jobs:
           enableCrossOsArchive: true
           path: |
             rust/dati
-            rust/risorse/materiali.sgm
+            rust/risorse/materiali*.sgm
           key: mondo-${{ hashFiles('rust/crates/sg_dati/src/**', 'rust/strumenti/sg_converti/src/**', 'rust/strumenti/estrai/**', 'rust/strumenti/converti_regione.sh', 'rust/strumenti/sg_materiali/**', 'rust/crates/sg_forme/src/strato.rs') }}
       - uses: actions/setup-node@v4
         if: steps.salvati.outputs.cache-hit != 'true'
@@ -110,13 +110,14 @@ jobs:
           mkdir -p /tmp/mat
           python3 rust/strumenti/sg_materiali/scarica.py /tmp/mat
           cd rust && cargo run --release -p sg_materiali -- /tmp/mat/pronti risorse/materiali.sgm
+          cargo run --release -p sg_materiali -- leggeri risorse/materiali.sgm risorse/materiali_base.sgm
       - uses: actions/upload-artifact@v4
         with:
           name: mondo
           path: |
             rust/dati/*.sgr
             rust/dati/*.sgo
-            rust/risorse/materiali.sgm
+            rust/risorse/materiali*.sgm
           retention-days: 7
           compression-level: 0
 

@@ -39,7 +39,7 @@ jobs:
         with:
           path: |
             rust/dati
-            rust/risorse/materiali.sgm
+            rust/risorse/materiali*.sgm
           key: mondo-${{ hashFiles('rust/crates/sg_dati/src/**', 'rust/strumenti/sg_converti/src/**', 'rust/strumenti/estrai/**', 'rust/strumenti/converti_regione.sh', 'rust/strumenti/sg_materiali/**', 'rust/crates/sg_forme/src/strato.rs') }}
           restore-keys: mondo-
           enableCrossOsArchive: true

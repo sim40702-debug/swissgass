@@ -11,6 +11,9 @@
 //!                                             fotografa menu, mappe e strumenti senza caricare il mondo 3D
 //! swissgass --interfaccia                     menu e mappe in una finestra, senza il mondo 3D (sviluppo)
 //! ```
+// su Windows niente finestra nera del terminale accanto al gioco
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 use anyhow::Context;
 use bevy::math::UVec2;
 use sg_dati::impostazioni::{Effetto, Impostazioni, Profilo};
