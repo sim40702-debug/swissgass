@@ -32,14 +32,15 @@ import { agganciaStrade, creaPianoStrada, uniformiStrada } from "./riflessi_stra
 //            distanza), alberi = metri entro cui si riflettono gli alberi singoli
 export const PRESET = {
   bassa: { attivo: false, scala: 0, massimo: 0 },
-  media: { attivo: true, scala: 0.33, massimo: 1, alterna: true, raggi: 3, acqua: { vista: 900, minimo: 0.03, alberi: 200 }, strada: { vista: 110, minimo: 0.03, alberi: 70 } },
-  alta: { attivo: true, scala: 0.5, massimo: 2, alterna: true, raggi: 5, acqua: { vista: 1600, minimo: 0.02, alberi: 350 }, strada: { vista: 170, minimo: 0.02, alberi: 110 } },
+  media: { attivo: true, scala: 0.33, massimo: 1, alterna: true, raggi: 3, acqua: { vista: 900, minimo: 0.04, alberi: 200 }, strada: { vista: 110, minimo: 0.03, alberi: 70 } },
+  alta: { attivo: true, scala: 0.5, massimo: 2, alterna: true, raggi: 5, acqua: { vista: 1400, minimo: 0.03, alberi: 350 }, strada: { vista: 170, minimo: 0.02, alberi: 110 } },
   ultra: { attivo: true, scala: 0.6, massimo: 2, alterna: false, raggi: 5, acqua: { vista: 2600, minimo: 0.012, alberi: 600 }, strada: { vista: 260, minimo: 0.012, alberi: 170 } }
 };
 
 const PARTE_MINIMA = 0.006;      // acqua: sotto lo 0,6% dello schermo non vale un disegno della scena
 const DISSOLVI = 0.35;           // secondi per accendere o spegnere una riflessione
 const NASCOSTA = 12;             // fotogrammi senza vedere l'acqua prima di spegnerla (evita accendi-spegni dietro i pali)
+const PARTICOLARI = /^(liscio|dettagli)$/, PARTICOLARI_M = 350;   // zoccoli, timpani, balconi e comignoli (facciate.js): oltre, niente
 const ALTO = 25;                 // metri sopra l'acqua oltre i quali non si riflettono gli alberi vicini alla telecamera
 // Campi di istanze (istanze_campo.js) che si riflettono: solo cose alte o luminose. Erba, massi, tombini, cestini... no.
 const CAMPI_SI = /^campo-(alberi|arredo|lampade|lampion|piloni|pensiline|semafor)/;
@@ -181,6 +182,7 @@ export function creaRiflessiPlanari(ctx) {
     const raggio = t.sfera.radius * o.matrixWorld.getMaxScaleOnAxis();
     const d = centro.copy(t.sfera.center).applyMatrix4(o.matrixWorld).distanceTo(occhio) - raggio;
     if (t.tipo === 3) return d < regola.alberi;
+    if (d > PARTICOLARI_M && PARTICOLARI.test(o.name)) return false;
     if (d > regola.vista) return raggio > 400;                 // le montagne si vedono da lontano
     return d < 1 || raggio / d > (dallAlto ? regola.minimo * 1.5 : regola.minimo);
   }

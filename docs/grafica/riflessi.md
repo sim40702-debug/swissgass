@@ -58,8 +58,8 @@ meno di 45 m. In profondita' in galleria niente. Accensioni in 0,35 s: cambiano 
 | `scala` | - | 0,33 | 0,5 | 0,6 | risoluzione rispetto allo schermo |
 | `alterna` | - | si' | si' | no | con due attive se ne ridisegna una per fotogramma |
 | `raggi` | - | 3 | 5 | 5 | letture dove il riflesso e' sfocato |
-| `acqua.vista` / `strada.vista` | - | 900 / 110 | 1600 / 170 | 2600 / 260 m | fin dove un oggetto si riflette (montagne sempre) |
-| `minimo` | - | 0,03 | 0,02 | 0,012 | grandezza apparente minima (raggio / distanza) |
+| `acqua.vista` / `strada.vista` | - | 900 / 110 | 1400 / 170 | 2600 / 260 m | fin dove un oggetto si riflette (montagne sempre) |
+| `minimo` (acqua / strada) | - | 0,04 / 0,03 | 0,03 / 0,02 | 0,012 | grandezza apparente minima (raggio / distanza) |
 | `alberi` | - | 200 / 70 | 350 / 110 | 600 / 170 m | sagome dei boschi |
 
 Bassa, o interruttore "Riflessi su acqua e asfalto bagnato" spento: il codice non entra negli shader e il lago torna al livello di prima.
