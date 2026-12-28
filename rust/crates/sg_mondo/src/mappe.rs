@@ -395,9 +395,14 @@ fn aggiorna(
                 } else {
                     Vec::new()
                 };
+                let negozi: Vec<crate::luci::Negozio> = if vicina {
+                    lampioni.negozi.values().flatten().copied().collect()
+                } else {
+                    Vec::new()
+                };
                 f.componi = Some(bacino.spawn(async move {
                     let luci = if vicina {
-                        crate::luci::mappa(&accesi, x0, z0, LATO_MAPPA, PASSO_VICINA as f64)
+                        crate::luci::mappa(&accesi, &negozi, x0, z0, LATO_MAPPA, PASSO_VICINA as f64)
                     } else {
                         Vec::new()
                     };

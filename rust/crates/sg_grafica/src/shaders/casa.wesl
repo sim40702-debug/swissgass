@@ -13,6 +13,12 @@ const NEVE: i32 = 32;
 @vertex
 fn vertex(v: Entra) -> Passa { return passa(v); }
 
+/// Due letture spostate ma non girate: le file di tegole e di sassi restano orizzontali.
+fn leggi_fila(strato: i32, uv: vec2<f32>, seme: vec2<f32>) -> Materia {
+    let t = smoothstep(0.4, 0.6, rumore4(seme).x);
+    return mescola_altezza(leggi(strato, uv), leggi(strato, uv + vec2(0.47, 0.5)), t, 0.3);
+}
+
 /// Copertura di un rettangolo centrato in 0 con mezzi lati m, sfumata sulla misura del pixel.
 fn dentro(q: vec2<f32>, m: vec2<f32>, px: vec2<f32>) -> f32 {
     let d = (m - abs(q)) / max(px, vec2(1e-4)) + 0.5;
@@ -93,9 +99,15 @@ fn fragment(in: Passa) -> @location(0) vec4<f32> {
             emette = l * f * luci_accese() * esposizione() * 0.75;
         }
     } else if modo == 4u {
-        m = leggi_vario(strato, uv, in.uv / 9.0 + seme);
+        m = leggi_fila(strato, uv, in.uv / 9.0 + seme);
     } else if vista < 260.0 && (modo == 1u || modo == 6u) {
-        m = leggi_vario(strato, uv, in.uv / 7.0 + seme * 0.13);
+        // solo l'intonaco si può girare: sassi e lastre hanno le loro file
+        if strato >= 7 && strato <= 9 { m = leggi_vario(strato, uv, in.uv / 7.0 + seme * 0.13); }
+        else {
+            // le pietre dei muri ticinesi sono più piccole di quelle della fotografia
+            if strato == 10 || strato == 11 { uv *= 1.55; }
+            m = leggi_fila(strato, uv, in.uv / 7.0 + seme * 0.13);
+        }
     } else {
         m = leggi(strato, uv);
     }

@@ -33,11 +33,25 @@ pub fn sagoma(g: &mut Guscio, e: &Edificio, contorno: &[Vec2], i: &Indizi, p: &P
         // la parete scende sotto il terreno: lì i piani sono negativi e lo shader non mette finestre
         let alto = (e.cima - terra) / piani;
         let sotto = -8.0 / alto;
-        let p = [q(a.0, a.1, giu), q(b.0, b.1, giu), q(b.0, b.1, e.cima), q(a.0, a.1, e.cima)];
-        let p = if (p[1] - p[0]).cross(Vec3::Y).dot(p[0] - o + (p[1] - o)) > 0.0 { p } else { [p[1], p[0], p[3], p[2]] };
+        let p = [
+            q(a.0, a.1, giu),
+            q(b.0, b.1, giu),
+            q(b.0, b.1, e.cima),
+            q(a.0, a.1, e.cima),
+        ];
+        let p = if (p[1] - p[0]).cross(Vec3::Y).dot(p[0] - o + (p[1] - o)) > 0.0 {
+            p
+        } else {
+            [p[1], p[0], p[3], p[2]]
+        };
         g.quattro(
             p,
-            [Vec2::new(0.0, sotto), Vec2::new(campate, sotto), Vec2::new(campate, piani), Vec2::new(0.0, piani)],
+            [
+                Vec2::new(0.0, sotto),
+                Vec2::new(campate, sotto),
+                Vec2::new(campate, piani),
+                Vec2::new(0.0, piani),
+            ],
             &v,
             [(l / campate / 12.0).min(1.0); 4],
             [(alto / 8.0).min(1.0); 4],
