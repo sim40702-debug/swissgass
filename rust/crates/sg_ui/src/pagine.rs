@@ -56,7 +56,10 @@ pub(crate) fn monta(
     if *prima == Some(p) {
         return;
     }
-    let da_scheda = matches!((*prima, p), (Some(Pagina::Impostazioni(_)), Pagina::Impostazioni(_)));
+    let da_scheda = matches!(
+        (*prima, p),
+        (Some(Pagina::Impostazioni(_)), Pagina::Impostazioni(_))
+    );
     *prima = Some(p);
     for e in &vecchie {
         commands.entity(e).despawn();
@@ -176,45 +179,120 @@ fn piede(p: &mut Figli, c: &Caratteri, voci: &[(&str, &str)]) {
 fn menu(commands: &mut Commands, a: &Attrezzi) {
     let c = a.c;
     let tasto = |x: Azione| a.nomi.nome_primo(a.tasti, x);
-    commands.spawn(radice(Node::default(), Color::BLACK.with_alpha(0.35))).with_children(|p| {
-        p.spawn(laterale(440.0)).with_children(|p| {
-            p.spawn(Node {
-                margin: UiRect::new(px(16), px(0), px(0), px(22)),
-                ..colonna(0.0)
-            })
-            .with_children(|p| marchio(p, c, TITOLO));
-            p.spawn(scorre()).with_children(|p| {
-                let primo = voce_menu(p, c, "Continua", "Esc", Comando::Continua, true);
-                p.commands().entity(primo).insert(PrimoFuoco);
-                stacco(p);
-                let apri = Comando::Apri;
-                voce_menu(p, c, "Mappa", &tasto(Azione::Mappa), apri(Pagina::Mappa), true);
-                voce_menu(p, c, "Ticino", &tasto(Azione::Cantone), apri(Pagina::Cantone), true);
-                voce_menu(p, c, "Garage", &tasto(Azione::Garage), apri(Pagina::Garage), true);
-                voce_menu(p, c, "Impostazioni", "", apri(Pagina::Impostazioni(Scheda::Grafica)), true);
-                let nota = if a.collegati.modalita_foto { "" } else { "in arrivo" };
-                voce_menu(p, c, "Modalità foto", nota, Comando::Continua, a.collegati.modalita_foto);
-                stacco(p);
-                voce_menu(p, c, "Benchmark", "3 minuti", Comando::Chiedi(Richiesta::Benchmark), true);
-                voce_menu(p, c, "Misura della scheda video", "5 minuti", Comando::Chiedi(Richiesta::MisuraScheda), true);
-                voce_menu(p, c, "Comandi", &tasto(Azione::Comandi), apri(Pagina::Comandi), true);
-                voce_menu(p, c, "Attribuzioni", "", apri(Pagina::Attribuzioni), true);
-                stacco(p);
-                voce_menu(p, c, "Esci", "", Comando::Chiedi(Richiesta::Esci), true);
-            });
-            p.spawn(Node {
-                margin: UiRect::new(px(16), px(16), px(16), px(0)),
-                justify_content: JustifyContent::SpaceBetween,
-                ..riga(0.0)
-            })
-            .with_children(|p| {
-                p.spawn(c.testo(concat!("Versione ", env!("CARGO_PKG_VERSION")), Peso::Medio, PICCOLO, TESTO_TENUE));
-                if let Some(v) = &a.collegati.aggiornamento {
-                    p.spawn(c.testo(format!("Aggiorna alla {v}"), Peso::Forte, PICCOLO, ROSSO_VIVO));
-                }
+    commands
+        .spawn(radice(Node::default(), Color::BLACK.with_alpha(0.35)))
+        .with_children(|p| {
+            p.spawn(laterale(440.0)).with_children(|p| {
+                p.spawn(Node {
+                    margin: UiRect::new(px(16), px(0), px(0), px(22)),
+                    ..colonna(0.0)
+                })
+                .with_children(|p| marchio(p, c, TITOLO));
+                p.spawn(scorre()).with_children(|p| {
+                    let primo = voce_menu(p, c, "Continua", "Esc", Comando::Continua, true);
+                    p.commands().entity(primo).insert(PrimoFuoco);
+                    stacco(p);
+                    let apri = Comando::Apri;
+                    voce_menu(
+                        p,
+                        c,
+                        "Mappa",
+                        &tasto(Azione::Mappa),
+                        apri(Pagina::Mappa),
+                        true,
+                    );
+                    voce_menu(
+                        p,
+                        c,
+                        "Ticino",
+                        &tasto(Azione::Cantone),
+                        apri(Pagina::Cantone),
+                        true,
+                    );
+                    voce_menu(
+                        p,
+                        c,
+                        "Garage",
+                        &tasto(Azione::Garage),
+                        apri(Pagina::Garage),
+                        true,
+                    );
+                    voce_menu(
+                        p,
+                        c,
+                        "Impostazioni",
+                        "",
+                        apri(Pagina::Impostazioni(Scheda::Grafica)),
+                        true,
+                    );
+                    let nota = if a.collegati.modalita_foto {
+                        ""
+                    } else {
+                        "in arrivo"
+                    };
+                    voce_menu(
+                        p,
+                        c,
+                        "Modalità foto",
+                        nota,
+                        Comando::Chiedi(Richiesta::ModalitaFoto),
+                        a.collegati.modalita_foto,
+                    );
+                    stacco(p);
+                    voce_menu(
+                        p,
+                        c,
+                        "Benchmark",
+                        "3 minuti",
+                        Comando::Chiedi(Richiesta::Benchmark),
+                        true,
+                    );
+                    voce_menu(
+                        p,
+                        c,
+                        "Misura della scheda video",
+                        "5 minuti",
+                        Comando::Chiedi(Richiesta::MisuraScheda),
+                        true,
+                    );
+                    voce_menu(
+                        p,
+                        c,
+                        "Comandi",
+                        &tasto(Azione::Comandi),
+                        apri(Pagina::Comandi),
+                        true,
+                    );
+                    voce_menu(p, c, "Attribuzioni", "", apri(Pagina::Attribuzioni), true);
+                    stacco(p);
+                    voce_menu(p, c, "Esci", "", Comando::Chiedi(Richiesta::Esci), true);
+                });
+                p.spawn(Node {
+                    margin: UiRect::new(px(16), px(16), px(16), px(0)),
+                    justify_content: JustifyContent::SpaceBetween,
+                    ..riga(0.0)
+                })
+                .with_children(|p| {
+                    p.spawn(c.testo(
+                        concat!("Versione ", env!("CARGO_PKG_VERSION")),
+                        Peso::Medio,
+                        PICCOLO,
+                        TESTO_TENUE,
+                    ));
+                    if let Some(v) = &a.collegati.aggiornamento {
+                        let c = Comando::Chiedi(Richiesta::Aggiorna);
+                        pulsante(
+                            p,
+                            a.c,
+                            &format!("Aggiorna alla {v}"),
+                            c,
+                            Veste::Primaria,
+                            true,
+                        );
+                    }
+                });
             });
         });
-    });
 }
 
 fn stacco(p: &mut Figli) {
@@ -348,7 +426,14 @@ fn righe_tasti(p: &mut Figli, a: &Attrezzi) {
         ..default()
     })
     .with_children(|p| {
-        pulsante(p, c, "Rimetti i tasti di sempre", Comando::TastiDiSempre, Veste::Secondaria, true);
+        pulsante(
+            p,
+            c,
+            "Rimetti i tasti di sempre",
+            Comando::TastiDiSempre,
+            Veste::Secondaria,
+            true,
+        );
     });
 }
 
@@ -380,51 +465,58 @@ pub(crate) fn mostra_tasti(
 
 fn comandi(commands: &mut Commands, a: &Attrezzi) {
     let c = a.c;
-    commands.spawn(radice(Node::default(), Color::BLACK.with_alpha(0.35))).with_children(|p| {
-        p.spawn(laterale(860.0)).with_children(|p| {
-            titolo(p, c, "Comandi");
-            p.spawn(scorre()).with_children(|p| {
-                for (i, x) in Azione::TUTTE.into_iter().enumerate() {
-                    if i == 0 {
-                        titoletto(p, c, "Guida");
-                    } else if i == Azione::DI_GUIDA {
-                        titoletto(p, c, "Schermate e altro");
-                    }
-                    p.spawn(Node {
-                        width: percent(100),
-                        padding: UiRect::axes(px(16), px(5)),
-                        ..riga(24.0)
-                    })
-                    .with_children(|p| {
+    commands
+        .spawn(radice(Node::default(), Color::BLACK.with_alpha(0.35)))
+        .with_children(|p| {
+            p.spawn(laterale(860.0)).with_children(|p| {
+                titolo(p, c, "Comandi");
+                p.spawn(scorre()).with_children(|p| {
+                    for (i, x) in Azione::TUTTE.into_iter().enumerate() {
+                        if i == 0 {
+                            titoletto(p, c, "Guida");
+                        } else if i == Azione::DI_GUIDA {
+                            titoletto(p, c, "Schermate e altro");
+                        }
                         p.spawn(Node {
-                            width: px(250),
-                            flex_shrink: 0.0,
-                            ..riga(6.0)
+                            width: percent(100),
+                            padding: UiRect::axes(px(16), px(5)),
+                            ..riga(24.0)
                         })
                         .with_children(|p| {
-                            for k in a.tasti.tasti(x).into_iter().flatten() {
-                                tasto(p, c, &a.nomi.nome(k));
-                            }
+                            p.spawn(Node {
+                                width: px(250),
+                                flex_shrink: 0.0,
+                                ..riga(6.0)
+                            })
+                            .with_children(|p| {
+                                for k in a.tasti.tasti(x).into_iter().flatten() {
+                                    tasto(p, c, &a.nomi.nome(k));
+                                }
+                            });
+                            p.spawn(colonna(0.0)).with_children(|p| {
+                                p.spawn(c.testo(x.nome(), Peso::Medio, NORMALE, TESTO));
+                                p.spawn(c.testo(
+                                    x.spiegazione(),
+                                    Peso::Medio,
+                                    PICCOLO,
+                                    TESTO_TENUE,
+                                ));
+                            });
                         });
-                        p.spawn(colonna(0.0)).with_children(|p| {
-                            p.spawn(c.testo(x.nome(), Peso::Medio, NORMALE, TESTO));
-                            p.spawn(c.testo(x.spiegazione(), Peso::Medio, PICCOLO, TESTO_TENUE));
-                        });
-                    });
-                }
-            });
-            p.spawn(Node {
-                margin: UiRect::new(px(16), px(0), px(18), px(0)),
-                ..riga(10.0)
-            })
-            .with_children(|p| {
-                let e = pulsante(p, c, "Chiudi", Comando::Indietro, Veste::Primaria, true);
-                p.commands().entity(e).insert(PrimoFuoco);
-                let tasti = Comando::Apri(Pagina::Impostazioni(Scheda::Tasti));
-                pulsante(p, c, "Cambia i tasti", tasti, Veste::Secondaria, true);
+                    }
+                });
+                p.spawn(Node {
+                    margin: UiRect::new(px(16), px(0), px(18), px(0)),
+                    ..riga(10.0)
+                })
+                .with_children(|p| {
+                    let e = pulsante(p, c, "Chiudi", Comando::Indietro, Veste::Primaria, true);
+                    p.commands().entity(e).insert(PrimoFuoco);
+                    let tasti = Comando::Apri(Pagina::Impostazioni(Scheda::Tasti));
+                    pulsante(p, c, "Cambia i tasti", tasti, Veste::Secondaria, true);
+                });
             });
         });
-    });
 }
 
 // ------------------------------------------------------------------------------------------------------ attribuzioni
@@ -432,11 +524,17 @@ fn comandi(commands: &mut Commands, a: &Attrezzi) {
 const FONTI: &[(&str, &[&str])] = &[
     (
         "Strade, case, boschi, acque, nomi",
-        &["© OpenStreetMap contributors", "Dati con licenza ODbL 1.0: openstreetmap.org/copyright"],
+        &[
+            "© OpenStreetMap contributors",
+            "Dati con licenza ODbL 1.0: openstreetmap.org/copyright",
+        ],
     ),
     (
         "Montagne, quote, fotografie aeree",
-        &["© swisstopo, Ufficio federale di topografia", "Dati geografici liberi: swisstopo.admin.ch"],
+        &[
+            "© swisstopo, Ufficio federale di topografia",
+            "Dati geografici liberi: swisstopo.admin.ch",
+        ],
     ),
     (
         "Materiali delle superfici",
@@ -460,98 +558,120 @@ const FONTI: &[(&str, &[&str])] = &[
 
 fn attribuzioni(commands: &mut Commands, a: &Attrezzi) {
     let c = a.c;
-    commands.spawn(radice(Node::default(), Color::BLACK.with_alpha(0.35))).with_children(|p| {
-        p.spawn(laterale(860.0)).with_children(|p| {
-            titolo(p, c, "Attribuzioni");
-            p.spawn(scorre()).with_children(|p| {
-                for (t, righe) in FONTI {
-                    titoletto(p, c, t);
-                    for (i, r) in righe.iter().enumerate() {
-                        let (m, k) = if i == 0 { (NORMALE, TESTO) } else { (PICCOLO, TESTO_TENUE) };
-                        p.spawn((
-                            Node {
-                                margin: UiRect::axes(px(16), px(2)),
-                                ..default()
-                            },
-                            c.testo(*r, Peso::Medio, m, k),
-                        ));
+    commands
+        .spawn(radice(Node::default(), Color::BLACK.with_alpha(0.35)))
+        .with_children(|p| {
+            p.spawn(laterale(860.0)).with_children(|p| {
+                titolo(p, c, "Attribuzioni");
+                p.spawn(scorre()).with_children(|p| {
+                    for (t, righe) in FONTI {
+                        titoletto(p, c, t);
+                        for (i, r) in righe.iter().enumerate() {
+                            let (m, k) = if i == 0 {
+                                (NORMALE, TESTO)
+                            } else {
+                                (PICCOLO, TESTO_TENUE)
+                            };
+                            p.spawn((
+                                Node {
+                                    margin: UiRect::axes(px(16), px(2)),
+                                    ..default()
+                                },
+                                c.testo(*r, Peso::Medio, m, k),
+                            ));
+                        }
                     }
-                }
-            });
-            p.spawn(Node {
-                margin: UiRect::new(px(16), px(0), px(18), px(0)),
-                ..default()
-            })
-            .with_children(|p| {
-                let e = pulsante(p, c, "Chiudi", Comando::Indietro, Veste::Primaria, true);
-                p.commands().entity(e).insert(PrimoFuoco);
+                });
+                p.spawn(Node {
+                    margin: UiRect::new(px(16), px(0), px(18), px(0)),
+                    ..default()
+                })
+                .with_children(|p| {
+                    let e = pulsante(p, c, "Chiudi", Comando::Indietro, Veste::Primaria, true);
+                    p.commands().entity(e).insert(PrimoFuoco);
+                });
             });
         });
-    });
 }
 
 // ------------------------------------------------------------------------------------------------------ risultato
 
 fn esito(commands: &mut Commands, a: &Attrezzi) {
     let c = a.c;
-    commands.spawn(radice(Node::default(), Color::BLACK.with_alpha(0.35))).with_children(|p| {
-        p.spawn(laterale(980.0)).with_children(|p| {
-            titolo(p, c, "Risultato");
-            let colonne = |p: &mut Figli, v: [String; 5], k: Color, peso: Peso| {
-                p.spawn(Node {
-                    width: percent(100),
-                    padding: UiRect::axes(px(16), px(7)),
-                    ..riga(10.0)
-                })
-                .with_children(|p| {
-                    for (i, t) in v.into_iter().enumerate() {
-                        p.spawn(Node {
-                            width: px(if i == 0 { 440 } else { 100 }),
-                            flex_shrink: 0.0,
-                            justify_content: if i == 0 { JustifyContent::Start } else { JustifyContent::End },
-                            ..default()
-                        })
-                        .with_child(c.testo(t, peso, 17.0, k));
+    commands
+        .spawn(radice(Node::default(), Color::BLACK.with_alpha(0.35)))
+        .with_children(|p| {
+            p.spawn(laterale(980.0)).with_children(|p| {
+                titolo(p, c, "Risultato");
+                let colonne = |p: &mut Figli, v: [String; 5], k: Color, peso: Peso| {
+                    p.spawn(Node {
+                        width: percent(100),
+                        padding: UiRect::axes(px(16), px(7)),
+                        ..riga(10.0)
+                    })
+                    .with_children(|p| {
+                        for (i, t) in v.into_iter().enumerate() {
+                            p.spawn(Node {
+                                width: px(if i == 0 { 440 } else { 100 }),
+                                flex_shrink: 0.0,
+                                justify_content: if i == 0 {
+                                    JustifyContent::Start
+                                } else {
+                                    JustifyContent::End
+                                },
+                                ..default()
+                            })
+                            .with_child(c.testo(t, peso, 17.0, k));
+                        }
+                    });
+                };
+                let testa = ["Prova", "FPS", "Media", "Lenti (99°)", "Blocchi"].map(String::from);
+                colonne(p, testa, TESTO_TENUE, Peso::Medio);
+                p.spawn(scorre()).with_children(|p| {
+                    for r in &a.risultato.righe {
+                        linea(p);
+                        let v = [
+                            r.nome.clone(),
+                            format!("{:.0}", r.fps),
+                            format!("{:.1} ms", r.media_ms),
+                            format!("{:.1} ms", r.p99_ms),
+                            r.blocchi.to_string(),
+                        ];
+                        colonne(p, v, TESTO, Peso::Medio);
                     }
                 });
-            };
-            let testa = ["Prova", "FPS", "Media", "Lenti (99°)", "Blocchi"].map(String::from);
-            colonne(p, testa, TESTO_TENUE, Peso::Medio);
-            p.spawn(scorre()).with_children(|p| {
-                for r in &a.risultato.righe {
-                    linea(p);
-                    let v = [
-                        r.nome.clone(),
-                        format!("{:.0}", r.fps),
-                        format!("{:.1} ms", r.media_ms),
-                        format!("{:.1} ms", r.p99_ms),
-                        r.blocchi.to_string(),
-                    ];
-                    colonne(p, v, TESTO, Peso::Medio);
-                }
-            });
-            let dove = if a.risultato.file.is_empty() {
-                "Il file con tutti i numeri non si è potuto salvare.".to_string()
-            } else {
-                format!("Tutti i numeri, da mandare a chi sviluppa il gioco:\n{}", a.risultato.file)
-            };
-            p.spawn((
-                Node {
-                    margin: UiRect::axes(px(16), px(16)),
+                let dove = if a.risultato.file.is_empty() {
+                    "Il file con tutti i numeri non si è potuto salvare.".to_string()
+                } else {
+                    format!(
+                        "Tutti i numeri, da mandare a chi sviluppa il gioco:\n{}",
+                        a.risultato.file
+                    )
+                };
+                p.spawn((
+                    Node {
+                        margin: UiRect::axes(px(16), px(16)),
+                        ..default()
+                    },
+                    c.testo(dove, Peso::Medio, PICCOLO, TESTO_TENUE),
+                ));
+                p.spawn(Node {
+                    margin: UiRect::left(px(16)),
                     ..default()
-                },
-                c.testo(dove, Peso::Medio, PICCOLO, TESTO_TENUE),
-            ));
-            p.spawn(Node {
-                margin: UiRect::left(px(16)),
-                ..default()
-            })
-            .with_children(|p| {
-                let e = pulsante(p, c, "Torna a guidare", Comando::Continua, Veste::Primaria, true);
-                p.commands().entity(e).insert(PrimoFuoco);
+                })
+                .with_children(|p| {
+                    let e = pulsante(
+                        p,
+                        c,
+                        "Torna a guidare",
+                        Comando::Continua,
+                        Veste::Primaria,
+                        true,
+                    );
+                    p.commands().entity(e).insert(PrimoFuoco);
+                });
             });
         });
-    });
 }
 
 // ------------------------------------------------------------------------------------------------------ garage
@@ -614,7 +734,12 @@ fn garage(commands: &mut Commands, a: &Attrezzi) {
                         ))
                         .with_children(|p| {
                             p.spawn(c.testo(s.nome, Peso::Forte, 20.0, TESTO));
-                            p.spawn(c.testo(s.categoria, Peso::Medio, PICCOLO, TESTO.with_alpha(0.72)));
+                            p.spawn(c.testo(
+                                s.categoria,
+                                Peso::Medio,
+                                PICCOLO,
+                                TESTO.with_alpha(0.72),
+                            ));
                         });
                     }
                 });
@@ -646,7 +771,9 @@ pub(crate) fn aggiorna_garage(
     mut prima: Local<Option<IdVeicolo>>,
     mut commands: Commands,
 ) {
-    let Ok((e, piena)) = schede.single() else { return };
+    let Ok((e, piena)) = schede.single() else {
+        return;
+    };
     let Some(id) = s.veicolo else { return };
     if piena && *prima == Some(id) {
         return;
@@ -721,7 +848,11 @@ pub(crate) fn gira_garage(
         return;
     }
     let preso = scena.iter().any(|t| t.giu);
-    let passo = if preso { -p.mosso.x * 0.006 } else { tempo.delta_secs().min(0.05) * 0.12 };
+    let passo = if preso {
+        -p.mosso.x * 0.006
+    } else {
+        tempo.delta_secs().min(0.05) * 0.12
+    };
     v.attiva = true;
     v.angolo = (v.angolo + passo).rem_euclid(std::f32::consts::TAU);
 }
@@ -741,7 +872,10 @@ pub(crate) struct Monti(pub Handle<Image>);
 
 impl FromWorld for Monti {
     fn from_world(w: &mut World) -> Self {
-        Self(w.resource_mut::<Assets<Image>>().add(crate::mappa::disegno::monti(1600, 420)))
+        Self(
+            w.resource_mut::<Assets<Image>>()
+                .add(crate::mappa::disegno::monti(1600, 420)),
+        )
     }
 }
 
@@ -769,7 +903,12 @@ fn caricamento(commands: &mut Commands, a: &Attrezzi) {
                 ImageNode::new(a.monti.clone()),
             ));
             marchio(p, c, 76.0);
-            p.spawn(c.testo("Tutto il Canton Ticino, strade e montagne vere", Peso::Medio, 20.0, TESTO_TENUE));
+            p.spawn(c.testo(
+                "Tutto il Canton Ticino, strade e montagne vere",
+                Peso::Medio,
+                20.0,
+                TESTO_TENUE,
+            ));
             p.spawn((
                 Node {
                     width: px(460),
@@ -806,7 +945,9 @@ fn caricamento(commands: &mut Commands, a: &Attrezzi) {
             })
             .with_children(|p| {
                 let k = |x: Azione| a.nomi.nome_primo(a.tasti, x);
-                let guida = [Azione::Gas, Azione::Sinistra, Azione::Freno, Azione::Destra].map(k).join(" ");
+                let guida = [Azione::Gas, Azione::Sinistra, Azione::Freno, Azione::Destra]
+                    .map(k)
+                    .join(" ");
                 for (t, n) in [
                     (guida, "guida"),
                     (k(Azione::Telecamera), "telecamera"),
@@ -829,7 +970,10 @@ pub(crate) fn avanza_caricamento(
     mut schermo: ResMut<Schermo>,
     mut visto: Local<f32>,
     mut barra: Query<&mut Node, With<BarraCarica>>,
-    mut testi: ParamSet<(Query<&mut Text, With<TestoCarica>>, Query<&mut Text, With<Percento>>)>,
+    mut testi: ParamSet<(
+        Query<&mut Text, With<TestoCarica>>,
+        Query<&mut Text, With<Percento>>,
+    )>,
 ) {
     if schermo.pagina() != Pagina::Caricamento {
         return;

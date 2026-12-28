@@ -56,8 +56,15 @@ pub(crate) struct QuadrantiPlugin;
 impl Plugin for QuadrantiPlugin {
     fn build(&self, app: &mut App) {
         use sg_grafica::shader::registra;
-        registra(app, "ui_quadrante.wesl", include_bytes!("shaders/ui_quadrante.wesl"));
+        registra(
+            app,
+            "ui_quadrante.wesl",
+            include_bytes!("shaders/ui_quadrante.wesl"),
+        );
         registra(app, "ui_mini.wesl", include_bytes!("shaders/ui_mini.wesl"));
-        app.add_plugins((UiMaterialPlugin::<Quadrante>::default(), UiMaterialPlugin::<Mini>::default()));
+        app.add_plugins((
+            UiMaterialPlugin::<Quadrante>::default(),
+            UiMaterialPlugin::<Mini>::default(),
+        ));
     }
 }

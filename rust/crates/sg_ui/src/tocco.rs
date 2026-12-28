@@ -122,7 +122,10 @@ pub(crate) fn leggi_mouse(
     if finto.0 {
         return;
     }
-    let posto = finestre.iter().next().and_then(Window::physical_cursor_position);
+    let posto = finestre
+        .iter()
+        .next()
+        .and_then(Window::physical_cursor_position);
     p.mosso = match (posto, p.posto) {
         (Some(a), Some(b)) => a - b,
         _ => Vec2::ZERO,
@@ -146,7 +149,17 @@ type Nodo<'a> = (
     Option<&'a CalculatedClip>,
 );
 
-fn dentro(n: &(Entity, &ComputedNode, &UiGlobalTransform, &ComputedStackIndex, &InheritedVisibility, Option<&CalculatedClip>), p: Vec2) -> bool {
+fn dentro(
+    n: &(
+        Entity,
+        &ComputedNode,
+        &UiGlobalTransform,
+        &ComputedStackIndex,
+        &InheritedVisibility,
+        Option<&CalculatedClip>,
+    ),
+    p: Vec2,
+) -> bool {
     n.4.get() && n.1.contains_point(*n.2, p) && n.5.is_none_or(|c| c.contains_point(p))
 }
 
@@ -170,7 +183,11 @@ pub(crate) fn tocca(
         p.preso = p.sopra;
         fuoco.tastiera = false;
     }
-    if p.mosso != Vec2::ZERO && !p.giu && p.sopra.is_some_and(|e| premibili.get(e).is_ok_and(|p| p.con_le_frecce)) {
+    if p.mosso != Vec2::ZERO
+        && !p.giu
+        && p.sopra
+            .is_some_and(|e| premibili.get(e).is_ok_and(|p| p.con_le_frecce))
+    {
         fuoco.chi = p.sopra;
         fuoco.tastiera = false;
     }
@@ -254,9 +271,17 @@ pub(crate) fn leggi_mosse(
     let dove = if spinta.length() < 0.55 {
         None
     } else if spinta.x.abs() > spinta.y.abs() {
-        Some(if spinta.x > 0.0 { Mossa::Destra } else { Mossa::Sinistra })
+        Some(if spinta.x > 0.0 {
+            Mossa::Destra
+        } else {
+            Mossa::Sinistra
+        })
     } else {
-        Some(if spinta.y > 0.0 { Mossa::Su } else { Mossa::Giu })
+        Some(if spinta.y > 0.0 {
+            Mossa::Su
+        } else {
+            Mossa::Giu
+        })
     };
     lev.attesa -= tempo.delta_secs();
     if let Some(m) = dove
@@ -298,7 +323,14 @@ pub fn vicino(da: (Vec2, Vec2), dir: Vec2, altri: &[(Vec2, Vec2)]) -> Option<usi
 pub(crate) fn naviga(
     mut mosse: MessageReader<Mossa>,
     mut fuoco: ResMut<Fuoco>,
-    nodi: Query<(Entity, &ComputedNode, &UiGlobalTransform, &InheritedVisibility, &Premibile, Has<crate::elementi::Cursore>)>,
+    nodi: Query<(
+        Entity,
+        &ComputedNode,
+        &UiGlobalTransform,
+        &InheritedVisibility,
+        &Premibile,
+        Has<crate::elementi::Cursore>,
+    )>,
     primi: Query<Entity, With<PrimoFuoco>>,
     digitando: Res<Digitando>,
     mut fatti: MessageWriter<Premuto>,
@@ -331,9 +363,14 @@ pub(crate) fn naviga(
             fuoco.tastiera = true;
             continue;
         }
-        let rett = |n: &(Entity, &ComputedNode, &UiGlobalTransform, &InheritedVisibility, &Premibile, bool)| {
-            (n.2.translation, n.1.size() * 0.5)
-        };
+        let rett = |n: &(
+            Entity,
+            &ComputedNode,
+            &UiGlobalTransform,
+            &InheritedVisibility,
+            &Premibile,
+            bool,
+        )| { (n.2.translation, n.1.size() * 0.5) };
         fuoco.chi = match qui {
             Some(n) => {
                 let altri: Vec<_> = v.iter().filter(|x| x.0 != n.0).collect();
@@ -350,7 +387,15 @@ pub(crate) fn naviga(
 pub(crate) fn scorri(
     p: Res<Puntatore>,
     fuoco: Res<Fuoco>,
-    mut contenuti: Query<(&ComputedNode, &UiGlobalTransform, &InheritedVisibility, &mut ScrollPosition), With<Scorre>>,
+    mut contenuti: Query<
+        (
+            &ComputedNode,
+            &UiGlobalTransform,
+            &InheritedVisibility,
+            &mut ScrollPosition,
+        ),
+        With<Scorre>,
+    >,
     nodi: Query<(&ComputedNode, &UiGlobalTransform)>,
     padri: Query<&ChildOf>,
     mut prima: Local<Option<Entity>>,
@@ -379,7 +424,9 @@ pub(crate) fn scorri(
     let Some(e) = nuovo else { return };
     let Ok((ne, te)) = nodi.get(e) else { return };
     for su in padri.iter_ancestors(e) {
-        let Ok((n, t, _, mut s)) = contenuti.get_mut(su) else { continue };
+        let Ok((n, t, _, mut s)) = contenuti.get_mut(su) else {
+            continue;
+        };
         let k = n.inverse_scale_factor;
         let (sopra, sotto) = (
             te.translation.y - ne.size().y / 2.0 - (t.translation.y - n.size().y / 2.0),
@@ -425,10 +472,16 @@ pub(crate) fn barre(
             ));
             continue;
         };
-        let Ok((mut b, mut c)) = barre.get_mut(barra) else { continue };
+        let Ok((mut b, mut c)) = barre.get_mut(barra) else {
+            continue;
+        };
         let (vede, tutto) = (n.size().y, n.content_size.y);
         let serve = tutto > vede + 2.0 && vede > 0.0;
-        c.set_if_neq(BackgroundColor(if serve { crate::tema::SUPERFICIE_VIVA } else { Color::NONE }));
+        c.set_if_neq(BackgroundColor(if serve {
+            crate::tema::SUPERFICIE_VIVA
+        } else {
+            Color::NONE
+        }));
         if !serve {
             if b.height != px(0) {
                 (b.top, b.height) = (px(0), px(0));
@@ -457,7 +510,13 @@ mod prove {
             (Vec2::new(0.0, 30.0), m),
             (Vec2::new(120.0, 30.0), m),
         ];
-        let altri = |i: usize| -> Vec<_> { r.iter().enumerate().filter(|x| x.0 != i).map(|x| *x.1).collect() };
+        let altri = |i: usize| -> Vec<_> {
+            r.iter()
+                .enumerate()
+                .filter(|x| x.0 != i)
+                .map(|x| *x.1)
+                .collect()
+        };
         // dalla prima: destra = 1, giù = 2 (negli elenchi senza la prima: 0 e 1)
         assert_eq!(vicino(r[0], Vec2::X, &altri(0)), Some(0));
         assert_eq!(vicino(r[0], Vec2::Y, &altri(0)), Some(1));

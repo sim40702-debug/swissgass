@@ -66,17 +66,25 @@ impl Carta for Atlante {
             r.regione
                 .localita
                 .iter()
-                .min_by(|a, b| (a.x - x).hypot(a.z - z).total_cmp(&(b.x - x).hypot(b.z - z)))
+                .min_by(|a, b| {
+                    (a.x - x)
+                        .hypot(a.z - z)
+                        .total_cmp(&(b.x - x).hypot(b.z - z))
+                })
                 .map(|l| l.nome.clone())
         });
         let zona = regione
             .as_ref()
             .and_then(|r| crate::hud::zona_qui(&r.regione.zone, x, z).map(String::from));
-        let titolo = [Some(nome.to_string()).filter(|n| !n.is_empty()), via.clone(), vicino.clone()]
-            .into_iter()
-            .flatten()
-            .next()
-            .unwrap_or_else(|| "Punto sulla mappa".into());
+        let titolo = [
+            Some(nome.to_string()).filter(|n| !n.is_empty()),
+            via.clone(),
+            vicino.clone(),
+        ]
+        .into_iter()
+        .flatten()
+        .next()
+        .unwrap_or_else(|| "Punto sulla mappa".into());
         let mut righe = Vec::new();
         if let Some(v) = via.filter(|v| *v != titolo) {
             righe.push(format!("Strada: {v}"));
@@ -110,10 +118,20 @@ impl Carta for Atlante {
         let via = (scala > 0.25)
             .then(|| self.strada_vicina(x as f32, z as f32, 14.0))
             .flatten()
-            .map(|s| if s.0.nome.is_empty() { "strada senza nome".to_string() } else { s.0.nome.to_string() })
+            .map(|s| {
+                if s.0.nome.is_empty() {
+                    "strada senza nome".to_string()
+                } else {
+                    s.0.nome.to_string()
+                }
+            })
             .map(|n| format!("   {n}"))
             .unwrap_or_default();
-        format!("{}   {:.0} m{via}", testo_lv95(x, z), self.mag.quota_larga(x, z))
+        format!(
+            "{}   {:.0} m{via}",
+            testo_lv95(x, z),
+            self.mag.quota_larga(x, z)
+        )
     }
 }
 
@@ -247,7 +265,10 @@ impl StatoMappa {
         self.lavoro.is_none()
             && !self.da_centrare
             && self.insieme.is_some()
-            && self.foto.as_ref().is_some_and(|f| f.quadro.scala == self.scala)
+            && self
+                .foto
+                .as_ref()
+                .is_some_and(|f| f.quadro.scala == self.scala)
     }
 }
 
@@ -312,7 +333,7 @@ pub(crate) fn monta_carta(commands: &mut Commands, a: &Attrezzi, quale: Quale) {
     };
     commands.queue(move |w: &mut World| {
         let mut s = w.resource_mut::<StatoMappa>();
-        let gia = s.quale == quale && s.foto.is_some();
+        let gia = s.quale == quale;
         *s = StatoMappa {
             quale,
             // la veduta d'insieme non cambia: si tiene
@@ -321,187 +342,208 @@ pub(crate) fn monta_carta(commands: &mut Commands, a: &Attrezzi, quale: Quale) {
             ..default()
         };
     });
-    commands.spawn(radice(Node::default(), FONDO_PIENO)).with_children(|p| {
-        // pannello
-        p.spawn((
-            Node {
-                width: px(PANNELLO),
-                height: percent(100),
-                padding: UiRect::axes(px(22), px(26)),
-                flex_shrink: 0.0,
-                ..colonna(12.0)
-            },
-            BackgroundColor(FONDO_PIENO),
-        ))
+    commands
+        .spawn(radice(Node::default(), FONDO_PIENO))
         .with_children(|p| {
-            p.spawn(Node {
-                justify_content: JustifyContent::SpaceBetween,
-                width: percent(100),
-                ..riga(8.0)
-            })
-            .with_children(|p| {
-                p.spawn(c.testo(titolo, Peso::Forte, 30.0, TESTO));
-                let chiudi = format!("Chiudi ({})", a.nomi.nome_primo(a.tasti, azione));
-                pulsante(p, c, &chiudi, Comando::Continua, Veste::Voce, true);
-            });
-            // ricerca
+            // pannello
             p.spawn((
-                Casella,
                 Node {
-                    width: percent(100),
-                    height: px(46),
-                    padding: UiRect::horizontal(px(14)),
-                    border: UiRect::all(px(2)),
-                    border_radius: BorderRadius::all(px(RAGGIO)),
-                    align_items: AlignItems::Center,
+                    width: px(PANNELLO),
+                    height: percent(100),
+                    padding: UiRect::axes(px(22), px(26)),
                     flex_shrink: 0.0,
+                    ..colonna(12.0)
+                },
+                BackgroundColor(FONDO_PIENO),
+            ))
+            .with_children(|p| {
+                p.spawn(Node {
+                    justify_content: JustifyContent::SpaceBetween,
+                    width: percent(100),
+                    ..riga(8.0)
+                })
+                .with_children(|p| {
+                    p.spawn(c.testo(titolo, Peso::Forte, 30.0, TESTO));
+                    let chiudi = format!("Chiudi ({})", a.nomi.nome_primo(a.tasti, azione));
+                    pulsante(p, c, &chiudi, Comando::Continua, Veste::Voce, true);
+                });
+                // ricerca
+                p.spawn((
+                    Casella,
+                    Node {
+                        width: percent(100),
+                        height: px(46),
+                        padding: UiRect::horizontal(px(14)),
+                        border: UiRect::all(px(2)),
+                        border_radius: BorderRadius::all(px(RAGGIO)),
+                        align_items: AlignItems::Center,
+                        flex_shrink: 0.0,
+                        overflow: Overflow::clip(),
+                        ..default()
+                    },
+                    BackgroundColor(SUPERFICIE_VIVA),
+                    BorderColor::all(NIENTE),
+                    Premibile::solo_mouse(),
+                    Comando::Mappa(Gesto::Scrivi),
+                ))
+                .with_child((
+                    CasellaTesto,
+                    c.testo("", Peso::Medio, NORMALE, TESTO),
+                    TextLayout::no_wrap(),
+                ));
+                if quale == Quale::Regione {
+                    p.spawn(riga(6.0)).with_children(|p| {
+                        for (t, l) in [("Luoghi", false), ("Livelli", true)] {
+                            let e = pulsante(
+                                p,
+                                c,
+                                t,
+                                Comando::Mappa(Gesto::Linguetta(l)),
+                                Veste::Voce,
+                                true,
+                            );
+                            p.commands().entity(e).insert(Scelto(!l));
+                        }
+                    });
+                }
+                p.spawn((
+                    Elenco,
+                    Node {
+                        width: percent(100),
+                        flex_grow: 1.0,
+                        flex_basis: px(0),
+                        min_height: px(0),
+                        overflow: Overflow::scroll_y(),
+                        ..colonna(2.0)
+                    },
+                    Scorre,
+                ));
+                p.spawn((
+                    Scheletro,
+                    Node {
+                        width: percent(100),
+                        flex_shrink: 0.0,
+                        ..colonna(4.0)
+                    },
+                ));
+            });
+            // mappa
+            p.spawn((
+                Superficie,
+                Premibile::solo_mouse(),
+                Node {
+                    flex_grow: 1.0,
+                    height: percent(100),
                     overflow: Overflow::clip(),
                     ..default()
                 },
-                BackgroundColor(SUPERFICIE_VIVA),
                 BorderColor::all(NIENTE),
-                Premibile::solo_mouse(),
-                Comando::Mappa(Gesto::Scrivi),
             ))
-            .with_child((CasellaTesto, c.testo("", Peso::Medio, NORMALE, TESTO), TextLayout::no_wrap()));
-            if quale == Quale::Regione {
-                p.spawn(riga(6.0)).with_children(|p| {
-                    for (t, l) in [("Luoghi", false), ("Livelli", true)] {
-                        let e = pulsante(p, c, t, Comando::Mappa(Gesto::Linguetta(l)), Veste::Voce, true);
-                        p.commands().entity(e).insert(Scelto(!l));
-                    }
-                });
-            }
-            p.spawn((
-                Elenco,
-                Node {
-                    width: percent(100),
-                    flex_grow: 1.0,
-                    flex_basis: px(0),
-                    min_height: px(0),
-                    overflow: Overflow::scroll_y(),
-                    ..colonna(2.0)
-                },
-                Scorre,
-            ));
-            p.spawn((
-                Scheletro,
-                Node {
-                    width: percent(100),
-                    flex_shrink: 0.0,
-                    ..colonna(4.0)
-                },
-            ));
-        });
-        // mappa
-        p.spawn((
-            Superficie,
-            Premibile::solo_mouse(),
-            Node {
-                flex_grow: 1.0,
-                height: percent(100),
-                overflow: Overflow::clip(),
-                ..default()
-            },
-            BorderColor::all(NIENTE),
-        ))
-        .with_children(|p| {
-            for nitida in [false, true] {
+            .with_children(|p| {
+                for nitida in [false, true] {
+                    p.spawn((
+                        Strato(nitida),
+                        ImageNode {
+                            image_mode: NodeImageMode::Stretch,
+                            ..default()
+                        },
+                        assoluto.clone(),
+                    ));
+                }
                 p.spawn((
-                    Strato(nitida),
-                    ImageNode {
-                        image_mode: NodeImageMode::Stretch,
-                        ..default()
-                    },
-                    assoluto.clone(),
-                ));
-            }
-            p.spawn((
-                Aspetta,
-                Node {
-                    left: percent(50),
-                    top: percent(48),
-                    ..assoluto.clone()
-                },
-                c.testo("Preparo la mappa", Peso::Medio, NORMALE, TESTO_TENUE),
-            ));
-            for (nodo, lato) in [(true, 34.0), (false, 46.0)] {
-                let mut e = p.spawn((
-                    Visibility::Hidden,
+                    Aspetta,
                     Node {
-                        width: px(lato),
-                        height: px(lato),
+                        left: percent(50),
+                        top: percent(48),
                         ..assoluto.clone()
                     },
+                    c.testo("Preparo la mappa", Peso::Medio, NORMALE, TESTO_TENUE),
                 ));
-                if nodo {
-                    e.insert((Freccia, ImageNode::default()));
-                } else {
-                    e.insert((Spillo, ImageNode::default()));
-                }
-            }
-            // ingrandimento
-            p.spawn((
-                Node {
-                    right: px(20),
-                    top: px(20),
-                    ..Node {
-                        position_type: PositionType::Absolute,
-                        ..colonna(6.0)
-                    }
-                },
-                Ferma,
-            ))
-            .with_children(|p| {
-                for (t, g) in [("+", Gesto::Piu), ("–", Gesto::Meno)] {
-                    p.spawn((
+                for (nodo, lato) in [(true, 34.0), (false, 46.0)] {
+                    let mut e = p.spawn((
+                        Visibility::Hidden,
                         Node {
-                            width: px(44),
-                            height: px(44),
-                            align_items: AlignItems::Center,
-                            justify_content: JustifyContent::Center,
-                            border: UiRect::all(px(2)),
-                            border_radius: BorderRadius::all(px(RAGGIO)),
-                            ..default()
+                            width: px(lato),
+                            height: px(lato),
+                            ..assoluto.clone()
                         },
-                        BackgroundColor(FONDO_PIENO),
-                        BorderColor::all(NIENTE),
-                        Premibile::solo_mouse(),
-                        Comando::Mappa(g),
-                    ))
-                    .with_child(c.testo(t, Peso::Forte, 24.0, TESTO));
-                }
-            });
-            // righello e coordinate
-            p.spawn((
-                Node {
-                    position_type: PositionType::Absolute,
-                    left: px(16),
-                    bottom: px(16),
-                    padding: UiRect::axes(px(12), px(7)),
-                    border_radius: BorderRadius::all(px(RAGGIO)),
-                    ..riga(18.0)
-                },
-                BackgroundColor(FONDO_PIENO.with_alpha(0.92)),
-            ))
-            .with_children(|p| {
-                p.spawn(riga(8.0)).with_children(|p| {
-                    p.spawn((
-                        Righello,
-                        Node {
-                            width: px(100),
-                            height: px(7),
-                            border: UiRect::new(px(2), px(2), px(0), px(2)),
-                            ..default()
-                        },
-                        BorderColor::all(TESTO),
                     ));
-                    p.spawn((RighelloTesto, c.testo("", Peso::Medio, PICCOLO, TESTO), TextLayout::no_wrap()));
+                    if nodo {
+                        e.insert((Freccia, ImageNode::default()));
+                    } else {
+                        e.insert((Spillo, ImageNode::default()));
+                    }
+                }
+                // ingrandimento
+                p.spawn((
+                    Node {
+                        right: px(20),
+                        top: px(20),
+                        ..Node {
+                            position_type: PositionType::Absolute,
+                            ..colonna(6.0)
+                        }
+                    },
+                    Ferma,
+                ))
+                .with_children(|p| {
+                    for (t, g) in [("+", Gesto::Piu), ("–", Gesto::Meno)] {
+                        p.spawn((
+                            Node {
+                                width: px(44),
+                                height: px(44),
+                                align_items: AlignItems::Center,
+                                justify_content: JustifyContent::Center,
+                                border: UiRect::all(px(2)),
+                                border_radius: BorderRadius::all(px(RAGGIO)),
+                                ..default()
+                            },
+                            BackgroundColor(FONDO_PIENO),
+                            BorderColor::all(NIENTE),
+                            Premibile::solo_mouse(),
+                            Comando::Mappa(g),
+                        ))
+                        .with_child(c.testo(t, Peso::Forte, 24.0, TESTO));
+                    }
                 });
-                p.spawn((Coordinate, c.testo("", Peso::Medio, PICCOLO, TESTO_TENUE), TextLayout::no_wrap()));
+                // righello e coordinate
+                p.spawn((
+                    Node {
+                        position_type: PositionType::Absolute,
+                        left: px(16),
+                        bottom: px(16),
+                        padding: UiRect::axes(px(12), px(7)),
+                        border_radius: BorderRadius::all(px(RAGGIO)),
+                        ..riga(18.0)
+                    },
+                    BackgroundColor(FONDO_PIENO.with_alpha(0.97)),
+                ))
+                .with_children(|p| {
+                    p.spawn(riga(8.0)).with_children(|p| {
+                        p.spawn((
+                            Righello,
+                            Node {
+                                width: px(100),
+                                height: px(7),
+                                border: UiRect::new(px(2), px(2), px(0), px(2)),
+                                ..default()
+                            },
+                            BorderColor::all(TESTO),
+                        ));
+                        p.spawn((
+                            RighelloTesto,
+                            c.testo("", Peso::Medio, PICCOLO, TESTO),
+                            TextLayout::no_wrap(),
+                        ));
+                    });
+                    p.spawn((
+                        Coordinate,
+                        c.testo("", Peso::Medio, PICCOLO, TESTO_TENUE),
+                        TextLayout::no_wrap(),
+                    ));
+                });
             });
         });
-    });
 }
 
 // ------------------------------------------------------------------------------------------------------ gesti
@@ -527,10 +569,20 @@ fn limita(s: &mut StatoMappa, c: &dyn Carta, misura: Vec2, punto: f32) {
 /// Ingrandisce tenendo fermo il punto `sotto` (in punti veri dal centro della mappa).
 pub fn ingrandisci(centro: [f64; 2], scala: f64, nuova: f64, sotto: Vec2) -> [f64; 2] {
     let k = 1.0 / scala - 1.0 / nuova;
-    [centro[0] + f64::from(sotto.x) * k, centro[1] + f64::from(sotto.y) * k]
+    [
+        centro[0] + f64::from(sotto.x) * k,
+        centro[1] + f64::from(sotto.y) * k,
+    ]
 }
 
-fn cambia_scala(s: &mut StatoMappa, c: &dyn Carta, fattore: f64, sotto: Vec2, misura: Vec2, punto: f32) {
+fn cambia_scala(
+    s: &mut StatoMappa,
+    c: &dyn Carta,
+    fattore: f64,
+    sotto: Vec2,
+    misura: Vec2,
+    punto: f32,
+) {
     let [min, max] = scale(c, misura, punto);
     let nuova = (s.scala * fattore).clamp(min.min(max), max);
     s.centro = ingrandisci(s.centro, s.scala, nuova, sotto);
@@ -539,8 +591,16 @@ fn cambia_scala(s: &mut StatoMappa, c: &dyn Carta, fattore: f64, sotto: Vec2, mi
     limita(s, c, misura, punto);
 }
 
-fn parti(s: &StatoMappa, scelte: &mut Scelte, schermo: &mut Schermo, avvisi: &mut Avvisi, chiedi: &mut MessageWriter<Richiesta>) {
-    let Some(([x, z], scheda)) = &s.scelto else { return };
+fn parti(
+    s: &StatoMappa,
+    scelte: &mut Scelte,
+    schermo: &mut Schermo,
+    avvisi: &mut Avvisi,
+    chiedi: &mut MessageWriter<Richiesta>,
+) {
+    let Some(([x, z], scheda)) = &s.scelto else {
+        return;
+    };
     if !scheda.si_parte {
         return;
     }
@@ -569,7 +629,9 @@ pub(crate) fn tocca_mappa(
     if !aperta(&schermo) {
         return;
     }
-    let (Ok((e, nodo, posto)), Some(carta)) = (sup.single(), carte.di(s.quale)) else { return };
+    let (Ok((e, nodo, posto)), Some(carta)) = (sup.single(), carte.di(s.quale)) else {
+        return;
+    };
     let misura = nodo.size();
     if misura.min_element() < 8.0 {
         return;
@@ -596,16 +658,15 @@ pub(crate) fn tocca_mappa(
         limita(s, &*carta, misura, k);
     }
     let dal_centro = p.posto.map(|q| q - posto.translation);
-    if p.preso == Some(e) && p.giu {
-        if p.appena_giu {
-            s.trascinato = 0.0;
-            s.scrive = false;
-        } else {
-            s.trascinato += p.mosso.abs().element_sum();
-            s.centro[0] -= f64::from(p.mosso.x) / s.scala;
-            s.centro[1] -= f64::from(p.mosso.y) / s.scala;
-            limita(s, &*carta, misura, k);
-        }
+    // un clic veloce può cominciare e finire nello stesso fotogramma: allora `preso` è già vuoto
+    if p.appena_giu && p.sopra == Some(e) {
+        s.trascinato = 0.0;
+        s.scrive = false;
+    } else if p.preso == Some(e) && p.giu {
+        s.trascinato += p.mosso.abs().element_sum();
+        s.centro[0] -= f64::from(p.mosso.x) / s.scala;
+        s.centro[1] -= f64::from(p.mosso.y) / s.scala;
+        limita(s, &*carta, misura, k);
     }
     let Some(q) = dal_centro else { return };
     if p.rotella != 0.0 && p.sopra == Some(e) {
@@ -614,7 +675,9 @@ pub(crate) fn tocca_mappa(
     // lasciato senza aver trascinato: è un clic
     if p.appena_su && p.sopra == Some(e) && s.trascinato < 6.0 * k {
         let adesso = tempo.elapsed_secs();
-        let doppio = s.ultimo_clic.is_some_and(|(t, d)| adesso - t < 0.4 && d.distance(q) < 8.0 * k);
+        let doppio = s
+            .ultimo_clic
+            .is_some_and(|(t, d)| adesso - t < 0.5 && d.distance(q) < 8.0 * k);
         s.ultimo_clic = Some((adesso, q));
         if !doppio {
             let x = s.centro[0] + f64::from(q.x) / s.scala;
@@ -645,8 +708,12 @@ pub(crate) fn gesti(
     mut chiedi: MessageWriter<Richiesta>,
 ) {
     for p in premuti.read() {
-        let Ok(Comando::Mappa(g)) = comandi.get(p.0) else { continue };
-        let (Ok(nodo), Some(carta)) = (sup.single(), carte.di(s.quale)) else { continue };
+        let Ok(Comando::Mappa(g)) = comandi.get(p.0) else {
+            continue;
+        };
+        let (Ok(nodo), Some(carta)) = (sup.single(), carte.di(s.quale)) else {
+            continue;
+        };
         let (misura, k) = (nodo.size(), tela.scala);
         let s = &mut *s;
         s.scrive = *g == Gesto::Scrivi;
@@ -683,7 +750,9 @@ pub(crate) fn gesti(
 }
 
 fn vai_a(s: &mut StatoMappa, carta: &dyn Carta, i: usize, misura: Vec2, k: f32) {
-    let Some(l) = carta.luoghi().get(i) else { return };
+    let Some(l) = carta.luoghi().get(i) else {
+        return;
+    };
     s.centro = [l.x, l.z];
     s.scala = l.scala * f64::from(k);
     s.scelto = Some(([l.x, l.z], carta.punto(l.x, l.z, &l.nome)));
@@ -712,7 +781,13 @@ pub(crate) fn scrivi(
                 s.cercato.pop();
             }
             Key::Enter => {
-                let primo = s.risultati.first().copied().filter(|_| !fuoco.tastiera && !s.cercato.is_empty());
+                // se le frecce hanno già scelto un risultato ci pensa il fuoco
+                let scelto = fuoco.tastiera && fuoco.chi.is_some();
+                let primo = s
+                    .risultati
+                    .first()
+                    .copied()
+                    .filter(|_| !scelto && !s.cercato.is_empty());
                 if let (Some(i), Ok(n), Some(c)) = (primo, sup.single(), carte.di(s.quale)) {
                     vai_a(&mut s, &*c, i, n.size(), tela.scala);
                 }
@@ -748,7 +823,10 @@ pub(crate) fn pannello(
     if !aperta(&schermo) || !s.rifai && !(scelte.is_changed() && s.livelli_aperti) {
         return;
     }
-    let (Ok(e), Ok(sch), Some(carta)) = (elenco.single(), scheda.single(), carte.di(s.quale)) else { return };
+    let (Ok(e), Ok(sch), Some(carta)) = (elenco.single(), scheda.single(), carte.di(s.quale))
+    else {
+        return;
+    };
     s.rifai = false;
     for (com, mut sc) in &mut linguette {
         if let Comando::Mappa(Gesto::Linguetta(l)) = com {
@@ -789,10 +867,16 @@ pub(crate) fn pannello(
         if s.livelli_aperti {
             for l in Livello::TUTTI {
                 let si = accesi.acceso(l);
-                p.spawn(base(Comando::Mappa(Gesto::Livello(l)))).with_children(|p| {
-                    p.spawn(c.testo(l.nome(), Peso::Medio, 17.0, if si { TESTO } else { TESTO_TENUE }));
-                    levetta(p, si);
-                });
+                p.spawn(base(Comando::Mappa(Gesto::Livello(l))))
+                    .with_children(|p| {
+                        p.spawn(c.testo(
+                            l.nome(),
+                            Peso::Medio,
+                            17.0,
+                            if si { TESTO } else { TESTO_TENUE },
+                        ));
+                        levetta(p, si);
+                    });
             }
             return;
         }
@@ -807,7 +891,10 @@ pub(crate) fn pannello(
                     },
                     c.testo(l.nome.as_str(), Peso::Medio, 17.0, TESTO),
                 ));
-                p.spawn((c.testo(l.genere, Peso::Medio, 14.0, TESTO_TENUE), TextLayout::no_wrap()));
+                p.spawn((
+                    c.testo(l.genere, Peso::Medio, 14.0, TESTO_TENUE),
+                    TextLayout::no_wrap(),
+                ));
             });
             if n == 0 {
                 r.insert(PrimoFuoco);
@@ -840,7 +927,12 @@ pub(crate) fn pannello(
                 }
             }
             None => {
-                p.spawn(c.testo("Clicca sulla mappa o cerca un luogo.", Peso::Medio, 16.0, TESTO_TENUE));
+                p.spawn(c.testo(
+                    "Clicca sulla mappa o cerca un luogo.",
+                    Peso::Medio,
+                    16.0,
+                    TESTO_TENUE,
+                ));
             }
         }
         let stato = carta.stato();
@@ -853,8 +945,22 @@ pub(crate) fn pannello(
         })
         .with_children(|p| {
             let si = s.scelto.as_ref().is_some_and(|x| x.1.si_parte);
-            pulsante(p, &c, "Parti da qui", Comando::Mappa(Gesto::Parti), Veste::Primaria, si);
-            pulsante(p, &c, "Dove sono", Comando::Mappa(Gesto::DoveSono), Veste::Secondaria, true);
+            pulsante(
+                p,
+                &c,
+                "Parti da qui",
+                Comando::Mappa(Gesto::Parti),
+                Veste::Primaria,
+                si,
+            );
+            pulsante(
+                p,
+                &c,
+                "Dove sono",
+                Comando::Mappa(Gesto::DoveSono),
+                Veste::Secondaria,
+                true,
+            );
         });
     });
 }
@@ -929,7 +1035,9 @@ pub(crate) fn disegna_mappa(
         }
         return;
     }
-    let (Ok(nodo), Some(carta)) = (sup.single(), carte.di(s.quale)) else { return };
+    let (Ok(nodo), Some(carta)) = (sup.single(), carte.di(s.quale)) else {
+        return;
+    };
     let misura = nodo.size();
     if misura.min_element() < 8.0 || s.da_centrare {
         return;
@@ -939,7 +1047,10 @@ pub(crate) fn disegna_mappa(
         && let Some((quadro, insieme, _)) = s.lavoro.take()
     {
         let i = immagini.add(immagine(quadro.largo, quadro.alto, dati));
-        let f = Some(Foto { quadro, immagine: i });
+        let f = Some(Foto {
+            quadro,
+            immagine: i,
+        });
         if insieme {
             s.insieme = f;
         } else {
@@ -958,6 +1069,7 @@ pub(crate) fn disegna_mappa(
         punto: tela.scala,
         livelli,
         nomi: true,
+        evita: Some([strumenti.posizione[0] as f32, strumenti.posizione[2] as f32]),
     };
     if s.lavoro.is_none() {
         let [x0, x1, z0, z1] = carta.limiti();
@@ -972,13 +1084,21 @@ pub(crate) fn disegna_mappa(
             punto: 0.8,
             livelli,
             nomi: false,
+            evita: None,
         };
         let manca = s.insieme.as_ref().is_none_or(|f| f.quadro != insieme);
         let fermo = s.da_quando > 0.16 || s.foto.is_none();
         let da_fare = if manca {
             Some((insieme, true))
-        } else if fermo && !p.giu && s.foto.as_ref().is_none_or(|f| !va_bene(&f.quadro, &voluto, misura))
-            || p.giu && s.foto.as_ref().is_some_and(|f| f.quadro.scala == voluto.scala && !va_bene(&f.quadro, &voluto, misura))
+        } else if fermo
+            && !p.giu
+            && s.foto
+                .as_ref()
+                .is_none_or(|f| !va_bene(&f.quadro, &voluto, misura))
+            || p.giu
+                && s.foto.as_ref().is_some_and(|f| {
+                    f.quadro.scala == voluto.scala && !va_bene(&f.quadro, &voluto, misura)
+                })
         {
             Some((voluto, false))
         } else {
@@ -986,7 +1106,22 @@ pub(crate) fn disegna_mappa(
         };
         if let Some((q, insieme)) = da_fare {
             let (c, k) = (carta.clone(), q.clone());
-            s.lavoro = Some((q, insieme, AsyncComputeTaskPool::get().spawn(async move { c.disegna(&k) })));
+            s.lavoro = Some((
+                q,
+                insieme,
+                AsyncComputeTaskPool::get().spawn(async move {
+                    let inizio = std::time::Instant::now();
+                    let dati = c.disegna(&k);
+                    debug!(
+                        "mappa {}x{} a {:.3} punti/m in {:.0} ms",
+                        k.largo,
+                        k.alto,
+                        k.scala,
+                        inizio.elapsed().as_secs_f32() * 1000.0
+                    );
+                    dati
+                }),
+            ));
         }
     }
     // le immagini al loro posto, in punti veri
@@ -994,7 +1129,9 @@ pub(crate) fn disegna_mappa(
     for (strato, mut n, mut i) in &mut strati {
         let f = if strato.0 { &s.foto } else { &s.insieme };
         // l'immagine nitida di prima, se troppo ingrandita o rimpicciolita, è peggio della veduta d'insieme
-        let f = f.as_ref().filter(|f| !strato.0 || (0.3..3.5).contains(&(s.scala / f.quadro.scala)));
+        let f = f
+            .as_ref()
+            .filter(|f| !strato.0 || (0.3..3.5).contains(&(s.scala / f.quadro.scala)));
         let Some(f) = f else {
             if i.color.alpha() > 0.0 {
                 i.color = Color::NONE;
@@ -1018,7 +1155,11 @@ pub(crate) fn disegna_mappa(
         }
     }
     for mut v in &mut aspetta {
-        v.set_if_neq(if s.insieme.is_none() { Visibility::Inherited } else { Visibility::Hidden });
+        v.set_if_neq(if s.insieme.is_none() {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        });
     }
 }
 
@@ -1044,7 +1185,13 @@ pub(crate) fn sopra_la_mappa(
     p: Res<Puntatore>,
     sup: Query<(Entity, &ComputedNode, &UiGlobalTransform), With<Superficie>>,
     mut segni: Query<
-        (&mut Node, &mut Visibility, &mut ImageNode, &mut UiTransform, Has<Freccia>),
+        (
+            &mut Node,
+            &mut Visibility,
+            &mut ImageNode,
+            &mut UiTransform,
+            Has<Freccia>,
+        ),
         Or<(With<Freccia>, With<Spillo>)>,
     >,
     mut righello: Query<&mut Node, (With<Righello>, Without<Freccia>, Without<Spillo>)>,
@@ -1059,7 +1206,9 @@ pub(crate) fn sopra_la_mappa(
     if !aperta(&schermo) {
         return;
     }
-    let Ok((sopra, nodo, posto)) = sup.single() else { return };
+    let Ok((sopra, nodo, posto)) = sup.single() else {
+        return;
+    };
     let (misura, k) = (nodo.size(), tela.scala);
     for (mut n, mut v, mut i, mut t, freccia) in &mut segni {
         let dove = if freccia {
@@ -1072,7 +1221,11 @@ pub(crate) fn sopra_la_mappa(
             continue;
         };
         v.set_if_neq(Visibility::Inherited);
-        let icona = if freccia { &icone.freccia } else { &icone.spillo };
+        let icona = if freccia {
+            &icone.freccia
+        } else {
+            &icone.spillo
+        };
         if i.image != *icona {
             i.image = icona.clone();
         }
@@ -1105,7 +1258,14 @@ pub(crate) fn sopra_la_mappa(
         }
     };
     for mut t in &mut testi.p0() {
-        scrivi(&mut t, if m >= 1000.0 { format!("{:.0} km", m / 1000.0) } else { format!("{m:.0} m") });
+        scrivi(
+            &mut t,
+            if m >= 1000.0 {
+                format!("{:.0} km", m / 1000.0)
+            } else {
+                format!("{m:.0} m")
+            },
+        );
     }
     for mut b in &mut casella {
         b.set_if_neq(BorderColor::all(if s.scrive { TESTO } else { NIENTE }));
@@ -1127,7 +1287,9 @@ pub(crate) fn sopra_la_mappa(
         return;
     }
     *attesa = 0.1;
-    let Some(carta) = carte.di(s.quale) else { return };
+    let Some(carta) = carte.di(s.quale) else {
+        return;
+    };
     let testo = match p.posto.filter(|_| p.sopra == Some(sopra)) {
         Some(q) => {
             let d = q - posto.translation;
@@ -1175,6 +1337,7 @@ mod prove {
             punto: 1.0,
             livelli: Livelli::default(),
             nomi: true,
+            evita: None,
         };
         // 300 punti di margine: fino a 180 va bene, poi si prepara la nuova
         assert!(va_bene(&q(0.0), &q(300.0), misura));

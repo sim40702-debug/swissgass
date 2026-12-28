@@ -1,6 +1,6 @@
 # Risorse esterne
 
-Tutte CC0.
+Tutte CC0, tranne i caratteri e i dati geografici qui sotto.
 
 <!-- materiali -->
 ## Materiali (Poly Haven)
@@ -49,3 +49,17 @@ Preparati da `strumenti/sg_materiali`: ridotti a 1024 punti, colore medio e cont
 | `tronco_palma` | Palm Tree Bark (`palm_tree_bark`) | Dimitrios Savva, Rico Cilliers | https://polyhaven.com/a/palm_tree_bark | CC0 |
 | `tessuto` | Rough Linen (`rough_linen`) | colormass, Rico Cilliers | https://polyhaven.com/a/rough_linen | CC0 |
 <!-- fine materiali -->
+
+## Caratteri
+
+| File | Carattere | Autori | Licenza |
+|---|---|---|---|
+| `crates/sg_ui/caratteri/InterDisplay-Medium.otf`, `crates/sg_grafica/caratteri/InterDisplay-Bold.otf` | Inter Display 4.0 | The Inter Project Authors, https://github.com/rsms/inter | SIL Open Font License 1.1 |
+| `crates/sg_grafica/caratteri/LiberationSerif-Bold.ttf` | Liberation Serif | Red Hat, https://github.com/liberationfonts | SIL Open Font License 1.1 |
+
+Il testo della licenza dei caratteri è in `crates/sg_ui/caratteri/OFL.txt`.
+
+## Dati geografici
+
+`risorse/cantone.json`: © OpenStreetMap contributors (ODbL 1.0, https://www.openstreetmap.org/copyright) e © swisstopo,
+Ufficio federale di topografia.

@@ -13,8 +13,8 @@ use sg_grafica::finale::Finale;
 use sg_mondo::pezzi::Raggi;
 use sg_mondo::{Magazzino, Mondo};
 use sg_ui::{
-    Avanzamento, Avvisi, Caduta, Interfaccia, InterfacciaPlugin, Pagina, Pausa, Richiesta, RigaEsito, Risultato, Schermo,
-    Strumenti, VistaGarage,
+    Avanzamento, Avvisi, Caduta, Interfaccia, InterfacciaPlugin, Pagina, Pausa, Richiesta,
+    RigaEsito, Risultato, Schermo, Strumenti, VistaGarage,
 };
 
 /// Si comincia dal caricamento.
@@ -25,7 +25,12 @@ pub fn schermo_iniziale() -> Schermo {
 }
 
 /// Quello che gli strumenti mostrano, preso dal veicolo.
-pub fn strumenti_di(guida: &Guida, suolo: &SuoloVivo, amb: &Ambiente, prova: Option<String>) -> Strumenti {
+pub fn strumenti_di(
+    guida: &Guida,
+    suolo: &SuoloVivo,
+    amb: &Ambiente,
+    prova: Option<String>,
+) -> Strumenti {
     let v = guida.sim.veicolo();
     let s = v.scheda;
     let p = guida.posizione();
@@ -45,11 +50,15 @@ pub fn strumenti_di(guida: &Guida, suolo: &SuoloVivo, amb: &Ambiente, prova: Opt
         posizione: p.to_array(),
         angolo: v.angolo,
         mappa_impennate: v.mappa_impennate && v.ha_mappa_impennate(),
-        caduta: guida.sim.danni().messaggio.map(|(motivo, kmh, gravita)| Caduta {
-            motivo: motivo.testo().into(),
-            kmh,
-            gravita,
-        }),
+        caduta: guida
+            .sim
+            .danni()
+            .messaggio
+            .map(|(motivo, kmh, gravita)| Caduta {
+                motivo: motivo.testo().into(),
+                kmh,
+                gravita,
+            }),
         veicolo: Some(s.id),
         ora: amb.ora,
         notte: amb.notte,
@@ -118,6 +127,8 @@ fn esegui(
             }
             Richiesta::Benchmark => bench.richiesto = Some(Tipo::Percorso),
             Richiesta::MisuraScheda => bench.richiesto = Some(Tipo::Misura),
+            // finché nessuno le accende in `Collegati` il menu non le può mandare
+            Richiesta::ModalitaFoto | Richiesta::Aggiorna => warn!("{r:?}: non ancora collegata"),
             Richiesta::Esci => {
                 esci.write(AppExit::Success);
             }
@@ -126,7 +137,12 @@ fn esegui(
 }
 
 /// Finito il benchmark chiesto dal menu si mostra il risultato.
-fn risultato(bench: Res<Benchmark>, mut schermo: ResMut<Schermo>, mut r: ResMut<Risultato>, mut prima: Local<bool>) {
+fn risultato(
+    bench: Res<Benchmark>,
+    mut schermo: ResMut<Schermo>,
+    mut r: ResMut<Risultato>,
+    mut prima: Local<bool>,
+) {
     let gira = bench.in_corso();
     if *prima
         && !gira
@@ -166,6 +182,7 @@ struct Conto {
 fn caricamento(
     tempo: Res<Time<Real>>,
     schermo: Res<Schermo>,
+    bench: Res<Benchmark>,
     mag: Option<Res<Magazzino>>,
     mondo: Res<Mondo>,
     (mappe, acque, case, veicolo, compila): (
@@ -184,7 +201,12 @@ fn caricamento(
     if a.finito || schermo.pagina() != Pagina::Caricamento {
         return;
     }
-    c.tempo += tempo.delta_secs().min(0.5);
+    c.tempo += tempo.delta_secs();
+    // chiesto da riga di comando: il benchmark aspetta da sé che il mondo sia pronto
+    if bench.in_corso() || bench.richiesto.is_some() {
+        a.finito = true;
+        return;
+    }
     if mag.is_none_or(|m| m.regioni().is_empty()) {
         a.finito = true;
         avvisi.di("Mancano i dati del mondo: la cartella \"dati\" è vuota");
@@ -193,13 +215,18 @@ fn caricamento(
     // finché non si guida si può lavorare in fretta: nessuno vede gli scatti
     if c.ritmo.is_none() {
         c.ritmo = Some((raggi.clone(), byte.0));
-        raggi.lavori = 12;
+        // oltre 12 anche le mappe del suolo si scambiano di colpo, senza sfumare (`sg_mondo::mappe`)
+        raggi.lavori = 16;
         raggi.per_fotogramma = 40;
         byte.0 = 40_000_000;
     }
     let mancano = mondo.in_corso + mondo.mancanti;
     c.tutti = c.tutti.max(mancano);
-    let pezzi = if c.tutti == 0 { 0.0 } else { 1.0 - mancano as f32 / c.tutti as f32 };
+    let pezzi = if c.tutti == 0 {
+        0.0
+    } else {
+        1.0 - mancano as f32 / c.tutti as f32
+    };
     let passi = [
         (mondo.pronto(), "Costruisco strade, case e monti"),
         (case.pronte(), "Costruisco strade, case e monti"),
@@ -227,7 +254,13 @@ fn caricamento(
 }
 
 /// Nel garage la telecamera gira attorno al veicolo; il veicolo sta a destra dell'elenco.
-fn telecamera_garage(v: Res<VistaGarage>, guida: Res<Guida>, suolo: Res<SuoloVivo>, mut inq: ResMut<Inquadratura>, mut prima: Local<bool>) {
+fn telecamera_garage(
+    v: Res<VistaGarage>,
+    guida: Res<Guida>,
+    suolo: Res<SuoloVivo>,
+    mut inq: ResMut<Inquadratura>,
+    mut prima: Local<bool>,
+) {
     if !v.attiva {
         if *prima {
             *prima = false;
@@ -240,7 +273,7 @@ fn telecamera_garage(v: Res<VistaGarage>, guida: Res<Guida>, suolo: Res<SuoloViv
     inq.segue = false;
     let p = guida.posizione();
     let auto = guida.sim.veicolo().scheda.auto();
-    let raggio = if auto { 6.4 } else { 3.9 };
+    let raggio = if auto { 6.8 } else { 4.3 };
     let a = f64::from(v.angolo) + guida.sim.veicolo().angolo + 0.7;
     let verso = DVec3::new(a.sin(), 0.0, a.cos());
     let mut occhio = p + verso * raggio + DVec3::Y * 1.25;
@@ -249,7 +282,7 @@ fn telecamera_garage(v: Res<VistaGarage>, guida: Res<Guida>, suolo: Res<SuoloViv
     // si guarda un poco a sinistra: così il veicolo finisce nella parte libera dello schermo
     let destra = DVec3::new(verso.z, 0.0, -verso.x);
     inq.occhio = occhio;
-    inq.guarda = p + DVec3::Y * 0.72 - destra * raggio * 0.12;
+    inq.guarda = p + DVec3::Y * 0.45 - destra * raggio * 0.2;
     inq.su = Vec3::Y;
     inq.fov = 52.0;
 }
@@ -264,8 +297,14 @@ impl Plugin for PontePlugin {
             .add_systems(
                 Update,
                 (
-                    (esegui, telecamera_garage).chain().after(Interfaccia::Comandi).before(Interfaccia::Disegno),
-                    racconta.after(Muovi).after(esegui).before(Interfaccia::Disegno),
+                    (esegui, telecamera_garage)
+                        .chain()
+                        .after(Interfaccia::Comandi)
+                        .before(Interfaccia::Disegno),
+                    racconta
+                        .after(Muovi)
+                        .after(esegui)
+                        .before(Interfaccia::Disegno),
                     (caricamento, risultato).before(Interfaccia::Comandi),
                 ),
             );

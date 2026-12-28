@@ -107,7 +107,10 @@ mod prove {
     }
     fn nomi(q: &str) -> Vec<String> {
         let e = elenco();
-        cerca(&e, q, 10).into_iter().map(|i| e[i].nome.clone()).collect()
+        cerca(&e, q, 10)
+            .into_iter()
+            .map(|i| e[i].nome.clone())
+            .collect()
     }
 
     #[test]
@@ -121,7 +124,10 @@ mod prove {
 
     #[test]
     fn prima_chi_comincia_poi_le_parole() {
-        assert_eq!(nomi("ver"), ["Verscio", "Verbanella", "Valle Verzasca", "Via Verbano"]);
+        assert_eq!(
+            nomi("ver"),
+            ["Verscio", "Verbanella", "Valle Verzasca", "Via Verbano"]
+        );
         assert_eq!(nomi("CITTA"), ["Città Vecchia"]);
         assert_eq!(nomi("arbigo"), ["Via all'Arbigo"]);
         assert_eq!(nomi("carno"), ["Locarno"]);

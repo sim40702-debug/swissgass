@@ -87,10 +87,16 @@ impl Schermo {
         }
         if p == Pagina::Guida {
             self.prima.clear();
-        } else if !(matches!(p, Pagina::Impostazioni(_)) && matches!(self.pagina, Pagina::Impostazioni(_))) {
+        } else if !(matches!(p, Pagina::Impostazioni(_))
+            && matches!(self.pagina, Pagina::Impostazioni(_)))
+        {
             // da una scheda all'altra non si allunga la strada per tornare
             self.prima.push(self.pagina);
         }
+        self.pagina = p;
+    }
+    /// Al posto della pagina aperta (dalla mappa al garage con un tasto): indietro si torna dove si era prima di tutte e due.
+    pub fn scambia(&mut self, p: Pagina) {
         self.pagina = p;
     }
     /// Un passo indietro; da un menu aperto guidando si torna a guidare.
@@ -173,10 +179,16 @@ pub struct Risultato {
 #[derive(Message, Clone, Debug, PartialEq)]
 pub enum Richiesta {
     /// Metti il veicolo sulla strada più vicina a questo punto (coordinate del gioco).
-    Parti { x: f64, z: f64 },
+    Parti {
+        x: f64,
+        z: f64,
+    },
     CambiaVeicolo(IdVeicolo),
     Benchmark,
     MisuraScheda,
+    /// Queste due arrivano solo se il gioco le ha accese in `pagine::Collegati`.
+    ModalitaFoto,
+    Aggiorna,
     Esci,
 }
 
@@ -225,6 +237,7 @@ mod prove {
         s.apri(Pagina::Mappa);
         s.apri(Pagina::Guida);
         s.apri(Pagina::Garage);
+        s.scambia(Pagina::Cantone);
         s.indietro();
         assert!(s.in_guida());
     }

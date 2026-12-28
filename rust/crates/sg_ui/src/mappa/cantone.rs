@@ -2,7 +2,7 @@
 //! `risorse/cantone.json` (vedi `strumenti/cantone/prepara.py`), il rilievo da `orizzonte.sgo`.
 
 use super::atlante::{Percorso, Riquadro, distanza, punto_interno, riquadro, si_toccano};
-use super::disegno::{PENNA, Posti, Quadro, Scritta, metti_scritte, strisce, tinta};
+use super::disegno::{PENNA, Posti, Quadro, Scritta, colma, metti_scritte, strisce, tinta};
 use super::grande::{Carta, Quale, SchedaPunto};
 use super::ricerca::Luogo;
 use super::tavolozza::Rgb;
@@ -16,7 +16,8 @@ use sg_mondo::Magazzino;
 use std::path::Path as Cartella;
 use std::sync::Arc;
 use tiny_skia::{
-    FillRule, LineCap, LineJoin, PathBuilder, PixmapMut, PremultipliedColorU8, Rect, Stroke, StrokeDash, Transform,
+    FillRule, LineCap, LineJoin, PathBuilder, PixmapMut, PremultipliedColorU8, Rect, Stroke,
+    StrokeDash, Transform,
 };
 
 #[derive(Deserialize)]
@@ -153,13 +154,22 @@ fn colora(o: &Orizzonte) -> Vec<Rgb> {
             let dz = q(c, (r + 1).min(h - 1), v) - q(c, r.saturating_sub(1), v);
             let luce = (1.0 - (dx + dz) * o.scala / (4.0 * o.passo) * 1.1).clamp(0.55, 1.3);
             let t = ((quota - 200.0) / 2600.0).clamp(0.0, 1.0);
-            let tra = |a: [f32; 3], b: [f32; 3], k: f32| [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * k);
+            let tra =
+                |a: [f32; 3], b: [f32; 3], k: f32| [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * k);
             let k = if t < 0.35 {
                 tra([176.0, 204.0, 156.0], [214.0, 208.0, 168.0], t / 0.35)
             } else if t < 0.7 {
-                tra([214.0, 208.0, 168.0], [222.0, 200.0, 182.0], (t - 0.35) / 0.35)
+                tra(
+                    [214.0, 208.0, 168.0],
+                    [222.0, 200.0, 182.0],
+                    (t - 0.35) / 0.35,
+                )
             } else {
-                tra([222.0, 200.0, 182.0], [248.0, 247.0, 248.0], (t - 0.7) / 0.3)
+                tra(
+                    [222.0, 200.0, 182.0],
+                    [248.0, 247.0, 248.0],
+                    (t - 0.7) / 0.3,
+                )
             };
             ris.push(k.map(|x| (x * luce).clamp(0.0, 255.0) as u8));
         }
@@ -177,7 +187,8 @@ impl Cantone {
     pub fn leggi(risorse: &Cartella, mag: Magazzino) -> Result<Self, String> {
         let f = risorse.join("cantone.json");
         let testo = std::fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?;
-        let d: FileCantone = serde_json::from_str(&testo).map_err(|e| format!("{}: {e}", f.display()))?;
+        let d: FileCantone =
+            serde_json::from_str(&testo).map_err(|e| format!("{}: {e}", f.display()))?;
         Ok(Self::nuovo(d, mag))
     }
 
@@ -223,7 +234,11 @@ impl Cantone {
             })
             .collect();
         // a parità di importanza prima i comuni più popolosi
-        locali.sort_by(|a, b| (a.1.ordine, b.0).partial_cmp(&(b.1.ordine, a.0)).unwrap_or(std::cmp::Ordering::Equal));
+        locali.sort_by(|a, b| {
+            (a.1.ordine, b.0)
+                .partial_cmp(&(b.1.ordine, a.0))
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
         let rilievo = mag.orizzonte().map(|o| {
             let c = colora(&o);
             (o, c)
@@ -232,7 +247,10 @@ impl Cantone {
             .regioni
             .into_iter()
             .map(|r| {
-                let ((x0, z1), (x1, z0)) = (da_lv95(r.cuore[0], r.cuore[2]), da_lv95(r.cuore[1], r.cuore[3]));
+                let ((x0, z1), (x1, z0)) = (
+                    da_lv95(r.cuore[0], r.cuore[2]),
+                    da_lv95(r.cuore[1], r.cuore[3]),
+                );
                 RegioneCantone {
                     presente: mag.regioni().iter().any(|m| m.regione.id == r.id),
                     id: r.id,
@@ -315,7 +333,8 @@ impl Cantone {
         let (w, h) = (o.colonne as usize, o.righe as usize);
         let largo = q.largo as usize;
         for (i, riga) in tela.pixels_mut().chunks_exact_mut(largo).enumerate() {
-            let z = (f64::from(y0) + i as f64 + 0.5 - f64::from(q.alto) / 2.0) / q.scala + q.centro[1];
+            let z =
+                (f64::from(y0) + i as f64 + 0.5 - f64::from(q.alto) / 2.0) / q.scala + q.centro[1];
             let v = (z - o.z0) / f64::from(o.passo);
             if v < 0.0 || v >= (h - 1) as f64 {
                 riga.fill(fuori);
@@ -382,18 +401,23 @@ impl Cantone {
         };
         // fuori dal cantone: un velo chiaro, il gioco finisce al confine
         let mut b = PathBuilder::new();
-        if let Some(r) = Rect::from_xywh(-20.0, -20.0, q.largo as f32 + 40.0, tela.height() as f32 + 40.0) {
+        if let Some(r) = Rect::from_xywh(
+            -20.0,
+            -20.0,
+            q.largo as f32 + 40.0,
+            tela.height() as f32 + 40.0,
+        ) {
             b.push_rect(r);
         }
         linea(&mut b, &self.confine, true);
         if let Some(p) = b.finish() {
-            tela.fill_path(&p, &tinta(FUORI, 0.8), FillRule::EvenOdd, i, None);
+            colma(tela, &p, &tinta(FUORI, 0.8), FillRule::EvenOdd, i, None);
         }
         for (_, _, p) in self.laghi.iter().filter(|l| si_toccano(&l.1, &vista)) {
             let mut b = PathBuilder::new();
             linea(&mut b, p, true);
             if let Some(p) = b.finish() {
-                tela.fill_path(&p, &tinta(ACQUA, 1.0), FillRule::Winding, i, None);
+                colma(tela, &p, &tinta(ACQUA, 1.0), FillRule::Winding, i, None);
             }
         }
         let mut b = PathBuilder::new();
@@ -452,10 +476,17 @@ impl Cantone {
             }
             let Some(p) = b.finish() else { continue };
             if presente {
-                tela.fill_path(&p, &tinta(BLU, 0.07), FillRule::Winding, i, None);
+                colma(tela, &p, &tinta(BLU, 0.07), FillRule::Winding, i, None);
                 tela.stroke_path(&p, &tinta(BLU, 0.9), &tratto(2.0), i, None);
             } else {
-                tela.fill_path(&p, &tinta([40, 50, 70], 0.10), FillRule::Winding, i, None);
+                colma(
+                    tela,
+                    &p,
+                    &tinta([40, 50, 70], 0.10),
+                    FillRule::Winding,
+                    i,
+                    None,
+                );
                 tela.stroke_path(&p, &tinta([40, 50, 70], 0.35), &tratto(1.0), i, None);
             }
         }
@@ -465,6 +496,10 @@ impl Cantone {
         let k = q.punto;
         let scala = q.scala / f64::from(k);
         let mut posti = Posti::default();
+        if let Some(p) = q.evita {
+            let [x, y] = q.punto_di(p);
+            posti.prendi(x, y, 30.0 * k, 30.0 * k);
+        }
         let mut scritte = Vec::new();
         let mut punti = Vec::new();
         let (l, h) = (q.largo as f32, q.alto as f32);
@@ -509,10 +544,12 @@ impl Cantone {
                 _ => (Peso::Medio, 12.5),
             };
             let largo = PENNA.larga(&luogo.nome, peso, misura * k, 0.0);
-            let sopra = y - misura * 0.85 * k;
-            if !posti.prendi(x, sopra + 3.0 * k, largo + 6.0 * k, misura * 1.7 * k) {
-                continue;
-            }
+            // sopra il suo punto, o sotto se sopra non c'è posto
+            let libero = [-0.85, 0.95]
+                .map(|d| y + d * misura * k)
+                .into_iter()
+                .find(|s| posti.prendi(x, *s, largo + 6.0 * k, misura * 1.25 * k));
+            let Some(sopra) = libero else { continue };
             punti.push(([x, y], if luogo.ordine < 2 { 3.4 } else { 2.3 } * k));
             metti(&luogo.nome, peso, misura, 0.0, [x, sopra], TESTO, 0.9);
         }
@@ -543,13 +580,17 @@ impl Carta for Cantone {
         0.5
     }
     fn disegna(&self, q: &Quadro) -> Vec<u8> {
-        let (scritte, punti) = if q.nomi { self.nomi(q) } else { Default::default() };
+        let (scritte, punti) = if q.nomi {
+            self.nomi(q)
+        } else {
+            Default::default()
+        };
         strisce(q, true, |tela, y0| {
             self.striscia(q, tela, y0);
             let t = Transform::from_translate(0.0, -(y0 as f32));
             for (p, r) in &punti {
                 if let Some(c) = PathBuilder::from_circle(p[0], p[1], *r) {
-                    tela.fill_path(&c, &tinta(TESTO, 1.0), FillRule::Winding, t, None);
+                    colma(tela, &c, &tinta(TESTO, 1.0), FillRule::Winding, t, None);
                 }
             }
             metti_scritte(tela, &scritte, t);
@@ -600,13 +641,23 @@ impl Carta for Cantone {
         }
     }
     fn sotto(&self, x: f64, z: f64, _scala: f64) -> String {
-        let quota = self.quota(x, z).map(|q| format!("   {q:.0} m")).unwrap_or_default();
+        let quota = self
+            .quota(x, z)
+            .map(|q| format!("   {q:.0} m"))
+            .unwrap_or_default();
         format!("{}{quota}", super::testo_lv95(x, z))
     }
     fn stato(&self) -> String {
         let quante = self.regioni.iter().filter(|r| r.presente).count();
         let tutte = self.regioni.len();
-        format!("{quante} regioni su {tutte} sono su questo computer (bordo blu). Le altre si potranno scaricare più avanti.")
+        let ci_sono = if quante == 1 {
+            "1 regione".into()
+        } else {
+            format!("{quante} regioni")
+        };
+        format!(
+            "{ci_sono} su {tutte} su questo computer (bordo blu). Le altre si potranno scaricare più avanti."
+        )
     }
 }
 
@@ -639,7 +690,10 @@ mod prove {
         assert_eq!(k.vicina(804.0, -18.0, 2500.0).unwrap().nome, "Locarno");
         assert_eq!(k.regione(804.0, -18.0).unwrap().id, "R_2696_1106");
         assert!(!k.punto(804.0, -18.0, "").si_parte, "la regione non c'è");
-        assert!(k.lago(-1000.0, 3500.0).is_some_and(|l| l.contains("Maggiore")));
+        assert!(
+            k.lago(-1000.0, 3500.0)
+                .is_some_and(|l| l.contains("Maggiore"))
+        );
         let q = super::super::ricerca::cerca(&k.ricerca, "lugano", 5);
         assert_eq!(k.ricerca[q[0]].nome, "Lugano");
     }
