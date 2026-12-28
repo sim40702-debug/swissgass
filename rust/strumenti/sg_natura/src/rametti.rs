@@ -120,11 +120,12 @@ impl Disegno {
     }
 
     fn finisci(mut self) -> (Quadro, Quadro) {
-        let r = self.t.largo as f32 * 0.018;
-        incavi(&mut self.t, r, 0.75);
+        let r = self.t.largo as f32;
+        incavi(&mut self.t, r * 0.016, 0.7);
+        incavi(&mut self.t, r * 0.05, 0.6);
         // il buio tra le foglie entra un poco anche nel colore: si perde da lontano, si legge da vicino
         for p in &mut self.t.punti {
-            p.colore *= 0.55 + 0.45 * p.ao;
+            p.colore *= 0.30 + 0.70 * p.ao;
         }
         Quadro::da_tela(&self.t, SOPRA)
     }
@@ -331,7 +332,7 @@ fn ramo(
         let ang = c.tra(0.55, 0.98);
         let verso = (dir * ang.cos() + traverso * ang.sin() + Vec3::Z * c.tra(-0.35, 0.35))
             .normalize_or(dir);
-        let l = lungo * (0.66 - 0.32 * t) * c.tra(0.78, 1.12);
+        let l = lungo * (0.66 - 0.32 * t) * c.tra(0.62, 1.22);
         ramo(
             d,
             m,
@@ -817,11 +818,11 @@ pub fn disegna(r: Rametto) -> (Quadro, Quadro) {
         }
         Rametto::FioreBianco | Rametto::FioreGiallo => {
             let bianco = r == Rametto::FioreBianco;
-            for k in 0..4 {
-                let a = Vec3::new((k as f32 - 1.5) * 0.03, 0.0, 0.0);
+            for k in 0..3 {
+                let a = Vec3::new((k as f32 - 1.0) * 0.03, 0.0, 0.0);
                 let b = Vec3::new(
-                    (k as f32 - 1.5) * 0.050 + c.tra(-0.01, 0.01),
-                    h * c.tra(0.62, 0.94),
+                    (k as f32 - 1.0) * 0.060 + c.tra(-0.025, 0.025),
+                    h * (0.92 - 0.24 * k as f32 + c.tra(-0.08, 0.03)),
                     0.01,
                 );
                 d.legno(a, b, 0.0011, 0.0009, [0.045, 0.07, 0.02]);
@@ -844,7 +845,7 @@ pub fn disegna(r: Rametto) -> (Quadro, Quadro) {
                     fiore(
                         &mut d,
                         b,
-                        0.019,
+                        0.014,
                         15,
                         [0.62, 0.62, 0.58],
                         [0.60, 0.36, 0.03],
@@ -854,7 +855,7 @@ pub fn disegna(r: Rametto) -> (Quadro, Quadro) {
                     fiore(
                         &mut d,
                         b,
-                        0.013,
+                        0.010,
                         5,
                         [0.62, 0.42, 0.02],
                         [0.45, 0.32, 0.03],

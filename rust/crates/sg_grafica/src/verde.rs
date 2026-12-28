@@ -41,7 +41,9 @@ use bevy::render::render_resource::binding_types::{
     storage_buffer_read_only_sized, storage_buffer_sized, uniform_buffer,
 };
 use bevy::render::render_resource::*;
-use bevy::render::renderer::{RenderContext, RenderDevice, RenderGraph, RenderQueue};
+use bevy::render::renderer::{
+    RenderContext, RenderDevice, RenderGraph, RenderGraphSystems, RenderQueue,
+};
 use bevy::render::storage::{GpuShaderBuffer, ShaderBuffer};
 use bevy::render::sync_world::MainEntity;
 use bevy::render::texture::{FallbackImage, GpuImage};
@@ -53,6 +55,7 @@ use rayon::prelude::*;
 use sg_dati::formato::FileNatura;
 use sg_forme::piante::rametti::Rametto;
 use sg_forme::piante::{Specie, VERSIONE_PIANTE, Vertice, costruisci};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 /// Piante per blocco.
@@ -63,7 +66,7 @@ const BLOCCHI: usize = 16_384;
 const PEZZI: usize = 4096;
 /// Le posizioni di una pianta stanno in 16 + 16 bit su questo lato (m).
 pub const LATO_PEZZO: f32 = 512.0;
-/// Disegni possibili per famiglia: tre livelli di geometria e l'immagine lontana.
+/// Disegni possibili per famiglia: tre livelli di geometria e l'immagine lontana (nelle ombre: la forma che fa ombra).
 const LIVELLI: usize = 4;
 
 // ------------------------------------------------------------------------------------------------ parti pubbliche
@@ -90,11 +93,34 @@ impl Default for QualitaVerde {
         Self {
             dettaglio: 1.0,
             alberi: 1900.0,
-            macchie: 7000.0,
+            macchie: 10_500.0,
             erba: 62.0,
             densita_erba: 1.0,
             ombre: 130.0,
         }
+    }
+}
+
+impl QualitaVerde {
+    /// Per le prove: `SG_VERDE=ombre=0,erba=30` cambia i valori di partenza.
+    fn da_ambiente() -> Self {
+        let mut q = Self::default();
+        let Ok(v) = std::env::var("SG_VERDE") else {
+            return q;
+        };
+        for (chiave, valore) in v.split(',').filter_map(|p| p.split_once('=')) {
+            let campo = match chiave {
+                "dettaglio" => &mut q.dettaglio,
+                "alberi" => &mut q.alberi,
+                "macchie" => &mut q.macchie,
+                "erba" => &mut q.erba,
+                "densita_erba" => &mut q.densita_erba,
+                "ombre" => &mut q.ombre,
+                _ => continue,
+            };
+            *campo = valore.parse().unwrap_or(*campo);
+        }
+        q
     }
 }
 
@@ -406,8 +432,8 @@ struct Forma {
 struct Piante {
     vertici: Vec<VerticeGpu>,
     indici: Vec<u32>,
-    /// Per famiglia, i suoi livelli.
-    forme: Vec<[Forma; 3]>,
+    /// Per famiglia: i tre livelli e la forma che fa ombra.
+    forme: Vec<[Forma; LIVELLI]>,
     misure: Vec<Famiglia>,
     specie: Vec<Option<Specie>>,
     varianti: Vec<usize>,
@@ -435,8 +461,8 @@ impl Piante {
             quadro: Forma::default(),
         };
         for ((s, v), f) in elenco.iter().zip(&fatte) {
-            let mut forme = [Forma::default(); 3];
-            for (l, q) in f.livelli.iter().take(3).enumerate() {
+            let mut forme = [Forma::default(); LIVELLI];
+            for (l, q) in f.livelli.iter().take(LIVELLI).enumerate() {
                 forme[l] = Forma {
                     primo: p.indici.len() as u32,
                     indici: q.indici.len() as u32,
@@ -444,6 +470,9 @@ impl Piante {
                 };
                 p.vertici.extend(q.vertici.iter().map(VerticeGpu::da));
                 p.indici.extend(&q.indici);
+            }
+            if forme[3].indici == 0 {
+                forme[3] = forme[2];
             }
             p.forme.push(forme);
             p.misure.push(Famiglia {
@@ -455,7 +484,7 @@ impl Piante {
             p.varianti.push(*v);
         }
         for _ in 0..MACCHIE {
-            p.forme.push([Forma::default(); 3]);
+            p.forme.push([Forma::default(); LIVELLI]);
             p.misure.push(Famiglia {
                 raggio: 20.0,
                 altezza: 28.0,
@@ -873,6 +902,8 @@ struct Tubi {
     colore: HashMap<MeshPipelineKey, CachedRenderPipelineId>,
     profondita: Option<CachedRenderPipelineId>,
     ombra: Option<CachedRenderPipelineId>,
+    /// Vero da quando tutti i programmi della scena sono compilati la prima volta: prima si perderebbe solo tempo.
+    avviato: bool,
 }
 
 fn prepara_tubi(
@@ -963,6 +994,7 @@ fn prepara_tubi(
         colore: HashMap::default(),
         profondita: None,
         ombra: None,
+        avviato: false,
     });
     commands.init_resource::<Viste>();
 }
@@ -1121,12 +1153,10 @@ fn prepara_viste(
         // un disegno per famiglia e livello; tutte le immagini lontane insieme
         let mut tabella = vec![[u32::MAX, 0u32]; nf * LIVELLI];
         let mut da = 0;
-        for l in 0..3u8 {
+        for l in if ombra.is_some() { 3..4u8 } else { 0..3 } {
             for f in 0..nf {
                 let forma = piante.forme[f][l as usize];
-                if quante[f] == 0
-                    || forma.indici == 0
-                    || (ombra.is_some() && (l == 0 || piante.misure[f].erba))
+                if quante[f] == 0 || forma.indici == 0 || (ombra.is_some() && piante.misure[f].erba)
                 {
                     continue;
                 }
@@ -1389,6 +1419,7 @@ fn accoda(
         return;
     };
     let tubi = &mut *tubi;
+    tubi.avviato |= tubi.profondita.is_some() && cache.waiting_pipelines().next().is_none();
     // una pianta non è un'entità di Bevy: tutte le voci portano lo stesso segnaposto
     let chi = (Entity::PLACEHOLDER, MainEntity::from(Entity::PLACEHOLDER));
     let asset_id = AssetId::<Mesh>::default().untyped();
@@ -1608,7 +1639,7 @@ impl<P: PhaseItem> RenderCommand<P> for DisegnaVerde {
         ) else {
             return RenderCommandResult::Skip;
         };
-        let (Some(a), Some(vi)) = (&v.argomenti, &v.visibili) else {
+        let (Some(a), Some(vi), true) = (&v.argomenti, &v.visibili, tubi.avviato) else {
             return RenderCommandResult::Skip;
         };
         passo.set_bind_group(2, gp, &[]);
@@ -1625,10 +1656,13 @@ impl<P: PhaseItem> RenderCommand<P> for DisegnaVerde {
 
 // --------------------------------------------------------------------------------------------- conteggi per le prove
 
-#[derive(Resource, Default)]
-struct Lettura {
-    pronta: Arc<Mutex<Vec<(bool, Vec<u8>, Vec<(u8, u32)>)>>>,
-    chieste: u32,
+/// Un tampone di argomenti in viaggio verso il processore: è un'ombra?, tampone, (livello, indici) dei disegni, arrivato?
+struct InViaggio {
+    ombra: bool,
+    tampone: Buffer,
+    disegni: Vec<(u8, u32)>,
+    chiesto: bool,
+    arrivato: Arc<AtomicBool>,
 }
 
 /// Con `SG_CONTI` si rileggono dalla scheda i disegni davvero fatti.
@@ -1637,74 +1671,70 @@ fn conta(
     camere: Query<(&ExtractedView, Option<&LightEntity>)>,
     disp: Res<RenderDevice>,
     mut ctx: RenderContext,
-    mut l: ResMut<Lettura>,
     conti: Res<ContiVerde>,
-    mut in_volo: Local<Vec<(bool, Buffer, Vec<(u8, u32)>)>>,
+    mut viaggio: Local<Vec<InViaggio>>,
 ) {
     let Some(viste) = viste else { return };
-    for (ombra, b, d) in in_volo.drain(..) {
-        let (dove, b2) = (l.pronta.clone(), b.clone());
-        b.slice(..).map_async(MapMode::Read, move |r| {
-            if r.is_ok()
-                && let Ok(dati) = b2.slice(..).get_mapped_range().map(|d| d.to_vec())
-            {
-                dove.lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .push((ombra, dati, d));
-            }
+    if viaggio.is_empty() {
+        for (cam, luce) in &camere {
+            let Some(v) = viste.0.get(&cam.retained_view_entity) else {
+                continue;
+            };
+            let (Some(a), true) = (&v.argomenti, v.quanti_blocchi > 0) else {
+                continue;
+            };
+            let n = v.disegni.len() as u64 * 20;
+            let tampone = disp.create_buffer(&BufferDescriptor {
+                label: Some("verde_conti"),
+                size: n,
+                usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+            ctx.command_encoder()
+                .copy_buffer_to_buffer(a, 0, &tampone, 0, n);
+            viaggio.push(InViaggio {
+                ombra: luce.is_some(),
+                tampone,
+                disegni: v
+                    .disegni
+                    .iter()
+                    .map(|d| (d.livello, d.forma.indici))
+                    .collect(),
+                chiesto: false,
+                arrivato: default(),
+            });
+        }
+        return;
+    }
+    for q in viaggio.iter_mut().filter(|q| !q.chiesto) {
+        q.chiesto = true;
+        let a = q.arrivato.clone();
+        q.tampone.slice(..).map_async(MapMode::Read, move |r| {
+            a.store(r.is_ok(), Ordering::Release)
         });
     }
     let _ = disp.poll(PollType::Poll);
-    let pronti = std::mem::take(&mut *l.pronta.lock().unwrap_or_else(PoisonError::into_inner));
-    if !pronti.is_empty()
-        && let Ok(mut c) = conti.0.lock()
-    {
+    if !viaggio.iter().all(|q| q.arrivato.load(Ordering::Acquire)) {
+        return;
+    }
+    if let Ok(mut c) = conti.0.lock() {
         (c.triangoli, c.piante, c.per_livello) = default();
-        for (ombra, dati, d) in pronti {
-            for (i, (livello, indici)) in d.iter().enumerate() {
-                let n = u32::from_le_bytes([
-                    dati[i * 20 + 4],
-                    dati[i * 20 + 5],
-                    dati[i * 20 + 6],
-                    dati[i * 20 + 7],
-                ]);
-                let t = (n * indici / 3) as usize;
-                c.triangoli[ombra as usize] += t;
-                c.piante[ombra as usize] += n as usize;
-                if !ombra {
+        for q in viaggio.iter() {
+            let Ok(dati) = q.tampone.slice(..).get_mapped_range() else {
+                continue;
+            };
+            for ((livello, indici), d) in q.disegni.iter().zip(dati.chunks_exact(20)) {
+                let n = u32::from_le_bytes([d[4], d[5], d[6], d[7]]);
+                let t = n as usize * *indici as usize / 3;
+                c.triangoli[q.ombra as usize] += t;
+                c.piante[q.ombra as usize] += n as usize;
+                if !q.ombra {
                     c.per_livello[*livello as usize] += t;
                 }
             }
         }
     }
-    l.chieste += 1;
-    if !l.chieste.is_multiple_of(6) {
-        return;
-    }
-    for (cam, luce) in &camere {
-        let Some(v) = viste.0.get(&cam.retained_view_entity) else {
-            continue;
-        };
-        let (Some(a), true) = (&v.argomenti, v.quanti_blocchi > 0) else {
-            continue;
-        };
-        let n = v.disegni.len() as u64 * 20;
-        let b = disp.create_buffer(&BufferDescriptor {
-            label: Some("verde_conti"),
-            size: n,
-            usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        ctx.command_encoder().copy_buffer_to_buffer(a, 0, &b, 0, n);
-        in_volo.push((
-            luce.is_some(),
-            b,
-            v.disegni
-                .iter()
-                .map(|d| (d.livello, d.forma.indici))
-                .collect(),
-        ));
-    }
+    viaggio.clear();
 }
 
 pub struct VerdePlugin;
@@ -1717,7 +1747,7 @@ impl Plugin for VerdePlugin {
         crate::shader!(app, "fogliame_prima.wesl");
         let conti = ContiVerde::default();
         app.init_resource::<Verde>()
-            .init_resource::<QualitaVerde>()
+            .insert_resource(QualitaVerde::da_ambiente())
             .insert_resource(conti.clone())
             .add_plugins((
                 ExtractResourcePlugin::<QualitaVerde>::default(),
@@ -1729,7 +1759,6 @@ impl Plugin for VerdePlugin {
             return;
         };
         r.insert_resource(conti)
-            .init_resource::<Lettura>()
             .add_render_command::<Opaque3d, Colore>()
             .add_render_command::<Opaque3dPrepass, Prima>()
             .add_render_command::<Shadow, Ombre>()
@@ -1747,7 +1776,12 @@ impl Plugin for VerdePlugin {
             )
             .add_systems(RenderGraph, scarta.before(camera_driver));
         if std::env::var("SG_CONTI").is_ok() {
-            r.add_systems(RenderGraph, conta.after(camera_driver));
+            r.add_systems(
+                RenderGraph,
+                conta
+                    .after(camera_driver)
+                    .in_set(RenderGraphSystems::Render),
+            );
         }
     }
 }

@@ -428,7 +428,7 @@ fn cresci(s: Specie, r: &Ritratto, variante: usize, caso: &mut Caso) -> Impalcat
             1.0 + 0.16 * (ang * 2.0 + lobi.0).sin() + 0.12 * (ang * 3.0 + lobi.1 + t * 3.0).sin();
         let g = raggio * r.grandezza * caso.tra(0.65, 1.25);
         let massimo = (sagoma(r, t) * raggio * lobo - g * 0.55).max(0.0);
-        let d = massimo * caso.uno().powf(0.38);
+        let d = massimo * caso.uno().powf(0.48);
         let p = fuori_asse + Vec3::new(ang.cos() * d, base + t * chioma, ang.sin() * d);
         // si tengono discoste: tra una massa e l'altra si vede il cielo
         if masse.iter().all(|m| m.0.distance(p) > (m.1 + g) * 0.42) || prove > 3000 {
@@ -626,7 +626,7 @@ pub(super) fn livelli(
 ) -> Vec<FormaVerde> {
     let massa = Massa::nuova(&i.carte, if basso { 0.35 } else { 0.8 }, 0.42);
     let tubi = if basso {
-        [(0.007, 5, 2), (0.018, 3, 3), (0.05, 3, 5)]
+        [(0.007, 5, 2), (0.018, 3, 3), (0.05, 3, 5), (0.05, 3, 6)]
     } else {
         // il livello lontano tiene il tronco e i rami grossi, anche negli alberi sottili
         let grosso = i.rami.first().map_or(0.2, |r| r.punti[r.punti.len() / 3].1);
@@ -634,6 +634,7 @@ pub(super) fn livelli(
             (0.016, 9, 1),
             (0.045f32.min(grosso * 0.3), 5, 3),
             (0.10f32.min(grosso * 0.6), 4, 5),
+            (0.10f32.min(grosso * 0.6), 4, 6),
         ]
     };
     let n = i.carte.len();
@@ -668,6 +669,12 @@ pub(super) fn livelli(
                     },
                     &mut c2,
                 );
+                metti(&mut f, &c, &massa, Carte::Piatte, gonfia, i.altezza);
+            }
+            // solo per le mappe di ombra: metà delle foglie basta a fermare il sole e costa la metà dei punti
+            3 => {
+                let quante = ((n as f32 * if aghi { 0.085 } else { 0.058 }) as usize).max(10);
+                let c = dirada(&i.carte, quante, if basso { 2.8 } else { 2.6 }, &mut c2);
                 metti(&mut f, &c, &massa, Carte::Piatte, gonfia, i.altezza);
             }
             _ => {

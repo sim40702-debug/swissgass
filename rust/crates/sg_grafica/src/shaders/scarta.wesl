@@ -55,10 +55,8 @@ fn scarta(@builtin(workgroup_id) g: vec3<u32>, @builtin(local_invocation_index) 
     let ombra = vista.opzioni.x > 0.5;
     if ombra {
         if erba || macchia || d > vista.opzioni.z { return; }
-        // le ombre usano forme più semplici di quelle che si vedono
-        var l = max(u32(vista.opzioni.y), 1u);
-        if d > f.fine.y * 0.7 { l = 2u; }
-        if d < f.fine.z { metti(fam, l, i, 1.0, false); }
+        // le ombre hanno una forma loro, con meno foglie; il sottobosco fa ombra solo da vicino
+        if d < min(f.fine.z, select(1e6, 32.0, f.forma.y < 1.8 && vista.opzioni.y > 1.5)) { metti(fam, 3u, i, 1.0, false); }
         return;
     }
     if macchia {
@@ -67,7 +65,7 @@ fn scarta(@builtin(workgroup_id) g: vec3<u32>, @builtin(local_invocation_index) 
         let dentro = smoothstep(f.forma.w, f.forma.w * 1.45, d);
         let fuori = 1.0 - smoothstep(f.fine.w * 0.82, f.fine.w, d);
         // sempre più rade verso l'orizzonte: restano le più grandi
-        let tiene = mix(1.0, 0.45, smoothstep(2500.0, 6500.0, d));
+        let tiene = mix(1.0, 0.24, smoothstep(2200.0, 6500.0, d));
         let v = clamp((dentro * tiene - r) * 8.0 + 0.5, 0.0, 1.0) * fuori;
         if v > 0.0 { metti(fam, 3u, i, v, false); }
         return;

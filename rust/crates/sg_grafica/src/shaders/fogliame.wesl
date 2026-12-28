@@ -100,7 +100,7 @@ fn vertex(v: Vertice) -> Uscita {
             let anticipo = r.tinta * 0.5 + ramo * 0.12 + smoothstep(500.0, 1500.0, y) * 0.35;
             autunno = smoothstep(0.65, 1.15, gen.stagione.x * 1.15 + anticipo - 0.12) * select(1.0, 0.75, f.autunno.w > 3.5);
             // qualche pianta mostra già foglie secche d'estate
-            autunno = max(autunno, smoothstep(0.93, 1.0, r.tinta) * 0.35);
+            autunno = max(autunno, smoothstep(0.94, 1.0, r.tinta) * 0.16);
             tinta = mix(tinta, tinta * vec3(1.35, 1.30, 0.75), gen.stagione.z * 0.7);
         }
     }
@@ -120,17 +120,20 @@ fn luce_foglia(s: Punto, chiuso: f32) -> vec3<f32> {
     let lontano = smoothstep(gen.misure.z * 0.75, gen.misure.z, d);
     let sole = vis.sole * mix(1.0, smoothstep(0.05, 0.62, 1.0 - chiuso), 0.25 + 0.75 * lontano);
     let f0 = vec3(0.16 * s.riflettanza * s.riflettanza);
-    var c = una_luce(s, f0, s.colore, l, amb.luce.rgb * sole, 0.02);
-    let cielo = vis.cielo * s.ao;
+    var c = una_luce(s, f0 * (0.25 + 0.75 * satura(dot(s.n, s.v) * 1.6)), s.colore, l, amb.luce.rgb * sole, 0.02);
+    // la mappa della visibilità conta le chiome come piene: per le foglie stesse sarebbe buio due volte
+    let aperto = mix(vis.cielo, 1.0, 0.35);
+    let cielo = aperto * s.ao;
     let volta = luce_volta(s.n);
     let sole_a_terra = amb.luce.rgb * max(l.y, 0.0) / PI;
     let sopra = luce_volta(vec3(0.0, 1.0, 0.0));
     // dentro una chioma la luce rimbalza verde da foglia a foglia
     let rimbalzo = (sole_a_terra * vis.attorno + sopra * vis.cielo) * vec3(0.15, 0.16, 0.10) * (0.35 + 0.65 * satura(0.55 - 0.45 * s.n.y)) * (0.35 + 0.65 * s.ao);
-    let tra_foglie = sole_a_terra * vis.sole * s.colore * (1.0 - s.ao) * 1.4;
+    let tra_foglie = amb.luce.rgb / PI * (vis.sole * 0.6 + vis.attorno * 0.4) * (s.colore + s.passa * 0.6) * 0.22;
     c += s.colore * (volta * cielo + rimbalzo + tra_foglie);
     c += s.passa * luce_volta(-s.n) * cielo * 0.6;
-    let nv = max(dot(s.n, s.v), 1e-3);
+    // una chioma non ha un bordo liscio: niente alone chiaro di Fresnel sui contorni
+    let nv = max(dot(s.n, s.v), 0.4);
     c += luce_volta(reflect(-s.v, s.n)) * cielo * ambiente_brdf(f0, s.ruvido, nv) * 0.8;
     if luci_accese() > 0.0 { c += lampade(s, f0, s.colore); }
     c += faro_moto(s, f0, s.colore);

@@ -156,6 +156,11 @@ fn posa(v: Vertice, con_prima: bool) -> Posato {
             let cresce = pow(1.0 / resta_lontano(lunga), 0.42);
             sc *= cresce;
             alto *= mix(1.0, cresce, 0.4);
+        } else {
+            // verso l'orizzonte poche macchie grandi al posto di tante piccole (vedi `scarta.wesl`)
+            let cresce = 1.0 + 0.85 * smoothstep(2200.0, 6500.0, lunga);
+            sc *= cresce;
+            alto *= mix(1.0, cresce, 0.45);
         }
         let mezzo_alto = (f.immagine.w + f.immagine.z) * 0.5 * alto;
         let c = r.piede + vec3(0.0, mezzo_alto, 0.0);

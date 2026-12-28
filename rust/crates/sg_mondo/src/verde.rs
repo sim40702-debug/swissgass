@@ -47,6 +47,8 @@ pub struct VerdeVivo {
     mancanti: usize,
     in_corso: usize,
     visto: bool,
+    /// Dove si è deciso l'ultima volta che cosa serve.
+    deciso: Option<bevy::math::DVec3>,
 }
 
 impl VerdeVivo {
@@ -97,6 +99,14 @@ fn aggiorna(
     }
     let o = occhio.0;
     let vivo = &mut *vivo;
+    // fermi e senza lavori: niente da decidere (i conti si rifanno ogni 3 m)
+    if vivo.in_corso == 0
+        && vivo.mancanti == 0
+        && vivo.deciso.is_some_and(|d| d.distance(o) < 3.0)
+        && !q.is_changed()
+    {
+        return;
+    }
     // 1. lavori finiti
     let mut consegnati = 0;
     let mut in_corso = 0;
@@ -119,6 +129,7 @@ fn aggiorna(
             }
         }
     }
+    vivo.deciso = Some(o);
     // 2. che cosa serve: più piccolo il numero, prima si fa
     servono.clear();
     attorno(o.x, o.z, LATO_TASSELLO, q.alberi as f64, |ix, iz, d| {

@@ -143,8 +143,8 @@ fn filo(f: &mut FormaVerde, q: &Filo, passi: usize, fase: u8) {
 fn fiori(f: &mut FormaVerde, variante: usize, livello: usize, c: &mut Caso) {
     let strati: &[(Rametto, usize)] = match variante {
         0 => &[(Rametto::Spiga, 7)],
-        1 => &[(Rametto::Spiga, 4), (Rametto::FioreBianco, 3)],
-        _ => &[(Rametto::Spiga, 3), (Rametto::FioreGiallo, 3)],
+        1 => &[(Rametto::Spiga, 4), (Rametto::FioreBianco, 2)],
+        _ => &[(Rametto::Spiga, 3), (Rametto::FioreGiallo, 2)],
     };
     for (strato, quanti) in strati {
         let (l, h) = strato.misura();

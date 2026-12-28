@@ -18,7 +18,7 @@ pub mod scheletro;
 use glam::{Vec2, Vec3};
 
 /// Cambia quando cambia la forma delle piante: le immagini lontane di `natura.sgn` vanno rifatte.
-pub const VERSIONE_PIANTE: u32 = 1;
+pub const VERSIONE_PIANTE: u32 = 2;
 
 /// Che cosa rappresenta un vertice: lo shader si comporta di conseguenza.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -92,7 +92,7 @@ impl FormaVerde {
     }
 }
 
-/// Una pianta pronta, dal livello più ricco al più semplice.
+/// Una pianta pronta, dal livello più ricco al più semplice. Il quarto livello, dove c'è, serve solo per fare ombra.
 #[derive(Clone, Debug, Default)]
 pub struct Pianta {
     pub livelli: Vec<FormaVerde>,
