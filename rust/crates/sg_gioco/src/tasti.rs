@@ -1,5 +1,6 @@
 //! Tasti che non sono guida: telecamera, ripartenza, mappa impennate, ora, suono, schermo intero.
-//! (Guida in `guida.rs`; diagnosi in `diagnosi.rs`; menu, mappe e garage nell'interfaccia.)
+//! (Guida in `guida.rs`; diagnosi in `diagnosi.rs`; menu, mappe e garage in `sg_ui`, che tiene
+//! anche l'elenco dei tasti: si cambiano dalle impostazioni.)
 
 use crate::guida::Guida;
 use crate::occhio::Vista;
@@ -7,30 +8,36 @@ use crate::qualita::Scelte;
 use crate::suono::Pausa;
 use bevy::prelude::*;
 use sg_grafica::ambiente::Ambiente;
+use sg_ui::{Azione, Digitando, Tastiera};
 
 /// Ore a cui salta il tasto T: mattino, mezzogiorno, tramonto, notte.
 const TAPPE: [f32; 4] = [7.5, 12.5, 18.4, 22.5];
 
 fn premuti(
     tasti: Res<ButtonInput<KeyCode>>,
+    (tastiera, digitando): (Res<Tastiera>, Res<Digitando>),
     pausa: Res<Pausa>,
     mut vista: ResMut<Vista>,
     mut guida: ResMut<Guida>,
     mut scelte: ResMut<Scelte>,
     amb: Res<Ambiente>,
 ) {
-    if tasti.just_pressed(KeyCode::F11) {
+    if digitando.0 {
+        return;
+    }
+    let appena = |a: Azione| tastiera.appena(&tasti, a);
+    if appena(Azione::SchermoIntero) {
         let g = &mut scelte.0.grafica;
         g.schermo_intero = !g.schermo_intero;
     }
-    if tasti.just_pressed(KeyCode::KeyM) {
+    if appena(Azione::Muto) {
         let s = &mut scelte.0.suono;
         s.muto = !s.muto;
     }
     if pausa.0 {
         return;
     }
-    if tasti.just_pressed(KeyCode::KeyC) {
+    if appena(Azione::Telecamera) {
         *vista = match *vista {
             Vista::Dietro => Vista::Alta,
             Vista::Alta => Vista::Casco,
@@ -38,13 +45,13 @@ fn premuti(
             Vista::Ruota => Vista::Dietro,
         };
     }
-    if tasti.just_pressed(KeyCode::KeyR) {
+    if appena(Azione::Riparti) {
         guida.sim.riparti();
     }
-    if tasti.just_pressed(KeyCode::KeyI) {
+    if appena(Azione::Impennate) {
         scelte.0.partita.mappa_impennate = guida.sim.cambia_mappa_impennate();
     }
-    if tasti.just_pressed(KeyCode::KeyT) {
+    if appena(Azione::Ora) {
         let dopo = TAPPE.into_iter().find(|t| *t > amb.ora + 0.05).unwrap_or(TAPPE[0]);
         scelte.0.partita.ora = dopo;
     }

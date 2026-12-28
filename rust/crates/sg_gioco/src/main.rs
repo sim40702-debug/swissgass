@@ -6,6 +6,9 @@
 //! swissgass --misura                          quanto costa ogni effetto su questa scheda video, poi si chiude
 //! swissgass --foto CARTELLA [ID,ID…] [--misura 960x540] [--scala 0.67] [--attesa 24]
 //!                 [--profilo bassa|media|ultra_portatile|alta|ultra] [--senza effetto,effetto]
+//!                 [--strumenti]
+//! swissgass --schermate CARTELLA [NOME,NOME…] [--misura 1920x1080] [--sfondo FILE.png]
+//!                                             fotografa menu, mappe e strumenti senza caricare il mondo 3D
 //! ```
 use anyhow::Context;
 use bevy::math::UVec2;
@@ -21,16 +24,29 @@ fn main() -> anyhow::Result<()> {
             .and_then(|i| arg.get(i + 1))
             .cloned()
     };
-    if let Some(cartella) = dopo("--foto") {
-        let misura = dopo("--misura").unwrap_or_else(|| "960x540".into());
-        let (l, a) = misura.split_once('x').context("misura: LARGHEZZAxALTEZZA")?;
-        let quali = arg
-            .iter()
-            .position(|a| a == "--foto")
+    let misura = |normale: &str| -> anyhow::Result<UVec2> {
+        let m = dopo("--misura").unwrap_or_else(|| normale.into());
+        let (l, a) = m.split_once('x').context("misura: LARGHEZZAxALTEZZA")?;
+        Ok(UVec2::new(l.parse()?, a.parse()?))
+    };
+    // nomi separati da virgole dopo la cartella; niente = tutti
+    let quali = |opzione: &str| -> Vec<String> {
+        arg.iter()
+            .position(|a| a == opzione)
             .and_then(|i| arg.get(i + 2))
             .filter(|q| !q.starts_with("--"))
             .map(|q| q.split(',').map(str::to_string).collect())
-            .unwrap_or_default();
+            .unwrap_or_default()
+    };
+    if let Some(cartella) = dopo("--schermate") {
+        return sg_gioco::schermate::fotografa(sg_gioco::schermate::Opzioni {
+            cartella: cartella.into(),
+            quali: quali("--schermate"),
+            misura: misura("1920x1080")?,
+            sfondo: dopo("--sfondo").map(PathBuf::from),
+        });
+    }
+    if let Some(cartella) = dopo("--foto") {
         let mut scelte = Impostazioni::default();
         scelte.grafica.profilo = match dopo("--profilo") {
             Some(p) => Some(Profilo::da_chiave(&p).with_context(|| format!("profilo sconosciuto: {p}"))?),
@@ -43,12 +59,13 @@ fn main() -> anyhow::Result<()> {
         return app::fotografa(Opzioni {
             inquadrature: PathBuf::from(env!("CARGO_MANIFEST_DIR"))
                 .join("../../../tools/grafica/inquadrature.json"),
-            quali,
+            quali: quali("--foto"),
             cartella: cartella.into(),
-            misura: UVec2::new(l.parse()?, a.parse()?),
+            misura: misura("960x540")?,
             scala: dopo("--scala").map_or(Ok(0.67), |s| s.parse())?,
             attesa: dopo("--attesa").map_or(Ok(24), |s| s.parse())?,
             scelte,
+            strumenti: arg.iter().any(|a| a == "--strumenti"),
         });
     }
     let prova = if arg.iter().any(|a| a == "--benchmark") {

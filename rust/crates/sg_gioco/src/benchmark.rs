@@ -100,13 +100,9 @@ pub struct Benchmark {
 }
 
 impl Benchmark {
-    /// Avvio da riga di comando: si parte subito e alla fine si chiude.
-    pub fn da_riga(prova: Option<Tipo>) -> Self {
-        Self {
-            richiesto: prova,
-            poi_esci: prova.is_some(),
-            ..default()
-        }
+    /// Da far partire appena il gioco è pronto (avvio da riga di comando): alla fine si chiude tutto.
+    pub fn all_avvio(richiesto: Option<Tipo>) -> Self {
+        Self { richiesto, poi_esci: richiesto.is_some(), ..default() }
     }
     pub fn in_corso(&self) -> bool {
         self.corso.is_some()

@@ -17,6 +17,7 @@ sg_fisica.workspace = true
 sg_audio.workspace = true
 sg_grafica.workspace = true
 sg_mondo.workspace = true
+sg_ui.workspace = true
 big_space.workspace = true
 anyhow.workspace = true
 serde.workspace = true

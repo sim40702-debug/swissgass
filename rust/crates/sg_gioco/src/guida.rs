@@ -7,6 +7,7 @@ use sg_fisica::{Comandi, IdVeicolo, PuntoStrada, Simulatore, Suolo, SuoloMondo};
 use sg_mondo::magazzino::distanza;
 use sg_mondo::pezzi::MarciapiediPronti;
 use sg_mondo::{Magazzino, spazio::PosizioneOcchio};
+use sg_ui::{Azione, Tastiera};
 use std::collections::HashSet;
 
 /// Il mondo come lo vede la fisica.
@@ -89,7 +90,7 @@ pub fn metti_su_strada(guida: &mut Guida, suolo: &mut SuoloVivo, mag: &Magazzino
     Some(p)
 }
 
-fn tasti(tasti: Res<ButtonInput<KeyCode>>, mut guida: ResMut<Guida>) {
+fn tasti(tasti: Res<ButtonInput<KeyCode>>, tastiera: Res<Tastiera>, mut guida: ResMut<Guida>) {
     if let Some(c) = guida.fissi {
         guida.comandi = c;
         return;
@@ -102,14 +103,14 @@ fn tasti(tasti: Res<ButtonInput<KeyCode>>, mut guida: ResMut<Guida>) {
         guida.comandi = Comandi { gas: c.gas, freno_davanti: c.freno, sterzo: c.sterzo, ..Comandi::default() };
         return;
     }
-    let p = |k: &[KeyCode]| if k.iter().any(|k| tasti.pressed(*k)) { 1.0 } else { 0.0 };
+    let p = |a: Azione| if tastiera.premuto(&tasti, a) { 1.0 } else { 0.0 };
     guida.comandi = Comandi {
-        gas: p(&[KeyCode::ArrowUp, KeyCode::KeyW]),
-        freno_davanti: p(&[KeyCode::ArrowDown, KeyCode::KeyS]),
-        freno_dietro: p(&[KeyCode::Space]),
-        sterzo: p(&[KeyCode::ArrowRight, KeyCode::KeyD]) - p(&[KeyCode::ArrowLeft, KeyCode::KeyA]),
-        peso_dietro: p(&[KeyCode::ShiftLeft, KeyCode::ShiftRight]),
-        peso_avanti: p(&[KeyCode::KeyE]),
+        gas: p(Azione::Gas),
+        freno_davanti: p(Azione::Freno),
+        freno_dietro: p(Azione::FrenoDietro),
+        sterzo: p(Azione::Destra) - p(Azione::Sinistra),
+        peso_dietro: p(Azione::PesoDietro),
+        peso_avanti: p(Azione::PesoAvanti),
     };
 }
 
@@ -155,6 +156,7 @@ impl Plugin for GuidaPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Guida>()
             .init_resource::<SuoloVivo>()
+            .init_resource::<Tastiera>()
             .add_systems(Update, (tasti, marciapiedi, avanza).chain().in_set(Muovi));
     }
 }
