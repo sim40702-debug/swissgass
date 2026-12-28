@@ -88,16 +88,16 @@ const fasce = await pagina.evaluate(() => {
     let peggio = 0;
     for (let c = 0; c + 96 <= w; c += 96) {
       const r = [];
-      for (let y = Math.floor(h * 0.72); y < h; y++) { let s = 0; for (let x = c; x < c + 96; x++) { const i = (y * w + x) * 4; s += v(a[i]) + v(a[i + 1]) + v(a[i + 2]); } r.push(s / 288); }
+      for (let y = Math.floor(h * 0.72); y < h; y++) { let s = 0; for (let x = c; x < c + 96; x++) { const i = (y * w + x) * 4; s += a[i] + a[i + 1] + a[i + 2]; } r.push(v(s / 288)); }
       // un gradino = differenza tra due righe vicine molto diversa dalla pendenza li' attorno
       for (let k = 4; k + 5 < r.length; k++) peggio = Math.max(peggio, Math.abs(r[k + 1] - r[k] - (r[k + 5] - r[k - 4]) / 9));
     }
     return +peggio.toFixed(2);
   };
-  // controprova: la stessa immagine con un quarto dei livelli deve risultare a fasce
-  return { gradino_peggiore: misura((x) => x), controprova: misura((x) => Math.round(x / 4) * 4) };
+  // controprova: la stessa sfumatura arrotondata a 8 bit (cioe' a fasce di un livello) deve superare il limite
+  return { gradino_peggiore: misura((x) => x), controprova: misura(Math.round) };
 });
-controlla(fasce.gradino_peggiore < 0.3 && fasce.controprova > fasce.gradino_peggiore * 2, "fasce: gradino peggiore " + fasce.gradino_peggiore + " su 255 (limite 0.3; la stessa immagine a fasce darebbe " + fasce.controprova + ")");
+controlla(fasce.gradino_peggiore < 0.3 && fasce.controprova > 0.6, "fasce: gradino peggiore " + fasce.gradino_peggiore + " su 255 (limite 0.3; la stessa sfumatura a fasce darebbe " + fasce.controprova + ")");
 
 // --- 3. scie
 await vai("raggi_bosco_mattino");
