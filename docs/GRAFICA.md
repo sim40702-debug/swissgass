@@ -151,7 +151,8 @@ Ogni modulo esporta `PRESET` e `creaX(ctx)`; il contratto preciso è nel comment
 
 ## 5. Inquadrature fisse e misure
 
-`tools/grafica/inquadrature.json` (8 inquadrature, coprono S1–S9; S10 è in tutte perché la moto è sempre in vista):
+`tools/grafica/inquadrature.json`: 25 inquadrature. Le prime 8 sono quelle di partenza (coprono S1–S9; S10 è in tutte
+perché la moto è sempre in vista); le altre sono state aggiunte dai subagent per le loro aree.
 
 | id | Ambiente | Ora | Meteo |
 |---|---|---|---|
@@ -163,6 +164,13 @@ Ogni modulo esporta `PRESET` e `creaX(ctx)`; il contratto preciso è nel comment
 | `diga_verzasca` | S7 strada della diga, Lago di Vogorno | 10:00 | sereno |
 | `valle_nebbia` | S8 Lavertezzo | 07:30 | nebbia |
 | `panorama` | S9 Locarno dalla collina | 16:30 | sereno |
+| `galleria_profonda`, `galleria_uscita` | S6 in profondità e verso l'uscita | giorno | sereno |
+| `viale_vicino`, `bosco_vicino`, `prato_vicino` | S2/S8 alberi, bosco ed erba da vicino | giorno | sereno |
+| `semaforo_crepuscolo`, `lampioni_notte`, `vetrine_notte` | S4/S5 luci di sera e di notte | sera, notte | sereno |
+| `riva_giorno`, `strada_bagnata_notte` | S2 riva del lago; S3 piazzale bagnato | giorno, notte | sereno, pioggia |
+| `facciata_vicina` | S4 facciata da vicino | giorno | sereno |
+| `raggi_bosco_mattino`, `nebbia_valle`, `controluce_tramonto`, `lampioni_nebbia` | S8/S9/S2/S4 luce volumetrica | mattino, sera, notte | sereno, nebbia |
+| `valle_neve`, `piazza_neve` | S8 e S1 con la neve | giorno | neve intensa, neve leggera |
 
 ```
 node tools/grafica/misura.mjs <cartella_uscita> <bassa|media|alta|ultra> [id,id|tutte] [larghezza=960] [altezza=540]
@@ -174,7 +182,9 @@ Scrive gli screenshot (senza interfaccia; con `UI=1` la lascia) e `misure_<quali
 texture, buffer e renderbuffer), errori di console. Una passata di 8 inquadrature dura 15–20 minuti in Alta: per provare
 una modifica si misurano solo le 1–3 inquadrature che la riguardano.
 
-Misure "prima" (codice originale, commit `cb00bc0`): `docs/grafica/prima/`. Misure dopo ogni unione: `docs/grafica/dopo_*`.
+`EFFETTI=1` aggiunge, per ogni inquadratura, il costo di ogni effetto (lo spegne dal menu e rimisura).
+
+Misure "prima" (codice originale, commit `cb00bc0`): `docs/grafica/prima/`. Misure finali: `docs/grafica/dopo/`. Prima e dopo affiancati, per ogni inquadratura: `docs/grafica/confronto/`.
 
 ## 6. Chi tocca quali file
 
@@ -241,7 +251,8 @@ salvataggi e interfaccia.
 Scritti da ogni subagent in `docs/grafica/istanze.md`, `pbr.md`, `riflessi.md`, `bagliore.md`, `volumetrica.md`, `colore.md`, `gallerie.md`, `natura.md`, `edifici.md`.
 
 Prove della grafica (oltre a `tools/anteprima_prova/prova_locarno|stazione|luoghi.mjs`, esito 0):
-`tools/grafica/prova_gallerie.mjs`, `prova_riflessi.mjs`, `prova_bagliore.mjs` (uso: `node <prova> <cartella_uscita> [qualita]`).
+`tools/grafica/prova_gallerie.mjs`, `prova_riflessi.mjs`, `prova_bagliore.mjs`, `prova_volumetrica.mjs`, `prova_colore.mjs`, `prova_edifici.mjs`, `prova_natura.mjs` (uso: `node <prova> <cartella_uscita> [qualita]`; l'uso preciso è in testa a ogni file).
+`tools/grafica/impacchetta.sh` prepara il pacchetto Windows da provare a partire da quello ufficiale estratto.
 Su questa macchina carica una prova può cadere per tempo scaduto o memoria: si ripete prima di cercare un guasto.
 
 Regole nate dalle unioni (valgono per tutti i moduli):
@@ -255,4 +266,98 @@ Regole nate dalle unioni (valgono per tutti i moduli):
 
 ## 10. Stato per scena e misure
 
-Da compilare dopo ogni ondata (vedi `docs/grafica/`).
+Stato finale del ramo `grafica-v2`. Tutto ciò che segue è stato avviato e guardato su questa macchina **senza scheda video**
+(Chromium con SwiftShader, 1–3 fotogrammi al secondo) e solo nella regione di Locarno, l'unica con i dati disponibili qui.
+
+### 10.1 Stato per scena
+
+✔ = applicato e guardato · — = non necessario (motivo nella cella) · ✎ = da finire.
+Colonne: 1 istanze e livelli di dettaglio · 2 materiali PBR · 3 riflessi planari · 4 emissivi e bagliore · 5 luce volumetrica ·
+6 colore · più le tre aree aggiunte a lavori in corso (gallerie, natura, rilievo di edifici e arredo).
+
+| Scena | 1 Istanze | 2 PBR | 3 Riflessi | 4 Emissivi e bagliore | 5 Volumetrica | 6 Colore | Aree extra |
+|---|---|---|---|---|---|---|---|
+| S1 Centro storico | ✔ arredo, dettagli, segnali | ✔ pavé, intonaci, tetti | ✔ strada bagnata; acqua — non c'è acqua in vista | ✔ finestre, vetrine, lampioni | ✔ foschia, coni dei lampioni | ✔ | ✔ rilievo delle facciate e dei portici |
+| S2 Lungolago e lago | ✔ alberi, panchine, ringhiere | ✔ | ✔ lago, riva, strada bagnata | ✔ lampioni, semafori | ✔ foschia sul lago, controluce | ✔ | ✔ alberi e palme veri, arredo ricco |
+| S3 Stazione | ✔ arredo attorno; edificio — è un modello unico | ✔ | ✔ piazzale bagnato | ✔ tettoie, finestre, treni | ✔ | ✔ | rilievo — l'edificio ha già un modello dettagliato suo (`stazione_disegno.js`) |
+| S4 Quartieri e paesi | ✔ | ✔ | ✔ strada bagnata | ✔ finestre, vetrine, lampioni | ✔ | ✔ | ✔ rilievo delle facciate, arredo |
+| S5 Strade, A13, ponti | ✔ segnali, guardrail, lampioni | ✔ asfalto, cemento, segni | ✔ strada bagnata | ✔ semafori, lampioni, cartelli | ✔ | ✔ | ✔ guardrail, New Jersey e ringhiere ricche |
+| S6 Gallerie | — dentro ci sono 84–95 chiamate di disegno in tutto | ✔ cemento, asfalto | — niente cielo né acqua: spenti in profondità | ✔ lampade, luce sulle pareti | — spenta in profondità di proposito (la luce del sole non attraversa i muri); ✔ all'imbocco | ✔ variante galleria | ✔ in galleria non si disegna il mondo esterno |
+| S7 Valle Verzasca, diga | ✔ | ✔ roccia, calcestruzzo, rustici | ✔ Lago di Vogorno | ✔ finestre dei rustici | ✔ | ✔ | ✔ natura, rilievo dei rustici |
+| S8 Montagna, boschi, fiumi | ✔ | ✔ terreno, roccia, pietrisco | — fiumi e torrenti seguono il terreno, non sono piani: riflettono il cielo dalla mappa d'ambiente | — non ci sono luci (le case isolate hanno le finestre) | ✔ bruma di valle; raggi tra gli alberi ✎ poco visibili | ✔ | ✔ alberi, erba, felci, massi, tronchi |
+| S9 Panorama e lontano | ✔ sagome lontane | ✔ | ✔ lago | ✔ luci lontane | ✔ foschia con la distanza | ✔ | rilievo — oltre 150 m non si vede |
+| S10 Veicoli | — uno o pochi veicoli in scena | ✔ grana e ruvidità; vetri e fanali lisci di proposito | ✔ compaiono nei riflessi | ✔ fari e stop | ✔ come il resto della scena | ✔ | — |
+| S11 Trasporti | — pochi convogli | ✔ | ✔ compaiono nei riflessi | ✔ finestre e luci | ✔ | ✔ | — |
+| S12 Garage, menu, HUD | — non sono scene 3D: HTML sopra il canvas, fuori dalla catena. Leggibilità controllata su giorno, notte, nebbia e galleria | | | | | | |
+
+Condizioni guardate: giorno, tramonto, crepuscolo, notte; sereno, variabile, nebbia, pioggia intensa, neve leggera e intensa.
+
+### 10.2 Da finire o non verificato
+
+- **FPS su una scheda video vera**: non misurabili qui. L'obiettivo dei 60 FPS in Alta va provato sul PC di destinazione.
+- **Alta all'aperto**: su questa macchina è più lenta dell'originale in 8 inquadrature su 23 (tabella sotto). Se su un PC vero non
+  tiene i 60 FPS, si spengono nell'ordine: "Materiali: rilievo, usura e sporco", "Riflessi", "Raggi di luce e foschia" (10.4).
+- **Ultra**: disegna in 4K; qui è molto più lenta dell'originale. Guardata in 8 inquadrature, senza prove automatiche.
+- **In movimento**: passaggi di livello di dettaglio, dissolvenze, ingresso e uscita dalle gallerie guidando non sono stati
+  guardati dal vivo (solo fotogrammi fermi e prove automatiche a passi).
+- **Altre 18 regioni**: stesso codice, ma senza dati non si possono provare qui.
+- **Insegne dei negozi**: sono fasce luminose senza scritta. I cartelli stradali sono leggibili.
+- **Raggi di luce tra gli alberi**: si vedono poco, domina la foschia in controluce (`BRILLIO`, `RAGGI` in `volumetrica.js`).
+- **Trasparenze senza profondità** (fumo, vetri): con la nebbia, davanti al cielo, sbiadiscono.
+- **Ombra dei monti**: vale per la foschia, non per le superfici in valle (la mappa delle ombre copre 55 m).
+- **Alberi alti nel riflesso del lago**: i conteggi tornano, ma nelle immagini non si distinguono con certezza.
+- **Balconi**: qualche soletta attraversa il muro della casa confinante (per esempio a 1214, −240); c'era già prima.
+- **Resti dell'area istanze**: `edifici.js` ha ancora molte chiamate di disegno; il terreno resta a 1,6–2,8 milioni di triangoli.
+- **Neve**: guardata solo in Bassa (valle con neve intensa, piazza con neve leggera).
+- **Lago scuro in Bassa**: senza riflessi il lago è molto scuro, di giorno e al crepuscolo; c'era già prima del colore.
+- **Pacchetto Windows**: preparato con `tools/grafica/impacchetta.sh`; l'eseguibile Windows non si può avviare qui (vedi 10.5).
+
+### 10.3 Misure per preset: gioco originale → stato finale
+
+Misure **affiancate** (originale e finale lanciati insieme), 960x540, mediana delle inquadrature. I tempi sono presi prima
+dell'unione del colore, che costa meno dell'1%. Tabelle complete: `docs/grafica/dopo/misure_finali.md`.
+
+| Preset | FPS (mediana) | ms per fotogramma (mediana) | Variazione del tempo: mediana (minimo, massimo) | Disegni (mediana) | Triangoli (mediana) | Memoria GPU MB (mediana) |
+|---|---|---|---|---|---|---|
+| Bassa | 4.32 → 4.95 | 232 → 202 | -12% (da -87% a +3%) | 1060 → 456 | 2691k → 1556k | 574 → 415 |
+| Media | 2.04 → 1.95 | 491 → 513 | +11% (da -81% a +22%) | 1676 → 842 | 4105k → 2793k | 725 → 646 |
+| Alta | 1.32 → 1.37 | 760 → 732 | +0% (da -85% a +33%) | 2111 → 1054 | 6025k → 3763k | 1040 → 947 |
+| Ultra | 0.71 → 0.48 | 1423 → 2080 | +48% (da -65% a +102%) | 2020 → 937 | 7712k → 4087k | 1216 → 1112 |
+
+Su questa macchina i pixel li calcola il processore: il costo per pixel (materiali, riflessi, foschia) pesa molto più che
+su una scheda video, e il risparmio di chiamate di disegno molto meno. I numeri sono quindi prudenti per Media, Alta e Ultra.
+Il gioco ha già la risoluzione adattiva (`gioco.js`): sotto i 26 FPS abbassa la risoluzione fino al 50%.
+
+- **Bassa**: più veloce dell'originale in 22 inquadrature su 23 (l'altra è +3%, dentro il rumore).
+- **Alta**: gallerie −82/−85%; boschi, prati e notte da −19% a +4%; lungolago, A13 con pioggia, diga, viale, riva e controluce
+  da +21% a +33%; piazza +17%, crepuscolo +15%.
+- Chiamate di disegno dimezzate, triangoli −35/−45% e memoria GPU in calo in tutti i preset.
+
+### 10.4 Costo di ogni effetto in Alta
+
+Misurato spegnendo un effetto alla volta dal menu (`EFFETTI=1`), su piazza, lungolago e A13 con pioggia; rumore circa ±5%.
+Dati: `docs/grafica/dopo/costo_effetti_alta.json`.
+
+| Effetto (Impostazioni > Effetti grafici) | Costo sul fotogramma |
+|---|---|
+| Materiali: rilievo, usura e sporco | +10–12% |
+| Riflessi su acqua e asfalto bagnato | +8–10% quando sono attivi |
+| Raggi di luce e foschia | +3–5% |
+| Edifici e arredo: rilievo vero da vicino | 0–6% |
+| Bordi lisci, ombre di contatto, bagliore, colore, vignettatura, grana | dentro il rumore |
+
+### 10.5 Prove sullo stato finale
+
+Eseguite sullo stato finale, tutte in Alta salvo dove indicato:
+
+| Prova | Esito |
+|---|---|
+| `tools/anteprima_prova/prova_locarno.mjs`, `prova_stazione.mjs`, `prova_luoghi.mjs` | passano |
+| `tools/anteprima_prova/prova_quote.mjs` | come nell'originale: esce con 1 anche sul codice di partenza; scalini 2, peggiore 0,241 m, identici |
+| `tools/grafica/prova_colore.mjs` (Alta e Bassa) | passa |
+| `tools/grafica/prova_volumetrica.mjs`, `prova_gallerie.mjs`, `prova_riflessi.mjs`, `prova_bagliore.mjs` | passano |
+| `tools/grafica/prova_edifici.mjs`, `prova_natura.mjs` | passano |
+| Screenshot guardati | Alta 23, Bassa 25, Media 8, Ultra 8 (Ultra prima dell'ultimo ritocco di colore) |
+| App Electron vera (protocollo `app://`, cartella del pacchetto) | parte, disegna Piazza Grande in Alta senza errori di pagina; avviata con Electron per Linux, non con l'eseguibile Windows |
+
+`prova_guida.mjs` esce con 1 già sul codice originale e non è stata usata come criterio.

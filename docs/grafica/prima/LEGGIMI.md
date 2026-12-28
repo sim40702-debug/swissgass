@@ -1,13 +1,10 @@
-# Misure "prima"
+# Misure e screenshot "prima"
 
-Stato originale del gioco (commit cb00bc0), misurato con `tools/grafica/misura.mjs` a 960x540.
+Gioco originale (commit `cb00bc0`), misurato **insieme** allo stato finale (i due giochi lanciati affiancati sulla stessa
+macchina, così il carico è lo stesso). 960x540, Chromium con SwiftShader: non c'è scheda video, quindi i tempi valgono
+solo come confronto tra prima e dopo, non come FPS reali.
 
-- `misure_alta.*`, `misure_bassa.*`: le 8 inquadrature iniziali.
-- `misure_alta_nuove.*`, `misure_bassa_nuove.*`: le 7 inquadrature aggiunte dopo (gallerie, notte, riva, strada bagnata).
-- `misure_media.*`: tutte le 15 inquadrature in Media.
-- Ultra: da rifare, la misura e' stata interrotta dal carico della macchina.
+- `alta/`, `bassa/`: 23 inquadrature. `media/`, `ultra/`: le 8 inquadrature di partenza.
+- `misure_<preset>.json` e `.md`: FPS, ms per fotogramma, chiamate di disegno, triangoli, memoria GPU stimata.
 
-Attenzione ai tempi: questa macchina non ha scheda video (SwiftShader) e le misure delle
-inquadrature nuove sono state fatte mentre lavoravano altri processi. Valgono chiamate di
-disegno, triangoli e memoria; i millisecondi di `misure_alta_nuove` non sono attendibili
-(valori di 4-10 secondi dovuti al carico).
+Lo stato finale è in `../dopo/`, i confronti affiancati in `../confronto/`.

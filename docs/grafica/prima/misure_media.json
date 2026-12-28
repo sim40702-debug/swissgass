@@ -1,8 +1,8 @@
 {
- "data": "2026-12-27T22:44:08.589Z",
+ "data": "2026-12-28T06:21:42.412Z",
  "qualita": "media",
  "finestra": "960x540",
- "caricamento_s": 37.3,
+ "caricamento_s": 29.5,
  "fotogrammi_misurati": 24,
  "ambiente": {
   "scheda_video": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
@@ -17,26 +17,26 @@
    "nome": "Locarno, Piazza Grande (centro storico, giorno)",
    "ora": 14,
    "meteo": "sereno",
-   "fps": 1.32,
-   "ms_fotogramma": 756.1,
+   "fps": 2.22,
+   "ms_fotogramma": 450.5,
    "ms_mediana": 0.1,
-   "ms_p95": 1631.5,
-   "ms_cpu_js": 5.36,
-   "ms_cpu_invio_disegni": 44.19,
+   "ms_p95": 990.7,
+   "ms_cpu_js": 1.51,
+   "ms_cpu_invio_disegni": 13.58,
    "chiamate": 1379,
    "triangoli": 3603683,
-   "geometrie": 1005,
-   "texture": 106,
+   "geometrie": 1010,
+   "texture": 107,
    "programmi": 132,
    "gpu": {
-    "texture_MB": 269.8,
-    "buffer_MB": 218.1,
+    "texture_MB": 276.6,
+    "buffer_MB": 219.7,
     "renderbuffer_MB": 45.7,
-    "totale_MB": 533.7,
-    "n_texture": 110,
-    "n_buffer": 5658
+    "totale_MB": 542.1,
+    "n_texture": 111,
+    "n_buffer": 5683
    },
-   "heap_js_MB": 733,
+   "heap_js_MB": 729,
    "pixel": [
     960,
     540
@@ -55,38 +55,38 @@
     "strada": ""
    },
    "costruzione_forzata": {
-    "giri": 288,
-    "ms": 39733,
-    "oggetti": "8341:1005:",
+    "giri": 240,
+    "ms": 25120,
+    "oggetti": "8341:1010:",
     "mancanti": []
    },
-   "assestamento_s": 129
+   "assestamento_s": 87
   },
   {
    "id": "lungolago_tramonto",
    "nome": "Lungolago di Locarno (lago, tramonto)",
    "ora": 18.4,
    "meteo": "variabile",
-   "fps": 1.63,
-   "ms_fotogramma": 613.1,
-   "ms_mediana": 0.2,
-   "ms_p95": 1347.3,
-   "ms_cpu_js": 1.83,
-   "ms_cpu_invio_disegni": 42.42,
+   "fps": 2.4,
+   "ms_fotogramma": 416.3,
+   "ms_mediana": 0.1,
+   "ms_p95": 899.7,
+   "ms_cpu_js": 3.24,
+   "ms_cpu_invio_disegni": 23.12,
    "chiamate": 1803,
-   "triangoli": 4009950,
-   "geometrie": 1902,
+   "triangoli": 3992270,
+   "geometrie": 1903,
    "texture": 125,
    "programmi": 134,
    "gpu": {
     "texture_MB": 318.5,
-    "buffer_MB": 311.8,
+    "buffer_MB": 310.6,
     "renderbuffer_MB": 48.7,
-    "totale_MB": 679.1,
+    "totale_MB": 677.9,
     "n_texture": 129,
-    "n_buffer": 10988
+    "n_buffer": 10992
    },
-   "heap_js_MB": 695,
+   "heap_js_MB": 683,
    "pixel": [
     960,
     540
@@ -105,38 +105,38 @@
     "strada": ""
    },
    "costruzione_forzata": {
-    "giri": 84,
-    "ms": 10115,
-    "oggetti": "8512:1902:",
+    "giri": 72,
+    "ms": 5332,
+    "oggetti": "8512:1903:",
     "mancanti": []
    },
-   "assestamento_s": 88
+   "assestamento_s": 62
   },
   {
    "id": "stazione_notte",
    "nome": "Stazione FFS di Locarno (notte)",
    "ora": 22.5,
    "meteo": "sereno",
-   "fps": 0.7,
-   "ms_fotogramma": 1423,
-   "ms_mediana": 112.5,
-   "ms_p95": 2798.3,
-   "ms_cpu_js": 19.73,
-   "ms_cpu_invio_disegni": 59.3,
+   "fps": 1.61,
+   "ms_fotogramma": 620,
+   "ms_mediana": 0.1,
+   "ms_p95": 1346.5,
+   "ms_cpu_js": 1.6,
+   "ms_cpu_invio_disegni": 16.55,
    "chiamate": 1677,
-   "triangoli": 4236400,
+   "triangoli": 4218720,
    "geometrie": 2167,
    "texture": 127,
    "programmi": 135,
    "gpu": {
     "texture_MB": 324.6,
-    "buffer_MB": 318.3,
+    "buffer_MB": 317.1,
     "renderbuffer_MB": 51.7,
-    "totale_MB": 694.7,
+    "totale_MB": 693.5,
     "n_texture": 131,
     "n_buffer": 12459
    },
-   "heap_js_MB": 697,
+   "heap_js_MB": 689,
    "pixel": [
     960,
     540
@@ -156,37 +156,37 @@
    },
    "costruzione_forzata": {
     "giri": 48,
-    "ms": 7325,
+    "ms": 5257,
     "oggetti": "8584:2167:",
     "mancanti": []
    },
-   "assestamento_s": 247
+   "assestamento_s": 81
   },
   {
    "id": "galleria",
    "nome": "Galleria Mappo-Morettina (interno)",
    "ora": 12.5,
    "meteo": "sereno",
-   "fps": 1.38,
-   "ms_fotogramma": 722.8,
+   "fps": 2.1,
+   "ms_fotogramma": 476.3,
    "ms_mediana": 0.1,
-   "ms_p95": 1884.1,
-   "ms_cpu_js": 5.54,
-   "ms_cpu_invio_disegni": 50.23,
+   "ms_p95": 1116.1,
+   "ms_cpu_js": 1.77,
+   "ms_cpu_invio_disegni": 26.45,
    "chiamate": 2416,
    "triangoli": 5101118,
-   "geometrie": 2821,
+   "geometrie": 2820,
    "texture": 141,
    "programmi": 135,
    "gpu": {
     "texture_MB": 351.9,
-    "buffer_MB": 364.4,
+    "buffer_MB": 363.2,
     "renderbuffer_MB": 54.7,
-    "totale_MB": 770.9,
+    "totale_MB": 769.8,
     "n_texture": 145,
-    "n_buffer": 16219
+    "n_buffer": 16215
    },
-   "heap_js_MB": 640,
+   "heap_js_MB": 631,
    "pixel": [
     960,
     540
@@ -205,38 +205,38 @@
     "strada": ""
    },
    "costruzione_forzata": {
-    "giri": 24,
-    "ms": 284871,
-    "oggetti": "8800:2814:",
+    "giri": 60,
+    "ms": 5028,
+    "oggetti": "8953:2820:",
     "mancanti": []
    },
-   "assestamento_s": 352
+   "assestamento_s": 68
   },
   {
    "id": "a13_pioggia",
    "nome": "A13 a Tenero (pioggia intensa, asfalto bagnato)",
    "ora": 16,
    "meteo": "pioggia_intensa",
-   "fps": 1.92,
-   "ms_fotogramma": 520.3,
+   "fps": 2.61,
+   "ms_fotogramma": 383.5,
    "ms_mediana": 0.1,
-   "ms_p95": 1121.6,
-   "ms_cpu_js": 6.09,
-   "ms_cpu_invio_disegni": 33.4,
+   "ms_p95": 844.1,
+   "ms_cpu_js": 1.46,
+   "ms_cpu_invio_disegni": 20.38,
    "chiamate": 1674,
    "triangoli": 3816917,
-   "geometrie": 2849,
+   "geometrie": 2852,
    "texture": 149,
    "programmi": 136,
    "gpu": {
     "texture_MB": 380.3,
-    "buffer_MB": 371.7,
+    "buffer_MB": 371.4,
     "renderbuffer_MB": 57.7,
-    "totale_MB": 809.8,
+    "totale_MB": 809.5,
     "n_texture": 153,
-    "n_buffer": 16485
+    "n_buffer": 16502
    },
-   "heap_js_MB": 659,
+   "heap_js_MB": 676,
    "pixel": [
     960,
     540
@@ -255,38 +255,38 @@
     "strada": ""
    },
    "costruzione_forzata": {
-    "giri": 96,
-    "ms": 327894,
-    "oggetti": "8880:2832:",
+    "giri": 132,
+    "ms": 9867,
+    "oggetti": "8893:2852:",
     "mancanti": []
    },
-   "assestamento_s": 373
+   "assestamento_s": 61
   },
   {
    "id": "diga_verzasca",
    "nome": "Diga di Contra e Lago di Vogorno (mattino)",
    "ora": 10,
    "meteo": "sereno",
-   "fps": 1.27,
-   "ms_fotogramma": 787,
+   "fps": 1.62,
+   "ms_fotogramma": 619.2,
    "ms_mediana": 0.1,
-   "ms_p95": 1840.8,
-   "ms_cpu_js": 1.66,
-   "ms_cpu_invio_disegni": 28.27,
+   "ms_p95": 1325.4,
+   "ms_cpu_js": 1.73,
+   "ms_cpu_invio_disegni": 18.8,
    "chiamate": 805,
    "triangoli": 4469616,
-   "geometrie": 2801,
+   "geometrie": 2804,
    "texture": 150,
    "programmi": 136,
    "gpu": {
     "texture_MB": 386.3,
-    "buffer_MB": 378.5,
+    "buffer_MB": 378.2,
     "renderbuffer_MB": 60.7,
-    "totale_MB": 825.5,
+    "totale_MB": 825.2,
     "n_texture": 154,
-    "n_buffer": 16264
+    "n_buffer": 16281
    },
-   "heap_js_MB": 697,
+   "heap_js_MB": 694,
    "pixel": [
     960,
     540
@@ -305,27 +305,27 @@
     "strada": ""
    },
    "costruzione_forzata": {
-    "giri": 60,
-    "ms": 8227,
-    "oggetti": "8577:2801:",
+    "giri": 48,
+    "ms": 5220,
+    "oggetti": "8577:2804:",
     "mancanti": []
    },
-   "assestamento_s": 103
+   "assestamento_s": 86
   },
   {
    "id": "valle_nebbia",
    "nome": "Valle Verzasca, Lavertezzo (bosco e rustici, nebbia al mattino)",
    "ora": 7.5,
    "meteo": "nebbia",
-   "fps": 1.62,
-   "ms_fotogramma": 617.8,
+   "fps": 1.98,
+   "ms_fotogramma": 506,
    "ms_mediana": 0.1,
-   "ms_p95": 1449.2,
-   "ms_cpu_js": 1.72,
-   "ms_cpu_invio_disegni": 22.37,
+   "ms_p95": 1213,
+   "ms_cpu_js": 1.65,
+   "ms_cpu_invio_disegni": 10.67,
    "chiamate": 348,
    "triangoli": 3869346,
-   "geometrie": 1187,
+   "geometrie": 1186,
    "texture": 144,
    "programmi": 136,
    "gpu": {
@@ -334,9 +334,9 @@
     "renderbuffer_MB": 63.7,
     "totale_MB": 635.2,
     "n_texture": 148,
-    "n_buffer": 8369
+    "n_buffer": 8365
    },
-   "heap_js_MB": 536,
+   "heap_js_MB": 534,
    "pixel": [
     960,
     540
@@ -356,26 +356,26 @@
    },
    "costruzione_forzata": {
     "giri": 48,
-    "ms": 5804,
-    "oggetti": "5686:1187:",
+    "ms": 4164,
+    "oggetti": "5686:1186:",
     "mancanti": []
    },
-   "assestamento_s": 80
+   "assestamento_s": 63
   },
   {
    "id": "panorama",
    "nome": "Panorama su Locarno e il lago da Via Eco, in collina (pomeriggio)",
    "ora": 16.5,
    "meteo": "sereno",
-   "fps": 0.91,
-   "ms_fotogramma": 1102.5,
-   "ms_mediana": 8.1,
-   "ms_p95": 2920,
-   "ms_cpu_js": 2.07,
-   "ms_cpu_invio_disegni": 50.28,
+   "fps": 1.35,
+   "ms_fotogramma": 739.4,
+   "ms_mediana": 1.8,
+   "ms_p95": 1623,
+   "ms_cpu_js": 1.73,
+   "ms_cpu_invio_disegni": 25.52,
    "chiamate": 2022,
    "triangoli": 5020369,
-   "geometrie": 1694,
+   "geometrie": 1695,
    "texture": 150,
    "programmi": 136,
    "gpu": {
@@ -384,9 +384,9 @@
     "renderbuffer_MB": 66.7,
     "totale_MB": 756.5,
     "n_texture": 154,
-    "n_buffer": 10987
+    "n_buffer": 10991
    },
-   "heap_js_MB": 796,
+   "heap_js_MB": 701,
    "pixel": [
     960,
     540
@@ -405,362 +405,12 @@
     "strada": ""
    },
    "costruzione_forzata": {
-    "giri": 276,
-    "ms": 54463,
-    "oggetti": "8684:1694:",
-    "mancanti": []
-   },
-   "assestamento_s": 506
-  },
-  {
-   "id": "galleria_profonda",
-   "nome": "Galleria Mappo-Morettina, in profondita' sotto Locarno",
-   "ora": 12.5,
-   "meteo": "sereno",
-   "fps": 1.2,
-   "ms_fotogramma": 830.1,
-   "ms_mediana": 0.2,
-   "ms_p95": 2141,
-   "ms_cpu_js": 14.04,
-   "ms_cpu_invio_disegni": 65.7,
-   "chiamate": 2050,
-   "triangoli": 4806677,
-   "geometrie": 2058,
-   "texture": 151,
-   "programmi": 136,
-   "gpu": {
-    "texture_MB": 378.5,
-    "buffer_MB": 329.7,
-    "renderbuffer_MB": 69.7,
-    "totale_MB": 778,
-    "n_texture": 155,
-    "n_buffer": 12804
-   },
-   "heap_js_MB": 697,
-   "pixel": [
-    960,
-    540
-   ],
-   "posa": {
-    "moto": [
-     776.6,
-     204.2,
-     -973
-    ],
-    "telecamera": [
-     780.2,
-     206.4,
-     -977.8
-    ],
-    "strada": ""
-   },
-   "costruzione_forzata": {
-    "giri": 60,
-    "ms": 9254,
-    "oggetti": "8814:2057:",
-    "mancanti": []
-   },
-   "assestamento_s": 179
-  },
-  {
-   "id": "galleria_uscita",
-   "nome": "Galleria della A2 a Biasca, a 90 m dall'uscita",
-   "ora": 14,
-   "meteo": "sereno",
-   "fps": 2.08,
-   "ms_fotogramma": 480.7,
-   "ms_mediana": 1.3,
-   "ms_p95": 1199.5,
-   "ms_cpu_js": 2.19,
-   "ms_cpu_invio_disegni": 17.58,
-   "chiamate": 362,
-   "triangoli": 3356437,
-   "geometrie": 839,
-   "texture": 140,
-   "programmi": 136,
-   "gpu": {
-    "texture_MB": 303.1,
-    "buffer_MB": 238.7,
-    "renderbuffer_MB": 72.7,
-    "totale_MB": 614.5,
-    "n_texture": 144,
-    "n_buffer": 6630
-   },
-   "heap_js_MB": 684,
-   "pixel": [
-    960,
-    540
-   ],
-   "posa": {
-    "moto": [
-     11090.9,
-     453.2,
-     2720.5
-    ],
-    "telecamera": [
-     11085.6,
-     455.4,
-     2723.4
-    ],
-    "strada": ""
-   },
-   "costruzione_forzata": {
-    "giri": 132,
-    "ms": 13261,
-    "oggetti": "6951:839:",
-    "mancanti": []
-   },
-   "assestamento_s": 80
-  },
-  {
-   "id": "semaforo_crepuscolo",
-   "nome": "Semafori e lampioni vicino alla stazione, al crepuscolo",
-   "ora": 18.9,
-   "meteo": "sereno",
-   "fps": 1.64,
-   "ms_fotogramma": 610.6,
-   "ms_mediana": 0.1,
-   "ms_p95": 1397.6,
-   "ms_cpu_js": 1.72,
-   "ms_cpu_invio_disegni": 33.04,
-   "chiamate": 2123,
-   "triangoli": 4328313,
-   "geometrie": 1572,
-   "texture": 148,
-   "programmi": 136,
-   "gpu": {
-    "texture_MB": 356.6,
-    "buffer_MB": 302.9,
-    "renderbuffer_MB": 75.7,
-    "totale_MB": 735.3,
-    "n_texture": 152,
-    "n_buffer": 10240
-   },
-   "heap_js_MB": 1036,
-   "pixel": [
-    960,
-    540
-   ],
-   "posa": {
-    "moto": [
-     1200.5,
-     196.7,
-     -131.3
-    ],
-    "telecamera": [
-     1196,
-     199.7,
-     -123.5
-    ],
-    "strada": ""
-   },
-   "costruzione_forzata": {
     "giri": 216,
-    "ms": 37943,
-    "oggetti": "8555:1572:",
+    "ms": 34038,
+    "oggetti": "8684:1695:",
     "mancanti": []
    },
-   "assestamento_s": 119
-  },
-  {
-   "id": "lampioni_notte",
-   "nome": "Via con lampioni a Solduno (notte)",
-   "ora": 22.5,
-   "meteo": "sereno",
-   "fps": 1.33,
-   "ms_fotogramma": 753.9,
-   "ms_mediana": 0.1,
-   "ms_p95": 1788.4,
-   "ms_cpu_js": 2.34,
-   "ms_cpu_invio_disegni": 42.93,
-   "chiamate": 2113,
-   "triangoli": 4287140,
-   "geometrie": 2520,
-   "texture": 154,
-   "programmi": 136,
-   "gpu": {
-    "texture_MB": 390.4,
-    "buffer_MB": 371.4,
-    "renderbuffer_MB": 78.7,
-    "totale_MB": 840.6,
-    "n_texture": 158,
-    "n_buffer": 15087
-   },
-   "heap_js_MB": 691,
-   "pixel": [
-    960,
-    540
-   ],
-   "posa": {
-    "moto": [
-     427.3,
-     208.9,
-     279.5
-    ],
-    "telecamera": [
-     436.2,
-     211.9,
-     280.7
-    ],
-    "strada": ""
-   },
-   "costruzione_forzata": {
-    "giri": 60,
-    "ms": 7910,
-    "oggetti": "8739:2520:",
-    "mancanti": []
-   },
-   "assestamento_s": 107
-  },
-  {
-   "id": "vetrine_notte",
-   "nome": "Via del centro con vetrine e insegne (notte)",
-   "ora": 22.5,
-   "meteo": "sereno",
-   "fps": 1.36,
-   "ms_fotogramma": 734.7,
-   "ms_mediana": 0.1,
-   "ms_p95": 1676.7,
-   "ms_cpu_js": 1.97,
-   "ms_cpu_invio_disegni": 26.68,
-   "chiamate": 1292,
-   "triangoli": 4325616,
-   "geometrie": 2631,
-   "texture": 154,
-   "programmi": 136,
-   "gpu": {
-    "texture_MB": 390.4,
-    "buffer_MB": 372.8,
-    "renderbuffer_MB": 78.7,
-    "totale_MB": 842,
-    "n_texture": 158,
-    "n_buffer": 15689
-   },
-   "heap_js_MB": 693,
-   "pixel": [
-    960,
-    540
-   ],
-   "posa": {
-    "moto": [
-     1151.7,
-     202.9,
-     -280.8
-    ],
-    "telecamera": [
-     1148.2,
-     205.1,
-     -271.8
-    ],
-    "strada": ""
-   },
-   "costruzione_forzata": {
-    "giri": 48,
-    "ms": 5544,
-    "oggetti": "8767:2631:",
-    "mancanti": []
-   },
-   "assestamento_s": 138
-  },
-  {
-   "id": "riva_giorno",
-   "nome": "Lago Maggiore dalla riva di Locarno, case riflesse (sera, sole basso)",
-   "ora": 17.2,
-   "meteo": "sereno",
-   "fps": 1.58,
-   "ms_fotogramma": 632,
-   "ms_mediana": 0.1,
-   "ms_p95": 1349.6,
-   "ms_cpu_js": 1.92,
-   "ms_cpu_invio_disegni": 30.65,
-   "chiamate": 1803,
-   "triangoli": 4210624,
-   "geometrie": 2642,
-   "texture": 155,
-   "programmi": 136,
-   "gpu": {
-    "texture_MB": 396.4,
-    "buffer_MB": 373.6,
-    "renderbuffer_MB": 81.7,
-    "totale_MB": 851.8,
-    "n_texture": 159,
-    "n_buffer": 15753
-   },
-   "heap_js_MB": 705,
-   "pixel": [
-    960,
-    540
-   ],
-   "posa": {
-    "moto": [
-     1246.7,
-     196.5,
-     70.3
-    ],
-    "telecamera": [
-     1276.7,
-     200.5,
-     90.3
-    ],
-    "strada": ""
-   },
-   "costruzione_forzata": {
-    "giri": 48,
-    "ms": 5081,
-    "oggetti": "8778:2642:",
-    "mancanti": []
-   },
-   "assestamento_s": 88
-  },
-  {
-   "id": "strada_bagnata_notte",
-   "nome": "Stazione di Locarno di notte con la pioggia (pozzanghere e finestre accese)",
-   "ora": 22.5,
-   "meteo": "pioggia_leggera",
-   "fps": 0.98,
-   "ms_fotogramma": 1015.8,
-   "ms_mediana": 0.1,
-   "ms_p95": 2251.5,
-   "ms_cpu_js": 2.4,
-   "ms_cpu_invio_disegni": 50.6,
-   "chiamate": 1679,
-   "triangoli": 4203835,
-   "geometrie": 2650,
-   "texture": 156,
-   "programmi": 136,
-   "gpu": {
-    "texture_MB": 402.4,
-    "buffer_MB": 375,
-    "renderbuffer_MB": 84.7,
-    "totale_MB": 862.1,
-    "n_texture": 160,
-    "n_buffer": 15841
-   },
-   "heap_js_MB": 706,
-   "pixel": [
-    960,
-    540
-   ],
-   "posa": {
-    "moto": [
-     1170.6,
-     205.1,
-     -359.3
-    ],
-    "telecamera": [
-     1163.2,
-     208.6,
-     -351.2
-    ],
-    "strada": ""
-   },
-   "costruzione_forzata": {
-    "giri": 48,
-    "ms": 10313,
-    "oggetti": "8799:2650:",
-    "mancanti": []
-   },
-   "assestamento_s": 155
+   "assestamento_s": 136
   }
  ]
 }
