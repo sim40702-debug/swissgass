@@ -58,7 +58,7 @@ export function agganciaRiva(materiale) {
               float grossa = nMeteo(vMeteoPos.xz * 0.35), media = nMeteo(vMeteoPos.xz * 2.3), fina = nMeteo(vMeteoPos.xz * 11.0);
               float ghiaiaR = smoothstep(0.1, 0.4, mR + (grossa - 0.5) * 0.28 + (media - 0.5) * 0.1) * (1.0 - smoothstep(0.7, 1.9, sopraR + (grossa - 0.5) * 0.6));
               float bagnataR = smoothstep(0.5, 0.72, mR + (media - 0.5) * 0.08);
-              vec3 sassi = vec3(0.17, 0.155, 0.13) * (0.45 + 0.6 * media + 0.55 * fina * (1.0 - smoothstep(20.0, 90.0, length(vViewPosition))));
+              vec3 sassi = vec3(0.25, 0.23, 0.195) * (0.45 + 0.6 * media + 0.55 * fina * (1.0 - smoothstep(20.0, 90.0, length(vViewPosition))));
               diffuseColor.rgb = mix(diffuseColor.rgb, sassi * mix(1.0, 0.42, bagnataR), ghiaiaR);
               roughnessFactor = mix(roughnessFactor, mix(0.9, 0.38, bagnataR), ghiaiaR);
               normal = normalize(mix(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, ghiaiaR * 0.75));      // niente spigoli tra piatto e salita

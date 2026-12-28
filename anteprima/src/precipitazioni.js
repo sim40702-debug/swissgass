@@ -117,7 +117,7 @@ export function creaPrecipitazioni(scena, ambiente) {
     uniformi.uScala.value = schermoAltezza / (2 * Math.tan(telecamera.fov * Math.PI / 360));
     // colore: la luce del cielo (di notte scuro)
     const luce = 0.35 + 0.65 * (1 - ambiente.uniformi.notte.value);
-    uniformi.uLuce.value.copy(ambiente.colore.nebbia).lerp(new THREE.Color(1, 1, 1), ambiente.nebbiaVicina !== null ? 0.3 : 0.45).multiplyScalar(luce);   // (con la foschia il cielo dietro e' velato: gocce un po' meno bianche)
+    uniformi.uLuce.value.copy(ambiente.colore.nebbia).lerp(new THREE.Color(1, 1, 1), ambiente.nebbiaVicina !== null ? 0.1 : 0.45).multiplyScalar(luce);   // (con la foschia il cielo dietro e' velato: gocce un po' meno bianche)
     // vento: piu' forte con la perturbazione
     uniformi.uVento.value.set(1.2 + ambiente.pioggia * 2.5, 0.5);
     sistema.pioggia.visible = ambiente.pioggia > 0.01;
