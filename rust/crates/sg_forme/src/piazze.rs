@@ -77,8 +77,18 @@ pub fn piazze(rete: &Rete, id: IdTassello) -> Forma {
                         Vec3::new((q.x - ox) as f32, (q.y - giu) as f32, (q.z - oz) as f32)
                     };
                     // i due versi: il fianco si vede da fuori qualunque sia il verso del contorno
-                    f.quadro([l(a, 0.3), l(b, 0.3), l(b, 0.0), l(a, 0.0)], Vec2::ZERO, &fianco, [0.5, 0.5, 1.0, 1.0]);
-                    f.quadro([l(b, 0.3), l(a, 0.3), l(a, 0.0), l(b, 0.0)], Vec2::ZERO, &fianco, [0.5, 0.5, 1.0, 1.0]);
+                    f.quadro(
+                        [l(a, 0.3), l(b, 0.3), l(b, 0.0), l(a, 0.0)],
+                        Vec2::ZERO,
+                        &fianco,
+                        [0.5, 0.5, 1.0, 1.0],
+                    );
+                    f.quadro(
+                        [l(b, 0.3), l(a, 0.3), l(a, 0.0), l(b, 0.0)],
+                        Vec2::ZERO,
+                        &fianco,
+                        [0.5, 0.5, 1.0, 1.0],
+                    );
                 }
             }
         }
@@ -111,17 +121,28 @@ pub fn pedonali(rete: &Rete, id: IdTassello, terreno: &dyn Fn(f64, f64) -> f64) 
             let l = DVec2::new(b.x - a.x, b.z - a.z).length();
             let m = (a + b) * 0.5;
             let coperto = |i: usize| s.coperti.get(i).is_some_and(|c| *c != 0);
-            if IdTassello::che_contiene(m.x, m.z) != id || (coperto(i) && coperto(i + 1)) || l < 0.01 {
+            if IdTassello::che_contiene(m.x, m.z) != id
+                || (coperto(i) && coperto(i + 1))
+                || l < 0.01
+            {
                 lunga += l;
                 continue;
             }
-            let (ha, hb) = (s.larghezza_in(i) as f64 / 2.0, s.larghezza_in(i + 1) as f64 / 2.0);
+            let (ha, hb) = (
+                s.larghezza_in(i) as f64 / 2.0,
+                s.larghezza_in(i + 1) as f64 / 2.0,
+            );
             let (na, nb) = (lato(i), lato(i + 1));
             let p = |c: DVec3, n: DVec2, h: f64, giu: f64| {
                 locale(DVec2::new(c.x, c.z) + n * h, c.y - giu)
             };
             let (u0, u1) = (lunga as f32, (lunga + l) as f32);
-            let su = [p(a, na, -ha, 0.0), p(b, nb, -hb, 0.0), p(b, nb, hb, 0.0), p(a, na, ha, 0.0)];
+            let su = [
+                p(a, na, -ha, 0.0),
+                p(b, nb, -hb, 0.0),
+                p(b, nb, hb, 0.0),
+                p(a, na, ha, 0.0),
+            ];
             // visto dall'alto: antiorario = a-, a+, b+, b-
             let q = [su[0], su[3], su[2], su[1]];
             let norm = (q[1] - q[0]).cross(q[2] - q[0]).normalize_or(Vec3::Y);
@@ -133,23 +154,41 @@ pub fn pedonali(rete: &Rete, id: IdTassello, terreno: &dyn Fn(f64, f64) -> f64) 
             ];
             let i4: Vec<u32> = (0..4)
                 .map(|k| {
-                    let uv = if pontile { uv[k] } else { Vec2::new(q[k].x, q[k].z) };
+                    let uv = if pontile {
+                        uv[k]
+                    } else {
+                        Vec2::new(q[k].x, q[k].z)
+                    };
                     f.vertice(q[k], norm, uv, &pen, 1.0)
                 })
                 .collect();
             f.indici
                 .extend_from_slice(&[i4[0], i4[1], i4[2], i4[0], i4[2], i4[3]]);
             let spesso = if pontile { 0.35 } else { 0.25 };
-            let bordo = if pontile { Pennello::nuovo(Strato::Legno).tinto([0.7; 3]) } else { Pennello::nuovo(Strato::Granito) };
+            let bordo = if pontile {
+                Pennello::nuovo(Strato::Legno).tinto([0.7; 3])
+            } else {
+                Pennello::nuovo(Strato::Granito)
+            };
             // fianchi
             f.quadro(
-                [p(b, nb, -hb, spesso), p(a, na, -ha, spesso), p(a, na, -ha, 0.0), p(b, nb, -hb, 0.0)],
+                [
+                    p(b, nb, -hb, spesso),
+                    p(a, na, -ha, spesso),
+                    p(a, na, -ha, 0.0),
+                    p(b, nb, -hb, 0.0),
+                ],
                 Vec2::new(u0, 0.0),
                 &bordo,
                 [0.6, 0.6, 1.0, 1.0],
             );
             f.quadro(
-                [p(a, na, ha, spesso), p(b, nb, hb, spesso), p(b, nb, hb, 0.0), p(a, na, ha, 0.0)],
+                [
+                    p(a, na, ha, spesso),
+                    p(b, nb, hb, spesso),
+                    p(b, nb, hb, 0.0),
+                    p(a, na, ha, 0.0),
+                ],
                 Vec2::new(u0, 0.0),
                 &bordo,
                 [0.6, 0.6, 1.0, 1.0],

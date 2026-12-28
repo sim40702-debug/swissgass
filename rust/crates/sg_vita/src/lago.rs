@@ -78,28 +78,45 @@ const FASCIA: f64 = 50.0;
 impl Acque {
     pub fn nuove(s: &Specchio, quota: f64) -> Self {
         let v = |c: &[[f64; 2]]| c.iter().map(|p| DVec2::from(*p)).collect::<Vec<_>>();
-        let contorni: Vec<Vec<DVec2>> = std::iter::once(v(&s.contorno)).chain(s.buchi.iter().map(|b| v(b))).collect();
+        let contorni: Vec<Vec<DVec2>> = std::iter::once(v(&s.contorno))
+            .chain(s.buchi.iter().map(|b| v(b)))
+            .collect();
         let mut fasce: HashMap<i32, Vec<(DVec2, DVec2)>> = HashMap::new();
         for c in &contorni {
             for i in 0..c.len() {
                 let (a, b) = (c[i], c[(i + 1) % c.len()]);
-                for f in (a.y.min(b.y) / FASCIA).floor() as i32..=(a.y.max(b.y) / FASCIA).floor() as i32 {
+                for f in
+                    (a.y.min(b.y) / FASCIA).floor() as i32..=(a.y.max(b.y) / FASCIA).floor() as i32
+                {
                     fasce.entry(f).or_default().push((a, b));
                 }
             }
         }
-        Self { contorni, quota, fasce }
+        Self {
+            contorni,
+            quota,
+            fasce,
+        }
     }
     pub fn dentro(&self, p: DVec2) -> bool {
-        let Some(l) = self.fasce.get(&((p.y / FASCIA).floor() as i32)) else { return false };
-        l.iter().filter(|(a, b)| (a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x).count() % 2 == 1
+        let Some(l) = self.fasce.get(&((p.y / FASCIA).floor() as i32)) else {
+            return false;
+        };
+        l.iter()
+            .filter(|(a, b)| {
+                (a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x
+            })
+            .count()
+            % 2
+            == 1
     }
     /// Acqua tutto attorno, a `r` metri.
     pub fn libera(&self, p: DVec2, r: f64) -> bool {
-        self.dentro(p) && (0..12).all(|k| {
-            let a = f64::from(k) * std::f64::consts::TAU / 12.0;
-            self.dentro(p + DVec2::new(a.cos(), a.sin()) * r)
-        })
+        self.dentro(p)
+            && (0..12).all(|k| {
+                let a = f64::from(k) * std::f64::consts::TAU / 12.0;
+                self.dentro(p + DVec2::new(a.cos(), a.sin()) * r)
+            })
     }
 }
 
@@ -134,7 +151,10 @@ pub fn lago(r: &Regione) -> Lago {
     let q = acque.quota;
     let punto = |x: f64, z: f64| DVec3::new(x, q, z);
     // --- battelli di linea, solo se la linea sta davvero in questo lago
-    if LINEA.iter().all(|(x, z, _)| acque.dentro(DVec2::new(*x, *z))) {
+    if LINEA
+        .iter()
+        .all(|(x, z, _)| acque.dentro(DVec2::new(*x, *z)))
+    {
         let punti: Vec<DVec3> = LINEA.iter().map(|p| punto(p.0, p.1)).collect();
         let percorso = Percorso::dolce(&punti, 12.0, false);
         let soste: Vec<f64> = LINEA
@@ -152,7 +172,10 @@ pub fn lago(r: &Regione) -> Lago {
             l.rotte.push(Rotta {
                 barca: Barca::Battello,
                 percorso: percorso.clone(),
-                moto: Moto::Linea { soste: soste.clone(), velocita: 6.4 },
+                moto: Moto::Linea {
+                    soste: soste.clone(),
+                    velocita: 6.4,
+                },
                 ritardo: 1500.0 * f64::from(k) + 640.0,
                 colore: 24,
             });
@@ -174,7 +197,10 @@ pub fn lago(r: &Regione) -> Lago {
         let n = DVec2::new(-(b - a).y, (b - a).x) / lungo;
         let verso = if acque.dentro(a + n * 6.0) { n } else { -n };
         // paese vicino alla riva?
-        let paese = [15.0, 60.0, 110.0].iter().map(|d| r.urbano.qui(a.x - verso.x * d, a.y - verso.y * d).0).fold(0.0, f32::max);
+        let paese = [15.0, 60.0, 110.0]
+            .iter()
+            .map(|d| r.urbano.qui(a.x - verso.x * d, a.y - verso.y * d).0)
+            .fold(0.0, f32::max);
         if caso.capita(0.06) {
             largo.push(a + verso * f64::from(caso.tra(260.0, 700.0)));
         }
@@ -182,15 +208,31 @@ pub fn lago(r: &Regione) -> Lago {
             continue;
         }
         let p = a + verso * f64::from(caso.tra(28.0, 85.0));
-        if acque.libera(p, 11.0) && l.ormeggiate.iter().all(|o| DVec2::new(o.p.x, o.p.z).distance(p) > 13.0) {
-            let barca = [Barca::Motoscafo, Barca::Vela, Barca::Gozzo][caso.pesato(&[4.0, 5.0, 3.0])];
+        if acque.libera(p, 11.0)
+            && l.ormeggiate
+                .iter()
+                .all(|o| DVec2::new(o.p.x, o.p.z).distance(p) > 13.0)
+        {
+            let barca =
+                [Barca::Motoscafo, Barca::Vela, Barca::Gozzo][caso.pesato(&[4.0, 5.0, 3.0])];
             // alla boa le barche girano tutte con lo stesso vento
             let ang = 0.7 + f64::from(caso.tra(-0.25, 0.25));
-            l.ormeggiate.push(InAcqua { barca, p: punto(p.x, p.y), angolo: ang, velocita: 0.0, colore: caso.intero(7) as u8 });
+            l.ormeggiate.push(InAcqua {
+                barca,
+                p: punto(p.x, p.y),
+                angolo: ang,
+                velocita: 0.0,
+                colore: caso.intero(7) as u8,
+            });
         }
     }
     // --- pontili: una barca per parte ogni pochi metri
-    for (n, m) in r.pedonali.iter().enumerate().filter(|(_, m)| m.tipo == TipoStrada::Pontile && m.punti.len() > 1) {
+    for (n, m) in r
+        .pedonali
+        .iter()
+        .enumerate()
+        .filter(|(_, m)| m.tipo == TipoStrada::Pontile && m.punti.len() > 1)
+    {
         let v = Percorso::nuovo(m.punti.iter().map(|p| DVec3::from(*p)).collect());
         let mut s = 3.0;
         while s < v.lunga() - 1.0 {
@@ -198,12 +240,27 @@ pub fn lago(r: &Regione) -> Lago {
                 let mut caso = Caso::da_posto(n as i64, (s * 10.0) as i64 + lato as i64, 0xB0);
                 let d = v.punto(s + 0.5) - v.punto(s - 0.5);
                 let f = DVec2::new(-d.z, d.x).normalize_or(DVec2::X) * lato;
-                let barca = [Barca::Motoscafo, Barca::Vela, Barca::Gozzo][caso.pesato(&[4.0, 3.0, 4.0])];
+                let barca =
+                    [Barca::Motoscafo, Barca::Vela, Barca::Gozzo][caso.pesato(&[4.0, 3.0, 4.0])];
                 let a = v.punto(s);
-                let p = DVec2::new(a.x, a.z) + f * (f64::from(m.larghezza) / 2.0 + barca.lunga() / 2.0 + 0.5);
-                let libera = [0.0, 0.5, -0.5].iter().all(|k| acque.libera(p + f * (barca.lunga() * k), 1.4));
-                if caso.capita(0.7) && libera && l.ormeggiate.iter().all(|o| DVec2::new(o.p.x, o.p.z).distance(p) > 3.0) {
-                    l.ormeggiate.push(InAcqua { barca, p: punto(p.x, p.y), angolo: angolo(DVec3::new(-f.x, 0.0, -f.y)), velocita: 0.0, colore: caso.intero(7) as u8 });
+                let p = DVec2::new(a.x, a.z)
+                    + f * (f64::from(m.larghezza) / 2.0 + barca.lunga() / 2.0 + 0.5);
+                let libera = [0.0, 0.5, -0.5]
+                    .iter()
+                    .all(|k| acque.libera(p + f * (barca.lunga() * k), 1.4));
+                if caso.capita(0.7)
+                    && libera
+                    && l.ormeggiate
+                        .iter()
+                        .all(|o| DVec2::new(o.p.x, o.p.z).distance(p) > 3.0)
+                {
+                    l.ormeggiate.push(InAcqua {
+                        barca,
+                        p: punto(p.x, p.y),
+                        angolo: angolo(DVec3::new(-f.x, 0.0, -f.y)),
+                        velocita: 0.0,
+                        colore: caso.intero(7) as u8,
+                    });
                 }
             }
             s += 3.4;
@@ -213,7 +270,11 @@ pub fn lago(r: &Regione) -> Lago {
     for (k, c) in largo.iter().enumerate() {
         let mut caso = Caso::da_posto(c.x as i64, c.y as i64, 0xBB);
         let raggio = f64::from(caso.tra(90.0, 190.0));
-        let barca = if k % 3 == 0 { Barca::Motoscafo } else { Barca::Vela };
+        let barca = if k % 3 == 0 {
+            Barca::Motoscafo
+        } else {
+            Barca::Vela
+        };
         let giro: Vec<DVec3> = (0..7)
             .map(|i| {
                 let a = f64::from(i) * std::f64::consts::TAU / 7.0;
@@ -222,11 +283,22 @@ pub fn lago(r: &Regione) -> Lago {
             })
             .collect();
         let percorso = Percorso::dolce(&giro, 8.0, true);
-        if !percorso.punti.iter().step_by(4).all(|p| acque.libera(DVec2::new(p.x, p.z), 25.0)) {
+        if !percorso
+            .punti
+            .iter()
+            .step_by(4)
+            .all(|p| acque.libera(DVec2::new(p.x, p.z), 25.0))
+        {
             continue;
         }
         let velocita = if barca == Barca::Vela { 2.2 } else { 8.5 };
-        l.rotte.push(Rotta { barca, percorso, moto: Moto::Giro { velocita }, ritardo: f64::from(caso.uno()) * 400.0, colore: caso.intero(7) as u8 });
+        l.rotte.push(Rotta {
+            barca,
+            percorso,
+            moto: Moto::Giro { velocita },
+            ritardo: f64::from(caso.uno()) * 400.0,
+            colore: caso.intero(7) as u8,
+        });
     }
     l.quota = q;
     l.acque = Some(acque);
@@ -236,7 +308,11 @@ pub fn lago(r: &Regione) -> Lago {
 /// Metri e verso lungo una linea con soste di un minuto a ogni fermata, avanti e indietro.
 fn con_soste(t: f64, soste: &[f64], v: f64) -> (f64, f64) {
     const SOSTA: f64 = 60.0;
-    let tratti: Vec<(f64, f64)> = soste.windows(2).map(|w| (w[0], w[1])).chain(soste.windows(2).rev().map(|w| (w[1], w[0]))).collect();
+    let tratti: Vec<(f64, f64)> = soste
+        .windows(2)
+        .map(|w| (w[0], w[1]))
+        .chain(soste.windows(2).rev().map(|w| (w[1], w[0])))
+        .collect();
     let durata = |a: f64, b: f64| crate::linea::viaggio(0.0, (b - a).abs(), v, 0.12).1;
     let giro: f64 = tratti.iter().map(|q| durata(q.0, q.1) + SOSTA).sum();
     let mut q = t.rem_euclid(giro.max(1.0));
@@ -265,7 +341,9 @@ impl Lago {
             }
             let dove = |t: f64| match &r.moto {
                 Moto::Linea { soste, velocita } => con_soste(t + r.ritardo, soste, *velocita).0,
-                Moto::Giro { velocita } => (t * velocita + r.ritardo * velocita).rem_euclid(r.percorso.lunga()),
+                Moto::Giro { velocita } => {
+                    (t * velocita + r.ritardo * velocita).rem_euclid(r.percorso.lunga())
+                }
             };
             let s = dove(t);
             let p = r.percorso.punto(s);
@@ -281,7 +359,16 @@ impl Lago {
                 let e = r.percorso.punto(s + 8.0) - r.percorso.punto(s - 8.0);
                 d = if e.dot(d) < 0.0 { -e } else { e };
             }
-            v.push((i as u32, InAcqua { barca: r.barca, p, angolo: angolo(d), velocita, colore: r.colore }));
+            v.push((
+                i as u32,
+                InAcqua {
+                    barca: r.barca,
+                    p,
+                    angolo: angolo(d),
+                    velocita,
+                    colore: r.colore,
+                },
+            ));
         }
         v
     }
@@ -290,6 +377,8 @@ impl Lago {
     }
     /// Per le prove: tutti i punti delle rotte.
     pub fn punti(&self) -> impl Iterator<Item = (Barca, DVec3)> + '_ {
-        self.rotte.iter().flat_map(|r| r.percorso.punti.iter().map(|p| (r.barca, *p)))
+        self.rotte
+            .iter()
+            .flat_map(|r| r.percorso.punti.iter().map(|p| (r.barca, *p)))
     }
 }

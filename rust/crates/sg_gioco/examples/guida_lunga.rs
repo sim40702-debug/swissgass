@@ -19,7 +19,10 @@ fn main() {
     mag.carica_tutte();
     let km: f64 = arg.get(1).map_or(20.0, |s| s.parse().unwrap());
     let mut seme: u32 = arg.get(2).map_or(1, |s| s.parse().unwrap());
-    let id = arg.get(3).and_then(|s| IdVeicolo::da_sigla(s)).unwrap_or(IdVeicolo::Sm450);
+    let id = arg
+        .get(3)
+        .and_then(|s| IdVeicolo::da_sigla(s))
+        .unwrap_or(IdVeicolo::Sm450);
     let mut caso = move || {
         seme = seme.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
         f64::from(seme >> 8) / 16_777_216.0
@@ -32,9 +35,13 @@ fn main() {
         .filter(|s| !s.riempimento && s.punti.len() > 1)
         .map(|s| s.punti[s.punti.len() / 2])
         .collect();
-    let mut guida = Guida { sim: Simulatore::new(id, 1), ..Default::default() };
+    let mut guida = Guida {
+        sim: Simulatore::new(id, 1),
+        ..Default::default()
+    };
     let mut suolo = SuoloVivo::default();
-    let (mut fatti, mut cadute, mut fermi, mut salti, mut sprofonda, mut senza) = (0.0, 0, 0, 0, 0, 0);
+    let (mut fatti, mut cadute, mut fermi, mut salti, mut sprofonda, mut senza) =
+        (0.0, 0, 0, 0, 0, 0);
     let mut giri = 0;
     while fatti < km * 1000.0 && giri < 4000 {
         giri += 1;
@@ -75,14 +82,24 @@ fn main() {
             }
             let v = *guida.sim.veicolo();
             let c = auto.guida(p, v.angolo, v.velocita);
-            let com = Comandi { gas: c.gas, freno_davanti: c.freno, sterzo: c.sterzo, ..Default::default() };
+            let com = Comandi {
+                gas: c.gas,
+                freno_davanti: c.freno,
+                sterzo: c.sterzo,
+                ..Default::default()
+            };
             guida.sim.avanza(1.0 / 60.0, &com, &suolo.suolo);
             let ora = guida.posizione();
-            fatti += DVec3::new(ora.x - prima.x, 0.0, ora.z - prima.z).length().min(3.0);
+            fatti += DVec3::new(ora.x - prima.x, 0.0, ora.z - prima.z)
+                .length()
+                .min(3.0);
             for e in guida.sim.eventi() {
                 if let Evento::Caduta { motivo, kmh } = e {
                     cadute += 1;
-                    println!("caduta {motivo:?} a {kmh:.0} km/h in {:.0} {:.0} ({:.1}) dopo {:.0} m", ora.x, ora.z, ora.y, auto.fatti);
+                    println!(
+                        "caduta {motivo:?} a {kmh:.0} km/h in {:.0} {:.0} ({:.1}) dopo {:.0} m",
+                        ora.x, ora.z, ora.y, auto.fatti
+                    );
                 }
             }
             assert!(ora.is_finite(), "posizione impossibile");
@@ -90,23 +107,49 @@ fn main() {
             if ora.y < suola - 0.4 {
                 sprofonda += 1;
                 if sprofonda < 20 {
-                    println!("sprofonda di {:.2} m in {:.0} {:.0}", suola - ora.y, ora.x, ora.z);
+                    println!(
+                        "sprofonda di {:.2} m in {:.0} {:.0}",
+                        suola - ora.y,
+                        ora.x,
+                        ora.z
+                    );
                 }
             }
             if v.velocita > 3.0 && (ora.y - prima.y).abs() > 0.5 && !v.in_aria {
                 salti += 1;
                 if salti < 20 {
-                    println!("salto di {:.2} m in {:.1} {:.1} a {:.0} km/h, strada {}, a {:.1} m dal percorso, «{}»", ora.y - prima.y, ora.x, ora.z, v.velocita * 3.6, v.su_strada, auto.punto(auto.fatti).distance(ora), suolo.suolo.nome(v.strada));
+                    println!(
+                        "salto di {:.2} m in {:.1} {:.1} a {:.0} km/h, strada {}, a {:.1} m dal percorso, «{}»",
+                        ora.y - prima.y,
+                        ora.x,
+                        ora.z,
+                        v.velocita * 3.6,
+                        v.su_strada,
+                        auto.punto(auto.fatti).distance(ora),
+                        suolo.suolo.nome(v.strada)
+                    );
                 }
             }
             prima = ora;
-            lento = if v.velocita.abs() < 0.6 { lento + 1.0 / 60.0 } else { 0.0 };
+            lento = if v.velocita.abs() < 0.6 {
+                lento + 1.0 / 60.0
+            } else {
+                0.0
+            };
             if auto.finito() {
                 break;
             }
             if lento > 6.0 {
                 fermi += 1;
-                println!("fermo in {:.0} {:.0} ({:.1}) a {:.0} di {:.0} m, strada «{}»", ora.x, ora.z, ora.y, auto.fatti, auto.lunghezza(), suolo.suolo.nome(v.strada));
+                println!(
+                    "fermo in {:.0} {:.0} ({:.1}) a {:.0} di {:.0} m, strada «{}»",
+                    ora.x,
+                    ora.z,
+                    ora.y,
+                    auto.fatti,
+                    auto.lunghezza(),
+                    suolo.suolo.nome(v.strada)
+                );
                 break;
             }
             if guida.sim.veicolo().caduta > 0.0 {

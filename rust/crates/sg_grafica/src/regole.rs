@@ -132,7 +132,12 @@ mod prove {
 
     #[test]
     fn ultra_portatile_ha_tutti_gli_effetti_di_ultra() {
-        let di = |p| Regole::di(&Grafica { profilo: Some(p), ..default() });
+        let di = |p| {
+            Regole::di(&Grafica {
+                profilo: Some(p),
+                ..default()
+            })
+        };
         let (a, b) = (di(Profilo::UltraPortatile), di(Profilo::Ultra));
         for (x, y) in [
             (a.occlusione, b.occlusione),
@@ -145,14 +150,31 @@ mod prove {
             assert_eq!(x > 0.0, y > 0.0);
         }
         assert_eq!(
-            (a.stanze, a.ombre, a.nuvole, a.bagliore, a.gocce, a.sfocatura),
-            (b.stanze, b.ombre, b.nuvole, b.bagliore, b.gocce, b.sfocatura)
+            (
+                a.stanze,
+                a.ombre,
+                a.nuvole,
+                a.bagliore,
+                a.gocce,
+                a.sfocatura
+            ),
+            (
+                b.stanze,
+                b.ombre,
+                b.nuvole,
+                b.bagliore,
+                b.gocce,
+                b.sfocatura
+            )
         );
     }
 
     #[test]
     fn la_foto_non_riaccende_cio_che_e_spento() {
-        let mut g = Grafica { profilo: Some(Profilo::Bassa), ..default() };
+        let mut g = Grafica {
+            profilo: Some(Profilo::Bassa),
+            ..default()
+        };
         g.imposta(Effetto::Riflessi, false);
         let f = Regole::di(&g).per_foto(&g);
         assert_eq!(f.riflessi, 0.0);
@@ -167,6 +189,9 @@ mod prove {
         g.imposta(Effetto::Riflessi, false);
         g.imposta(Effetto::Erba, false);
         let r = Regole::di(&g);
-        assert_eq!((r.occlusione, r.contatto, r.riflessi, r.erba), (0.0, 0.0, 0.0, 0.0));
+        assert_eq!(
+            (r.occlusione, r.contatto, r.riflessi, r.erba),
+            (0.0, 0.0, 0.0, 0.0)
+        );
     }
 }

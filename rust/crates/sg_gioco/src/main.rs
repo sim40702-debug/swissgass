@@ -55,19 +55,24 @@ fn main() -> anyhow::Result<()> {
     if let Some(cartella) = dopo("--foto") {
         let mut scelte = Impostazioni::default();
         scelte.grafica.profilo = match dopo("--profilo") {
-            Some(p) => Some(Profilo::da_chiave(&p).with_context(|| format!("profilo sconosciuto: {p}"))?),
+            Some(p) => {
+                Some(Profilo::da_chiave(&p).with_context(|| format!("profilo sconosciuto: {p}"))?)
+            }
             None => Some(Profilo::Alta),
         };
         if let Some(v) = dopo("--veicolo") {
             scelte.partita.veicolo = v;
         }
         for t in dopo("--tinte").iter().flat_map(|e| e.split(',')) {
-            let (parte, tinta) = t.split_once('=').context("tinte: PARTE=TINTA,PARTE=TINTA")?;
+            let (parte, tinta) = t
+                .split_once('=')
+                .context("tinte: PARTE=TINTA,PARTE=TINTA")?;
             let v = scelte.partita.veicolo.clone();
             sg_ui::colori::scegli(&mut scelte, &v, parte, tinta);
         }
         for nome in dopo("--senza").iter().flat_map(|e| e.split(',')) {
-            let e: Effetto = serde_json::from_value(nome.into()).with_context(|| format!("effetto sconosciuto: {nome}"))?;
+            let e: Effetto = serde_json::from_value(nome.into())
+                .with_context(|| format!("effetto sconosciuto: {nome}"))?;
             scelte.grafica.imposta(e, false);
         }
         return app::fotografa(Opzioni {
@@ -82,8 +87,12 @@ fn main() -> anyhow::Result<()> {
             vita: dopo("--vita").map(|v| v.parse()).transpose()?,
             obiettivo: dopo("--obiettivo")
                 .map(|o| -> anyhow::Result<[f32; 3]> {
-                    let v = o.split(',').map(str::parse).collect::<Result<Vec<f32>, _>>()?;
-                    v.try_into().map_err(|_| anyhow::anyhow!("obiettivo: FOCALE,F,DISTANZA"))
+                    let v = o
+                        .split(',')
+                        .map(str::parse)
+                        .collect::<Result<Vec<f32>, _>>()?;
+                    v.try_into()
+                        .map_err(|_| anyhow::anyhow!("obiettivo: FOCALE,F,DISTANZA"))
                 })
                 .transpose()?,
             pagina: match dopo("--pagina").as_deref() {

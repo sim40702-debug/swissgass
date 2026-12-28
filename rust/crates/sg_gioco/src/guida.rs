@@ -1,5 +1,6 @@
 //! Il veicolo guidato: comandi, fisica a passo fisso e contatto con il mondo caricato.
 
+use crate::vita::urti::{self, Ostacoli};
 use bevy::input::gamepad::{Gamepad, GamepadAxis, GamepadButton};
 use bevy::math::DVec3;
 use bevy::prelude::*;
@@ -7,7 +8,6 @@ use bevy::tasks::{AsyncComputeTaskPool, Task, block_on, poll_once};
 use sg_dati::coord::IdTassello;
 use sg_fisica::mondo::{RegionePronta, TasselloPronto};
 use sg_fisica::{Comandi, IdVeicolo, PuntoStrada, Simulatore, Suolo, SuoloMondo};
-use crate::vita::urti::{self, Ostacoli};
 use sg_mondo::magazzino::distanza;
 use sg_mondo::pezzi::MarciapiediPronti;
 use sg_mondo::{Magazzino, spazio::PosizioneOcchio};
@@ -96,7 +96,10 @@ impl SuoloVivo {
     /// Manca qualcosa entro `raggio` dal punto?
     fn manca(&self, mag: &Magazzino, x: f64, z: f64, raggio: f64) -> bool {
         attorno(mag, x, z, raggio).into_iter().any(|id| {
-            !self.caricati.contains(&id) || mag.padrone(id).is_some_and(|n| !self.regioni.contains_key(&n))
+            !self.caricati.contains(&id)
+                || mag
+                    .padrone(id)
+                    .is_some_and(|n| !self.regioni.contains_key(&n))
         })
     }
 
@@ -135,8 +138,9 @@ impl SuoloVivo {
         for r in vive.iter() {
             if !self.regioni.contains_key(&r.numero) && self.in_corso.insert(Err(r.numero)) {
                 let r = r.clone();
-                self.lavori
-                    .push(bacino.spawn(async move { Arrivo::Regione(r.numero, RegionePronta::nuova(&r.regione)) }));
+                self.lavori.push(bacino.spawn(async move {
+                    Arrivo::Regione(r.numero, RegionePronta::nuova(&r.regione))
+                }));
             }
         }
         let suolo = &mut self.suolo;
@@ -157,7 +161,10 @@ impl SuoloVivo {
             if !self.caricati.contains(&id) && self.in_corso.insert(Ok(id)) {
                 let m = mag.clone();
                 self.lavori.push(bacino.spawn(async move {
-                    Arrivo::Tassello(id, m.tassello(id).map(|t| TasselloPronto::nuovo(id, &t.dati)))
+                    Arrivo::Tassello(
+                        id,
+                        m.tassello(id).map(|t| TasselloPronto::nuovo(id, &t.dati)),
+                    )
                 }));
             }
         }
@@ -211,7 +218,13 @@ impl Guida {
 }
 
 /// Mette il veicolo sulla strada più vicina al punto.
-pub fn metti_su_strada(guida: &mut Guida, suolo: &mut SuoloVivo, mag: &Magazzino, x: f64, z: f64) -> Option<PuntoStrada> {
+pub fn metti_su_strada(
+    guida: &mut Guida,
+    suolo: &mut SuoloVivo,
+    mag: &Magazzino,
+    x: f64,
+    z: f64,
+) -> Option<PuntoStrada> {
     suolo.prepara(mag, x, z, 400.0);
     let p = suolo.suolo.punto_strada_vicino(x, z)?;
     suolo.prepara(mag, p.posizione[0], p.posizione[2], 400.0);
@@ -234,11 +247,25 @@ fn tasti(
         let v = guida.sim.veicolo();
         let c = a.guida(guida.posizione(), v.angolo, v.velocita);
         guida.automatico = Some(a);
-        guida.comandi = Comandi { gas: c.gas, freno_davanti: c.freno, sterzo: c.sterzo, ..Comandi::default() };
+        guida.comandi = Comandi {
+            gas: c.gas,
+            freno_davanti: c.freno,
+            sterzo: c.sterzo,
+            ..Comandi::default()
+        };
         return;
     }
-    let da_pad = pad.iter().map(comandi_pad).find(|c| *c != Comandi::default());
-    let p = |a: Azione| if tastiera.premuto(&tasti, a) { 1.0 } else { 0.0 };
+    let da_pad = pad
+        .iter()
+        .map(comandi_pad)
+        .find(|c| *c != Comandi::default());
+    let p = |a: Azione| {
+        if tastiera.premuto(&tasti, a) {
+            1.0
+        } else {
+            0.0
+        }
+    };
     guida.comandi = Comandi {
         gas: p(Azione::Gas),
         freno_davanti: p(Azione::Freno),
@@ -271,7 +298,8 @@ fn levetta(v: f32) -> f64 {
 /// Grilletto destro gas, sinistro freno davanti, A (croce) freno dietro, levetta sinistra sterzo, levetta destra il peso
 /// del pilota (indietro impenna, avanti stoppie), anche con i dorsali.
 fn comandi_pad(g: &Gamepad) -> Comandi {
-    let grilletto = |b: GamepadButton| f64::from(((g.get(b).unwrap_or(0.0) - 0.04) / 0.94).clamp(0.0, 1.0));
+    let grilletto =
+        |b: GamepadButton| f64::from(((g.get(b).unwrap_or(0.0) - 0.04) / 0.94).clamp(0.0, 1.0));
     let premuto = |b: GamepadButton| if g.pressed(b) { 1.0 } else { 0.0 };
     let peso = levetta(g.get(GamepadAxis::RightStickY).unwrap_or(0.0));
     Comandi {

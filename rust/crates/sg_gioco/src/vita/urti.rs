@@ -48,7 +48,12 @@ impl<'a, S: Suolo + ?Sized> ConOstacoli<'a, S> {
             .filter(|s| !tocca(s, p, avanti, mezzo) && !dolce(s, avanti * v.velocita))
             .copied()
             .collect();
-        Self { suolo, pieni, mezzo, avanti }
+        Self {
+            suolo,
+            pieni,
+            mezzo,
+            avanti,
+        }
     }
 }
 
@@ -102,7 +107,11 @@ pub fn appoggia(sim: &mut Simulatore, vicini: &[Sagoma], mezzo: [f64; 2]) {
 
 /// Mezza lunghezza e mezza larghezza di chi guida, per gli urti.
 pub fn ingombro(sim: &Simulatore) -> [f64; 2] {
-    if sim.veicolo().scheda.carreggiata > 0.0 { [2.1, 0.92] } else { [0.95, 0.36] }
+    if sim.veicolo().scheda.carreggiata > 0.0 {
+        [2.1, 0.92]
+    } else {
+        [0.95, 0.36]
+    }
 }
 
 #[cfg(test)]
@@ -115,7 +124,11 @@ mod prove {
     struct Piano;
     impl Suolo for Piano {
         fn quota_suolo(&self, _: f64, _: f64, _: f64) -> Contatto {
-            Contatto { superficie: Superficie::Asfalto, su_strada: true, ..Contatto::terreno(0.0) }
+            Contatto {
+                superficie: Superficie::Asfalto,
+                su_strada: true,
+                ..Contatto::terreno(0.0)
+            }
         }
         fn dentro_edificio(&self, x: f64, z: f64, _: f64) -> bool {
             x.abs() < 5.0 && z < -900.0
@@ -132,15 +145,33 @@ mod prove {
     }
 
     fn auto_a(z: f64, velocita: f64) -> Sagoma {
-        Sagoma { centro: DVec3::new(0.0, 0.0, z), avanti: DVec2::NEG_Y, mezza_lunga: 2.3, mezza_larga: 0.9, alta: 1.5, velocita }
+        Sagoma {
+            centro: DVec3::new(0.0, 0.0, z),
+            avanti: DVec2::NEG_Y,
+            mezza_lunga: 2.3,
+            mezza_larga: 0.9,
+            alta: 1.5,
+            velocita,
+        }
     }
 
     /// Verso nord (-z) a `v` m/s con il gas fisso; `auto` dice dove sono le sagome dopo `t` secondi.
-    fn corri(v: f64, secondi: f64, auto: impl Fn(f64) -> Vec<Sagoma>) -> (Vec<[u64; 4]>, Vec<Motivo>, Simulatore) {
+    fn corri(
+        v: f64,
+        secondi: f64,
+        auto: impl Fn(f64) -> Vec<Sagoma>,
+    ) -> (Vec<[u64; 4]>, Vec<Motivo>, Simulatore) {
         let mut sim = Simulatore::new(IdVeicolo::Sm450, 1);
-        sim.posiziona(PuntoStrada { posizione: [0.0; 3], direzione: [0.0, -1.0] });
+        sim.posiziona(PuntoStrada {
+            posizione: [0.0; 3],
+            direzione: [0.0, -1.0],
+        });
         sim.imposta_velocita(v);
-        let com = Comandi { gas: 0.25, sterzo: 0.0, ..Comandi::default() };
+        let com = Comandi {
+            gas: 0.25,
+            sterzo: 0.0,
+            ..Comandi::default()
+        };
         let (mut traccia, mut cadute) = (vec![], vec![]);
         for k in 0..(secondi * 60.0) as usize {
             let s = auto(k as f64 / 60.0);
@@ -166,7 +197,12 @@ mod prove {
     fn senza_auto_vicine_la_traccia_e_identica() {
         let sola = corri(14.0, 20.0, |_| vec![]);
         // un'auto lontana passa per ConOstacoli: ogni numero deve restare uguale, muro in fondo compreso
-        let lontana = corri(14.0, 20.0, |_| vec![Sagoma { centro: DVec3::new(300.0, 0.0, 300.0), ..auto_a(0.0, 10.0) }]);
+        let lontana = corri(14.0, 20.0, |_| {
+            vec![Sagoma {
+                centro: DVec3::new(300.0, 0.0, 300.0),
+                ..auto_a(0.0, 10.0)
+            }]
+        });
         assert_eq!(sola.0, lontana.0);
         assert_eq!(sola.1.len(), lontana.1.len());
     }
@@ -175,7 +211,11 @@ mod prove {
     fn contro_un_auto_ferma_ci_si_schianta() {
         let (_, c, sim) = corri(15.0, 6.0, |_| vec![auto_a(-40.0, 0.0)]);
         assert_eq!(c, vec![Motivo::Edificio]);
-        assert!(sim.veicolo().z > -40.0 + 2.3, "non si passa attraverso: {}", sim.veicolo().z);
+        assert!(
+            sim.veicolo().z > -40.0 + 2.3,
+            "non si passa attraverso: {}",
+            sim.veicolo().z
+        );
     }
 
     #[test]
@@ -191,6 +231,10 @@ mod prove {
         let (_, c, sim) = corri(16.0, 8.0, |t| vec![auto_a(-12.0 - 13.0 * t, 13.0)]);
         assert!(c.is_empty(), "{c:?}");
         let coda = -12.0 - 13.0 * 8.0 + 2.3;
-        assert!(sim.veicolo().z > coda - 1.0, "dentro l'auto: {} contro {coda}", sim.veicolo().z);
+        assert!(
+            sim.veicolo().z > coda - 1.0,
+            "dentro l'auto: {} contro {coda}",
+            sim.veicolo().z
+        );
     }
 }

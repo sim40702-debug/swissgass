@@ -77,7 +77,16 @@ impl Mezzo {
     /// Un mezzo a caso; i pesanti solo dove passano.
     pub fn a_caso(c: &mut Caso, pesanti: bool, notte: f32) -> Self {
         let p = if pesanti { 1.0 - 0.6 * notte } else { 0.0 };
-        let i = c.pesato(&[24.0, 20.0, 17.0, 19.0, 8.0, 4.5 * p, 4.0 * p, 6.0 * (1.0 - 0.7 * notte)]);
+        let i = c.pesato(&[
+            24.0,
+            20.0,
+            17.0,
+            19.0,
+            8.0,
+            4.5 * p,
+            4.0 * p,
+            6.0 * (1.0 - 0.7 * notte),
+        ]);
         Self::TUTTI[i]
     }
 
@@ -95,20 +104,23 @@ impl Mezzo {
 
 /// Le vernici (sRGB 0xRRGGBB): 0-13 auto, 14-18 furgoni e camion, 19-22 scooter, 23 il giallo di AuraPostale.
 pub const CARROZZERIE: [u32; 32] = [
-    0xe9eaec, 0x1a1b1e, 0x4b4f55, 0xa3a7ab, 0x6e7378, 0x1f2f4a, 0x2f5d8c, 0x8f1b1e, 0xb8201f, 0x3a4438, 0x8c7a62, 0x4a2c22,
-    0xc9b48a, 0x5f8f9b, 0xe9eaec, 0xa3a7ab, 0x2f5d8c, 0xb8201f, 0x4b4f55, 0xffffff, 0xc8d0d4, 0xe0b8a8, 0xb8c8e0, 0xf3b800,
-    0xffffff, 0xffffff, 0xffffff, 0xffffff, 0xffffff, 0xffffff, 0xffffff, 0xffffff,
+    0xe9eaec, 0x1a1b1e, 0x4b4f55, 0xa3a7ab, 0x6e7378, 0x1f2f4a, 0x2f5d8c, 0x8f1b1e, 0xb8201f,
+    0x3a4438, 0x8c7a62, 0x4a2c22, 0xc9b48a, 0x5f8f9b, 0xe9eaec, 0xa3a7ab, 0x2f5d8c, 0xb8201f,
+    0x4b4f55, 0xffffff, 0xc8d0d4, 0xe0b8a8, 0xb8c8e0, 0xf3b800, 0xffffff, 0xffffff, 0xffffff,
+    0xffffff, 0xffffff, 0xffffff, 0xffffff, 0xffffff,
 ];
 /// Quanto è comune ogni vernice nel suo gruppo.
 const PESI: [f32; 23] = [
-    20.0, 18.0, 16.0, 14.0, 8.0, 7.0, 4.0, 5.0, 2.0, 2.0, 2.0, 1.5, 1.0, 1.5, 12.0, 2.0, 1.5, 1.0, 1.5, 3.0, 2.0, 1.0, 1.0,
+    20.0, 18.0, 16.0, 14.0, 8.0, 7.0, 4.0, 5.0, 2.0, 2.0, 2.0, 1.5, 1.0, 1.5, 12.0, 2.0, 1.5, 1.0,
+    1.5, 3.0, 2.0, 1.0, 1.0,
 ];
 
 /// I vestiti (sRGB): colori scuri e spenti con qualche macchia viva.
 pub const VESTITI: [u32; 32] = [
-    0x22252b, 0x2f3f5c, 0xd8d5cc, 0x6b2a2a, 0x4a4d50, 0x8b7355, 0x1c1c1e, 0x3d5a45, 0xb7bcc0, 0x9c3b2e, 0x274d7a, 0xe8e6e0,
-    0x5a4636, 0xc99a3d, 0x34343a, 0x7d8a94, 0x2b3a2f, 0xa85a6a, 0x1f2a40, 0xefeae0, 0x6d5d7a, 0x45505c, 0xc4b8a4, 0x2e2622,
-    0x7a2d3f, 0x3f6f8c, 0x8e9a86, 0xd9c8b0, 0x15171b, 0x5c6672, 0xb0573a, 0x37505a,
+    0x22252b, 0x2f3f5c, 0xd8d5cc, 0x6b2a2a, 0x4a4d50, 0x8b7355, 0x1c1c1e, 0x3d5a45, 0xb7bcc0,
+    0x9c3b2e, 0x274d7a, 0xe8e6e0, 0x5a4636, 0xc99a3d, 0x34343a, 0x7d8a94, 0x2b3a2f, 0xa85a6a,
+    0x1f2a40, 0xefeae0, 0x6d5d7a, 0x45505c, 0xc4b8a4, 0x2e2622, 0x7a2d3f, 0x3f6f8c, 0x8e9a86,
+    0xd9c8b0, 0x15171b, 0x5c6672, 0xb0573a, 0x37505a,
 ];
 
 impl Mezzo {
@@ -122,6 +134,11 @@ impl Mezzo {
             _ => m.largo / 2.0 - 0.12,
         };
         let z = m.passo / 2.0;
-        [[-x, m.raggio_ruota, -z], [x, m.raggio_ruota, -z], [-x, m.raggio_ruota, z], [x, m.raggio_ruota, z]]
+        [
+            [-x, m.raggio_ruota, -z],
+            [x, m.raggio_ruota, -z],
+            [-x, m.raggio_ruota, z],
+            [x, m.raggio_ruota, z],
+        ]
     }
 }

@@ -125,7 +125,11 @@ fn braccio(strada: &Strada, s: u32, i: usize, verso: i64) -> BraccioVivo {
         DVec2::X
     };
     // tratto dritto: finché la strada resta entro 35 cm dalla retta di riferimento
-    let mut retto = if pts.len() > 1 { pts[pts.len() - 1].1 } else { 0.0 };
+    let mut retto = if pts.len() > 1 {
+        pts[pts.len() - 1].1
+    } else {
+        0.0
+    };
     for k in 1..pts.len() {
         let d = piano(pts[k].0) - piano(pts[0].0);
         let lat = (d.x * -dir.y + d.y * dir.x).abs();
@@ -345,10 +349,7 @@ impl Rete {
 
     pub fn segmento(&self, s: u32, i: u32) -> (DVec3, DVec3) {
         let p = &self.regione.strade[s as usize].punti;
-        (
-            DVec3::from(p[i as usize]),
-            DVec3::from(p[i as usize + 1]),
-        )
+        (DVec3::from(p[i as usize]), DVec3::from(p[i as usize + 1]))
     }
 
     /// Il punto sta sulla carreggiata (allargata di `margine`) di una strada diversa da `escludi`?

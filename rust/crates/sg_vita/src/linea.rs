@@ -28,7 +28,11 @@ impl Percorso {
             return Self::nuovo(punti.to_vec());
         }
         let a = |i: isize| {
-            if chiusa { punti[i.rem_euclid(n as isize) as usize] } else { punti[i.clamp(0, n as isize - 1) as usize] }
+            if chiusa {
+                punti[i.rem_euclid(n as isize) as usize]
+            } else {
+                punti[i.clamp(0, n as isize - 1) as usize]
+            }
         };
         let tratti = if chiusa { n } else { n - 1 };
         let mut v = Vec::new();
@@ -38,7 +42,13 @@ impl Percorso {
             for j in 0..k {
                 let t = j as f64 / k as f64;
                 let (t2, t3) = (t * t, t * t * t);
-                v.push(((p1 * 2.0) + (p2 - p0) * t + (p0 * 2.0 - p1 * 5.0 + p2 * 4.0 - p3) * t2 + (p1 * 3.0 - p0 - p2 * 3.0 + p3) * t3) * 0.5);
+                v.push(
+                    ((p1 * 2.0)
+                        + (p2 - p0) * t
+                        + (p0 * 2.0 - p1 * 5.0 + p2 * 4.0 - p3) * t2
+                        + (p1 * 3.0 - p0 - p2 * 3.0 + p3) * t3)
+                        * 0.5,
+                );
             }
         }
         v.push(if chiusa { punti[0] } else { punti[n - 1] });
@@ -54,9 +64,17 @@ impl Percorso {
         if n < 2 {
             return self.punti.first().copied().unwrap_or_default();
         }
-        let i = self.cum.partition_point(|c| *c <= s).saturating_sub(1).min(n - 2);
+        let i = self
+            .cum
+            .partition_point(|c| *c <= s)
+            .saturating_sub(1)
+            .min(n - 2);
         let l = self.cum[i + 1] - self.cum[i];
-        let t = if l > 0.0 { ((s - self.cum[i]) / l).clamp(0.0, 1.0) } else { 0.0 };
+        let t = if l > 0.0 {
+            ((s - self.cum[i]) / l).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
         self.punti[i].lerp(self.punti[i + 1], t)
     }
 }
@@ -95,7 +113,10 @@ pub fn va_e_vieni(t: f64, l: f64, massima: f64, accelera: f64, sosta: f64) -> (f
     } else if q < durata + sosta {
         (l, 0.0)
     } else if q < 2.0 * durata + sosta {
-        (l - viaggio(q - durata - sosta, l, massima, accelera).0, -1.0)
+        (
+            l - viaggio(q - durata - sosta, l, massima, accelera).0,
+            -1.0,
+        )
     } else {
         (0.0, 0.0)
     }

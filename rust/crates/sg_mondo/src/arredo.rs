@@ -97,7 +97,11 @@ struct Triangoli(u8, usize);
 
 /// Prepara il luogo di un tassello (strade, quote, case, alberi, lampioni) e lo passa a `f`. Legge i tasselli dal disco se
 /// servono: da chiamare in secondo piano.
-pub fn con_luogo<R>(mag: &Magazzino, id: IdTassello, f: impl FnOnce(&posti::Luogo) -> R) -> Option<R> {
+pub fn con_luogo<R>(
+    mag: &Magazzino,
+    id: IdTassello,
+    f: impl FnOnce(&posti::Luogo) -> R,
+) -> Option<R> {
     let reg = mag.regione_di(id)?;
     let vic = mag.vicinato(id);
     let terreno = |x: f64, z: f64| vic.quota(x, z);
@@ -565,7 +569,9 @@ fn aggiorna(
             .iter()
             .flat_map(|r| {
                 let n = r.numero;
-                opere::linee_mobili(&r.rete).into_iter().map(move |l| (n, l))
+                opere::linee_mobili(&r.rete)
+                    .into_iter()
+                    .map(move |l| (n, l))
             })
             .filter(|(n, l)| {
                 let v = &l.vie[0];

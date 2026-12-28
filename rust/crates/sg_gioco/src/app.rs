@@ -1,7 +1,10 @@
 //! Montaggio del gioco: con finestra oppure senza (fotografie e prove).
 
 use crate::{guida, occhio, percorsi, scatti};
-use bevy::app::{PluginGroupBuilder, ScheduleRunnerPlugin, TaskPoolOptions, TaskPoolPlugin, TaskPoolThreadAssignmentPolicy};
+use bevy::app::{
+    PluginGroupBuilder, ScheduleRunnerPlugin, TaskPoolOptions, TaskPoolPlugin,
+    TaskPoolThreadAssignmentPolicy,
+};
 use bevy::prelude::*;
 use bevy::transform::TransformPlugin;
 use bevy::window::ExitCondition;
@@ -98,7 +101,9 @@ fn carica_materiali(app: &mut App) {
 fn carica_natura(app: &mut App) {
     let f = percorsi::risorse().join("natura.sgn");
     let mut immagini = app.world_mut().resource_mut::<Assets<Image>>();
-    match sg_dati::pacchetto::leggi_valore(&f).map(|v| sg_grafica::verde::natura_da_file(v, &mut immagini)) {
+    match sg_dati::pacchetto::leggi_valore(&f)
+        .map(|v| sg_grafica::verde::natura_da_file(v, &mut immagini))
+    {
         Ok(Some(n)) => {
             app.insert_resource(n);
         }
@@ -132,13 +137,19 @@ pub fn gioca(prova: Option<crate::benchmark::Tipo>) {
         ..default()
     })))
     .insert_resource(occhio::ScalaInterna(0.6))
-    .insert_resource(crate::qualita::Scelte(Impostazioni::leggi(&sg_dati::impostazioni::file())));
+    .insert_resource(crate::qualita::Scelte(Impostazioni::leggi(
+        &sg_dati::impostazioni::file(),
+    )));
     comune(&mut app);
-    app.add_plugins((crate::suono::SuonoPlugin, crate::tasti::TastiPlugin, crate::interfaccia::PontePlugin))
-        .insert_resource(crate::interfaccia::schermo_iniziale())
-        .insert_resource(crate::benchmark::Benchmark::all_avvio(prova))
-        .add_systems(PostStartup, partenza)
-        .run();
+    app.add_plugins((
+        crate::suono::SuonoPlugin,
+        crate::tasti::TastiPlugin,
+        crate::interfaccia::PontePlugin,
+    ))
+    .insert_resource(crate::interfaccia::schermo_iniziale())
+    .insert_resource(crate::benchmark::Benchmark::all_avvio(prova))
+    .add_systems(PostStartup, partenza)
+    .run();
 }
 
 fn partenza(
@@ -150,9 +161,14 @@ fn partenza(
     if let Some(id) = sg_fisica::IdVeicolo::da_sigla(&scelte.0.partita.veicolo) {
         g.sim.cambia_veicolo(id);
     }
-    g.sim.imposta_mappa_impennate(scelte.0.partita.mappa_impennate);
+    g.sim
+        .imposta_mappa_impennate(scelte.0.partita.mappa_impennate);
     // l'ultima partenza scelta, altrimenti Piazza Grande
-    let salvata = scelte.0.partita.partenza.map(|[e, n]| sg_dati::coord::da_lv95(e, n));
+    let salvata = scelte
+        .0
+        .partita
+        .partenza
+        .map(|[e, n]| sg_dati::coord::da_lv95(e, n));
     let messa = salvata.and_then(|(x, z)| guida::metti_su_strada(&mut g, &mut s, &mag, x, z));
     if messa.is_none() {
         guida::metti_su_strada(&mut g, &mut s, &mag, 804.0, -18.0);
@@ -175,7 +191,9 @@ pub fn fotografa(o: scatti::Opzioni) -> anyhow::Result<()> {
     .insert_resource(sg_grafica::comune::BytePerFotogramma(400_000_000))
     .insert_resource(rullino)
     .insert_resource(crate::qualita::Prova(true))
-    .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::from_nanos(33_333_333)))
+    .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
+        std::time::Duration::from_nanos(33_333_333),
+    ))
     .insert_resource(crate::qualita::Scelte(o.scelte.clone()));
     if o.strumenti {
         app.add_plugins(crate::interfaccia::PontePlugin);

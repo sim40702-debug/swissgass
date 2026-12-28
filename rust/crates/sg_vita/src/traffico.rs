@@ -175,7 +175,10 @@ pub struct Traffico {
 fn curva_oraria(ora: f32) -> f32 {
     // molta gente alle 7-8 e alle 17-18, quasi nessuno alle 3
     let g = |c: f32, l: f32| (-((ora - c) / l).powi(2)).exp();
-    let giorno = 0.12 + 0.62 * (1.0 / (1.0 + (-(ora - 6.3) * 2.0).exp())) * (1.0 / (1.0 + ((ora - 21.2) * 1.1).exp()));
+    let giorno = 0.12
+        + 0.62
+            * (1.0 / (1.0 + (-(ora - 6.3) * 2.0).exp()))
+            * (1.0 / (1.0 + ((ora - 21.2) * 1.1).exp()));
     (giorno + 0.26 * g(7.6, 1.0) + 0.3 * g(17.4, 1.4)).min(1.0)
 }
 
@@ -210,14 +213,18 @@ impl Traffico {
         self.veicoli.retain_mut(|v| {
             let (p, d, m) = (v.muso(&vecchie), v.direzione(&vecchie), v.mezzo.misure());
             let (zx, zz) = zona(p.x, p.z);
-            let trovata = (-1..=1).flat_map(|a| (-1..=1).map(move |b| (zx + a, zz + b))).find_map(|z| {
-                nuove.zone.get(&z)?.iter().find_map(|i| {
-                    let e = &nuove.elementi[*i as usize];
-                    let (s, lato, y) = e.proietta(p)?;
-                    let buona = lato.abs() < 1.0 && y.abs() < 2.0 && e.direzione(s).dot(d) > 0.95;
-                    (buona && e.capiente(m.lungo) && s > m.lungo && s < e.lungo - 2.0).then_some((*i, s))
-                })
-            });
+            let trovata = (-1..=1)
+                .flat_map(|a| (-1..=1).map(move |b| (zx + a, zz + b)))
+                .find_map(|z| {
+                    nuove.zone.get(&z)?.iter().find_map(|i| {
+                        let e = &nuove.elementi[*i as usize];
+                        let (s, lato, y) = e.proietta(p)?;
+                        let buona =
+                            lato.abs() < 1.0 && y.abs() < 2.0 && e.direzione(s).dot(d) > 0.95;
+                        (buona && e.capiente(m.lungo) && s > m.lungo && s < e.lungo - 2.0)
+                            .then_some((*i, s))
+                    })
+                });
             if let Some((i, s)) = trovata {
                 v.strada = VecDeque::from([i]);
                 (v.qui, v.fino, v.s) = (0, 0, s);
@@ -274,15 +281,19 @@ impl Traffico {
             self.pesa(c);
         }
         let km_pesati: f32 = self.pesi.iter().map(|p| p.1).sum();
-        self.voluti = ((km_pesati * q.densita * 1.15 * curva_oraria(q.ora)).round() as usize).min(MASSIMO);
+        self.voluti =
+            ((km_pesati * q.densita * 1.15 * curva_oraria(q.ora)).round() as usize).min(MASSIMO);
         let rete = self.corsie.clone();
         let fuori = |v: &Veicolo| {
             let p = v.muso(&rete);
             let d = p.distance(q.centro);
             let visto = q.sguardo.is_some_and(|s| s.vede(p));
             // alla fine delle strade che si conoscono si esce di scena
-            let fine = v.qui + 1 == v.strada.len() && v.s > rete.elementi[v.strada[v.qui] as usize].lungo - 3.0;
-            d > RAGGIO + 60.0 || (d > RAGGIO - 60.0 && !visto) || ((v.fermo > 150.0 || fine) && (!visto || d > LONTANO))
+            let fine = v.qui + 1 == v.strada.len()
+                && v.s > rete.elementi[v.strada[v.qui] as usize].lungo - 3.0;
+            d > RAGGIO + 60.0
+                || (d > RAGGIO - 60.0 && !visto)
+                || ((v.fermo > 150.0 || fine) && (!visto || d > LONTANO))
         };
         self.veicoli.retain(|v| !fuori(v));
         if self.pesi.is_empty() {
@@ -323,7 +334,10 @@ impl Traffico {
                         DVec2::new(p.x, p.z).distance(c) < RAGGIO
                     })
                     .count();
-                (i, (e.lungo * dentro as f64 / k as f64 / 1000.0) as f32 * attrae(e.tipo))
+                (
+                    i,
+                    (e.lungo * dentro as f64 / k as f64 / 1000.0) as f32 * attrae(e.tipo),
+                )
             })
             .filter(|p| p.1 > 0.0)
             .collect();
@@ -368,13 +382,16 @@ impl Traffico {
             return;
         }
         // chi ha già prenotato l'incrocio dopo questa corsia deve trovarla libera
-        let prenotata = |o: &Veicolo| (o.qui..o.fino).any(|k| o.strada[k] == scelto && (k > o.qui || o.s < s));
+        let prenotata =
+            |o: &Veicolo| (o.qui..o.fino).any(|k| o.strada[k] == scelto && (k > o.qui || o.s < s));
         if self.veicoli.iter().any(prenotata) {
             return;
         }
         // qualcuno sta già arrivando qui da un incrocio, o ha ancora la coda qui
         let occupato = |o: &Presenza| {
-            o.elemento == scelto && (o.muso <= 0.0 && s < m.lungo + 25.0 || o.muso > 0.0 && s > o.coda - 4.0 - v * 1.4 && s - m.lungo < o.muso + 4.0)
+            o.elemento == scelto
+                && (o.muso <= 0.0 && s < m.lungo + 25.0
+                    || o.muso > 0.0 && s > o.coda - 4.0 - v * 1.4 && s - m.lungo < o.muso + 4.0)
         };
         if self.presenze.iter().any(occupato) {
             return;
@@ -442,7 +459,9 @@ impl Traffico {
                 resta += e.lungo;
                 if e.capiente(lungo) {
                     let fila: Vec<u32> = v.strada.range(k + 1..=v.fino).copied().collect();
-                    if resta > v.velocita * v.velocita / 6.0 + 1.0 && passa_chi_gioca(v, g, &fila, rete, resta) {
+                    if resta > v.velocita * v.velocita / 6.0 + 1.0
+                        && passa_chi_gioca(v, g, &fila, rete, resta)
+                    {
                         self.veicoli[i].fino = k;
                     }
                     break;
@@ -463,7 +482,11 @@ impl Traffico {
         // decide solo il primo della fila
         let sua = v.strada[v.fino];
         let mio_muso = rete.elementi[sua as usize].lungo - resta;
-        if self.su(sua).iter().any(|p| p.chi as usize != i && p.muso > mio_muso && self.veicoli[p.chi as usize].strada[self.veicoli[p.chi as usize].fino] == sua) {
+        if self.su(sua).iter().any(|p| {
+            p.chi as usize != i
+                && p.muso > mio_muso
+                && self.veicoli[p.chi as usize].strada[self.veicoli[p.chi as usize].fino] == sua
+        }) {
             return;
         }
         let corsia = &rete.elementi[sua as usize];
@@ -505,13 +528,23 @@ impl Traffico {
             v.presenze(rete, i as u32, &mut mie);
             self.presenze.retain(|p| p.chi != i as u32);
             for p in mie {
-                let k = self.presenze.partition_point(|o| (o.elemento, o.chi) < (p.elemento, p.chi));
+                let k = self
+                    .presenze
+                    .partition_point(|o| (o.elemento, o.chi) < (p.elemento, p.chi));
                 self.presenze.insert(k, p);
             }
         }
     }
 
-    fn libera(&self, i: usize, fila: &[u32], rete: &Corsie, q: &Situazione, resta: f64, attesa: f64) -> Perche {
+    fn libera(
+        &self,
+        i: usize,
+        fila: &[u32],
+        rete: &Corsie,
+        q: &Situazione,
+        resta: f64,
+        attesa: f64,
+    ) -> Perche {
         let v = &self.veicoli[i];
         let m = v.mezzo.misure();
         let io = i as u32;
@@ -536,7 +569,10 @@ impl Traffico {
         for e in &fila[..fila.len() - 1] {
             let fermo = |p: &Presenza| {
                 let o = &self.veicoli[p.chi as usize];
-                p.chi != io && p.muso > 0.0 && o.strada[o.fino] == *e && !rete.elementi[*e as usize].dopo.is_empty()
+                p.chi != io
+                    && p.muso > 0.0
+                    && o.strada[o.fino] == *e
+                    && !rete.elementi[*e as usize].dopo.is_empty()
             };
             if self.su(*e).iter().any(fermo) {
                 return Perche::Coda;
@@ -548,9 +584,16 @@ impl Traffico {
             let el = &rete.elementi[*e as usize];
             for c in &el.conflitti {
                 let fine_altro = f64::from(c.fine_altro);
-                let conta = |j: usize| !c.solo_pesanti || v.mezzo.pesante() || self.veicoli[j].mezzo.pesante();
+                let conta = |j: usize| {
+                    !c.solo_pesanti || v.mezzo.pesante() || self.veicoli[j].mezzo.pesante()
+                };
                 for p in self.su(c.altro) {
-                    let largo = if v.mezzo.pesante() || self.veicoli[p.chi as usize].mezzo.pesante() { 2.0 } else { 0.0 };
+                    let largo = if v.mezzo.pesante() || self.veicoli[p.chi as usize].mezzo.pesante()
+                    {
+                        2.0
+                    } else {
+                        0.0
+                    };
                     if p.chi != io && p.coda < fine_altro + largo && conta(p.chi as usize) {
                         return Perche::Occupato(self.veicoli[p.chi as usize].id, c.altro);
                     }
@@ -560,7 +603,13 @@ impl Traffico {
                 if gia || resta > v.velocita * v.velocita / (2.0 * FRENATA) {
                     for (j, o) in self.veicoli.iter().enumerate() {
                         let aspetta_me = matches!(o.perche, Perche::Occupato(q, _) if q == v.id);
-                        if j != i && !aspetta_me && o.attesa > 10.0 && (attesa < 9.0 || o.attesa > attesa + 20.0) && o.vuole_passare(c.altro, rete) && conta(j) {
+                        if j != i
+                            && !aspetta_me
+                            && o.attesa > 10.0
+                            && (attesa < 9.0 || o.attesa > attesa + 20.0)
+                            && o.vuole_passare(c.altro, rete)
+                            && conta(j)
+                        {
                             return Perche::Cortesia(o.id);
                         }
                     }
@@ -572,7 +621,19 @@ impl Traffico {
                 let metri = da_qui + f64::from(c.fine_mio) + m.lungo;
                 let mio_tempo = tempo_per(metri, v.velocita, 1.5, el.limite_a(0.0).max(5.0));
                 for (j, o) in self.veicoli.iter().enumerate() {
-                    if j != i && self.arriva(i, j, o, c.altro, f64::from(c.inizio_altro), rete, q.tempo, mio_tempo, attesa) {
+                    if j != i
+                        && self.arriva(
+                            i,
+                            j,
+                            o,
+                            c.altro,
+                            f64::from(c.inizio_altro),
+                            rete,
+                            q.tempo,
+                            mio_tempo,
+                            attesa,
+                        )
+                    {
                         return Perche::Precedenza(o.id, c.altro);
                     }
                 }
@@ -589,7 +650,18 @@ impl Traffico {
     }
 
     /// Il veicolo `o` arriverà su `elemento` prima che io abbia finito, e devo aspettarlo?
-    fn arriva(&self, i: usize, j: usize, o: &Veicolo, elemento: u32, inizio: f64, rete: &Corsie, tempo: f32, mio_tempo: f64, attesa: f64) -> bool {
+    fn arriva(
+        &self,
+        i: usize,
+        j: usize,
+        o: &Veicolo,
+        elemento: u32,
+        inizio: f64,
+        rete: &Corsie,
+        tempo: f32,
+        mio_tempo: f64,
+        attesa: f64,
+    ) -> bool {
         let mut d = rete.elementi[o.strada[o.qui] as usize].lungo - o.s;
         if d > 140.0 {
             return false;
@@ -601,7 +673,10 @@ impl Traffico {
                 if k > o.fino && cancello.semaforo.is_some_and(|f| !accesa(2, tempo, f)) {
                     return false;
                 }
-                if k > o.fino && o.velocita < 0.4 && (o.attesa == 0.0 || (attesa, j) > (o.attesa, i)) {
+                if k > o.fino
+                    && o.velocita < 0.4
+                    && (o.attesa == 0.0 || (attesa, j) > (o.attesa, i))
+                {
                     return false;
                 }
                 if o.perche == Perche::Cortesia(self.veicoli[i].id) {
@@ -625,15 +700,22 @@ impl Traffico {
         let m = v.mezzo.misure();
         loop {
             // servono: la fila fino alla corsia capiente dopo quella prenotata, e un poco di vista
-            let avanti: f64 = (v.qui..v.strada.len()).map(|k| rete.elementi[v.strada[k] as usize].lungo).sum::<f64>() - v.s;
+            let avanti: f64 = (v.qui..v.strada.len())
+                .map(|k| rete.elementi[v.strada[k] as usize].lungo)
+                .sum::<f64>()
+                - v.s;
             let ultima = &rete.elementi[v.strada[v.strada.len() - 1] as usize];
             let capiente = ultima.capiente(m.lungo);
-            if ultima.dopo.is_empty() || (avanti > 90.0 && capiente && v.strada.len() > v.fino + 1) || v.strada.len() > v.qui + 40 {
+            if ultima.dopo.is_empty()
+                || (avanti > 90.0 && capiente && v.strada.len() > v.fino + 1)
+                || v.strada.len() > v.qui + 40
+            {
                 break;
             }
             // dove si va: meglio non ripassare di qui (in rotonda al massimo un giro) e non infilare un camion nei vicoli
             let voglia = |d: &(u32, f32)| {
-                let giro = v.strada.iter().rev().take(24).any(|p| *p == d.0) || !porta_altrove(rete, d.0, &v.strada, m.lungo, 9);
+                let giro = v.strada.iter().rev().take(24).any(|p| *p == d.0)
+                    || !porta_altrove(rete, d.0, &v.strada, m.lungo, 9);
                 let stretto = v.mezzo.pesante() && !rete.elementi[d.0 as usize].pesanti;
                 d.1 * if giro { 1e-4 } else { 1.0 } * if stretto { 1e-2 } else { 1.0 }
             };
@@ -643,7 +725,10 @@ impl Traffico {
         }
         // si dimentica ciò che la coda ha lasciato
         while v.qui > 0 {
-            let dietro: f64 = v.s + (1..v.qui).map(|k| rete.elementi[v.strada[k] as usize].lungo).sum::<f64>();
+            let dietro: f64 = v.s
+                + (1..v.qui)
+                    .map(|k| rete.elementi[v.strada[k] as usize].lungo)
+                    .sum::<f64>();
             if dietro < m.lungo + 6.0 {
                 break;
             }
@@ -668,7 +753,8 @@ impl Traffico {
         let mut ostacoli: [(f64, f64, f64); 4] = [(f64::MAX, 0.0, DISTACCO); 4];
         // il cancello: fine di ciò che è prenotato
         let cancello = v.al_cancello(rete);
-        let deve_fermarsi = v.fino + 1 < v.strada.len() || !rete.elementi[v.strada[v.fino] as usize].dopo.is_empty();
+        let deve_fermarsi = v.fino + 1 < v.strada.len()
+            || !rete.elementi[v.strada[v.fino] as usize].dopo.is_empty();
         if deve_fermarsi {
             ostacoli[0] = (cancello, 0.0, 0.7);
         }
@@ -680,7 +766,10 @@ impl Traffico {
                 let resta = base + s;
                 let rosso = accesa(0, q.tempo, *fase);
                 let giallo = accesa(1, q.tempo, *fase) && !accesa(2, q.tempo, *fase);
-                if resta > 0.0 && resta < ostacoli[0].0 && (rosso || giallo && resta > vel * vel / 6.4) {
+                if resta > 0.0
+                    && resta < ostacoli[0].0
+                    && (rosso || giallo && resta > vel * vel / 6.4)
+                {
                     ostacoli[0] = (resta, 0.0, 0.7);
                 }
             }
@@ -715,7 +804,11 @@ impl Traffico {
                         }
                         let coda = p.coda.max(0.0);
                         let a = rete.elementi[*f as usize].punto(coda);
-                        if p.coda < 0.0 || el.proietta(a).is_some_and(|r| r.1.abs() < (m.largo + 2.0) / 2.0 + 0.15) {
+                        if p.coda < 0.0
+                            || el
+                                .proietta(a)
+                                .is_some_and(|r| r.1.abs() < (m.largo + 2.0) / 2.0 + 0.15)
+                        {
                             let gap = inizio + p.coda;
                             if gap < davanti.0 {
                                 davanti = (gap, p.v);
@@ -747,11 +840,15 @@ impl Traffico {
                 // attraversa: conta dove sarà quando ci arrivo io
                 let t = gap.max(0.0) / vel.max(2.0) + 0.3;
                 let f = g.verso() * (g.velocita * t);
-                let poi = Giocatore { p: g.p + DVec3::new(f.x, 0.0, f.y), ..*g };
+                let poi = Giocatore {
+                    p: g.p + DVec3::new(f.x, 0.0, f.y),
+                    ..*g
+                };
                 di_lato = if gap < 0.5 {
                     f64::MAX // il muso è già passato: via di qui
                 } else {
-                    self.trova_giocatore(v, rete, &poi, vista).map_or(f64::MAX, |r| (r.1 - v.lato).abs())
+                    self.trova_giocatore(v, rete, &poi, vista)
+                        .map_or(f64::MAX, |r| (r.1 - v.lato).abs())
                 };
             }
             if di_lato < ingombro + 0.45 && gap > -m.lungo - g.mezzo[0] {
@@ -776,7 +873,9 @@ impl Traffico {
                     // sta verso il centro della strada: si passa piano a destra
                     supera = true;
                     lato_voluto = (scarto + ingombro + 0.55).max(0.0);
-                } else if (v.supera || paziente > pazienza) && self.puo_superare(i, rete, gap, serve, vg, m) {
+                } else if (v.supera || paziente > pazienza)
+                    && self.puo_superare(i, rete, gap, serve, vg, m)
+                {
                     supera = true;
                     lato_voluto = serve;
                 }
@@ -793,7 +892,10 @@ impl Traffico {
             if d.dot(v.direzione(rete)) < 0.9 {
                 for t in [0.5, 1.0, 1.6] {
                     let f = d * (g.velocita * t);
-                    let poi = Giocatore { p: g.p + DVec3::new(f.x, 0.0, f.y), ..*g };
+                    let poi = Giocatore {
+                        p: g.p + DVec3::new(f.x, 0.0, f.y),
+                        ..*g
+                    };
                     if let Some((gap, scarto, vg)) = self.trova_giocatore(v, rete, &poi, vista)
                         && (scarto - v.lato).abs() < m.largo / 2.0 + g.mezzo[1] + 0.5
                         // chi è già in mezzo si toglie, non si ferma
@@ -839,28 +941,48 @@ impl Traffico {
         let fermo_al_cancello = nuova < 0.4 && cancello < 4.0 && deve_fermarsi;
         // --- si scrive
         let v = &mut self.veicoli[i];
-        v.prima = Foto { fatti: v.fatti, lato: v.lato };
+        v.prima = Foto {
+            fatti: v.fatti,
+            lato: v.lato,
+        };
         v.accelera += ((nuova - vel) / PASSO - v.accelera) * 0.3;
         v.frena = v.accelera < -0.55 || nuova < 0.05;
         v.velocita = nuova;
         v.supera = supera;
         v.paziente = paziente;
-        v.attesa = if fermo_al_cancello { v.attesa + PASSO } else { 0.0 };
+        v.attesa = if fermo_al_cancello {
+            v.attesa + PASSO
+        } else {
+            0.0
+        };
         v.fermo = if nuova < 0.05 { v.fermo + PASSO } else { 0.0 };
         // di lato ci si sposta solo andando avanti
         let passo = nuova * PASSO;
         let d = (lato_voluto - v.lato).clamp(-0.42 * passo, 0.42 * passo);
-        v.lato += if (lato_voluto - v.lato).abs() < 0.4 { d * 0.6 } else { d };
+        v.lato += if (lato_voluto - v.lato).abs() < 0.4 {
+            d * 0.6
+        } else {
+            d
+        };
         v.s += passo;
         v.fatti += passo;
-        while v.s > rete.elementi[v.strada[v.qui] as usize].lungo && v.qui + 1 < v.strada.len() && v.qui < v.fino {
+        while v.s > rete.elementi[v.strada[v.qui] as usize].lungo
+            && v.qui + 1 < v.strada.len()
+            && v.qui < v.fino
+        {
             v.s -= rete.elementi[v.strada[v.qui] as usize].lungo;
             v.qui += 1;
         }
     }
 
     /// Chi gioca lungo la mia strada: distanza dal mio muso alla sua coda, scarto a destra, velocità nel mio verso.
-    fn trova_giocatore(&self, v: &Veicolo, rete: &Corsie, g: &Giocatore, vista: f64) -> Option<(f64, f64, f64)> {
+    fn trova_giocatore(
+        &self,
+        v: &Veicolo,
+        rete: &Corsie,
+        g: &Giocatore,
+        vista: f64,
+    ) -> Option<(f64, f64, f64)> {
         let muso = v.muso(rete);
         if g.p.distance(muso) > vista + 15.0 {
             return None;
@@ -882,7 +1004,8 @@ impl Traffico {
                 && !(s <= 0.0 && k == da)
             {
                 let d = e.direzione(s);
-                let lungo = g.verso().dot(d).abs() * g.mezzo[0] + g.verso().perp_dot(d).abs() * g.mezzo[1];
+                let lungo =
+                    g.verso().dot(d).abs() * g.mezzo[0] + g.verso().perp_dot(d).abs() * g.mezzo[1];
                 m = Some((inizio + s - lungo, lato, g.verso().dot(d) * g.velocita));
             }
             inizio += e.lungo;
@@ -894,7 +1017,15 @@ impl Traffico {
         m
     }
 
-    fn puo_superare(&self, i: usize, rete: &Corsie, gap: f64, serve: f64, vg: f64, m: Misure) -> bool {
+    fn puo_superare(
+        &self,
+        i: usize,
+        rete: &Corsie,
+        gap: f64,
+        serve: f64,
+        vg: f64,
+        m: Misure,
+    ) -> bool {
         let v = &self.veicoli[i];
         let e = &rete.elementi[v.strada[v.qui] as usize];
         if !e.corsia || e.stretta || e.sinistra + serve < m.largo / 2.0 + 0.15 {
@@ -911,7 +1042,11 @@ impl Traffico {
         }
         // si deve vedere avanti: niente curve strette
         let d0 = e.direzione(v.s);
-        if (1..=6).any(|k| e.direzione((v.s + strada * f64::from(k) / 6.0).min(e.lungo)).dot(d0) < 0.93) {
+        if (1..=6).any(|k| {
+            e.direzione((v.s + strada * f64::from(k) / 6.0).min(e.lungo))
+                .dot(d0)
+                < 0.93
+        }) {
             return false;
         }
         let Some(r) = e.rovescio else {
@@ -919,7 +1054,10 @@ impl Traffico {
             let (q, p) = (v.direzione(rete), v.muso(rete));
             return self.veicoli.iter().enumerate().all(|(j, o)| {
                 let d = o.muso(rete) - p;
-                j == i || d.length() > 45.0 || q.dot(DVec2::new(d.x, d.z)) > 30.0 || d.length() > 25.0 && o.velocita < v.velocita
+                j == i
+                    || d.length() > 45.0
+                    || q.dot(DVec2::new(d.x, d.z)) > 30.0
+                    || d.length() > 25.0 && o.velocita < v.velocita
             });
         };
         // chi viene di fronte, sulla corsia opposta o in arrivo
@@ -929,7 +1067,10 @@ impl Traffico {
         self.veicoli.iter().enumerate().all(|(j, o)| {
             let d = o.muso(rete) - p;
             let av = q.dot(DVec2::new(d.x, d.z));
-            j == i || av < -8.0 || o.direzione(rete).dot(q) > 0.3 || av > strada + 12.0 + o.velocita * tempo
+            j == i
+                || av < -8.0
+                || o.direzione(rete).dot(q) > 0.3
+                || av > strada + 12.0 + o.velocita * tempo
         })
     }
 
@@ -960,14 +1101,31 @@ fn passa_chi_gioca(v: &Veicolo, g: &Giocatore, fila: &[u32], rete: &Corsie, rest
     if lontano < 30.0 + g.velocita.abs() * 7.0 && !dietro {
         let d = g.verso() * g.velocita;
         // quanto ci metto a togliermi di mezzo, con un margine
-        let metri = resta + fila.iter().map(|e| &rete.elementi[*e as usize]).filter(|e| !e.corsia).map(|e| e.lungo).sum::<f64>() + m.lungo;
-        let lenta = fila.iter().map(|e| rete.elementi[*e as usize].limite_a(rete.elementi[*e as usize].lungo / 2.0)).fold(7.0, f64::min).max(2.5);
-        let esco = resta / v.velocita.max(5.0) + tempo_per(metri - resta, v.velocita.min(lenta), 1.0, lenta) + 2.2;
+        let metri = resta
+            + fila
+                .iter()
+                .map(|e| &rete.elementi[*e as usize])
+                .filter(|e| !e.corsia)
+                .map(|e| e.lungo)
+                .sum::<f64>()
+            + m.lungo;
+        let lenta = fila
+            .iter()
+            .map(|e| rete.elementi[*e as usize].limite_a(rete.elementi[*e as usize].lungo / 2.0))
+            .fold(7.0, f64::min)
+            .max(2.5);
+        let esco = resta / v.velocita.max(5.0)
+            + tempo_per(metri - resta, v.velocita.min(lenta), 1.0, lenta)
+            + 2.2;
         let passi = (esco / 0.3).clamp(4.0, 26.0) as u32;
         for k in 0..=passi {
             let t = f64::from(k) * 0.3;
             let f = DVec3::new(g.p.x + d.x * t, g.p.y, g.p.z + d.y * t);
-            for e in fila.iter().map(|e| &rete.elementi[*e as usize]).filter(|e| !e.corsia) {
+            for e in fila
+                .iter()
+                .map(|e| &rete.elementi[*e as usize])
+                .filter(|e| !e.corsia)
+            {
                 if e.origine.distance(f) < e.lungo + 6.0
                     && let Some((_, lato, y)) = e.proietta(f)
                     && lato.abs() < m.largo / 2.0 + 1.3
@@ -988,7 +1146,10 @@ fn porta_altrove(rete: &Corsie, e: u32, strada: &VecDeque<u32>, lungo: f64, pass
     if q.capiente(lungo) || q.dopo.is_empty() {
         return !strada.contains(&e);
     }
-    passi > 0 && q.dopo.iter().any(|d| porta_altrove(rete, d.0, strada, lungo, passi - 1))
+    passi > 0
+        && q.dopo
+            .iter()
+            .any(|d| porta_altrove(rete, d.0, strada, lungo, passi - 1))
 }
 
 /// Tempo per fare `metri` partendo a `v` e accelerando fino a `massima`.
@@ -1042,11 +1203,17 @@ impl Sagoma {
             return false;
         }
         let (p, q) = (self.angoli(), o.angoli());
-        [self.avanti, self.avanti.perp(), o.avanti, o.avanti.perp()].iter().all(|asse| {
-            let lim = |v: &[DVec2; 4]| v.iter().fold((f64::MAX, f64::MIN), |m, k| (m.0.min(k.dot(*asse)), m.1.max(k.dot(*asse))));
-            let (a, b) = (lim(&p), lim(&q));
-            a.1 > b.0 && b.1 > a.0
-        })
+        [self.avanti, self.avanti.perp(), o.avanti, o.avanti.perp()]
+            .iter()
+            .all(|asse| {
+                let lim = |v: &[DVec2; 4]| {
+                    v.iter().fold((f64::MAX, f64::MIN), |m, k| {
+                        (m.0.min(k.dot(*asse)), m.1.max(k.dot(*asse)))
+                    })
+                };
+                let (a, b) = (lim(&p), lim(&q));
+                a.1 > b.0 && b.1 > a.0
+            })
     }
 }
 
@@ -1056,7 +1223,11 @@ impl Veicolo {
         let m = self.mezzo.misure().lungo;
         // chi è lungo trova posto solo se gli altri glielo lasciano
         let coda = self.perche == Perche::Coda && self.attesa < 20.0;
-        !(coda || matches!(self.perche, Perche::Semaforo | Perche::Giocatore | Perche::Niente))
+        !(coda
+            || matches!(
+                self.perche,
+                Perche::Semaforo | Perche::Giocatore | Perche::Niente
+            ))
             && self
                 .strada
                 .iter()
@@ -1067,7 +1238,10 @@ impl Veicolo {
 
     /// Metri dal muso alla fine di ciò che è prenotato.
     fn al_cancello(&self, rete: &Corsie) -> f64 {
-        (self.qui..=self.fino).map(|k| rete.elementi[self.strada[k] as usize].lungo).sum::<f64>() - self.s
+        (self.qui..=self.fino)
+            .map(|k| rete.elementi[self.strada[k] as usize].lungo)
+            .sum::<f64>()
+            - self.s
     }
 
     /// Punto della sua strada a `d` metri dal muso (negativo = dietro), e se è in galleria.
@@ -1115,7 +1289,8 @@ impl Veicolo {
         // le ruote davanti guardano dove va la strada
         let (_, dc, _) = self.lungo_la_strada(rete, -indietro - m.sbalzo + 1.0);
         let ruote = (-dc.x).atan2(-dc.y);
-        let sterzo = (ruote - angolo + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI;
+        let sterzo = (ruote - angolo + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU)
+            - std::f64::consts::PI;
         Posa {
             p: (a + b) * 0.5,
             angolo,
@@ -1167,7 +1342,13 @@ impl Veicolo {
         let mut k = self.qui;
         loop {
             let e = self.strada[k];
-            fuori.push(Presenza { elemento: e, chi, coda: -inizio - lungo, muso: -inizio, v: self.velocita });
+            fuori.push(Presenza {
+                elemento: e,
+                chi,
+                coda: -inizio - lungo,
+                muso: -inizio,
+                v: self.velocita,
+            });
             if k == 0 || inizio < -lungo {
                 break;
             }
@@ -1177,7 +1358,13 @@ impl Veicolo {
         let mut inizio = -self.s;
         for k in self.qui..self.fino {
             inizio += rete.elementi[self.strada[k] as usize].lungo;
-            fuori.push(Presenza { elemento: self.strada[k + 1], chi, coda: -inizio - lungo, muso: -inizio, v: self.velocita });
+            fuori.push(Presenza {
+                elemento: self.strada[k + 1],
+                chi,
+                coda: -inizio - lungo,
+                muso: -inizio,
+                v: self.velocita,
+            });
         }
         // chi supera è anche sulla corsia di chi viene di fronte
         let e = &rete.elementi[self.strada[self.qui] as usize];
@@ -1186,7 +1373,13 @@ impl Veicolo {
         {
             let l = rete.elementi[r as usize].lungo;
             let coda = (l * (1.0 - self.s / e.lungo.max(1.0))).max(0.0);
-            fuori.push(Presenza { elemento: r, chi, coda, muso: coda + lungo, v: 0.0 });
+            fuori.push(Presenza {
+                elemento: r,
+                chi,
+                coda,
+                muso: coda + lungo,
+                v: 0.0,
+            });
         }
     }
 }
@@ -1213,6 +1406,16 @@ impl Veicolo {
     }
     /// Per capire dove si è fermato (prove).
     pub fn stato(&self) -> String {
-        format!("{:?} {:?} qui {} fino {} di {} s {:.1} attesa {:.0} strada {:?}", self.mezzo, self.perche, self.qui, self.fino, self.strada.len(), self.s, self.attesa, self.strada)
+        format!(
+            "{:?} {:?} qui {} fino {} di {} s {:.1} attesa {:.0} strada {:?}",
+            self.mezzo,
+            self.perche,
+            self.qui,
+            self.fino,
+            self.strada.len(),
+            self.s,
+            self.attesa,
+            self.strada
+        )
     }
 }

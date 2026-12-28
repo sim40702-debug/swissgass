@@ -67,7 +67,10 @@ pub fn memoria() -> Option<f32> {
             fn GetCurrentProcess() -> isize;
             fn K32GetProcessMemoryInfo(p: isize, c: *mut Contatori, n: u32) -> i32;
         }
-        let mut c = Contatori { cb: size_of::<Contatori>() as u32, ..Default::default() };
+        let mut c = Contatori {
+            cb: size_of::<Contatori>() as u32,
+            ..Default::default()
+        };
         // SAFETY: la struttura ha la forma di PROCESS_MEMORY_COUNTERS e la sua misura è dichiarata in `cb`
         let ok = unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut c, c.cb) };
         (ok != 0).then_some(c.uso as f32 / 1e6)
@@ -78,7 +81,12 @@ pub fn memoria() -> Option<f32> {
             .args(["-o", "rss=", "-p", &std::process::id().to_string()])
             .output()
             .ok()?;
-        String::from_utf8(o.stdout).ok()?.trim().parse::<f32>().ok().map(|k| k * 1024.0 / 1e6)
+        String::from_utf8(o.stdout)
+            .ok()?
+            .trim()
+            .parse::<f32>()
+            .ok()
+            .map(|k| k * 1024.0 / 1e6)
     }
     #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
     None
@@ -121,7 +129,10 @@ fn crea(mut commands: Commands) {
     commands.spawn((
         Pannello,
         Text::default(),
-        TextFont { font_size: FontSize::Px(13.0), ..default() },
+        TextFont {
+            font_size: FontSize::Px(13.0),
+            ..default()
+        },
         TextColor(Color::WHITE),
         BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.62)),
         Node {
@@ -138,7 +149,11 @@ fn crea(mut commands: Commands) {
 
 #[allow(clippy::too_many_arguments)]
 fn scrivi(
-    (tasti, tastiera, digitando): (Res<ButtonInput<KeyCode>>, Res<sg_ui::Tastiera>, Res<sg_ui::Digitando>),
+    (tasti, tastiera, digitando): (
+        Res<ButtonInput<KeyCode>>,
+        Res<sg_ui::Tastiera>,
+        Res<sg_ui::Digitando>,
+    ),
     tempo: Res<Time<Real>>,
     mut aperto: ResMut<Aperto>,
     tempi: Res<Tempi>,
@@ -157,8 +172,14 @@ fn scrivi(
         aperto.0 = !aperto.0;
         *attesa = 0.0;
     }
-    let Ok((mut t, mut v)) = testo.single_mut() else { return };
-    v.set_if_neq(if aperto.0 { Visibility::Visible } else { Visibility::Hidden });
+    let Ok((mut t, mut v)) = testo.single_mut() else {
+        return;
+    };
+    v.set_if_neq(if aperto.0 {
+        Visibility::Visible
+    } else {
+        Visibility::Hidden
+    });
     if !aperto.0 {
         return;
     }
@@ -191,7 +212,11 @@ fn scrivi(
     if p.is_empty() {
         let _ = writeln!(s, "scheda video: tempi non disponibili");
     } else {
-        let _ = writeln!(s, "scheda video {:.1} ms", p.iter().map(|p| p.1).sum::<f32>());
+        let _ = writeln!(
+            s,
+            "scheda video {:.1} ms",
+            p.iter().map(|p| p.1).sum::<f32>()
+        );
         for (n, ms) in p.iter().take(12) {
             let _ = writeln!(s, "  {ms:5.2}  {n}");
         }
@@ -223,8 +248,7 @@ impl Plugin for DiagnosiPlugin {
         if std::env::var("SG_CONTI").is_err() {
             app.add_plugins(RenderDiagnosticsPlugin);
         }
-        app
-            .init_resource::<Tempi>()
+        app.init_resource::<Tempi>()
             .init_resource::<Aperto>()
             .init_resource::<sg_ui::Digitando>()
             .add_systems(Startup, crea)

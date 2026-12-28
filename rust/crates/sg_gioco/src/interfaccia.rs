@@ -132,7 +132,9 @@ fn esegui(
         && (m.regione_qui(x, z).is_some() || !m.esiste(IdTassello::che_contiene(x, z)))
     {
         viaggio.meta.0 = None;
-        if m.esiste(IdTassello::che_contiene(x, z)) && metti_su_strada(&mut guida, &mut suolo, m, x, z).is_some() {
+        if m.esiste(IdTassello::che_contiene(x, z))
+            && metti_su_strada(&mut guida, &mut suolo, m, x, z).is_some()
+        {
             inq.occhio = DVec3::ZERO;
         } else {
             avvisi.di("Qui vicino non ci sono strade");

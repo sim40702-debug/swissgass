@@ -7,8 +7,9 @@ use std::path::{Path, PathBuf};
 
 /// Mette uno shader tra le risorse incorporate con il percorso `embedded://sg_grafica/shaders/<nome>`.
 pub fn registra(app: &mut App, nome: &str, incorporato: &'static [u8]) {
-    let da_disco =
-        std::env::var("SG_SHADER").ok().and_then(|c| std::fs::read(Path::new(&c).join(nome)).ok());
+    let da_disco = std::env::var("SG_SHADER")
+        .ok()
+        .and_then(|c| std::fs::read(Path::new(&c).join(nome)).ok());
     let dentro = PathBuf::from("sg_grafica/shaders").join(nome);
     let registro = app.world_mut().resource_mut::<EmbeddedAssetRegistry>();
     match da_disco {

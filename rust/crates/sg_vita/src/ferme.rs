@@ -3,12 +3,12 @@
 use crate::mezzi::Mezzo;
 use crate::traffico::{Posa, Sagoma};
 use glam::{DVec2, DVec3};
+use sg_dati::coord::IdTassello;
 use sg_dati::formato::TipoStrada;
 use sg_forme::arredo::posti::Luogo;
 use sg_forme::caso::Caso;
 use sg_forme::rete::Rete;
 use sg_forme::strade::{campiona_a, marciapiede_qui};
-use sg_dati::coord::IdTassello;
 
 /// Un'auto ferma.
 #[derive(Clone, Copy, Debug)]
@@ -48,39 +48,86 @@ fn abitata(t: TipoStrada) -> f32 {
 }
 
 /// Un mezzo fermo sul piazzale: `centro` è quello del corpo, non quello tra gli assi.
-fn sul_piazzale(rete: &Rete, mezzo: Mezzo, centro: DVec2, avanti: DVec2, colore: u8, caso: u8) -> Ferma {
+fn sul_piazzale(
+    rete: &Rete,
+    mezzo: Mezzo,
+    centro: DVec2,
+    avanti: DVec2,
+    colore: u8,
+    caso: u8,
+) -> Ferma {
     let m = mezzo.misure();
     let p = centro + avanti * (m.lungo / 2.0 - m.sbalzo - m.passo / 2.0);
-    let y = rete.quota_piazza(centro.x, centro.y, 204.5).unwrap_or(204.5);
+    let y = rete
+        .quota_piazza(centro.x, centro.y, 204.5)
+        .unwrap_or(204.5);
     Ferma {
         mezzo,
         colore,
         caso,
-        posa: Posa { p: DVec3::new(p.x, y + 0.01, p.y), angolo: (-avanti.x).atan2(-avanti.y), ..Posa::default() },
+        posa: Posa {
+            p: DVec3::new(p.x, y + 0.01, p.y),
+            angolo: (-avanti.x).atan2(-avanti.y),
+            ..Posa::default()
+        },
     }
 }
 
 /// Auto e bus fermi alla stazione: ci sono sempre, anche con il traffico spento. Gli urti stanno già nei dati.
 pub fn della_stazione(rete: &Rete) -> Vec<Ferma> {
-    let Some(st) = &rete.regione.stazione else { return Vec::new() };
+    let Some(st) = &rete.regione.stazione else {
+        return Vec::new();
+    };
     // i colori dei dati (0-6): bianco, nero, grigio chiaro, rosso, blu, grigio scuro, bianco
     const COLORI: [u8; 7] = [0, 1, 3, 7, 5, 2, 0];
-    const AUTO: [Mezzo; 5] = [Mezzo::Utilitaria, Mezzo::Berlina, Mezzo::Familiare, Mezzo::Suv, Mezzo::Furgone];
+    const AUTO: [Mezzo; 5] = [
+        Mezzo::Utilitaria,
+        Mezzo::Berlina,
+        Mezzo::Familiare,
+        Mezzo::Suv,
+        Mezzo::Furgone,
+    ];
     let mut caso = Caso::nuovo(88);
-    let dove = |c: &[f64; 3], a: &[f64; 2]| (DVec2::new(c[0], c[2]), DVec2::new(a[0], a[1]).normalize_or(DVec2::X));
+    let dove = |c: &[f64; 3], a: &[f64; 2]| {
+        (
+            DVec2::new(c[0], c[2]),
+            DVec2::new(a[0], a[1]).normalize_or(DVec2::X),
+        )
+    };
     let mut v = Vec::new();
     for t in &st.auto {
         let mezzo = AUTO[caso.pesato(&[30.0, 20.0, 18.0, 24.0, 6.0])];
         let (c, a) = dove(&t.centro, &t.avanti);
-        v.push(sul_piazzale(rete, mezzo, c, a, COLORI[t.variante.max(0) as usize % 7], caso.intero(16) as u8));
+        v.push(sul_piazzale(
+            rete,
+            mezzo,
+            c,
+            a,
+            COLORI[t.variante.max(0) as usize % 7],
+            caso.intero(16) as u8,
+        ));
     }
     for t in &st.bus {
         let (c, a) = dove(&t.centro, &t.avanti);
         let (bus, coda) = (Mezzo::Bus.misure().lungo, Mezzo::Coda.misure().lungo);
         // `caso` pari: linea 1 per Ascona; dispari: 315 per la Vallemaggia
         if f64::from(t.misure[0]) > bus + coda / 2.0 {
-            v.push(sul_piazzale(rete, Mezzo::Bus, c + a * (coda / 2.0), a, 23, 2));
-            v.push(sul_piazzale(rete, Mezzo::Coda, c - a * (bus / 2.0), a, 23, 2));
+            v.push(sul_piazzale(
+                rete,
+                Mezzo::Bus,
+                c + a * (coda / 2.0),
+                a,
+                23,
+                2,
+            ));
+            v.push(sul_piazzale(
+                rete,
+                Mezzo::Coda,
+                c - a * (bus / 2.0),
+                a,
+                23,
+                2,
+            ));
         } else {
             v.push(sul_piazzale(rete, Mezzo::Bus, c, a, 23, 3));
         }
@@ -92,7 +139,13 @@ pub fn della_stazione(rete: &Rete) -> Vec<Ferma> {
 pub fn ferme(l: &Luogo, ingombri: &[(DVec2, f64)]) -> Vec<Ferma> {
     let rete = l.rete;
     let mut v: Vec<Ferma> = Vec::new();
-    let mut fatte: Vec<u32> = rete.per_tassello.get(&l.id).into_iter().flatten().map(|q| q.0).collect();
+    let mut fatte: Vec<u32> = rete
+        .per_tassello
+        .get(&l.id)
+        .into_iter()
+        .flatten()
+        .map(|q| q.0)
+        .collect();
     fatte.sort_unstable();
     fatte.dedup();
     let nodi: Vec<DVec2> = {
@@ -107,14 +160,24 @@ pub fn ferme(l: &Luogo, ingombri: &[(DVec2, f64)]) -> Vec<Ferma> {
     for s in fatte {
         let st = &rete.regione.strade[s as usize];
         let quanto = abitata(st.tipo);
-        if quanto == 0.0 || st.ponte || st.galleria || st.riempimento || st.sotto_piazza || st.rotonda || st.sterrata || st.punti.len() < 2 {
+        if quanto == 0.0
+            || st.ponte
+            || st.galleria
+            || st.riempimento
+            || st.sotto_piazza
+            || st.rotonda
+            || st.sterrata
+            || st.punti.len() < 2
+        {
             continue;
         }
         let cum = &rete.progressive[s as usize];
         let tot = cum[cum.len() - 1];
         for k in 1..(tot / POSTO) as usize {
             let c = campiona_a(st, cum, k as f64 * POSTO);
-            if IdTassello::che_contiene(c.p.x, c.p.z) != l.id || (l.att.urbano)(c.p.x, c.p.z) < 0.075 {
+            if IdTassello::che_contiene(c.p.x, c.p.z) != l.id
+                || (l.att.urbano)(c.p.x, c.p.z) < 0.075
+            {
                 continue;
             }
             // a gruppi: dove si parcheggia si parcheggia in fila, da una parte sola
@@ -131,12 +194,19 @@ pub fn ferme(l: &Luogo, ingombri: &[(DVec2, f64)]) -> Vec<Ferma> {
             if marciapiede_qui(rete, l.id, l.att, s, c.s, lato) > 0.0 {
                 continue;
             }
-            let mezzo = [Mezzo::Utilitaria, Mezzo::Berlina, Mezzo::Familiare, Mezzo::Suv, Mezzo::Furgone][caso.pesato(&[28.0, 20.0, 18.0, 20.0, 5.0])];
+            let mezzo = [
+                Mezzo::Utilitaria,
+                Mezzo::Berlina,
+                Mezzo::Familiare,
+                Mezzo::Suv,
+                Mezzo::Furgone,
+            ][caso.pesato(&[28.0, 20.0, 18.0, 20.0, 5.0])];
             let m = mezzo.misure();
             // quasi tutti nel verso di marcia
             let verso = if caso.capita(0.86) { lato } else { -lato };
             let avanti = DVec2::new(c.lato.y, -c.lato.x) * verso;
-            let centro = c.a(lato * (c.mezza + 0.30 + m.largo / 2.0 + f64::from(caso.uno()) * 0.12));
+            let centro =
+                c.a(lato * (c.mezza + 0.30 + m.largo / 2.0 + f64::from(caso.uno()) * 0.12));
             if nodi.iter().any(|n| n.distance(centro) < 13.0) {
                 continue;
             }
@@ -161,7 +231,9 @@ pub fn ferme(l: &Luogo, ingombri: &[(DVec2, f64)]) -> Vec<Ferma> {
                 let d = p - centro;
                 (d.dot(avanti).abs() - m.lungo / 2.0).max(d.dot(fianco).abs() - m.largo / 2.0) < r
             };
-            if l.alberi.iter().any(|a| tocca(*a, 0.55)) || ingombri.iter().any(|(p, r)| tocca(*p, r + 0.15)) {
+            if l.alberi.iter().any(|a| tocca(*a, 0.55))
+                || ingombri.iter().any(|(p, r)| tocca(*p, r + 0.15))
+            {
                 continue;
             }
             // sta sul terreno, inclinata come il terreno

@@ -18,25 +18,50 @@ fn strada(tipo: TipoStrada, larghezza: f32, punti: &[[f64; 2]]) -> Strada {
         let n = (l / 4.0).round().max(1.0) as usize;
         fitti.extend((0..n).map(|k| {
             let t = k as f64 / n as f64;
-            [w[0][0] + (w[1][0] - w[0][0]) * t, 200.0, w[0][1] + (w[1][1] - w[0][1]) * t]
+            [
+                w[0][0] + (w[1][0] - w[0][0]) * t,
+                200.0,
+                w[0][1] + (w[1][1] - w[0][1]) * t,
+            ]
         }));
     }
     let u = punti[punti.len() - 1];
     fitti.push([u[0], 200.0, u[1]]);
-    Strada { tipo, larghezza, punti: fitti, ..Strada::default() }
+    Strada {
+        tipo,
+        larghezza,
+        punti: fitti,
+        ..Strada::default()
+    }
 }
 
 /// Un anello di strade con una rotonda in mezzo.
 fn finta() -> Rete {
     use TipoStrada::{Principale, Residenziale, Secondaria};
     let mut s = vec![
-        strada(Principale, 6.6, &[[-300.0, -200.0], [0.0, -200.0], [300.0, -200.0]]),
+        strada(
+            Principale,
+            6.6,
+            &[[-300.0, -200.0], [0.0, -200.0], [300.0, -200.0]],
+        ),
         strada(Principale, 6.6, &[[300.0, -200.0], [300.0, 200.0]]),
-        strada(Principale, 6.6, &[[300.0, 200.0], [0.0, 200.0], [-300.0, 200.0]]),
-        strada(Principale, 6.6, &[[-300.0, 200.0], [-300.0, 0.0], [-300.0, -200.0]]),
+        strada(
+            Principale,
+            6.6,
+            &[[300.0, 200.0], [0.0, 200.0], [-300.0, 200.0]],
+        ),
+        strada(
+            Principale,
+            6.6,
+            &[[-300.0, 200.0], [-300.0, 0.0], [-300.0, -200.0]],
+        ),
         strada(Secondaria, 6.6, &[[0.0, -200.0], [0.0, -18.0]]),
         strada(Secondaria, 6.6, &[[0.0, 18.0], [0.0, 200.0]]),
-        strada(Residenziale, 5.0, &[[-300.0, 0.0], [-148.0, 0.0], [-18.0, 0.0]]),
+        strada(
+            Residenziale,
+            5.0,
+            &[[-300.0, 0.0], [-148.0, 0.0], [-18.0, 0.0]],
+        ),
         // vicolo cieco: nessuno ci deve entrare
         strada(Residenziale, 5.0, &[[-148.0, 0.0], [-148.0, 80.0]]),
     ];
@@ -51,12 +76,24 @@ fn finta() -> Rete {
     r.rotonda = true;
     s.push(r);
     let lati = [-1000.0, 1000.0, -1000.0, 1000.0];
-    Rete::nuova(Arc::new(Regione { cuore: lati, area: lati, strade: s, ..Regione::default() }))
+    Rete::nuova(Arc::new(Regione {
+        cuore: lati,
+        area: lati,
+        strade: s,
+        ..Regione::default()
+    }))
 }
 
 fn vera() -> Option<Rete> {
-    let f = std::env::var_os("SGR_LOCARNO")
-        .map_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../dati/R_2696_1106.sgr")), PathBuf::from);
+    let f = std::env::var_os("SGR_LOCARNO").map_or_else(
+        || {
+            PathBuf::from(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../dati/R_2696_1106.sgr"
+            ))
+        },
+        PathBuf::from,
+    );
     match Pacchetto::apri(&f).and_then(|p| p.regione()) {
         Ok(r) => Some(Rete::nuova(Arc::new(r))),
         Err(e) => {
@@ -70,14 +107,25 @@ fn vera() -> Option<Rete> {
 #[test]
 fn passaggio_di_regione() {
     let rete = finta();
-    let (a, b) = (Arc::new(Corsie::nuove(&rete)), Arc::new(Corsie::nuove(&rete)));
+    let (a, b) = (
+        Arc::new(Corsie::nuove(&rete)),
+        Arc::new(Corsie::nuove(&rete)),
+    );
     let mut tr = Traffico::nuovo(a, 9);
     for k in 0..1500 {
         tr.passo(&situazione(0.0, 0.0, f64::from(k) * PASSO, 1.0));
     }
-    let prima: HashMap<u32, DVec3> = tr.veicoli.iter().map(|v| (v.id, tr.posa(v, 1.0).p)).collect();
+    let prima: HashMap<u32, DVec3> = tr
+        .veicoli
+        .iter()
+        .map(|v| (v.id, tr.posa(v, 1.0).p))
+        .collect();
     tr.cambia_rete(b);
-    let rimasti: Vec<_> = tr.veicoli.iter().map(|v| (v.id, tr.posa(v, 1.0).p)).collect();
+    let rimasti: Vec<_> = tr
+        .veicoli
+        .iter()
+        .map(|v| (v.id, tr.posa(v, 1.0).p))
+        .collect();
     println!("{} su {} continuano", rimasti.len(), prima.len());
     assert!(rimasti.len() * 2 > prima.len());
     for (id, p) in rimasti {
@@ -89,7 +137,14 @@ fn passaggio_di_regione() {
 }
 
 fn situazione(x: f64, z: f64, t: f64, densita: f32) -> Situazione {
-    Situazione { giocatore: None, centro: DVec3::new(x, 200.0, z), sguardo: None, tempo: t as f32, densita, ora: 17.5 }
+    Situazione {
+        giocatore: None,
+        centro: DVec3::new(x, 200.0, z),
+        sguardo: None,
+        tempo: t as f32,
+        densita,
+        ora: 17.5,
+    }
 }
 
 #[derive(Default, Debug)]
@@ -132,9 +187,11 @@ fn gira(rete: &Rete, corsie: &Arc<Corsie>, x: f64, z: f64, minuti: f64, densita:
                 let (p, m) = (tr.posa(v, 1.0), v.mezzo.misure());
                 let av = DVec2::new(-p.angolo.sin(), -p.angolo.cos());
                 for (a, l) in [(1.0, 1.0), (1.0, -1.0), (-1.0, 1.0), (-1.0, -1.0)] {
-                    let q = av * (a * m.passo / 2.0) + DVec2::new(-av.y, av.x) * (l * (m.largo / 2.0 - 0.12));
+                    let q = av * (a * m.passo / 2.0)
+                        + DVec2::new(-av.y, av.x) * (l * (m.largo / 2.0 - 0.12));
                     e.ruote += 1;
-                    e.ruote_fuori += usize::from(!sulla_strada(rete, p.p + DVec3::new(q.x, 0.0, q.y), 0.35));
+                    e.ruote_fuori +=
+                        usize::from(!sulla_strada(rete, p.p + DVec3::new(q.x, 0.0, q.y), 0.35));
                 }
             }
         }
@@ -161,7 +218,12 @@ fn rete_finta_un_ora() {
     assert!(e.ruote_fuori < 10, "{} ruote fuori", e.ruote_fuori);
     // nel vicolo cieco si può solo uscire
     let nel_vicolo = |p: DVec3| (p.x + 148.0).abs() < 4.0 && p.z > 10.0;
-    assert!(!corsie.elementi.iter().any(|q| q.corsia && nel_vicolo(q.punto(q.lungo / 2.0)) && q.direzione(1.0).y > 0.0));
+    assert!(
+        !corsie
+            .elementi
+            .iter()
+            .any(|q| q.corsia && nel_vicolo(q.punto(q.lungo / 2.0)) && q.direzione(1.0).y > 0.0)
+    );
 }
 
 #[test]
@@ -169,7 +231,13 @@ fn locarno_un_ora() {
     let Some(rete) = vera() else { return };
     let corsie = Arc::new(Corsie::nuove(&rete));
     let mut tocchi = 0;
-    for (x, z) in [(1000.0, 100.0), (1000.0, -400.0), (-1500.0, 800.0), (-2500.0, 7300.0), (-5500.0, 4500.0)] {
+    for (x, z) in [
+        (1000.0, 100.0),
+        (1000.0, -400.0),
+        (-1500.0, 800.0),
+        (-2500.0, 7300.0),
+        (-5500.0, 4500.0),
+    ] {
         let e = gira(&rete, &corsie, x, z, 60.0, 0.5);
         println!(
             "({x}, {z}): {} incontri, tocchi {:?}, {:.1} km/h, fermo al massimo {:.0} s, ruote fuori {:.3} %",
@@ -192,11 +260,18 @@ fn si_tiene_la_destra() {
     let Some(rete) = vera() else { return };
     let corsie = Corsie::nuove(&rete);
     let (mut giuste, mut sbagliate) = (0, 0);
-    let dritte: Vec<_> = corsie.elementi.iter().filter(|e| e.corsia && e.lungo > 40.0).collect();
+    let dritte: Vec<_> = corsie
+        .elementi
+        .iter()
+        .filter(|e| e.corsia && e.lungo > 40.0)
+        .collect();
     for e in &dritte {
         let s = e.lungo / 2.0;
         let (p, d) = (e.punto(s), e.direzione(s));
-        for o in dritte.iter().filter(|o| o.tipo == e.tipo && o.origine.distance(p) < o.lungo + 10.0) {
+        for o in dritte
+            .iter()
+            .filter(|o| o.tipo == e.tipo && o.origine.distance(p) < o.lungo + 10.0)
+        {
             if let Some((t, lato, y)) = o.proietta(p)
                 && lato.abs() < 9.0
                 && y.abs() < 1.5
@@ -238,7 +313,10 @@ fn rispettano_chi_gioca() {
                 velocita: v,
                 mezzo: [1.0, 0.38],
             };
-            tr.passo(&Situazione { giocatore: Some(g), ..situazione(0.0, 0.0, k as f64 * PASSO, 1.0) });
+            tr.passo(&Situazione {
+                giocatore: Some(g),
+                ..situazione(0.0, 0.0, k as f64 * PASSO, 1.0)
+            });
             // appena riportato indietro può trovarsi in mezzo a qualcuno
             let salto = v > 0.0 && x < -190.0;
             for (w, s) in tr.sagome() {
@@ -249,7 +327,13 @@ fn rispettano_chi_gioca() {
                     let lungo = r.dot(s.avanti).abs() - s.mezza_lunga - 1.0;
                     let m = lungo.max(r.perp_dot(s.avanti).abs() - s.mezza_larga - 0.38);
                     if m < 0.25 && m < minima {
-                        println!("  vicino {m:.2} a x {x:.0}: {} centro {:.1} {:.1} avanti {:.2}", w.stato(), s.centro.x, s.centro.z, s.avanti);
+                        println!(
+                            "  vicino {m:.2} a x {x:.0}: {} centro {:.1} {:.1} avanti {:.2}",
+                            w.stato(),
+                            s.centro.x,
+                            s.centro.z,
+                            s.avanti
+                        );
                     }
                     minima = minima.min(m);
                 }
@@ -263,7 +347,11 @@ fn rispettano_chi_gioca() {
                 }
             }
         }
-        println!("a {:.0} km/h, {lato} m dal centro: {} superano, distanza minima {minima:.2} m", v * 3.6, passati.len());
+        println!(
+            "a {:.0} km/h, {lato} m dal centro: {} superano, distanza minima {minima:.2} m",
+            v * 3.6,
+            passati.len()
+        );
         assert!(minima > 0.25, "troppo vicini: {minima}");
         assert!(v > 5.0 || passati.len() > 2, "nessuno riesce a passare");
     }
@@ -278,7 +366,10 @@ fn stesso_seme_stesso_traffico_e_spento_non_costa() {
         for k in 0..3000 {
             tr.passo(&situazione(0.0, 0.0, f64::from(k) * PASSO, 0.8));
         }
-        tr.veicoli.iter().map(|v| (v.id, tr.posa(v, 0.5).p)).collect::<Vec<_>>()
+        tr.veicoli
+            .iter()
+            .map(|v| (v.id, tr.posa(v, 0.5).p))
+            .collect::<Vec<_>>()
     };
     assert_eq!(foto(), foto());
     let mut tr = Traffico::nuovo(corsie.clone(), 3);
@@ -300,8 +391,16 @@ fn segue_chi_si_sposta() {
         let t = k as f64 * PASSO;
         // 90 km/h verso ovest lungo la sponda: si attraversano una ventina di tasselli
         let c = DVec3::new(2500.0 - 25.0 * t, 200.0, -300.0 + 60.0 * (t * 0.05).sin());
-        let sguardo = Sguardo { p: c, avanti: DVec3::new(-1.0, 0.0, 0.0), coseno: 0.72 };
-        tr.passo(&Situazione { sguardo: Some(sguardo), centro: c, ..situazione(0.0, 0.0, t, 1.0) });
+        let sguardo = Sguardo {
+            p: c,
+            avanti: DVec3::new(-1.0, 0.0, 0.0),
+            coseno: 0.72,
+        };
+        tr.passo(&Situazione {
+            sguardo: Some(sguardo),
+            centro: c,
+            ..situazione(0.0, 0.0, t, 1.0)
+        });
         assert!(tr.veicoli.len() <= MASSIMO);
         let mut adesso = HashMap::new();
         for v in &tr.veicoli {
@@ -310,8 +409,15 @@ fn segue_chi_si_sposta() {
                 Some(q) => assert!(p.distance(*q) < 2.0, "salto di {} m", p.distance(*q)),
                 None if k > 60 => {
                     nati += 1;
-                    let stretto = Sguardo { coseno: 0.8, ..sguardo };
-                    assert!(!stretto.vede(p) || p.distance(c) > 330.0, "nato davanti agli occhi a {}", p.distance(c));
+                    let stretto = Sguardo {
+                        coseno: 0.8,
+                        ..sguardo
+                    };
+                    assert!(
+                        !stretto.vede(p) || p.distance(c) > 330.0,
+                        "nato davanti agli occhi a {}",
+                        p.distance(c)
+                    );
                 }
                 None => {}
             }

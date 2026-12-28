@@ -112,9 +112,7 @@ impl Meteo {
             alta,
         };
         match self {
-            Meteo::Sereno | Meteo::Automatico => {
-                c(0.30, 1.0, 0.0, 0.0, 0.0, 2.2e-5, 0.00006, 90.0)
-            }
+            Meteo::Sereno | Meteo::Automatico => c(0.30, 1.0, 0.0, 0.0, 0.0, 2.2e-5, 0.00006, 90.0),
             Meteo::Variabile => c(0.5, 0.85, 0.1, 0.0, 0.0, 3.0e-5, 0.00012, 90.0),
             Meteo::Nuvoloso => c(0.92, 0.4, 0.55, 0.0, 0.0, 6.0e-5, 0.0003, 110.0),
             Meteo::Nebbia => c(0.75, 0.3, 0.45, 0.0, 0.0, 2.0e-4, 0.0045, 110.0),
@@ -280,7 +278,11 @@ impl Ambiente {
             m => m,
         };
         let voluta = self.meteo_attivo.condizione();
-        let k = if self.pronto { (dt * 0.25).min(1.0) } else { 1.0 };
+        let k = if self.pronto {
+            (dt * 0.25).min(1.0)
+        } else {
+            1.0
+        };
         let a = &mut self.adesso;
         for (x, y) in [
             (&mut a.nuvole, voluta.nuvole),
@@ -319,15 +321,17 @@ impl Ambiente {
             } else {
                 pioggia = voluta.neve * 0.7;
             }
-        } else if self.realistico
-            && voluta.pioggia > 0.0
-            && self.quota > NEVE_CADUTA[mese] + 600.0
+        } else if self.realistico && voluta.pioggia > 0.0 && self.quota > NEVE_CADUTA[mese] + 600.0
         {
             neve = voluta.pioggia * 0.8;
             pioggia = 0.0;
         }
         let scoperto = 1.0 - self.al_coperto;
-        let kp = if self.pronto { (dt * 0.5).min(1.0) } else { 1.0 };
+        let kp = if self.pronto {
+            (dt * 0.5).min(1.0)
+        } else {
+            1.0
+        };
         verso(&mut self.pioggia, pioggia * scoperto, kp);
         verso(&mut self.neve, neve * scoperto, kp);
         // la strada si bagna in fretta e si asciuga in qualche minuto; le pozze arrivano e se ne vanno dopo
@@ -337,12 +341,13 @@ impl Ambiente {
             0.0
         };
         let kb = |su: f32, giu: f32, ora: f32| {
-            if bagnato > ora { (dt * su).min(1.0) } else { (dt * giu).min(1.0) }
+            if bagnato > ora {
+                (dt * su).min(1.0)
+            } else {
+                (dt * giu).min(1.0)
+            }
         };
-        let (k1, k2) = (
-            kb(0.12, 0.012, self.bagnato),
-            kb(0.03, 0.006, self.pozze),
-        );
+        let (k1, k2) = (kb(0.12, 0.012, self.bagnato), kb(0.03, 0.006, self.pozze));
         verso(&mut self.bagnato, bagnato, k1);
         verso(&mut self.pozze, bagnato, k2);
         self.quota_neve_fissa = NEVE_PERMANENTE[mese];
@@ -357,7 +362,11 @@ impl Ambiente {
             -0.004
         };
         // con la neve leggera resta uno strato sottile: tracce e pietre si vedono ancora
-        let tetto = if voluta.neve > 0.0 { 0.45 + 0.55 * voluta.neve } else { 1.0f32.min(self.neve_a_terra.max(0.4)) };
+        let tetto = if voluta.neve > 0.0 {
+            0.45 + 0.55 * voluta.neve
+        } else {
+            1.0f32.min(self.neve_a_terra.max(0.4))
+        };
         self.neve_a_terra = (self.neve_a_terra + accumulo * dt).clamp(0.0, tetto);
         verso(
             &mut self.vento,
@@ -500,8 +509,7 @@ fn calcola_volta(atm: Arc<Atmosfera>, sole: Vec3, luna: Vec3) -> (Arc<Atmosfera>
         *s = *s * SOLE_LUX + *l * (LUNA_LUX * quanto_luna) + chiarore;
     }
     let diretta = atm.luce_diretta(sole) * SOLE_LUX;
-    let diretta_luna =
-        atm.luce_diretta(luna) * LUNA_LUX * quanto_luna * Vec3::new(0.78, 0.9, 1.15);
+    let diretta_luna = atm.luce_diretta(luna) * LUNA_LUX * quanto_luna * Vec3::new(0.78, 0.9, 1.15);
     // il suolo restituisce luce verso l'alto: sotto l'orizzonte le armoniche vedono un prato illuminato
     let orizzontale = diretta * sole.y.max(0.0);
     let volta = tab[(cielo::CIELO_A - 8) * cielo::CIELO_L] * std::f32::consts::PI * 0.8;
@@ -607,12 +615,12 @@ pub fn componi(amb: &Ambiente, volta: &CieloPronto, gpu: &mut AmbienteGpu) {
         (amb.luna, volta.diretta_luna * c.sole)
     };
     gpu.luce_dir = dir.extend(amb.sole.y);
-    
+
     // cielo coperto: la luce persa dal sole torna diffusa e grigia dalle nuvole
     let sopra = volta.diretta * amb.sole.y.max(0.02);
     let coperto = sopra * (0.33 * c.grigio) + volta.sh[0] * 0.28 * c.grigio * 0.3;
-    let grigio = Vec3::splat(coperto.dot(Vec3::new(0.2126, 0.7152, 0.0722)))
-        * Vec3::new(0.97, 1.0, 1.05);
+    let grigio =
+        Vec3::splat(coperto.dot(Vec3::new(0.2126, 0.7152, 0.0722))) * Vec3::new(0.97, 1.0, 1.05);
     let spento = 1.0 - 0.62 * c.grigio;
     // Bilanciamento del bianco come in una macchina fotografica: toglie una parte della dominante della luce,
     // così all'alba e al crepuscolo i colori delle cose restano riconoscibili.
@@ -624,7 +632,10 @@ pub fn componi(amb: &Ambiente, volta: &CieloPronto, gpu: &mut AmbienteGpu) {
         * std::f32::consts::PI
         + luce * dir.y.max(0.15);
     let media = su.dot(Vec3::new(0.2126, 0.7152, 0.0722)).max(1e-6);
-    let bianco = Vec3::ONE.lerp(Vec3::splat(media) / su.max(Vec3::splat(media * 0.2)), 0.26 + 0.12 * (amb.elevazione() / 12.0).clamp(0.0, 1.0));
+    let bianco = Vec3::ONE.lerp(
+        Vec3::splat(media) / su.max(Vec3::splat(media * 0.2)),
+        0.26 + 0.12 * (amb.elevazione() / 12.0).clamp(0.0, 1.0),
+    );
     let espo3 = bianco * espo;
     let altri = [
         amb.vento,
@@ -653,7 +664,10 @@ pub fn componi(amb: &Ambiente, volta: &CieloPronto, gpu: &mut AmbienteGpu) {
         // forte che nel cielo stesso (che si disegna da un'altra tabella).
         let grigia = Vec3::splat(v.dot(Vec3::new(0.2126, 0.7152, 0.0722)));
         // (al tramonto ancora meno: tutto attorno è caldo)
-        let v = grigia.lerp(v, 0.30 + 0.12 * (amb.elevazione() / 14.0).clamp(0.0, 1.0) + 0.46 * amb.notte);
+        let v = grigia.lerp(
+            v,
+            0.30 + 0.12 * (amb.elevazione() / 14.0).clamp(0.0, 1.0) + 0.46 * amb.notte,
+        );
         gpu.sh[k] = (v * espo3).extend(altri[k]);
     }
     gpu.origine.w = c.grigio;
@@ -667,7 +681,12 @@ pub fn componi(amb: &Ambiente, volta: &CieloPronto, gpu: &mut AmbienteGpu) {
         * if amb.ora < 12.0 { 1.0 } else { 0.4 };
     let bruma = c.bruma + 0.00045 * mattina * (1.0 - c.grigio) + 0.00008 * amb.notte;
     gpu.bruma = Vec4::new(bruma, c.alta + 25.0 * mattina, QUOTA_LAGO, c.sole);
-    gpu.suolo = Vec4::new(amb.bagnato, amb.pozze, amb.neve_a_terra, amb.quota_neve_caduta);
+    gpu.suolo = Vec4::new(
+        amb.bagnato,
+        amb.pozze,
+        amb.neve_a_terra,
+        amb.quota_neve_caduta,
+    );
     gpu.nuvole = Vec4::new(
         c.nuvole,
         amb.spostamento_nuvole.x,
@@ -714,7 +733,11 @@ mod prove {
         for _ in 0..300 {
             a.avanza(0.1);
         }
-        assert!(a.bagnato > 0.5 && a.bagnato < 0.8, "dopo 30 s è ancora umida: {}", a.bagnato);
+        assert!(
+            a.bagnato > 0.5 && a.bagnato < 0.8,
+            "dopo 30 s è ancora umida: {}",
+            a.bagnato
+        );
         assert!(a.pozze > a.bagnato, "le pozze restano di più");
     }
 

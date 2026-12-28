@@ -32,7 +32,11 @@ impl FormeMezzi {
 
 fn carica(mut commands: Commands, risorse: Res<AssetServer>) {
     let v = (0..Mezzo::TUTTI.len() * 4)
-        .map(|mesh| risorse.load(GltfAssetLabel::Primitive { mesh, primitive: 0 }.from_asset("vita/traffico.glb")))
+        .map(|mesh| {
+            risorse.load(
+                GltfAssetLabel::Primitive { mesh, primitive: 0 }.from_asset("vita/traffico.glb"),
+            )
+        })
         .collect();
     commands.insert_resource(FormeMezzi(v));
 }
@@ -40,11 +44,24 @@ fn carica(mut commands: Commands, risorse: Res<AssetServer>) {
 pub fn tavola() -> TavolaVita {
     let mut perni = Vec::new();
     // le ruote della coda dello snodato non girano: non ha perni
-    for (m, q) in Mezzo::TUTTI.iter().enumerate().filter(|(_, q)| **q != Mezzo::Coda) {
-        perni.extend(q.ruote().iter().enumerate().map(|(i, p)| (m * 4 + 1 + i, Vec3::from(p.map(|v| v as f32)))));
+    for (m, q) in Mezzo::TUTTI
+        .iter()
+        .enumerate()
+        .filter(|(_, q)| **q != Mezzo::Coda)
+    {
+        perni.extend(
+            q.ruote()
+                .iter()
+                .enumerate()
+                .map(|(i, p)| (m * 4 + 1 + i, Vec3::from(p.map(|v| v as f32)))),
+        );
     }
     perni.extend(super::vivi::perni());
-    TavolaVita { carrozzerie: CARROZZERIE, vestiti: VESTITI, perni }
+    TavolaVita {
+        carrozzerie: CARROZZERIE,
+        vestiti: VESTITI,
+        perni,
+    }
 }
 
 /// Un veicolo da disegnare in questo fotogramma.
@@ -110,7 +127,13 @@ impl Copie {
             }
             commands.entity(s.e).despawn();
         }
-        let mut e = commands.spawn((Mesh3d(mesh.clone()), MeshTag::new(segno), t, cella, ChildOf(radice)));
+        let mut e = commands.spawn((
+            Mesh3d(mesh.clone()),
+            MeshTag::new(segno),
+            t,
+            cella,
+            ChildOf(radice),
+        ));
         if scia {
             e.insert(MeshMaterial3d(mat.scia.clone()));
         } else {
@@ -119,7 +142,15 @@ impl Copie {
         if !ombra || scia {
             e.insert(NotShadowCaster);
         }
-        self.vive.insert(id, Singola { e: e.id(), mesh: mesh.id(), segno, giro });
+        self.vive.insert(
+            id,
+            Singola {
+                e: e.id(),
+                mesh: mesh.id(),
+                segno,
+                giro,
+            },
+        );
     }
 
     /// Via chi in questo fotogramma non è stato messo.
@@ -178,12 +209,26 @@ impl Mostra {
             let dist = p.distance(a.occhio) as f32 / a.k;
             let vecchio = self.vivi.get(&c.id).map(|q| q.livello);
             // un po' di inerzia: non si cambia avanti e indietro
-            let resta = |l: usize| if vecchio.is_some_and(|q| usize::from(q) <= l) { 1.1 } else { 1.0 };
-            let Some(l) = VISTA.iter().enumerate().position(|(l, fine)| dist < fine * resta(l)) else { continue };
+            let resta = |l: usize| {
+                if vecchio.is_some_and(|q| usize::from(q) <= l) {
+                    1.1
+                } else {
+                    1.0
+                }
+            };
+            let Some(l) = VISTA
+                .iter()
+                .enumerate()
+                .position(|(l, fine)| dist < fine * resta(l))
+            else {
+                continue;
+            };
             visti.insert(c.id);
             let (cella, scarto) = posto(p);
-            let t = Transform::from_translation(scarto)
-                .with_rotation(Quat::from_rotation_y(c.posa.angolo as f32) * Quat::from_rotation_x(c.posa.pende as f32));
+            let t = Transform::from_translation(scarto).with_rotation(
+                Quat::from_rotation_y(c.posa.angolo as f32)
+                    * Quat::from_rotation_x(c.posa.pende as f32),
+            );
             if let Some(d) = self.vivi.get_mut(&c.id)
                 && usize::from(d.livello) == l
             {
@@ -217,7 +262,11 @@ impl Mostra {
                 e.insert(NotShadowCaster);
             }
             let corpo = e.id();
-            let con_vetri = l == 0 && !matches!(c.mezzo, Mezzo::Camion | Mezzo::Bus | Mezzo::Coda | Mezzo::Scooter);
+            let con_vetri = l == 0
+                && !matches!(
+                    c.mezzo,
+                    Mezzo::Camion | Mezzo::Bus | Mezzo::Coda | Mezzo::Scooter
+                );
             let vetri = con_vetri.then(|| {
                 commands
                     .spawn((
@@ -230,7 +279,15 @@ impl Mostra {
                     ))
                     .id()
             });
-            self.vivi.insert(c.id, Disegno { corpo, vetri, livello: l as u8, segno: c.segno });
+            self.vivi.insert(
+                c.id,
+                Disegno {
+                    corpo,
+                    vetri,
+                    livello: l as u8,
+                    segno: c.segno,
+                },
+            );
         }
         self.vivi.retain(|id, d| {
             let resta = visti.contains(id);
@@ -256,21 +313,48 @@ fn disegna(
     inq: Res<Inquadratura>,
     regole: Res<Regole>,
     radice: Res<Radice>,
-    (vetro, vita, forme): (Option<Res<MaterialiArredo>>, Option<Res<MaterialiVita>>, Option<Res<FormeMezzi>>),
+    (vetro, vita, forme): (
+        Option<Res<MaterialiArredo>>,
+        Option<Res<MaterialiVita>>,
+        Option<Res<FormeMezzi>>,
+    ),
     mut mostra: Local<Mostra>,
     mut pose: Query<(&mut Transform, &mut CellCoord, Option<&mut MeshTag>)>,
 ) {
-    let (Some(vetro), Some(vita), Some(forme)) = (vetro, vita, forme) else { return };
+    let (Some(vetro), Some(vita), Some(forme)) = (vetro, vita, forme) else {
+        return;
+    };
     let Some(t) = &vivo.traffico else {
         mostra.vuota(&mut commands);
         return;
     };
     let _conta = super::tempi::conta();
-    let a = Attrezzi { forme: &forme, vita: &vita, vetro: &vetro, radice: radice.0, occhio: inq.occhio, k: regole.case };
+    let a = Attrezzi {
+        forme: &forme,
+        vita: &vita,
+        vetro: &vetro,
+        radice: radice.0,
+        occhio: inq.occhio,
+        k: regole.case,
+    };
     let copie = t.veicoli.iter().map(|v| {
         let p = t.posa(v, vivo.tra);
-        let segno = Segno::mezzo(v.colore, (v.id % 16) as u8, true, v.frena, p.freccia, p.fatti, v.mezzo.misure().raggio_ruota, p.sterzo);
-        Copia { id: u64::from(v.id), mezzo: v.mezzo, posa: p, segno }
+        let segno = Segno::mezzo(
+            v.colore,
+            (v.id % 16) as u8,
+            true,
+            v.frena,
+            p.freccia,
+            p.fatti,
+            v.mezzo.misure().raggio_ruota,
+            p.sterzo,
+        );
+        Copia {
+            id: u64::from(v.id),
+            mezzo: v.mezzo,
+            posa: p,
+            segno,
+        }
     });
     mostra.disegna(&mut commands, &a, copie, &mut pose);
 }
@@ -302,9 +386,15 @@ fn fari(
             let d = DVec3::from_array(p.p.to_array()).distance(inq.occhio);
             if d < RAGGIO_FARI {
                 let m = v.mezzo.misure();
-                let giro = Quat::from_rotation_y(p.angolo as f32) * Quat::from_rotation_x(p.pende as f32);
+                let giro =
+                    Quat::from_rotation_y(p.angolo as f32) * Quat::from_rotation_x(p.pende as f32);
                 let locale = Vec3::new(0.0, 0.68, -(m.passo / 2.0 + m.sbalzo) as f32 - 0.05);
-                vicini.push((d, DVec3::from_array(p.p.to_array()) + (giro * locale).as_dvec3(), giro, 1.0));
+                vicini.push((
+                    d,
+                    DVec3::from_array(p.p.to_array()) + (giro * locale).as_dvec3(),
+                    giro,
+                    1.0,
+                ));
             }
         }
         vicini.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -315,7 +405,8 @@ fn fari(
     let metti = |(d, p, giro, _): &(f64, DVec3, Quat, f32)| {
         let (cella, scarto) = posto(*p);
         // un filo in basso, come gli anabbaglianti; l'ultimo della fila sfuma
-        let t = Transform::from_translation(scarto).with_rotation(*giro * Quat::from_rotation_x(-0.055));
+        let t = Transform::from_translation(scarto)
+            .with_rotation(*giro * Quat::from_rotation_x(-0.055));
         let sfuma = 1.0 - ((d / ultimo.max(1.0) - 0.75) / 0.25).clamp(0.0, 1.0) as f32 * 0.9;
         let s = SpotLight {
             color: Color::linear_rgb(1.0, 0.95, 0.86),

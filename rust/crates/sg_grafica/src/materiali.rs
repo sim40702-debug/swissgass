@@ -187,7 +187,11 @@ impl Material for Carrozzeria {
     }
     fn alpha_mode(&self) -> AlphaMode {
         // i vetri: il riflesso resta pieno anche dove il vetro non copre niente
-        if self.dati.colore.w < 0.99 { AlphaMode::Premultiplied } else { AlphaMode::Opaque }
+        if self.dati.colore.w < 0.99 {
+            AlphaMode::Premultiplied
+        } else {
+            AlphaMode::Opaque
+        }
     }
 }
 
@@ -234,11 +238,25 @@ fn prepara(
     let nessuno = TextureUsages::empty();
     let mappe = MappeSuolo {
         foto: immagini.add({
-            let mut i = immagine_vuota(lato_foto, lato_foto, 1, TextureFormat::Bc1RgbaUnormSrgb, true, nessuno);
+            let mut i = immagine_vuota(
+                lato_foto,
+                lato_foto,
+                1,
+                TextureFormat::Bc1RgbaUnormSrgb,
+                true,
+                nessuno,
+            );
             i.texture_descriptor.mip_level_count = LIVELLI_FOTO;
             i
         }),
-        suolo: immagini.add(immagine_vuota(lato_suolo, lato_suolo, 1, TextureFormat::Rgba8Unorm, true, nessuno)),
+        suolo: immagini.add(immagine_vuota(
+            lato_suolo,
+            lato_suolo,
+            1,
+            TextureFormat::Rgba8Unorm,
+            true,
+            nessuno,
+        )),
         lontano: immagini.add(immagine_vuota(
             crate::comune::LATO_MAPPA,
             crate::comune::LATO_MAPPA,

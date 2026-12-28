@@ -10,7 +10,9 @@ use bevy::diagnostic::FrameCount;
 use bevy::prelude::*;
 use bevy::render::camera::{ExtractedCamera, MipBias, TemporalJitter};
 use bevy::render::extract_component::{ExtractComponent, ExtractComponentPlugin};
-use bevy::render::render_resource::binding_types::{sampler, texture_2d, texture_depth_2d, uniform_buffer};
+use bevy::render::render_resource::binding_types::{
+    sampler, texture_2d, texture_depth_2d, uniform_buffer,
+};
 use bevy::render::render_resource::*;
 use bevy::render::renderer::{RenderContext, RenderDevice, RenderQueue, ViewQuery};
 use bevy::render::texture::{CachedTexture, TextureCache};
@@ -20,7 +22,14 @@ use bevy::render::{Render, RenderApp, RenderStartup, RenderSystems};
 /// Upscaling temporale di una telecamera 3D.
 #[derive(Component, Clone, ExtractComponent)]
 #[extract_app(RenderApp)]
-#[require(TemporalJitter, MipBias, DepthPrepass, MotionVectorPrepass, Hdr, Msaa::Off)]
+#[require(
+    TemporalJitter,
+    MipBias,
+    DepthPrepass,
+    MotionVectorPrepass,
+    Hdr,
+    Msaa::Off
+)]
 pub struct Temporale {
     /// Risoluzione interna in rapporto a quella dello schermo (0.45 - 1).
     pub scala: f32,
@@ -324,6 +333,11 @@ impl Plugin for TemporalePlugin {
                     prepara_storia.in_set(RenderSystems::PrepareResources),
                 ),
             )
-            .add_systems(Core3d, disegna.in_set(Core3dSystems::EarlyPostProcess).in_set(Ricomponi));
+            .add_systems(
+                Core3d,
+                disegna
+                    .in_set(Core3dSystems::EarlyPostProcess)
+                    .in_set(Ricomponi),
+            );
     }
 }

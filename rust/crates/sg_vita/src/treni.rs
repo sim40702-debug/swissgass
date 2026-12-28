@@ -43,11 +43,20 @@ struct Pezzo {
 }
 
 /// Dalla fine `p` con direzione `d` si continua sul pezzo che gira di meno; a un bivio `sinistra` sceglie il ramo.
-fn segue(pezzi: &[Pezzo], usati: &[bool], p: DVec3, d: DVec2, sinistra: bool) -> Option<(usize, bool)> {
+fn segue(
+    pezzi: &[Pezzo],
+    usati: &[bool],
+    p: DVec3,
+    d: DVec2,
+    sinistra: bool,
+) -> Option<(usize, bool)> {
     let mut v: Vec<(f64, usize, bool)> = Vec::new();
     for (i, q) in pezzi.iter().enumerate().filter(|(i, _)| !usati[*i]) {
         let n = q.punti.len();
-        for (capo, dopo, gira) in [(q.punti[0], q.punti[1.min(n - 1)], false), (q.punti[n - 1], q.punti[n - 2], true)] {
+        for (capo, dopo, gira) in [
+            (q.punti[0], q.punti[1.min(n - 1)], false),
+            (q.punti[n - 1], q.punti[n - 2], true),
+        ] {
             if DVec2::new(capo.x - p.x, capo.z - p.z).length() < 1.6 && (capo.y - p.y).abs() < 3.0 {
                 let e = DVec2::new(dopo.x - capo.x, dopo.z - capo.z).normalize_or_zero();
                 let a = d.angle_to(e);
@@ -59,7 +68,10 @@ fn segue(pezzi: &[Pezzo], usati: &[bool], p: DVec3, d: DVec2, sinistra: bool) ->
     }
     // un binario morto non porta da nessuna parte: contano solo i rami lunghi quasi come il migliore
     if v.len() > 1 {
-        let lunghi: Vec<f64> = v.iter().map(|q| porta_lontano(pezzi, usati, q.1, q.2, 60)).collect();
+        let lunghi: Vec<f64> = v
+            .iter()
+            .map(|q| porta_lontano(pezzi, usati, q.1, q.2, 60))
+            .collect();
         let meglio = lunghi.iter().fold(0.0, |a: f64, b| a.max(*b));
         let mut k = 0;
         v.retain(|_| {
@@ -68,7 +80,13 @@ fn segue(pezzi: &[Pezzo], usati: &[bool], p: DVec3, d: DVec2, sinistra: bool) ->
         });
     }
     // angolo positivo = verso destra
-    v.sort_by(|a, b| if sinistra { a.0.total_cmp(&b.0) } else { b.0.total_cmp(&a.0) });
+    v.sort_by(|a, b| {
+        if sinistra {
+            a.0.total_cmp(&b.0)
+        } else {
+            b.0.total_cmp(&a.0)
+        }
+    });
     v.first().map(|q| (q.1, q.2))
 }
 
@@ -80,7 +98,11 @@ fn porta_lontano(pezzi: &[Pezzo], usati: &[bool], i: usize, gira: bool, passi: u
     if passi == 0 {
         return l;
     }
-    let (p, prima) = if gira { (q[0], q[1]) } else { (q[n - 1], q[n - 2]) };
+    let (p, prima) = if gira {
+        (q[0], q[1])
+    } else {
+        (q[n - 1], q[n - 2])
+    };
     let d = DVec2::new(p.x - prima.x, p.z - prima.z).normalize_or_zero();
     let mut usati = usati.to_vec();
     usati[i] = true;
@@ -88,10 +110,15 @@ fn porta_lontano(pezzi: &[Pezzo], usati: &[bool], i: usize, gira: bool, passi: u
     // due rami alla volta: gli scambi sono pochi
     for (j, r) in pezzi.iter().enumerate().filter(|(j, _)| !usati[*j]) {
         let m = r.punti.len();
-        for (capo, dopo, g) in [(r.punti[0], r.punti[1], false), (r.punti[m - 1], r.punti[m - 2], true)] {
+        for (capo, dopo, g) in [
+            (r.punti[0], r.punti[1], false),
+            (r.punti[m - 1], r.punti[m - 2], true),
+        ] {
             if (capo.x - p.x).hypot(capo.z - p.z) < 1.6
                 && (capo.y - p.y).abs() < 3.0
-                && d.angle_to(DVec2::new(dopo.x - capo.x, dopo.z - capo.z).normalize_or_zero()).abs() < 0.6
+                && d.angle_to(DVec2::new(dopo.x - capo.x, dopo.z - capo.z).normalize_or_zero())
+                    .abs()
+                    < 0.6
                 && meglio < 7000.0
             {
                 meglio = meglio.max(porta_lontano(pezzi, &usati, j, g, passi - 1));
@@ -104,15 +131,20 @@ fn porta_lontano(pezzi: &[Pezzo], usati: &[bool], i: usize, gira: bool, passi: u
 /// I pezzi si dividono dove un altro comincia o finisce in mezzo a loro (gli scambi).
 fn dividi(pezzi: Vec<Pezzo>) -> Vec<Pezzo> {
     let chiave = |p: &DVec3| ((p.x * 5.0).round() as i64, (p.z * 5.0).round() as i64);
-    let capi: std::collections::HashSet<_> =
-        pezzi.iter().flat_map(|q| [chiave(&q.punti[0]), chiave(&q.punti[q.punti.len() - 1])]).collect();
+    let capi: std::collections::HashSet<_> = pezzi
+        .iter()
+        .flat_map(|q| [chiave(&q.punti[0]), chiave(&q.punti[q.punti.len() - 1])])
+        .collect();
     let mut v = Vec::new();
     for q in pezzi {
         let mut da = 0;
         let n = q.punti.len();
         for i in 1..n {
             if i + 1 == n || capi.contains(&chiave(&q.punti[i])) {
-                v.push(Pezzo { punti: q.punti[da..=i].to_vec(), galleria: q.galleria });
+                v.push(Pezzo {
+                    punti: q.punti[da..=i].to_vec(),
+                    galleria: q.galleria,
+                });
                 da = i;
             }
         }
@@ -120,7 +152,12 @@ fn dividi(pezzi: Vec<Pezzo>) -> Vec<Pezzo> {
     v
 }
 
-fn catena(pezzi: &[Pezzo], primo: usize, gira: bool, sinistra: bool) -> (Vec<DVec3>, Vec<(f64, f64)>) {
+fn catena(
+    pezzi: &[Pezzo],
+    primo: usize,
+    gira: bool,
+    sinistra: bool,
+) -> (Vec<DVec3>, Vec<(f64, f64)>) {
     let mut usati = vec![false; pezzi.len()];
     let (mut punti, mut gallerie): (Vec<DVec3>, Vec<(f64, f64)>) = (Vec::new(), Vec::new());
     let mut lungo = 0.0;
@@ -139,7 +176,11 @@ fn catena(pezzi: &[Pezzo], primo: usize, gira: bool, sinistra: bool) -> (Vec<DVe
             }
             punti.push(p);
         };
-        if g { q.punti.iter().rev().for_each(|p| metti(*p)) } else { q.punti.iter().for_each(|p| metti(*p)) }
+        if g {
+            q.punti.iter().rev().for_each(|p| metti(*p))
+        } else {
+            q.punti.iter().for_each(|p| metti(*p))
+        }
         if q.galleria {
             gallerie.push((da, lungo));
         }
@@ -148,7 +189,13 @@ fn catena(pezzi: &[Pezzo], primo: usize, gira: bool, sinistra: bool) -> (Vec<DVe
             break;
         }
         let d = punti[n - 1] - punti[n - 2];
-        prossimo = segue(pezzi, &usati, punti[n - 1], DVec2::new(d.x, d.z).normalize_or(DVec2::X), sinistra);
+        prossimo = segue(
+            pezzi,
+            &usati,
+            punti[n - 1],
+            DVec2::new(d.x, d.z).normalize_or(DVec2::X),
+            sinistra,
+        );
     }
     (punti, gallerie)
 }
@@ -159,14 +206,21 @@ pub fn treni(r: &Regione) -> Vec<Treno> {
         .ferrovie
         .iter()
         .filter(|f| f.tipo == "rail" && f.punti.len() > 1)
-        .map(|f| Pezzo { punti: f.punti.iter().map(|p| DVec3::from(*p)).collect(), galleria: f.galleria })
+        .map(|f| Pezzo {
+            punti: f.punti.iter().map(|p| DVec3::from(*p)).collect(),
+            galleria: f.galleria,
+        })
         .collect();
     let pezzi = dividi(pezzi);
     if pezzi.is_empty() {
         return Vec::new();
     }
     // si parte dal binario 1 della stazione se c'è, se no dalla catena più lunga che si trova
-    let partenza = r.stazione.as_ref().and_then(|s| s.binari.first()).map(|b| DVec3::from(b.punti[0]));
+    let partenza = r
+        .stazione
+        .as_ref()
+        .and_then(|s| s.binari.first())
+        .map(|b| DVec3::from(b.punti[0]));
     let mut migliori: Vec<(f64, Vec<DVec3>, Vec<(f64, f64)>)> = Vec::new();
     for sinistra in [true, false] {
         let mut meglio: Option<(f64, Vec<DVec3>, Vec<(f64, f64)>)> = None;
@@ -193,14 +247,24 @@ pub fn treni(r: &Regione) -> Vec<Treno> {
     let mut v: Vec<Treno> = Vec::new();
     for (k, (l, punti, gallerie)) in migliori.into_iter().enumerate() {
         // mezzo giro dopo: si incontrano a metà linea
-        let giro = 2.0 * (crate::linea::viaggio(0.0, l - lungo_treno(), MASSIMA, ACCELERA).1 + SOSTA);
-        v.push(Treno { percorso: Percorso::nuovo(punti), ritardo: giro * 0.5 * k as f64, gallerie });
+        let giro =
+            2.0 * (crate::linea::viaggio(0.0, l - lungo_treno(), MASSIMA, ACCELERA).1 + SOSTA);
+        v.push(Treno {
+            percorso: Percorso::nuovo(punti),
+            ritardo: giro * 0.5 * k as f64,
+            gallerie,
+        });
     }
     // se la strada è la stessa fino in fondo se ne tiene uno solo: in mezzo si scontrerebbero
     if v.len() == 2 {
         let l = v[0].percorso.lunga().min(v[1].percorso.lunga()) / 2.0;
         let d = v[1].percorso.punto(l);
-        let vicino = v[0].percorso.punti.iter().map(|p| p.distance(d)).fold(f64::MAX, f64::min);
+        let vicino = v[0]
+            .percorso
+            .punti
+            .iter()
+            .map(|p| p.distance(d))
+            .fold(f64::MAX, f64::min);
         if vicino < 3.0 {
             v.pop();
         }
@@ -222,7 +286,13 @@ impl Treno {
     }
 
     fn stato(&self, t: f64) -> (f64, f64) {
-        va_e_vieni(t + self.ritardo, self.lunga() - lungo_treno(), MASSIMA, ACCELERA, SOSTA)
+        va_e_vieni(
+            t + self.ritardo,
+            self.lunga() - lungo_treno(),
+            MASSIMA,
+            ACCELERA,
+            SOSTA,
+        )
     }
 
     /// Le carrozze al tempo `t`; il primo elemento è la testa verso l'inizio della linea.
@@ -231,7 +301,10 @@ impl Treno {
         (0..CARROZZE)
             .map(|k| {
                 let c = s + PASSO * (k as f64 + 0.5);
-                let (a, b) = (self.percorso.punto(c - CARRELLO), self.percorso.punto(c + CARRELLO));
+                let (a, b) = (
+                    self.percorso.punto(c - CARRELLO),
+                    self.percorso.punto(c + CARRELLO),
+                );
                 // la cabina di guida guarda fuori: la prima verso l'inizio, l'ultima verso la fine
                 let d = if k == 0 { a - b } else { b - a };
                 Vettura {
@@ -253,7 +326,12 @@ impl Treno {
     }
 
     pub fn distanza_da(&self, p: DVec3) -> f64 {
-        self.percorso.punti.iter().step_by(8).map(|q| q.distance(p)).fold(f64::MAX, f64::min)
+        self.percorso
+            .punti
+            .iter()
+            .step_by(8)
+            .map(|q| q.distance(p))
+            .fold(f64::MAX, f64::min)
     }
 }
 

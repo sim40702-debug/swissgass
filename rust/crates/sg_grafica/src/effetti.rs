@@ -15,7 +15,8 @@ use bevy::pbr::{Material, MaterialPipeline, MaterialPipelineKey, MaterialPlugin}
 use bevy::prelude::*;
 use bevy::render::render_asset::RenderAssets;
 use bevy::render::render_resource::{
-    BlendComponent, BlendFactor, BlendOperation, RenderPipelineDescriptor, SpecializedMeshPipelineError,
+    BlendComponent, BlendFactor, BlendOperation, RenderPipelineDescriptor,
+    SpecializedMeshPipelineError,
 };
 use bevy::render::renderer::RenderQueue;
 use bevy::render::storage::{GpuShaderBuffer, ShaderBuffer};
@@ -57,12 +58,18 @@ macro_rules! senza_ombra {
                 forma: &MeshVertexBufferLayoutRef,
                 _: MaterialPipelineKey<Self>,
             ) -> Result<(), SpecializedMeshPipelineError> {
-                descrizione.vertex.buffers =
-                    vec![forma.0.get_layout(&[Mesh::ATTRIBUTE_POSITION.at_shader_location(0)])?];
+                descrizione.vertex.buffers = vec![
+                    forma
+                        .0
+                        .get_layout(&[Mesh::ATTRIBUTE_POSITION.at_shader_location(0)])?,
+                ];
                 descrizione.primitive.cull_mode = None;
                 // nell'alfa dell'immagine resta scritto quanto si è coperto il fondo: l'upscaling temporale lì si fida
                 // meno dei fotogrammi passati, se no gocce e fumo sparirebbero nella media
-                if let Some(Some(t)) = descrizione.fragment.as_mut().and_then(|f| f.targets.first_mut())
+                if let Some(Some(t)) = descrizione
+                    .fragment
+                    .as_mut()
+                    .and_then(|f| f.targets.first_mut())
                     && let Some(b) = &mut t.blend
                 {
                     b.alpha = BlendComponent {
@@ -167,14 +174,18 @@ pub struct Particelle {
 
 impl Particelle {
     pub fn nasci(&mut self, p: Particella) {
-        self.seme = self.seme.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        self.seme = self
+            .seme
+            .wrapping_mul(1_664_525)
+            .wrapping_add(1_013_904_223);
         let giro = (self.seme >> 8) as f32 / 16_777_216.0 * std::f32::consts::TAU;
         let v = Viva { p, eta: 0.0, giro };
         if self.vive.len() < PARTICELLE {
             self.vive.push(v);
-        } else if let Some(i) = (0..self.vive.len())
-            .max_by(|a, b| (self.vive[*a].eta / self.vive[*a].p.vita).total_cmp(&(self.vive[*b].eta / self.vive[*b].p.vita)))
-        {
+        } else if let Some(i) = (0..self.vive.len()).max_by(|a, b| {
+            (self.vive[*a].eta / self.vive[*a].p.vita)
+                .total_cmp(&(self.vive[*b].eta / self.vive[*b].p.vita))
+        }) {
             // tutto pieno: se ne va la più vecchia, che si vede meno
             self.vive[i] = v;
         }
@@ -293,9 +304,12 @@ fn quadratini(n: usize) -> Mesh {
         let b = k * 4;
         i.extend_from_slice(&[b, b + 1, b + 2, b, b + 2, b + 3]);
     }
-    Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, p)
-        .with_inserted_indices(Indices::U32(i))
+    Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::RENDER_WORLD,
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, p)
+    .with_inserted_indices(Indices::U32(i))
 }
 
 const TESTATA: usize = 32;
@@ -314,7 +328,14 @@ fn prepara(
         effetti: tamponi.add(vuoto(TESTATA + PARTICELLE * size_of::<ParticellaGpu>())),
         segni: tamponi.add(vuoto(TESTATA + SEGNI * size_of::<SegnoGpu>())),
     };
-    let comuni = || (Visibility::Hidden, NoFrustumCulling, NotShadowCaster, NotShadowReceiver);
+    let comuni = || {
+        (
+            Visibility::Hidden,
+            NoFrustumCulling,
+            NotShadowCaster,
+            NotShadowReceiver,
+        )
+    };
     commands.spawn((
         Name::new("pioggia e neve"),
         Disegno::Caduta,
@@ -382,7 +403,11 @@ fn avanza(
             Disegno::Particelle => vive,
             Disegno::Segni => accesi.segni && segni.versione > 1,
         };
-        v.set_if_neq(if si { Visibility::Visible } else { Visibility::Hidden });
+        v.set_if_neq(if si {
+            Visibility::Visible
+        } else {
+            Visibility::Hidden
+        });
     }
     let origine = gpu.origine.truncate().as_dvec3();
     let t = |a: Vec4, b: Vec4| [a, b].map(|v| v.to_array());
@@ -405,7 +430,8 @@ fn avanza(
         for (_, i) in ordine {
             let v = &part.vive[i];
             let e = v.eta / v.p.vita;
-            let raggio = v.p.raggio[0] + (v.p.raggio[1] - v.p.raggio[0]) * (1.0 - (1.0 - e) * (1.0 - e));
+            let raggio =
+                v.p.raggio[0] + (v.p.raggio[1] - v.p.raggio[0]) * (1.0 - (1.0 - e) * (1.0 - e));
             let g = ParticellaGpu {
                 posto: (v.p.posto - origine).as_vec3().extend(raggio),
                 colore: v.p.colore.extend(v.p.alfa),
@@ -417,14 +443,17 @@ fn avanza(
     }
     // la testata dei segni cambia quando l'origine del disegno salta: si riscrive sempre, i segni solo se nuovi
     let testa = t(
-        (segni.base - origine).as_vec3().extend(segni.prossimo as f32),
+        (segni.base - origine)
+            .as_vec3()
+            .extend(segni.prossimo as f32),
         Vec4::ZERO,
     );
     esce.segni.clear();
     esce.segni.extend_from_slice(bytemuck::cast_slice(&testa));
     if esce.segni_fatti != segni.versione {
         esce.segni_fatti = segni.versione;
-        esce.segni.extend_from_slice(bytemuck::cast_slice(&segni.lista));
+        esce.segni
+            .extend_from_slice(bytemuck::cast_slice(&segni.lista));
     }
 }
 
@@ -433,7 +462,11 @@ struct PerRender {
     tamponi: [(AssetId<ShaderBuffer>, Vec<u8>); 2],
 }
 
-fn estrai(mut commands: Commands, tamponi: Extract<Option<Res<Tamponi>>>, dati: Extract<Res<DaScrivere>>) {
+fn estrai(
+    mut commands: Commands,
+    tamponi: Extract<Option<Res<Tamponi>>>,
+    dati: Extract<Res<DaScrivere>>,
+) {
     let Some(t) = tamponi.as_ref() else { return };
     commands.insert_resource(PerRender {
         tamponi: [
@@ -443,7 +476,11 @@ fn estrai(mut commands: Commands, tamponi: Extract<Option<Res<Tamponi>>>, dati: 
     });
 }
 
-fn scrivi(per: Option<Res<PerRender>>, coda: Res<RenderQueue>, tamponi: Res<RenderAssets<GpuShaderBuffer>>) {
+fn scrivi(
+    per: Option<Res<PerRender>>,
+    coda: Res<RenderQueue>,
+    tamponi: Res<RenderAssets<GpuShaderBuffer>>,
+) {
     let Some(per) = per else { return };
     for (id, dati) in &per.tamponi {
         if let (Some(t), false) = (tamponi.get(*id), dati.is_empty()) {

@@ -94,7 +94,15 @@ impl Elemento {
     pub fn capiente(&self, veicolo: f64) -> bool {
         // nei tornanti larghi un'auto si può fermare: sono i pesanti che hanno bisogno di trovarli liberi
         let corsia = self.corsia || (self.tornante == 2 && veicolo < 7.0);
-        corsia && !self.stretta && !self.rotonda && self.lungo > if self.semaforo.is_some() { veicolo + 2.5 } else { (veicolo + 2.5).max(18.0) }
+        corsia
+            && !self.stretta
+            && !self.rotonda
+            && self.lungo
+                > if self.semaforo.is_some() {
+                    veicolo + 2.5
+                } else {
+                    (veicolo + 2.5).max(18.0)
+                }
     }
     pub fn tornante(&self) -> u8 {
         self.tornante
@@ -102,7 +110,11 @@ impl Elemento {
     /// Indice del pezzo che contiene `s` e quanto si è avanti, 0-1.
     fn pezzo(&self, s: f64) -> (usize, f32) {
         let s = s as f32;
-        let i = self.s.partition_point(|v| *v <= s).saturating_sub(1).min(self.s.len().saturating_sub(2));
+        let i = self
+            .s
+            .partition_point(|v| *v <= s)
+            .saturating_sub(1)
+            .min(self.s.len().saturating_sub(2));
         let l = (self.s[i + 1] - self.s[i]).max(1e-4);
         (i, ((s - self.s[i]) / l).clamp(0.0, 1.0))
     }
@@ -137,7 +149,12 @@ impl Elemento {
             if m.is_none_or(|m| d2 < m.0) {
                 // a destra di chi va avanti = (-dz, dx)
                 let lato = (ex * -dz + ez * dx) / l2.sqrt();
-                m = Some((d2, self.s[i] + (self.s[i + 1] - self.s[i]) * t, lato, q.y - a.y - (b.y - a.y) * t));
+                m = Some((
+                    d2,
+                    self.s[i] + (self.s[i + 1] - self.s[i]) * t,
+                    lato,
+                    q.y - a.y - (b.y - a.y) * t,
+                ));
             }
         }
         m.map(|(d2, s, lato, y)| {
@@ -165,8 +182,21 @@ fn a_senso_unico(s: &Strada) -> i8 {
     match s.tipo {
         _ if s.rotonda => 1,
         TipoStrada::Autostrada | TipoStrada::RampaAutostrada | TipoStrada::RampaSemiautostrada => 1,
-        TipoStrada::RaccordoPrincipale | TipoStrada::RaccordoSecondaria | TipoStrada::RaccordoTerziaria if larga < 6.2 => 1,
-        TipoStrada::Semiautostrada | TipoStrada::Principale | TipoStrada::Secondaria | TipoStrada::Terziaria if una_corsia => 1,
+        TipoStrada::RaccordoPrincipale
+        | TipoStrada::RaccordoSecondaria
+        | TipoStrada::RaccordoTerziaria
+            if larga < 6.2 =>
+        {
+            1
+        }
+        TipoStrada::Semiautostrada
+        | TipoStrada::Principale
+        | TipoStrada::Secondaria
+        | TipoStrada::Terziaria
+            if una_corsia =>
+        {
+            1
+        }
         _ => 0,
     }
 }
@@ -185,7 +215,13 @@ fn ammessa(s: &Strada) -> bool {
 fn carreggiate_separate(rete: &Rete, unico: &mut [i8]) {
     let strade = &rete.regione.strade;
     for (n, s) in strade.iter().enumerate() {
-        let grande = matches!(s.tipo, TipoStrada::Semiautostrada | TipoStrada::Principale | TipoStrada::Secondaria | TipoStrada::Terziaria);
+        let grande = matches!(
+            s.tipo,
+            TipoStrada::Semiautostrada
+                | TipoStrada::Principale
+                | TipoStrada::Secondaria
+                | TipoStrada::Terziaria
+        );
         if unico[n] != 0 || !grande || !ammessa(s) {
             continue;
         }
@@ -246,7 +282,9 @@ fn rango(s: &Strada) -> u8 {
         TipoStrada::Principale => 10,
         TipoStrada::Secondaria => 9,
         TipoStrada::Terziaria => 8,
-        TipoStrada::RaccordoPrincipale | TipoStrada::RaccordoSecondaria | TipoStrada::RaccordoTerziaria => 6,
+        TipoStrada::RaccordoPrincipale
+        | TipoStrada::RaccordoSecondaria
+        | TipoStrada::RaccordoTerziaria => 6,
         TipoStrada::RampaAutostrada | TipoStrada::RampaSemiautostrada => 6,
         TipoStrada::Residenziale | TipoStrada::NonClassificata => 4,
         _ => 2,
@@ -262,7 +300,9 @@ pub fn attrae(t: TipoStrada) -> f32 {
         TipoStrada::Secondaria => 6.5,
         TipoStrada::Terziaria => 4.0,
         TipoStrada::RampaAutostrada | TipoStrada::RampaSemiautostrada => 4.0,
-        TipoStrada::RaccordoPrincipale | TipoStrada::RaccordoSecondaria | TipoStrada::RaccordoTerziaria => 4.0,
+        TipoStrada::RaccordoPrincipale
+        | TipoStrada::RaccordoSecondaria
+        | TipoStrada::RaccordoTerziaria => 4.0,
         TipoStrada::Residenziale | TipoStrada::NonClassificata => 0.8,
         _ => 0.25,
     }
@@ -276,19 +316,41 @@ fn limite(s: &Strada, abitato: f32) -> f64 {
         TipoStrada::Autostrada => 112.0,
         TipoStrada::Semiautostrada => 84.0,
         TipoStrada::RampaAutostrada | TipoStrada::RampaSemiautostrada => 58.0,
-        TipoStrada::Principale | TipoStrada::Secondaria => if dentro { 50.0 } else { 74.0 },
-        TipoStrada::Terziaria => if dentro { 46.0 } else { 62.0 },
+        TipoStrada::Principale | TipoStrada::Secondaria => {
+            if dentro {
+                50.0
+            } else {
+                74.0
+            }
+        }
+        TipoStrada::Terziaria => {
+            if dentro {
+                46.0
+            } else {
+                62.0
+            }
+        }
         TipoStrada::ZonaIncontro => 18.0,
         _ if s.larghezza < STRETTA as f32 => 26.0,
         TipoStrada::Residenziale => 32.0,
-        _ => if dentro { 38.0 } else { 48.0 },
+        _ => {
+            if dentro {
+                38.0
+            } else {
+                48.0
+            }
+        }
     };
     kmh / 3.6
 }
 
 fn chiave(p: [f64; 3]) -> (i64, i64, i64) {
     // gli incroci hanno esattamente lo stesso punto; la quota tiene separati i ponti
-    ((p[0] * 10.0).round() as i64, (p[2] * 10.0).round() as i64, (p[1] / 2.0).round() as i64)
+    (
+        (p[0] * 10.0).round() as i64,
+        (p[2] * 10.0).round() as i64,
+        (p[1] / 2.0).round() as i64,
+    )
 }
 
 fn piano(p: DVec3) -> DVec2 {
@@ -339,14 +401,25 @@ impl Catena {
         self.cum[self.cum.len() - 1]
     }
     fn a(&self, s: f64) -> (DVec3, f64, f64) {
-        let i = self.cum.partition_point(|c| *c <= s).saturating_sub(1).min(self.passi.len() - 2);
+        let i = self
+            .cum
+            .partition_point(|c| *c <= s)
+            .saturating_sub(1)
+            .min(self.passi.len() - 2);
         let t = ((s - self.cum[i]) / (self.cum[i + 1] - self.cum[i]).max(1e-6)).clamp(0.0, 1.0);
         let (a, b) = (&self.passi[i], &self.passi[i + 1]);
-        (a.p.lerp(b.p, t), a.mezza + (b.mezza - a.mezza) * t, a.limite.min(b.limite))
+        (
+            a.p.lerp(b.p, t),
+            a.mezza + (b.mezza - a.mezza) * t,
+            a.limite.min(b.limite),
+        )
     }
     /// Direzione morbida in pianta attorno a `s`.
     fn direzione(&self, s: f64) -> DVec2 {
-        let (a, b) = (self.a((s - 1.2).max(0.0)).0, self.a((s + 1.2).min(self.lunga())).0);
+        let (a, b) = (
+            self.a((s - 1.2).max(0.0)).0,
+            self.a((s + 1.2).min(self.lunga())).0,
+        );
         (piano(b) - piano(a)).normalize_or(DVec2::X)
     }
     fn puo(&self, verso: usize) -> bool {
@@ -410,9 +483,15 @@ impl<'a> Cantiere<'a> {
                     centri.len() as u32 - 1
                 });
                 if let Some((da, a)) = prima
-                    && DVec3::from(s.punti[da]).distance(DVec3::from(*p)) + (i - da - 1) as f64 > 0.2
+                    && DVec3::from(s.punti[da]).distance(DVec3::from(*p)) + (i - da - 1) as f64
+                        > 0.2
                 {
-                    tratti.push(Tratto { strada: n as u32, da, a: i, nodi: [a, nodo] });
+                    tratti.push(Tratto {
+                        strada: n as u32,
+                        da,
+                        a: i,
+                        nodi: [a, nodo],
+                    });
                 }
                 prima = Some((i, nodo));
             }
@@ -487,10 +566,20 @@ impl<'a> Cantiere<'a> {
             bracci[c.nodi[0] as usize].push((i as u32, 0));
             bracci[c.nodi[1] as usize].push((i as u32, 1));
         }
-        Self { rete, catene, bracci, centri }
+        Self {
+            rete,
+            catene,
+            bracci,
+            centri,
+        }
     }
 
-    fn catena(rete: &Rete, tratti: &[Tratto], unico: &[i8], fila: &[(u32, bool)]) -> Option<Catena> {
+    fn catena(
+        rete: &Rete,
+        tratti: &[Tratto],
+        unico: &[i8],
+        fila: &[(u32, bool)],
+    ) -> Option<Catena> {
         let reg = &rete.regione;
         let mut passi: Vec<Passo> = Vec::new();
         for (t, rovescio) in fila {
@@ -498,7 +587,10 @@ impl<'a> Cantiere<'a> {
             let s = &reg.strade[q.strada as usize];
             let mut metti = |i: usize| {
                 let p = DVec3::from(s.punti[i]);
-                if passi.last().is_some_and(|u| piano(u.p).distance(piano(p)) < 0.05) {
+                if passi
+                    .last()
+                    .is_some_and(|u| piano(u.p).distance(piano(p)) < 0.05)
+                {
                     return;
                 }
                 passi.push(Passo {
@@ -528,11 +620,20 @@ impl<'a> Cantiere<'a> {
         let minima = passi.iter().map(|p| p.mezza * 2.0).fold(f64::MAX, f64::min);
         // la larghezza scritta è quella di partenza: nel punto più stretto possono starci meno corsie
         let l = cum[cum.len() - 1];
-        let dentro = passi.iter().zip(&cum).filter(|(_, c)| **c > (l * 0.2).min(15.0) && **c < l - (l * 0.2).min(15.0));
-        let vera = dentro.map(|(p, _)| p.mezza * 2.0).fold(f64::MAX, f64::min).min(f64::from(s.larghezza));
+        let dentro = passi
+            .iter()
+            .zip(&cum)
+            .filter(|(_, c)| **c > (l * 0.2).min(15.0) && **c < l - (l * 0.2).min(15.0));
+        let vera = dentro
+            .map(|(p, _)| p.mezza * 2.0)
+            .fold(f64::MAX, f64::min)
+            .min(f64::from(s.larghezza));
         let corsie = in_larghezza(vera + 0.1, u != 0);
         Some(Catena {
-            nodi: [q.nodi[usize::from(primo.1)], tratti[ultimo.0 as usize].nodi[usize::from(!ultimo.1)]],
+            nodi: [
+                q.nodi[usize::from(primo.1)],
+                tratti[ultimo.0 as usize].nodi[usize::from(!ultimo.1)],
+            ],
             unico: u,
             corsie,
             taglio: [0.0; 2],
@@ -576,12 +677,17 @@ impl<'a> Cantiere<'a> {
             for (i, (c, capo)) in b.iter().enumerate() {
                 let (l, mia, stretta) = {
                     let c = &self.catene[*c as usize];
-                    (c.lunga(), c.passi[if *capo == 0 { 0 } else { c.passi.len() - 1 }].mezza, c.stretta)
+                    (
+                        c.lunga(),
+                        c.passi[if *capo == 0 { 0 } else { c.passi.len() - 1 }].mezza,
+                        c.stretta,
+                    )
                 };
                 let massimo = (l * 0.45).min(24.0);
                 let mut d = if b.len() == 2 { 1.5 } else { 2.0 };
                 // direzione del braccio, per non contare chi lo continua dritto
-                let dir = |v: &[(DVec2, f64)]| (v[v.len().min(9) - 1].0 - v[0].0).normalize_or(DVec2::X);
+                let dir =
+                    |v: &[(DVec2, f64)]| (v[v.len().min(9) - 1].0 - v[0].0).normalize_or(DVec2::X);
                 let io = dir(&vicine[i]);
                 while d < massimo && b.len() > 2 {
                     let c = &self.catene[*c as usize];
@@ -617,26 +723,34 @@ impl<'a> Cantiere<'a> {
             }
         }
         // catena, progressiva e verso (0/1) di un punto su una strada
-        let trova = |catene: &[Catena], strada: u32, p: DVec2, d: DVec2| -> Option<(usize, f64, usize)> {
-            let mut m: Option<(f64, usize, f64, usize)> = None;
-            for i in di_chi.get(&strada)? {
-                let c = &catene[*i as usize];
-                for (k, w) in c.passi.windows(2).enumerate() {
-                    let (a, b) = (piano(w[0].p), piano(w[1].p));
-                    let e = b - a;
-                    let t = ((p - a).dot(e) / e.length_squared().max(1e-9)).clamp(0.0, 1.0);
-                    let q = (a + e * t).distance(p);
-                    if q < 2.0 && m.is_none_or(|m| q < m.0) {
-                        m = Some((q, *i as usize, c.cum[k] + e.length() * t, usize::from(e.dot(d) < 0.0)));
+        let trova =
+            |catene: &[Catena], strada: u32, p: DVec2, d: DVec2| -> Option<(usize, f64, usize)> {
+                let mut m: Option<(f64, usize, f64, usize)> = None;
+                for i in di_chi.get(&strada)? {
+                    let c = &catene[*i as usize];
+                    for (k, w) in c.passi.windows(2).enumerate() {
+                        let (a, b) = (piano(w[0].p), piano(w[1].p));
+                        let e = b - a;
+                        let t = ((p - a).dot(e) / e.length_squared().max(1e-9)).clamp(0.0, 1.0);
+                        let q = (a + e * t).distance(p);
+                        if q < 2.0 && m.is_none_or(|m| q < m.0) {
+                            m = Some((
+                                q,
+                                *i as usize,
+                                c.cum[k] + e.length() * t,
+                                usize::from(e.dot(d) < 0.0),
+                            ));
+                        }
                     }
                 }
-            }
-            m.map(|m| (m.1, m.2, m.3))
-        };
+                m.map(|m| (m.1, m.2, m.3))
+            };
         for q in semafori::posti(self.rete, None) {
             let p = DVec2::new(q.linea.p.x, q.linea.p.z);
             let d = DVec2::new(q.linea.lato.y, -q.linea.lato.x) * q.verso;
-            let Some((c, s, verso)) = trova(&self.catene, q.strada, p, d) else { continue };
+            let Some((c, s, verso)) = trova(&self.catene, q.strada, p, d) else {
+                continue;
+            };
             let c = &mut self.catene[c];
             let resta = if verso == 0 { c.lunga() - s } else { s };
             let capo = 1 - verso;
@@ -650,9 +764,14 @@ impl<'a> Cantiere<'a> {
         let arredo = &self.rete.regione.arredo;
         for (elenco, r) in [(&arredo.stop, 0u8), (&arredo.precedenze, 1)] {
             for p in elenco {
-                let Some((s, camp, verso)) = verso_incrocio(self.rete, *p) else { continue };
+                let Some((s, camp, verso)) = verso_incrocio(self.rete, *p) else {
+                    continue;
+                };
                 let d = DVec2::new(camp.lato.y, -camp.lato.x) * verso;
-                let Some((c, _, v)) = trova(&self.catene, s, DVec2::new(camp.p.x, camp.p.z), d) else { continue };
+                let Some((c, _, v)) = trova(&self.catene, s, DVec2::new(camp.p.x, camp.p.z), d)
+                else {
+                    continue;
+                };
                 let c = &mut self.catene[c];
                 if !c.rotonda {
                     c.rango[1 - v] = c.rango[1 - v].min(r);
@@ -748,7 +867,12 @@ impl<'a> Cantiere<'a> {
         let l = c.lunga();
         let (s0, s1) = (c.taglio[0], l - c.taglio[1]);
         let mut punti = vec![s0];
-        punti.extend(c.cum.iter().copied().filter(|s| *s > s0 + 0.6 && *s < s1 - 0.6));
+        punti.extend(
+            c.cum
+                .iter()
+                .copied()
+                .filter(|s| *s > s0 + 0.6 && *s < s1 - 0.6),
+        );
         punti.push(s1);
         let segno = if verso == 0 { 1.0 } else { -1.0 };
         if verso == 1 {
@@ -776,12 +900,22 @@ impl<'a> Cantiere<'a> {
                 let (p, mezza, lim) = c.a(s);
                 let d = c.direzione(s) * segno;
                 let q = c.scarto(mezza, k);
-                (p + DVec3::new(-d.y, 0.0, d.x) * q, lim, mezza + q, mezza - q)
+                (
+                    p + DVec3::new(-d.y, 0.0, d.x) * q,
+                    lim,
+                    mezza + q,
+                    mezza - q,
+                )
             };
             let mut fila: Vec<u32> = Vec::new();
             for (n, (da, a, come)) in tagli.iter().enumerate() {
                 let mut qui = vec![*da];
-                qui.extend(punti.iter().copied().filter(|s| (s - da) * segno > 0.4 && (a - s) * segno > 0.4));
+                qui.extend(
+                    punti
+                        .iter()
+                        .copied()
+                        .filter(|s| (s - da) * segno > 0.4 && (a - s) * segno > 0.4),
+                );
                 qui.push(*a);
                 let campioni: Vec<_> = qui.iter().map(|s| linea(*s)).collect();
                 let mut e = Elemento::da_linea(
@@ -807,7 +941,11 @@ impl<'a> Cantiere<'a> {
                 e.strada = c.passi[c.passi.len() / 2].strada;
                 e.sinistra = campioni.iter().map(|q| q.2).fold(f64::MAX, f64::min);
                 e.destra = campioni.iter().map(|q| q.3).fold(f64::MAX, f64::min);
-                e.rango = if ultimo && *come == 0 { c.rango[1 - verso] } else { 255 };
+                e.rango = if ultimo && *come == 0 {
+                    c.rango[1 - verso]
+                } else {
+                    255
+                };
                 e.quale = k as u8;
                 e.catena = i as u32;
                 let io = fuori.len() as u32;
@@ -855,7 +993,9 @@ impl Elemento {
             if b - a > 2.0 {
                 let gira = e.direzione(a).angle_to(e.direzione(b)).abs();
                 let curva = gira / (b - a);
-                e.limite[i] = e.limite[i].min((2.3 / curva.max(1e-4)).sqrt() as f32).max(3.0);
+                e.limite[i] = e.limite[i]
+                    .min((2.3 / curva.max(1e-4)).sqrt() as f32)
+                    .max(3.0);
             }
         }
         e.frena_prima(f32::MAX);
@@ -865,7 +1005,12 @@ impl Elemento {
     /// Una copia del pezzo tra `a` e `b`, senza legami con gli altri.
     fn pezzo_da(&self, a: f64, b: f64) -> Self {
         let mut s = vec![a];
-        s.extend(self.s.iter().map(|v| f64::from(*v)).filter(|v| *v > a + 0.3 && *v < b - 0.3));
+        s.extend(
+            self.s
+                .iter()
+                .map(|v| f64::from(*v))
+                .filter(|v| *v > a + 0.3 && *v < b - 0.3),
+        );
         s.push(b);
         let linea: Vec<DVec3> = s.iter().map(|v| self.punto(*v)).collect();
         let limiti: Vec<f64> = s.iter().map(|v| self.limite_a(*v)).collect();
@@ -938,18 +1083,29 @@ fn spazzata(e: &Elemento) -> Vec<Sagoma> {
 fn passa(e: &Elemento, mezzo: Mezzo, oltre: f64) -> Vec<Sagoma> {
     let fine = e.lungo + oltre;
     let n = (fine / 0.9).ceil() as usize;
-    (0..=n).map(|k| in_posa(e, fine * k as f64 / n as f64, &mezzo.misure())).collect()
+    (0..=n)
+        .map(|k| in_posa(e, fine * k as f64 / n as f64, &mezzo.misure()))
+        .collect()
 }
 
 /// Due curve vicine: 0 = ci si passa insieme, 1 = nemmeno due furgoni, 2 = no se uno è un camion o un autobus.
 fn si_sfiorano(a: &Elemento, b: &Elemento) -> u8 {
-    let tocca = |p: &[Sagoma], q: &[Sagoma]| p.iter().any(|x| q.iter().any(|y| x.centro.distance(y.centro) < 12.0 && x.tocca(y)));
+    let tocca = |p: &[Sagoma], q: &[Sagoma]| {
+        p.iter().any(|x| {
+            q.iter()
+                .any(|y| x.centro.distance(y.centro) < 12.0 && x.tocca(y))
+        })
+    };
     let (fa, fb) = (passa(a, Mezzo::Furgone, 2.0), passa(b, Mezzo::Furgone, 2.0));
     if tocca(&fa, &fb) {
         return 1;
     }
     let pesante = |e: &Elemento, f: &[Sagoma]| e.pesanti && tocca(&passa(e, Mezzo::Bus, 2.0), f);
-    if pesante(a, &fb) || pesante(b, &fa) { 2 } else { 0 }
+    if pesante(a, &fb) || pesante(b, &fa) {
+        2
+    } else {
+        0
+    }
 }
 
 /// Curva dolce tra due corsie; `y` segue anche la quota del centro dell'incrocio.
@@ -975,7 +1131,11 @@ fn curva(da: &Elemento, a: &Elemento, centro: DVec3) -> Vec<DVec3> {
         .map(|k| {
             let t = k as f64 / n as f64;
             let q = b(t);
-            DVec3::new(q.x, p0.y + (p1.y - p0.y) * t + gobba * 4.0 * t * (1.0 - t), q.y)
+            DVec3::new(
+                q.x,
+                p0.y + (p1.y - p0.y) * t + gobba * 4.0 * t * (1.0 - t),
+                q.y,
+            )
         })
         .collect()
 }
@@ -1000,7 +1160,10 @@ impl Corsie {
                 }
             }
             if !q.stretta && q.unico == 0 && !v[0].is_empty() && !v[1].is_empty() {
-                for (a, b) in v[0][v[0].len() - 1].iter().zip(v[1][v[1].len() - 1].iter().rev()) {
+                for (a, b) in v[0][v[0].len() - 1]
+                    .iter()
+                    .zip(v[1][v[1].len() - 1].iter().rev())
+                {
                     if e[*a as usize].corsia && e[*b as usize].corsia {
                         e[*a as usize].rovescio = Some(*b);
                         e[*b as usize].rovescio = Some(*a);
@@ -1052,7 +1215,13 @@ impl Corsie {
                         let (d0, d1) = (e[*da as usize].esce, e[escono[0] as usize].entra);
                         // positivo = a destra (z verso sud)
                         let gira = d0.angle_to(d1);
-                        let svolta: i8 = if gira > 0.6 { -1 } else if gira < -0.6 { 1 } else { 0 };
+                        let svolta: i8 = if gira > 0.6 {
+                            -1
+                        } else if gira < -0.6 {
+                            1
+                        } else {
+                            0
+                        };
                         let ultima = escono.len() - 1;
                         let verso = match svolta {
                             -1 if k == 0 => 0,
@@ -1082,11 +1251,18 @@ impl Corsie {
                         let linea = curva(a, b, centro);
                         let l = a.limite[a.limite.len() - 1].min(b.limite[0]).max(6.0);
                         let mut q = Elemento::da_linea(&linea, &vec![f64::from(l); linea.len()]);
-                        q.svolta = if a.rotonda { if b.rotonda { 0 } else { -1 } } else if b.rotonda { 0 } else { svolta };
+                        q.svolta = if a.rotonda {
+                            if b.rotonda { 0 } else { -1 }
+                        } else if b.rotonda {
+                            0
+                        } else {
+                            svolta
+                        };
                         q.rotonda = a.rotonda && b.rotonda;
                         q.galleria = a.galleria && b.galleria;
                         // un autobus non gira nello stretto
-                        q.pesanti = b.pesanti && (gira_di(a, b) < 0.5 || q.lungo / gira_di(a, b) > 8.5);
+                        q.pesanti =
+                            b.pesanti && (gira_di(a, b) < 0.5 || q.lungo / gira_di(a, b) > 8.5);
                         q.tipo = b.tipo;
                         q.strada = b.strada;
                         q.rango = if a.semaforo.is_some() { 12 } else { a.rango };
@@ -1115,14 +1291,25 @@ impl Corsie {
     /// pezzo diventa parte dell'incrocio: ci si ferma prima, e si entra solo quando è libero.
     fn spezza(e: &mut Vec<Elemento>) {
         let mut celle: HashMap<(i32, i32), Vec<(u32, Vec3)>> = HashMap::new();
-        let cella = |p: DVec3| ((p.x / LATO_CELLA).floor() as i32, (p.z / LATO_CELLA).floor() as i32);
+        let cella = |p: DVec3| {
+            (
+                (p.x / LATO_CELLA).floor() as i32,
+                (p.z / LATO_CELLA).floor() as i32,
+            )
+        };
         let base = e.first().map_or(DVec3::ZERO, |q| q.origine);
-        let spazzate: Vec<Vec<Sagoma>> = e.iter().map(|q| if q.corsia { Vec::new() } else { spazzata(q) }).collect();
+        let spazzate: Vec<Vec<Sagoma>> = e
+            .iter()
+            .map(|q| if q.corsia { Vec::new() } else { spazzata(q) })
+            .collect();
         for (i, q) in e.iter().enumerate().filter(|(_, q)| !q.corsia) {
             let n = (q.lungo / 1.2).ceil().max(1.0) as usize;
             for k in 0..=n {
                 let p = q.punto(q.lungo * k as f64 / n as f64);
-                celle.entry(cella(p)).or_default().push((i as u32, (p - base).as_vec3()));
+                celle
+                    .entry(cella(p))
+                    .or_default()
+                    .push((i as u32, (p - base).as_vec3()));
             }
         }
         let quante = e.len();
@@ -1148,9 +1335,17 @@ impl Corsie {
                                 let (dx, dz) = (q.x - v.x, q.z - v.z);
                                 let c = &e[*i as usize];
                                 // un autobus che gira spazza più largo
-                                let largo = if !c.pesanti { VICINI as f32 } else if c.entra.dot(c.esce) < 0.9 { 3.4 } else { 2.8 };
+                                let largo = if !c.pesanti {
+                                    VICINI as f32
+                                } else if c.entra.dot(c.esce) < 0.9 {
+                                    3.4
+                                } else {
+                                    2.8
+                                };
                                 dx * dx + dz * dz < largo * largo && (q.y - v.y).abs() < 3.0 && {
-                                    c.tornante == 0 && !c.dopo.iter().any(|d| d.0 as usize == l) && !e[l].dopo.iter().any(|d| d.0 == *i)
+                                    c.tornante == 0
+                                        && !c.dopo.iter().any(|d| d.0 as usize == l)
+                                        && !e[l].dopo.iter().any(|d| d.0 == *i)
                                 }
                             })
                         })
@@ -1165,7 +1360,10 @@ impl Corsie {
                 }
             }
             // chi sta fermo alla fine non deve essere sfiorato da chi gira
-            let fermo = Misure { largo: if e[l].pesanti { 2.5 } else { 1.95 }, ..Mezzo::Suv.misure() };
+            let fermo = Misure {
+                largo: if e[l].pesanti { 2.5 } else { 1.95 },
+                ..Mezzo::Suv.misure()
+            };
             let p = e[l].punto(coda);
             let mut vicine: Vec<u32> = Vec::new();
             let (cx, cz) = cella(p);
@@ -1209,7 +1407,11 @@ impl Corsie {
             if coda < e[l].lungo - 0.5 {
                 let mut fine = e[l].pezzo_da(coda, e[l].lungo);
                 fine.dopo = std::mem::take(&mut e[l].dopo);
-                fine.rango = if e[l].semaforo.is_some() { 12 } else { e[l].rango };
+                fine.rango = if e[l].semaforo.is_some() {
+                    12
+                } else {
+                    e[l].rango
+                };
                 let n = e.len() as u32;
                 e[l].dopo.push((n, 1.0));
                 e.push(fine);
@@ -1230,13 +1432,25 @@ impl Corsie {
                 }
             }
             if testa > 0.5 || coda < e[l].lungo - 0.5 {
-                let mut m = e[l].pezzo_da(if testa > 0.5 { testa } else { 0.0 }, if coda < e[l].lungo - 0.5 { coda } else { e[l].lungo });
+                let mut m = e[l].pezzo_da(
+                    if testa > 0.5 { testa } else { 0.0 },
+                    if coda < e[l].lungo - 0.5 {
+                        coda
+                    } else {
+                        e[l].lungo
+                    },
+                );
                 let q = &mut e[l];
                 m.corsia = true;
                 m.dopo = std::mem::take(&mut q.dopo);
                 m.semaforo = q.semaforo;
                 m.rovescio = q.rovescio;
-                m.passaggi = q.passaggi.iter().map(|(s, f)| (s - testa, *f)).filter(|(s, _)| *s > 2.0 && *s < m.lungo - 1.0).collect();
+                m.passaggi = q
+                    .passaggi
+                    .iter()
+                    .map(|(s, f)| (s - testa, *f))
+                    .filter(|(s, _)| *s > 2.0 && *s < m.lungo - 1.0)
+                    .collect();
                 *q = m;
             }
         }
@@ -1246,7 +1460,12 @@ impl Corsie {
     fn conflitti(e: &mut [Elemento]) {
         // campioni ogni metro circa in celle: (elemento, s, punto)
         let mut celle: HashMap<(i32, i32), Vec<(u32, f32, Vec3)>> = HashMap::new();
-        let cella = |p: DVec3| ((p.x / LATO_CELLA).floor() as i32, (p.z / LATO_CELLA).floor() as i32);
+        let cella = |p: DVec3| {
+            (
+                (p.x / LATO_CELLA).floor() as i32,
+                (p.z / LATO_CELLA).floor() as i32,
+            )
+        };
         let base = e.first().map_or(DVec3::ZERO, |q| q.origine);
         let conta = |q: &Elemento| !q.corsia || q.stretta || q.lungo < 9.0;
         for (i, q) in e.iter().enumerate().filter(|(_, q)| conta(q)) {
@@ -1254,14 +1473,19 @@ impl Corsie {
             for k in 0..=n {
                 let s = q.lungo * k as f64 / n as f64;
                 let p = q.punto(s);
-                celle.entry(cella(p)).or_default().push((i as u32, s as f32, (p - base).as_vec3()));
+                celle
+                    .entry(cella(p))
+                    .or_default()
+                    .push((i as u32, s as f32, (p - base).as_vec3()));
             }
         }
         // coppia (a, b) con a < b: estremi su a e su b
         let mut coppie: HashMap<(u32, u32), [f32; 5]> = HashMap::new();
         for ((cx, cz), v) in &celle {
             for (dx, dz) in [(0, 0), (1, 0), (0, 1), (1, 1), (1, -1)] {
-                let Some(w) = celle.get(&(cx + dx, cz + dz)) else { continue };
+                let Some(w) = celle.get(&(cx + dx, cz + dz)) else {
+                    continue;
+                };
                 for (n, (i, s, p)) in v.iter().enumerate() {
                     for (j, t, q) in &w[if (dx, dz) == (0, 0) { n + 1 } else { 0 }..] {
                         if i == j {
@@ -1278,9 +1502,19 @@ impl Corsie {
                         if d2 > largo * largo || dy.abs() > 3.0 {
                             continue;
                         }
-                        let ((a, s), (b, t)) = if i < j { ((*i, *s), (*j, *t)) } else { ((*j, *t), (*i, *s)) };
+                        let ((a, s), (b, t)) = if i < j {
+                            ((*i, *s), (*j, *t))
+                        } else {
+                            ((*j, *t), (*i, *s))
+                        };
                         let r = coppie.entry((a, b)).or_insert([s, s, t, t, d2]);
-                        *r = [r[0].min(s), r[1].max(s), r[2].min(t), r[3].max(t), r[4].min(d2)];
+                        *r = [
+                            r[0].min(s),
+                            r[1].max(s),
+                            r[2].min(t),
+                            r[3].max(t),
+                            r[4].min(d2),
+                        ];
                     }
                 }
             }
@@ -1290,7 +1524,10 @@ impl Corsie {
         for ((a, b), mut r) in coppie {
             let (qa, qb) = (&e[a as usize], &e[b as usize]);
             // versi opposti della stessa strada: solo nei tornanti e nelle strettoie
-            let opposti = qa.catena == qb.catena && qa.rango == 255 && qb.rango == 255 && qa.entra.dot(qb.esce) < 0.0;
+            let opposti = qa.catena == qb.catena
+                && qa.rango == 255
+                && qb.rango == 255
+                && qa.entra.dot(qb.esce) < 0.0;
             let nel_tornante = opposti && qa.tornante > 0 && qb.tornante > 0;
             let larghi = r[4] > (VICINI * VICINI) as f32;
             let mut solo_pesanti = nel_tornante && qa.tornante.min(qb.tornante) == 2;
@@ -1300,7 +1537,11 @@ impl Corsie {
                 continue;
             }
             // stessa corsia di partenza: ci si segue fino al bivio
-            if !qa.corsia && !qb.corsia && qa.catena == qb.catena && qa.quale == qb.quale && qa.entra.dot(qb.entra) > 0.99
+            if !qa.corsia
+                && !qb.corsia
+                && qa.catena == qb.catena
+                && qa.quale == qb.quale
+                && qa.entra.dot(qb.entra) > 0.99
                 && qa.origine.distance(qb.origine) < 0.1
             {
                 continue;
@@ -1330,7 +1571,10 @@ impl Corsie {
                 cedo,
                 solo_pesanti,
             };
-            let (x, y) = (nuovo(b, r, lb, la, ca), nuovo(a, [r[2], r[3], r[0], r[1], 0.0], la, lb, cb));
+            let (x, y) = (
+                nuovo(b, r, lb, la, ca),
+                nuovo(a, [r[2], r[3], r[0], r[1], 0.0], la, lb, cb),
+            );
             e[a as usize].conflitti.push(x);
             e[b as usize].conflitti.push(y);
         }
@@ -1358,7 +1602,10 @@ fn cede(a: &Elemento, b: &Elemento) -> bool {
 }
 
 pub fn zona(x: f64, z: f64) -> (i32, i32) {
-    ((x / LATO_ZONA).floor() as i32, (z / LATO_ZONA).floor() as i32)
+    (
+        (x / LATO_ZONA).floor() as i32,
+        (z / LATO_ZONA).floor() as i32,
+    )
 }
 
 /// Il centro della strada più vicina, per le prove.
@@ -1371,7 +1618,10 @@ pub fn sulla_strada(rete: &Rete, p: DVec3, margine: f64) -> bool {
         let st = &rete.regione.strade[s as usize];
         let (a, b) = rete.segmento(s, i);
         let (t, d) = sg_forme::rete::sul_segmento(DVec2::new(p.x, p.z), a, b);
-        let mezza = f64::from(st.larghezza_in(i as usize).max(st.larghezza_in(i as usize + 1))) / 2.0;
+        let mezza = f64::from(
+            st.larghezza_in(i as usize)
+                .max(st.larghezza_in(i as usize + 1)),
+        ) / 2.0;
         si = d < mezza + margine && (a.y + (b.y - a.y) * t - p.y).abs() < 2.0;
     });
     // l'asfalto riempie anche gli angoli arrotondati tra due strade

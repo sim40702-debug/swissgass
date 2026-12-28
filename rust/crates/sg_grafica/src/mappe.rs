@@ -56,30 +56,39 @@ pub fn ombra(cime: &[f32], lato: usize, passo: f32, sole: Vec3) -> Vec<f32> {
 }
 
 /// Quanto cielo si vede da ogni punto del suolo (0-1), cercando l'orizzonte in 8 direzioni.
-pub fn cielo_visibile(suolo: &[f32], cime: &[f32], lato: usize, passo: f32, raggio: f32) -> Vec<f32> {
+pub fn cielo_visibile(
+    suolo: &[f32],
+    cime: &[f32],
+    lato: usize,
+    passo: f32,
+    raggio: f32,
+) -> Vec<f32> {
     let n = lato as i32;
     const PASSI: usize = 7;
     let mut righe = vec![0.0f32; lato * lato];
-    righe.par_chunks_mut(lato).enumerate().for_each(|(z, riga)| {
-        for (x, v) in riga.iter_mut().enumerate() {
-            let h = suolo[z * lato + x];
-            let mut somma = 0.0;
-            for k in 0..8 {
-                let ang = k as f32 * std::f32::consts::FRAC_PI_4 + 0.2;
-                let (s, c) = ang.sin_cos();
-                let mut tan: f32 = 0.0;
-                for p in 1..=PASSI {
-                    let d = raggio * (p as f32 / PASSI as f32).powi(2) + passo;
-                    let xi = (x as i32 + (c * d / passo).round() as i32).clamp(0, n - 1);
-                    let zi = (z as i32 + (s * d / passo).round() as i32).clamp(0, n - 1);
-                    tan = tan.max((cime[(zi * n + xi) as usize] - h) / d);
+    righe
+        .par_chunks_mut(lato)
+        .enumerate()
+        .for_each(|(z, riga)| {
+            for (x, v) in riga.iter_mut().enumerate() {
+                let h = suolo[z * lato + x];
+                let mut somma = 0.0;
+                for k in 0..8 {
+                    let ang = k as f32 * std::f32::consts::FRAC_PI_4 + 0.2;
+                    let (s, c) = ang.sin_cos();
+                    let mut tan: f32 = 0.0;
+                    for p in 1..=PASSI {
+                        let d = raggio * (p as f32 / PASSI as f32).powi(2) + passo;
+                        let xi = (x as i32 + (c * d / passo).round() as i32).clamp(0, n - 1);
+                        let zi = (z as i32 + (s * d / passo).round() as i32).clamp(0, n - 1);
+                        tan = tan.max((cime[(zi * n + xi) as usize] - h) / d);
+                    }
+                    // parte di volta (pesata dal coseno) sopra l'orizzonte di altezza atan(tan)
+                    somma += 1.0 / (1.0 + tan * tan);
                 }
-                // parte di volta (pesata dal coseno) sopra l'orizzonte di altezza atan(tan)
-                somma += 1.0 / (1.0 + tan * tan);
+                *v = somma / 8.0;
             }
-            *v = somma / 8.0;
-        }
-    });
+        });
     righe
 }
 
@@ -143,8 +152,7 @@ pub struct Fissa {
 pub fn prepara_fissa(griglia: Griglia, vicina: bool) -> Fissa {
     let n = griglia.lato;
     let raggio = if vicina { 60.0 } else { 3500.0 };
-    let mut visibile =
-        cielo_visibile(&griglia.suolo, &griglia.cima, n, griglia.passo, raggio);
+    let mut visibile = cielo_visibile(&griglia.suolo, &griglia.cima, n, griglia.passo, raggio);
     let libero = if vicina {
         visibile = sfoca(&visibile, n, 1);
         sfoca(&massimo(&griglia.cima, n, 5), n, 3)
@@ -213,7 +221,11 @@ mod prove {
             }
         }
         let v = cielo_visibile(&suolo, &cime, n, 1.0, 40.0);
-        assert!(v[32 * n + 32] < 0.6 && v[32 * n + 32] > 0.05, "{}", v[32 * n + 32]);
+        assert!(
+            v[32 * n + 32] < 0.6 && v[32 * n + 32] > 0.05,
+            "{}",
+            v[32 * n + 32]
+        );
         let aperto = cielo_visibile(&suolo, &suolo, n, 1.0, 40.0);
         assert!(aperto[32 * n + 32] > 0.99);
     }

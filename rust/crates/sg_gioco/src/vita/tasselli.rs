@@ -61,7 +61,10 @@ impl TasselliVivi {
 
 fn prepara(mag: &Magazzino, id: IdTassello) -> Tassello {
     con_luogo(mag, id, |l| {
-        let ingombri: Vec<_> = posti::oggetti(l).iter().map(|o| (glam::DVec2::new(o.p.x, o.p.z), o.modello.ingombro())).collect();
+        let ingombri: Vec<_> = posti::oggetti(l)
+            .iter()
+            .map(|o| (glam::DVec2::new(o.p.x, o.p.z), o.modello.ingombro()))
+            .collect();
         let sentieri = sentieri(l, &ingombri);
         // i sentieri che attraversano una piazza sono i più frequentati: a metà c'è posto
         let piazze = sentieri
@@ -70,7 +73,11 @@ fn prepara(mag: &Magazzino, id: IdTassello) -> Tassello {
             .map(|s| s.linea.punto(s.linea.lunga() * 0.5))
             .filter(|p| l.rete.in_piazza(p.x, p.z))
             .collect();
-        Tassello { ferme: ferme(l, &ingombri), sentieri: Arc::new(sentieri), piazze }
+        Tassello {
+            ferme: ferme(l, &ingombri),
+            sentieri: Arc::new(sentieri),
+            piazze,
+        }
     })
     .unwrap_or_default()
 }
@@ -86,13 +93,20 @@ fn aggiorna(
     let Some(mag) = mag else { return };
     if d.0 <= 0.0 {
         if !t.tutti.is_empty() {
-            *t = TasselliVivi { versione: t.versione + 1, ..default() };
+            *t = TasselliVivi {
+                versione: t.versione + 1,
+                ..default()
+            };
         }
         t.completi = true;
         return;
     }
     let t = &mut *t;
-    let o = if prova.0 { inq.occhio } else { guida.posizione() };
+    let o = if prova.0 {
+        inq.occhio
+    } else {
+        guida.posizione()
+    };
     let (mut in_corso, mut cambiato) = (0, false);
     for s in t.tutti.values_mut() {
         if let Stato::Lavora(l) = s {
@@ -117,7 +131,10 @@ fn aggiorna(
     let posti = if prova.0 { 9 } else { 1usize };
     for (_, id) in voglie.into_iter().take(posti.saturating_sub(in_corso)) {
         let m = mag.clone();
-        t.tutti.insert(id, Stato::Lavora(AsyncComputeTaskPool::get().spawn(async move { prepara(&m, id) })));
+        t.tutti.insert(
+            id,
+            Stato::Lavora(AsyncComputeTaskPool::get().spawn(async move { prepara(&m, id) })),
+        );
     }
     t.tolti.clear();
     let tolti = &mut t.tolti;
@@ -146,33 +163,64 @@ fn disegna(
     inq: Res<Inquadratura>,
     regole: Res<Regole>,
     radice: Res<Radice>,
-    (vetro, vita, forme): (Option<Res<MaterialiArredo>>, Option<Res<MaterialiVita>>, Option<Res<FormeMezzi>>),
+    (vetro, vita, forme): (
+        Option<Res<MaterialiArredo>>,
+        Option<Res<MaterialiVita>>,
+        Option<Res<FormeMezzi>>,
+    ),
     mut mostra: Local<Mostra>,
     mut fatto: Local<Option<(u32, DVec3)>>,
     mut pose: Query<(&mut Transform, &mut CellCoord, Option<&mut MeshTag>)>,
 ) {
-    let (Some(vetro), Some(vita), Some(forme)) = (vetro, vita, forme) else { return };
+    let (Some(vetro), Some(vita), Some(forme)) = (vetro, vita, forme) else {
+        return;
+    };
     // stanno ferme: si riguardano solo quando ci si sposta
     if fatto.is_some_and(|(v, p)| v == t.versione && p.distance(inq.occhio) < 1.5) {
         return;
     }
     let _conta = super::tempi::conta();
     *fatto = Some((t.versione, inq.occhio));
-    let a = Attrezzi { forme: &forme, vita: &vita, vetro: &vetro, radice: radice.0, occhio: inq.occhio, k: regole.case * 0.75 };
+    let a = Attrezzi {
+        forme: &forme,
+        vita: &vita,
+        vetro: &vetro,
+        radice: radice.0,
+        occhio: inq.occhio,
+        k: regole.case * 0.75,
+    };
     let copie = t.pronti().flat_map(|(id, t)| {
         let base = 1u64 << 63 | u64::from(id.ix as u16) << 40 | u64::from(id.iz as u16) << 24;
-        t.ferme.iter().enumerate().filter(|(_, f)| mostrata(f, d.0)).map(move |(i, f)| Copia {
-            id: base | i as u64,
-            mezzo: f.mezzo,
-            posa: f.posa,
-            segno: Segno::mezzo(f.colore, f.caso, false, false, 0, f.posa.fatti, 0.3, f.posa.sterzo),
-        })
+        t.ferme
+            .iter()
+            .enumerate()
+            .filter(|(_, f)| mostrata(f, d.0))
+            .map(move |(i, f)| Copia {
+                id: base | i as u64,
+                mezzo: f.mezzo,
+                posa: f.posa,
+                segno: Segno::mezzo(
+                    f.colore,
+                    f.caso,
+                    false,
+                    false,
+                    0,
+                    f.posa.fatti,
+                    0.3,
+                    f.posa.sterzo,
+                ),
+            })
     });
     mostra.disegna(&mut commands, &a, copie, &mut pose);
 }
 
 /// Le sagome delle auto ferme vicine a un punto.
-pub fn sagome(t: &TasselliVivi, d: &Densita, p: glam::DVec3, raggio: f64) -> Vec<sg_vita::traffico::Sagoma> {
+pub fn sagome(
+    t: &TasselliVivi,
+    d: &Densita,
+    p: glam::DVec3,
+    raggio: f64,
+) -> Vec<sg_vita::traffico::Sagoma> {
     t.pronti()
         .filter(|(id, _)| distanza(*id, p.x, p.z) < raggio)
         .flat_map(|(_, t)| &t.ferme)
@@ -188,19 +236,37 @@ fn stazione(
     inq: Res<Inquadratura>,
     regole: Res<Regole>,
     radice: Res<Radice>,
-    (vetro, vita, forme): (Option<Res<MaterialiArredo>>, Option<Res<MaterialiVita>>, Option<Res<FormeMezzi>>),
+    (vetro, vita, forme): (
+        Option<Res<MaterialiArredo>>,
+        Option<Res<MaterialiVita>>,
+        Option<Res<FormeMezzi>>,
+    ),
     mut mostra: Local<Mostra>,
     mut auto: Local<Option<Vec<Ferma>>>,
     mut fatto: Local<Option<DVec3>>,
     mut pose: Query<(&mut Transform, &mut CellCoord, Option<&mut MeshTag>)>,
 ) {
-    let (Some(mag), Some(vetro), Some(vita), Some(forme)) = (mag, vetro, vita, forme) else { return };
+    let (Some(mag), Some(vetro), Some(vita), Some(forme)) = (mag, vetro, vita, forme) else {
+        return;
+    };
     if fatto.is_some_and(|p| p.distance(inq.occhio) < 1.5) {
         return;
     }
     *fatto = Some(inq.occhio);
-    let auto = auto.get_or_insert_with(|| mag.regioni().iter().flat_map(|r| della_stazione(&r.rete)).collect());
-    let a = Attrezzi { forme: &forme, vita: &vita, vetro: &vetro, radice: radice.0, occhio: inq.occhio, k: regole.case * 0.75 };
+    let auto = auto.get_or_insert_with(|| {
+        mag.regioni()
+            .iter()
+            .flat_map(|r| della_stazione(&r.rete))
+            .collect()
+    });
+    let a = Attrezzi {
+        forme: &forme,
+        vita: &vita,
+        vetro: &vetro,
+        radice: radice.0,
+        occhio: inq.occhio,
+        k: regole.case * 0.75,
+    };
     let copie = auto.iter().enumerate().map(|(i, f)| Copia {
         id: i as u64,
         mezzo: f.mezzo,
@@ -215,7 +281,9 @@ pub struct TasselliPlugin;
 
 impl Plugin for TasselliPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<TasselliVivi>()
-            .add_systems(Update, (aggiorna.before(Vive), disegna.after(Vive), stazione).before(SeguiOcchio));
+        app.init_resource::<TasselliVivi>().add_systems(
+            Update,
+            (aggiorna.before(Vive), disegna.after(Vive), stazione).before(SeguiOcchio),
+        );
     }
 }

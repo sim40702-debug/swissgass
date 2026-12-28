@@ -9,12 +9,12 @@ Una voce è chiusa (**sì**) solo con una prova accanto. **aperta** = manca la p
 |---|---|---|
 | La fisica della SM 450 coincide con le tracce, a qualsiasi FPS | **sì** | 73 tracce registrate dalla 0.18.0: differenza massima 8 centomilionesimi; stesso risultato a 30, 60, 144 e 240 FPS (`cargo test -p sg_fisica`, `docs/FISICA.md`) |
 | Dal tasto allo schermo meno di 60 ms a 60 FPS | non misurato | Serve una prova sul portatile |
-| La moto non si incastra, non sprofonda, non salta | aperta | 96 minuti di comandi a caso senza valori impossibili; manca la guida lunga nel mondo disegnato |
+| La moto non si incastra, non sprofonda, non salta | **sì** (Locarno) | `guida_lunga` su Locarno: tutti gli 8 veicoli, 285 km in tutto, 0 cadute, 0 incastri; 0-7 salti di circa mezzo metro ogni 35 km, su gradini che ci sono nei dati (Via Contra, Via Patocchi, Via Monte Bré); il Drift GT 2 volte appena sotto l'asfalto. Fuori Locarno vedi `DECISIONI.md` |
 | In tutte le inquadrature la versione nuova è chiaramente migliore | aperta | Confronto in corso |
 | Ogni riga della tabella dei difetti è risolta | aperta | Vedi sotto |
-| Guidando niente oggetti che appaiono, sfarfallii, fessure | aperta | Servono le sequenze in movimento |
-| Ogni profilo è coerente, Bassa mai rotta, il lago in Bassa non è nero | aperta | Fotografie nei cinque profili |
-| Nessun crash, blocco o memoria che cresce | aperta | Guida automatica lunga |
+| Guidando niente oggetti che appaiono, sfarfallii, fessure | aperta | `film_lungolago` a 60 km/h e `film_salita` a 50 km/h, 12 fotogrammi ciascuna guardati uno per uno: niente che appare di colpo. Una guida lunga guardata a occhio serve sul portatile |
+| Ogni profilo è coerente, Bassa mai rotta, il lago in Bassa non è nero | **sì** | Fotografati i cinque profili di giorno sul lago e di notte alle vetrine (ottavo giro): stesso mondo; in Bassa mancano gli interni dei negozi e il lago è blu, non nero |
+| Nessun crash, blocco o memoria che cresce | aperta | Il gioco intero ha fatto il benchmark da solo in finestra su GitHub senza errori (disegna il processore). `mondo_intero`: memoria massima 935 MB, ma il filo principale ha picchi di 50-120 ms: da capire |
 | Obiettivi di velocità e memoria | non misurato | `Swissgass --benchmark` e `Swissgass --misura` sul portatile |
 | Eseguibile con benchmark, coppie di immagini, riassunto | aperta | |
 
@@ -45,11 +45,11 @@ Una voce è chiusa (**sì**) solo con una prova accanto. **aperta** = manca la p
 | Fisica uguale alle tracce, a qualsiasi FPS | **sì** (SM 450) / aperta | Gli altri veicoli hanno 61 tracce uguali; mancano prove nel mondo disegnato |
 | Tasto → schermo sotto 60 ms | non misurato | |
 | 8 veicoli con tastiera e gamepad, riconoscibili dal suono | aperta | Voci fatte e diverse nei numeri; nessuno le ha ascoltate |
-| 100 km di strade senza incastri | aperta | |
+| 100 km di strade senza incastri | **sì** (Locarno) / aperta | 285 km su Locarno con 8 veicoli senza incastri né cadute. Fuori Locarno la regola di appoggio della 0.18.0 fa saltellare la moto (193 salti in 44 km): serve la decisione dell'utente |
 | 25 inquadrature migliori | aperta | |
 | Tabella dei difetti | aperta | |
 | Niente oggetti che appaiono, sfarfallii, fessure | aperta | |
-| Profili coerenti | aperta | |
+| Profili coerenti | **sì** | Vedi Tappa 1 |
 | 19 regioni, nessun caricamento visibile | aperta | 2 regioni convertite |
 | Ponti, gallerie, rotonde, svincoli nei due sensi | aperta | |
 | Menu con mouse, tastiera, gamepad, da 720p a 4K | aperta | |

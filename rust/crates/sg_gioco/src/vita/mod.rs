@@ -21,8 +21,8 @@ use sg_mondo::Magazzino;
 use sg_mondo::spazio::SeguiOcchio;
 use sg_vita::corsie::Corsie;
 use sg_vita::lago::Lago;
-use sg_vita::treni::Treno;
 use sg_vita::traffico::{Giocatore, Sguardo, Situazione, Traffico};
+use sg_vita::treni::Treno;
 use std::collections::HashMap;
 use std::sync::Arc;
 use urti::Ostacoli;
@@ -144,7 +144,8 @@ fn traffico(
     let Some(mag) = mag else { return };
     let vivo = &mut *vivo;
     vivo.pronto = modelli.is_some_and(|m| m.pronte(&mesh))
-        && (d.0 <= 0.0 || vivo.traffico.is_some() && fermi.completi && altri.is_some_and(|m| m.pronte(&mesh)));
+        && (d.0 <= 0.0
+            || vivo.traffico.is_some() && fermi.completi && altri.is_some_and(|m| m.pronte(&mesh)));
     if d.0 <= 0.0 {
         if vivo.traffico.is_some() {
             *vivo = TrafficoVivo::default();
@@ -153,8 +154,14 @@ fn traffico(
     }
     let _conta = tempi::conta();
     // nelle fotografie si guarda da un'altra parte: la vita sta attorno all'occhio
-    let centro = if prova.0 { inq.occhio } else { guida.posizione() };
-    let Some(r) = regione(&mag, vivo.regione, centro) else { return };
+    let centro = if prova.0 {
+        inq.occhio
+    } else {
+        guida.posizione()
+    };
+    let Some(r) = regione(&mag, vivo.regione, centro) else {
+        return;
+    };
     let di_qui = match vivo.reti.entry(r).or_insert_with(|| {
         let reg = mag.regioni()[r].clone();
         Rete::Lavora(AsyncComputeTaskPool::get().spawn(async move {
@@ -167,7 +174,9 @@ fn traffico(
     }) {
         Rete::Pronta(c) => c.clone(),
         Rete::Lavora(t) => {
-            let Some(c) = block_on(poll_once(t)) else { return };
+            let Some(c) = block_on(poll_once(t)) else {
+                return;
+            };
             vivo.reti.insert(r, Rete::Pronta(c.clone()));
             c
         }
@@ -194,7 +203,9 @@ fn traffico(
     }
     vivo.regione = Some(r);
     let nuovo = vivo.traffico.is_none();
-    let t = vivo.traffico.get_or_insert_with(|| Traffico::nuovo(corsie, 1));
+    let t = vivo
+        .traffico
+        .get_or_insert_with(|| Traffico::nuovo(corsie, 1));
     if salto || nuovo {
         // le strade si riempiono e girano un po' prima di farsi vedere
         t.svuota();
@@ -238,14 +249,23 @@ fn ostacoli(
     o.0.clear();
     let p = glam::DVec3::from_array(guida.posizione().to_array());
     if let Some(t) = &vivo.traffico {
-        o.0.extend(t.sagome().map(|(_, s)| s).filter(|s| s.centro.distance(p) < 30.0));
+        o.0.extend(
+            t.sagome()
+                .map(|(_, s)| s)
+                .filter(|s| s.centro.distance(p) < 30.0),
+        );
     }
     o.0.extend(tasselli::sagome(&fermi, &d, p, 14.0));
     // i treni: solo se i binari sono vicini
     let t = f64::from(amb.tempo);
     for q in vivo.treni.iter() {
         let v = q.velocita(t).length();
-        o.0.extend(q.vetture(t).iter().filter(|c| c.p.distance(p) < 40.0).map(|c| c.sagoma(v)));
+        o.0.extend(
+            q.vetture(t)
+                .iter()
+                .filter(|c| c.p.distance(p) < 40.0)
+                .map(|c| c.sagoma(v)),
+        );
     }
 }
 
@@ -261,10 +281,20 @@ impl Plugin for VitaPlugin {
             .init_resource::<Densita>()
             .init_resource::<TrafficoVivo>()
             .init_resource::<Ostacoli>()
-            .add_plugins((mezzi::MezziPlugin, vetrina::VetrinaPlugin, tasselli::TasselliPlugin, treni::TreniPlugin, vivi::ViviPlugin))
+            .add_plugins((
+                mezzi::MezziPlugin,
+                vetrina::VetrinaPlugin,
+                tasselli::TasselliPlugin,
+                treni::TreniPlugin,
+                vivi::ViviPlugin,
+            ))
             .add_systems(
                 Update,
-                (densita, traffico, ostacoli).chain().in_set(Vive).after(Muovi).before(SeguiOcchio),
+                (densita, traffico, ostacoli)
+                    .chain()
+                    .in_set(Vive)
+                    .after(Muovi)
+                    .before(SeguiOcchio),
             );
     }
 }

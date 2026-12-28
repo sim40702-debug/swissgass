@@ -67,19 +67,39 @@ pub struct Garage {
 }
 
 /// Le parti nell'ordine in cui si mostrano; quelle che non sono qui vengono dopo.
-const ORDINE_PARTI: [&str; 11] =
-    ["carena", "serbatoio", "telaio", "grafica", "sella", "cerchi", "mozzi", "forcella", "pinze", "gabbia", "cinture"];
+const ORDINE_PARTI: [&str; 11] = [
+    "carena",
+    "serbatoio",
+    "telaio",
+    "grafica",
+    "sella",
+    "cerchi",
+    "mozzi",
+    "forcella",
+    "pinze",
+    "gabbia",
+    "cinture",
+];
 
 impl Misure {
     /// Parti che si possono colorare, in ordine.
     pub fn parti(&self) -> Vec<String> {
         let mut v: Vec<String> = self.garage.colori.keys().cloned().collect();
-        v.sort_by_key(|p| ORDINE_PARTI.iter().position(|o| o == p).unwrap_or(usize::MAX));
+        v.sort_by_key(|p| {
+            ORDINE_PARTI
+                .iter()
+                .position(|o| o == p)
+                .unwrap_or(usize::MAX)
+        });
         v
     }
     /// Parte a cui appartiene un materiale.
     pub fn parte_di(&self, materiale: &str) -> Option<&str> {
-        self.garage.colori.iter().find(|(_, m)| m.iter().any(|x| x == materiale)).map(|(p, _)| p.as_str())
+        self.garage
+            .colori
+            .iter()
+            .find(|(_, m)| m.iter().any(|x| x == materiale))
+            .map(|(p, _)| p.as_str())
     }
 }
 
@@ -92,7 +112,9 @@ impl Default for Misure {
         // SM 450
         Self {
             occhi: [0.0, 1.653, -0.133],
-            faro: Some(Faro { centro: [0.0, 0.872, -0.635] }),
+            faro: Some(Faro {
+                centro: [0.0, 0.872, -0.635],
+            }),
             fari: None,
             scarichi: Vec::new(),
             volante: None,
@@ -111,7 +133,9 @@ impl Misure {
         {
             return f.centri.iter().map(|c| Vec3::from(*c)).sum::<Vec3>() / f.centri.len() as f32;
         }
-        self.faro.as_ref().map_or(Vec3::new(0.0, 0.85, -0.7), |f| f.centro.into())
+        self.faro
+            .as_ref()
+            .map_or(Vec3::new(0.0, 0.85, -0.7), |f| f.centro.into())
     }
     /// Rotazione del volante attorno al suo asse.
     pub fn giro_volante(&self, angolo: f32) -> Option<(Vec3, Quat)> {
@@ -142,13 +166,21 @@ pub fn percorso(id: IdVeicolo) -> &'static str {
 /// Il file del modello, se c'è; altrimenti la SM 450.
 pub fn file(id: IdVeicolo) -> &'static str {
     let p = percorso(id);
-    if crate::percorsi::risorse().join(format!("{p}.glb")).is_file() { p } else { percorso(IdVeicolo::Sm450) }
+    if crate::percorsi::risorse()
+        .join(format!("{p}.glb"))
+        .is_file()
+    {
+        p
+    } else {
+        percorso(IdVeicolo::Sm450)
+    }
 }
 
 pub fn leggi(id: IdVeicolo) -> anyhow::Result<Misure> {
     let f = crate::percorsi::risorse().join(format!("{}.json", file(id)));
     let testo = std::fs::read_to_string(&f).map_err(|e| anyhow::anyhow!("{}: {e}", f.display()))?;
-    let mut m: Misure = serde_json::from_str(&testo).map_err(|e| anyhow::anyhow!("{}: {e}", f.display()))?;
+    let mut m: Misure =
+        serde_json::from_str(&testo).map_err(|e| anyhow::anyhow!("{}: {e}", f.display()))?;
     if m.garage.colori.is_empty() && file(id) == percorso(IdVeicolo::Sm450) {
         // il suo file non elenca ancora le parti: i nomi dei materiali sono questi
         m.garage.colori = [
@@ -174,10 +206,20 @@ mod prove {
     fn ogni_veicolo_ha_misure_buone() {
         for id in sg_fisica::ORDINE {
             let m = leggi(id).unwrap_or_else(|e| panic!("{id:?}: {e}"));
-            assert!(m.occhi[1] > 0.9 && m.occhi[1] < 2.0, "{id:?}: occhi {:?}", m.occhi);
-            assert!(m.parti().contains(&"telaio".to_string()), "{id:?}: niente da colorare");
+            assert!(
+                m.occhi[1] > 0.9 && m.occhi[1] < 2.0,
+                "{id:?}: occhi {:?}",
+                m.occhi
+            );
+            assert!(
+                m.parti().contains(&"telaio".to_string()),
+                "{id:?}: niente da colorare"
+            );
             assert!(m.faro().z < -0.3, "{id:?}: faro {:?}", m.faro());
-            assert!(!m.scarichi.is_empty() && m.scarichi[0].uscita[2] > 0.0, "{id:?}: scarico davanti");
+            assert!(
+                !m.scarichi.is_empty() && m.scarichi[0].uscita[2] > 0.0,
+                "{id:?}: scarico davanti"
+            );
             for o in ["bacino", "testa", "mano_s", "mano_d", "piede_s", "piede_d"] {
                 assert!(m.pilota.ossa.contains_key(o), "{id:?}: manca {o}");
             }

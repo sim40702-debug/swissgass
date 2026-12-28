@@ -80,7 +80,16 @@ pub struct Segno(pub u32);
 
 impl Segno {
     /// `fatti` = metri percorsi, per far girare le ruote; `sterzo` in radianti, positivo a sinistra.
-    pub fn mezzo(colore: u8, caso: u8, fari: bool, stop: bool, freccia: i8, fatti: f64, raggio: f64, sterzo: f64) -> Self {
+    pub fn mezzo(
+        colore: u8,
+        caso: u8,
+        fari: bool,
+        stop: bool,
+        freccia: i8,
+        fatti: f64,
+        raggio: f64,
+        sterzo: f64,
+    ) -> Self {
         let quinto = std::f64::consts::TAU / 5.0;
         let giro = (fatti / raggio).rem_euclid(quinto) / quinto;
         let gira = ((sterzo.clamp(-0.6, 0.6) + 0.6) / 1.2 * 127.0).round() as u32;
@@ -96,7 +105,14 @@ impl Segno {
         )
     }
     /// `fase` 0-1 del passo, `passo` 0-1 = quanto è lungo (0 = fermo), `ombrello` = colore 0-7 se è aperto.
-    pub fn persona(sopra: u8, sotto: u8, testa: u8, fase: f32, passo: f32, ombrello: Option<u8>) -> Self {
+    pub fn persona(
+        sopra: u8,
+        sotto: u8,
+        testa: u8,
+        fase: f32,
+        passo: f32,
+        ombrello: Option<u8>,
+    ) -> Self {
         Self(
             1 << 31
                 | u32::from(sopra & 31)
@@ -109,7 +125,12 @@ impl Segno {
     }
     /// `apre` 0 = ali chiuse.
     pub fn uccello(fase: f32, apre: f32) -> Self {
-        Self(1 << 31 | 1 << 29 | ((fase.rem_euclid(1.0) * 255.0) as u32 & 255) << 13 | ((apre.clamp(0.0, 1.0) * 15.0).round() as u32) << 21)
+        Self(
+            1 << 31
+                | 1 << 29
+                | ((fase.rem_euclid(1.0) * 255.0) as u32 & 255) << 13
+                | ((apre.clamp(0.0, 1.0) * 15.0).round() as u32) << 21,
+        )
     }
 }
 
@@ -163,7 +184,11 @@ impl Plugin for VitaPlugin {
         crate::shader!(app, "vita.wesl");
         crate::shader!(app, "vita_prima.wesl");
         crate::shader!(app, "scia.wesl");
-        app.add_plugins((MaterialPlugin::<Vita>::default(), MaterialPlugin::<Scia>::default())).add_systems(Startup, prepara);
+        app.add_plugins((
+            MaterialPlugin::<Vita>::default(),
+            MaterialPlugin::<Scia>::default(),
+        ))
+        .add_systems(Startup, prepara);
     }
 }
 
@@ -176,7 +201,10 @@ mod prove {
         let tutto = Segno::mezzo(31, 15, true, true, 1, 0.3749, 0.3, 0.6).0;
         assert_eq!(tutto >> 28, 0, "un mezzo non è una persona");
         assert_eq!((tutto >> 17) & 127, 127);
-        assert_eq!((Segno::mezzo(0, 0, false, false, 0, 0.0, 0.3, 0.0).0 >> 17) & 127, 64);
+        assert_eq!(
+            (Segno::mezzo(0, 0, false, false, 0, 0.0, 0.3, 0.0).0 >> 17) & 127,
+            64
+        );
         let p = Segno::persona(31, 31, 7, 0.999, 1.0, Some(7)).0;
         assert_eq!((p >> 29) & 3, 0, "una persona non è un uccello");
         assert_eq!((p >> 26) & 7, 7);

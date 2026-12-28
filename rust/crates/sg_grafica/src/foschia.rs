@@ -12,7 +12,9 @@ use bevy::light::{NotShadowCaster, NotShadowReceiver};
 use bevy::mesh::MeshVertexBufferLayoutRef;
 use bevy::pbr::{Material, MaterialPipeline, MaterialPipelineKey, MaterialPlugin};
 use bevy::prelude::*;
-use bevy::render::render_resource::{CompareFunction, RenderPipelineDescriptor, SpecializedMeshPipelineError};
+use bevy::render::render_resource::{
+    CompareFunction, RenderPipelineDescriptor, SpecializedMeshPipelineError,
+};
 use bevy::shader::ShaderRef;
 
 materiale_mondo! {
@@ -92,7 +94,11 @@ fn decidi(
     let giorno = gpu.bruma.x > 0.00028 && amb.elevazione() > 0.0 && amb.adesso.sole > 0.2;
     let si = regole.foschia > 0.0 && (giorno || buio > 0.05 || amb.al_coperto > 0.1);
     for mut v in &mut f {
-        v.set_if_neq(if si { Visibility::Visible } else { Visibility::Hidden });
+        v.set_if_neq(if si {
+            Visibility::Visible
+        } else {
+            Visibility::Hidden
+        });
     }
     gpu.strati.w = regole.foschia;
     gpu.faro_dir.w = if si { luci.iter().count() as f32 } else { 0.0 };

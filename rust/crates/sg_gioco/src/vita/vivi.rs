@@ -35,7 +35,10 @@ impl FormeVivi {
 
 fn carica(mut commands: Commands, risorse: Res<AssetServer>) {
     let v = (0..=SCIA)
-        .map(|mesh| risorse.load(GltfAssetLabel::Primitive { mesh, primitive: 0 }.from_asset("vita/vivi.glb")))
+        .map(|mesh| {
+            risorse
+                .load(GltfAssetLabel::Primitive { mesh, primitive: 0 }.from_asset("vita/vivi.glb"))
+        })
         .collect();
     commands.insert_resource(FormeVivi(v));
 }
@@ -43,13 +46,18 @@ fn carica(mut commands: Commands, risorse: Res<AssetServer>) {
 /// Anche, ginocchia, spalle, gomiti, ombrello, ali: gli stessi numeri di `vivi.py` (assi del gioco).
 pub fn perni() -> impl Iterator<Item = (usize, Vec3)> {
     let coppia = |x: f32, y: f32| [Vec3::new(-x, y, 0.0), Vec3::new(x, y, 0.0)];
-    [coppia(0.092, 0.90), coppia(0.092, 0.485), coppia(0.21, 1.41), coppia(0.225, 1.13)]
-        .into_iter()
-        .flatten()
-        .chain([Vec3::ZERO])
-        .chain(coppia(0.035, 0.11))
-        .enumerate()
-        .map(|(i, p)| (PERNO_GENTE + i, p))
+    [
+        coppia(0.092, 0.90),
+        coppia(0.092, 0.485),
+        coppia(0.21, 1.41),
+        coppia(0.225, 1.13),
+    ]
+    .into_iter()
+    .flatten()
+    .chain([Vec3::ZERO])
+    .chain(coppia(0.035, 0.11))
+    .enumerate()
+    .map(|(i, p)| (PERNO_GENTE + i, p))
 }
 
 /// Ciò che vive attorno a chi gioca.
@@ -63,7 +71,12 @@ pub struct Viventi {
 
 impl Default for Viventi {
     fn default() -> Self {
-        Self { gente: Gente::nuova(5), uccelli: Uccelli::default(), versione: 0, ultimo: None }
+        Self {
+            gente: Gente::nuova(5),
+            uccelli: Uccelli::default(),
+            versione: 0,
+            ultimo: None,
+        }
     }
 }
 
@@ -87,7 +100,11 @@ fn vivono(
     }
     let _conta = super::tempi::conta();
     let v = &mut *v;
-    let centro = if prova.0 { inq.occhio } else { guida.posizione() };
+    let centro = if prova.0 {
+        inq.occhio
+    } else {
+        guida.posizione()
+    };
     let salto = v.ultimo.is_none_or(|u| u.distance(centro) > 120.0);
     v.ultimo = Some(centro);
     let arrivati = v.versione != tasselli.versione;
@@ -107,7 +124,12 @@ fn vivono(
     if salto || (prova.0 && arrivati) {
         v.gente.svuota();
         v.uccelli.svuota();
-        v.uccelli.piazze(tasselli.pronti().flat_map(|(_, t)| t.piazze.iter().copied()).collect());
+        v.uccelli.piazze(
+            tasselli
+                .pronti()
+                .flat_map(|(_, t)| t.piazze.iter().copied())
+                .collect(),
+        );
     }
     let g = giocatore(&guida);
     let c = glam::DVec3::from_array(centro.to_array());
@@ -125,7 +147,8 @@ fn vivono(
     );
     let lago = vivo.lago.as_deref();
     let acque = lago.and_then(|l| l.acque.as_ref());
-    v.uccelli.avanza(dt, c, Some(&g), acque, lago.map_or(0.0, |l| l.quota));
+    v.uccelli
+        .avanza(dt, c, Some(&g), acque, lago.map_or(0.0, |l| l.quota));
 }
 
 /// Solo per le fotografie: ogni figura, uccello e barca in fila, in pose diverse.
@@ -138,26 +161,90 @@ fn in_fila(
     forme: &FormeVivi,
     p: DVec3,
 ) {
-    let mut metti = |id: usize, mesh: usize, x: f64, y: f64, z: f64, giro: f32, scala: Vec3, segno: Segno| {
-        let (cella, mut t) = trasforma(glam::DVec3::new(p.x + x, p.y + y, p.z + z), Quat::from_rotation_y(giro), 1.0);
-        t.scale = scala;
-        copie.metti(commands, pose, radice, id as u64, &forme.0[mesh], vita, mesh == SCIA, cella, t, segno.0, true);
-    };
+    let mut metti =
+        |id: usize, mesh: usize, x: f64, y: f64, z: f64, giro: f32, scala: Vec3, segno: Segno| {
+            let (cella, mut t) = trasforma(
+                glam::DVec3::new(p.x + x, p.y + y, p.z + z),
+                Quat::from_rotation_y(giro),
+                1.0,
+            );
+            t.scale = scala;
+            copie.metti(
+                commands,
+                pose,
+                radice,
+                id as u64,
+                &forme.0[mesh],
+                vita,
+                mesh == SCIA,
+                cella,
+                t,
+                segno.0,
+                true,
+            );
+        };
     for i in 0..FIGURE {
         let passo = if i == 0 { 0.0 } else { 1.0 };
-        let s = Segno::persona(i as u8 * 3, 9 + i as u8, i as u8, i as f32 / 8.0, passo, (i % 3 == 2).then_some(i as u8));
-        metti(i, i * 3, -3.6 + i as f64 * 1.05, 0.0, -5.5, 2.4 - i as f32 * 0.5, Vec3::ONE, s);
+        let s = Segno::persona(
+            i as u8 * 3,
+            9 + i as u8,
+            i as u8,
+            i as f32 / 8.0,
+            passo,
+            (i % 3 == 2).then_some(i as u8),
+        );
+        metti(
+            i,
+            i * 3,
+            -3.6 + i as f64 * 1.05,
+            0.0,
+            -5.5,
+            2.4 - i as f32 * 0.5,
+            Vec3::ONE,
+            s,
+        );
     }
     for i in 0..9 {
-        let (fase, apre) = if i % 3 == 0 { (0.0, 0.0) } else { (i as f32 * 0.31, 1.0) };
+        let (fase, apre) = if i % 3 == 0 {
+            (0.0, 0.0)
+        } else {
+            (i as f32 * 0.31, 1.0)
+        };
         let mesh = UCCELLI + i / 3 * 2;
-        metti(20 + i, mesh, -2.2 + i as f64 * 0.55, if i % 3 == 0 { 0.0 } else { 0.55 }, -3.0, 2.2, Vec3::ONE, Segno::uccello(fase, apre));
+        metti(
+            20 + i,
+            mesh,
+            -2.2 + i as f64 * 0.55,
+            if i % 3 == 0 { 0.0 } else { 0.55 },
+            -3.0,
+            2.2,
+            Vec3::ONE,
+            Segno::uccello(fase, apre),
+        );
     }
     for (i, z) in [-60.0, -24.0, -26.0, -20.0, -26.0].into_iter().enumerate() {
         let x = [0.0, -14.0, -5.0, 5.0, 14.0][i];
-        metti(40 + i, BARCHE + i * 2, x, 0.0, z, 2.0, Vec3::ONE, Segno::mezzo(5, 3, false, false, 0, 0.0, 1.0, 0.0));
+        metti(
+            40 + i,
+            BARCHE + i * 2,
+            x,
+            0.0,
+            z,
+            2.0,
+            Vec3::ONE,
+            Segno::mezzo(5, 3, false, false, 0, 0.0, 1.0, 0.0),
+        );
     }
-    metti(50, SCIA, 0.0, 0.05, -60.0, 2.0, Vec3::new(28.0, 1.0, 28.0), Segno(255));
+    metti(
+        50,
+        SCIA,
+        0.0,
+        0.05,
+        -60.0,
+        2.0,
+        Vec3::new(28.0, 1.0, 28.0),
+        Segno(255),
+    );
     copie.finite(commands);
 }
 
@@ -166,7 +253,12 @@ const VISTA_BARCHE: f64 = 3500.0;
 
 fn trasforma(p: glam::DVec3, giro: Quat, scala: f32) -> (CellCoord, Transform) {
     let (cella, scarto) = posto(DVec3::from_array(p.to_array()));
-    (cella, Transform::from_translation(scarto).with_rotation(giro).with_scale(Vec3::splat(scala)))
+    (
+        cella,
+        Transform::from_translation(scarto)
+            .with_rotation(giro)
+            .with_scale(Vec3::splat(scala)),
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -184,9 +276,19 @@ fn disegna(
     mut copie: Local<Copie>,
     mut pose: Query<(&mut Transform, &mut CellCoord, Option<&mut MeshTag>)>,
 ) {
-    let (Some(vita), Some(forme)) = (vita, forme) else { return };
+    let (Some(vita), Some(forme)) = (vita, forme) else {
+        return;
+    };
     if vetrina.0.as_deref() == Some("vivi") {
-        in_fila(&mut commands, &mut copie, &mut pose, radice.0, &vita, &forme, guida.posizione());
+        in_fila(
+            &mut commands,
+            &mut copie,
+            &mut pose,
+            radice.0,
+            &vita,
+            &forme,
+            guida.posizione(),
+        );
         return;
     }
     if d.0 <= 0.0 || v.ultimo.is_none() {
@@ -196,22 +298,61 @@ fn disegna(
     let _conta = super::tempi::conta();
     let o = glam::DVec3::from_array(inq.occhio.to_array());
     let k = f64::from(regole.case);
-    let mut metti = |id: u64, mesh: usize, (cella, t): (CellCoord, Transform), segno: u32, ombra: bool| {
-        copie.metti(&mut commands, &mut pose, radice.0, id, &forme.0[mesh], &vita, mesh == SCIA, cella, t, segno, ombra);
-    };
+    let mut metti =
+        |id: u64, mesh: usize, (cella, t): (CellCoord, Transform), segno: u32, ombra: bool| {
+            copie.metti(
+                &mut commands,
+                &mut pose,
+                radice.0,
+                id,
+                &forme.0[mesh],
+                &vita,
+                mesh == SCIA,
+                cella,
+                t,
+                segno,
+                ombra,
+            );
+        };
     for p in &v.gente.persone {
         let dist = p.p.distance(o) / k;
         if dist > 170.0 {
             continue;
         }
-        let l = if dist < 11.0 { 0 } else if dist < 38.0 { 1 } else { 2 };
-        let s = Segno::persona(p.sopra, p.sotto, p.testa, p.fase as f32, p.ampiezza() as f32, p.ombrello.filter(|_| amb.pioggia > 0.05));
-        metti(1 << 40 | u64::from(p.id), usize::from(p.figura) * 3 + l, trasforma(p.p, Quat::from_rotation_y(p.angolo as f32), p.alta as f32), s.0, l < 2);
+        let l = if dist < 11.0 {
+            0
+        } else if dist < 38.0 {
+            1
+        } else {
+            2
+        };
+        let s = Segno::persona(
+            p.sopra,
+            p.sotto,
+            p.testa,
+            p.fase as f32,
+            p.ampiezza() as f32,
+            p.ombrello.filter(|_| amb.pioggia > 0.05),
+        );
+        metti(
+            1 << 40 | u64::from(p.id),
+            usize::from(p.figura) * 3 + l,
+            trasforma(p.p, Quat::from_rotation_y(p.angolo as f32), p.alta as f32),
+            s.0,
+            l < 2,
+        );
     }
     let notte = luci_accese(&amb);
     // di notte e con la pioggia forte gli uccelli dormono
     if notte < 0.5 && amb.pioggia < 0.6 {
-        for (i, u) in v.uccelli.tutti(glam::DVec3::from_array(v.ultimo.unwrap_or_default().to_array())).into_iter().enumerate() {
+        for (i, u) in v
+            .uccelli
+            .tutti(glam::DVec3::from_array(
+                v.ultimo.unwrap_or_default().to_array(),
+            ))
+            .into_iter()
+            .enumerate()
+        {
             let dist = u.p.distance(o) / k;
             let (fine, vicino, scala) = match u.specie {
                 Specie::Piccione => (110.0, 14.0, 1.0),
@@ -222,11 +363,23 @@ fn disegna(
             if dist > fine {
                 continue;
             }
-            let giro = Quat::from_rotation_y(u.angolo as f32) * Quat::from_rotation_x(u.pende as f32) * Quat::from_rotation_z(u.piega as f32);
+            let giro = Quat::from_rotation_y(u.angolo as f32)
+                * Quat::from_rotation_x(u.pende as f32)
+                * Quat::from_rotation_z(u.piega as f32);
             // l'origine è a terra sotto il corpo; il germano galleggia un poco dentro l'acqua
-            let giu = if u.specie == Specie::Germano { 0.045 } else { 0.0 };
+            let giu = if u.specie == Specie::Germano {
+                0.045
+            } else {
+                0.0
+            };
             let mesh = UCCELLI + u.specie as usize * 2 + usize::from(dist > vicino);
-            metti(2 << 40 | i as u64, mesh, trasforma(u.p - glam::DVec3::Y * giu, giro, scala), Segno::uccello(u.fase as f32, u.apre as f32).0, dist < 25.0);
+            metti(
+                2 << 40 | i as u64,
+                mesh,
+                trasforma(u.p - glam::DVec3::Y * giu, giro, scala),
+                Segno::uccello(u.fase as f32, u.apre as f32).0,
+                dist < 25.0,
+            );
         }
     }
     if let Some(l) = &vivo.lago {
@@ -234,27 +387,79 @@ fn disegna(
         let onda = 0.35 + amb.vento;
         let mut barca = |id: u64, b: &InAcqua| {
             let dist = b.p.distance(o);
-            if dist > (if b.barca == Barca::Battello { VISTA_BARCHE } else { 900.0 }) * k {
+            if dist
+                > (if b.barca == Barca::Battello {
+                    VISTA_BARCHE
+                } else {
+                    900.0
+                }) * k
+            {
                 return;
             }
             let f = (id % 97) as f32;
             let te = amb.tempo;
-            let piccola = if b.barca == Barca::Battello { 0.12 } else { 1.0 };
+            let piccola = if b.barca == Barca::Battello {
+                0.12
+            } else {
+                1.0
+            };
             // dondolano; la vela in corsa sbanda, il motoscafo alza la prua
-            let rolla = (te * 1.1 + f).sin() * 0.030 * onda * piccola + if b.barca == Barca::Vela && b.velocita > 0.5 { 0.16 } else { 0.0 };
-            let beccheggia = (te * 0.83 + f * 1.7).sin() * 0.022 * onda * piccola + if b.barca == Barca::Motoscafo && b.velocita > 3.0 { 0.075 } else { 0.0 };
-            let giro = Quat::from_rotation_y(b.angolo as f32) * Quat::from_rotation_x(beccheggia) * Quat::from_rotation_z(rolla);
-            let modello = if b.barca == Barca::Vela && b.velocita < 0.5 { 4 } else { b.barca as usize };
+            let rolla = (te * 1.1 + f).sin() * 0.030 * onda * piccola
+                + if b.barca == Barca::Vela && b.velocita > 0.5 {
+                    0.16
+                } else {
+                    0.0
+                };
+            let beccheggia = (te * 0.83 + f * 1.7).sin() * 0.022 * onda * piccola
+                + if b.barca == Barca::Motoscafo && b.velocita > 3.0 {
+                    0.075
+                } else {
+                    0.0
+                };
+            let giro = Quat::from_rotation_y(b.angolo as f32)
+                * Quat::from_rotation_x(beccheggia)
+                * Quat::from_rotation_z(rolla);
+            let modello = if b.barca == Barca::Vela && b.velocita < 0.5 {
+                4
+            } else {
+                b.barca as usize
+            };
             let mesh = BARCHE + modello * 2 + usize::from(dist > b.barca.lunga() * 9.0 * k);
             let mut p = b.p;
             p.y += f64::from((te * 0.9 + f * 2.3).sin() * 0.03 * onda * piccola);
-            metti(3 << 40 | id, mesh, trasforma(p, giro, 1.0), Segno::mezzo(b.colore, (id % 16) as u8, b.velocita > 0.1 && notte > 0.3, false, 0, 0.0, 1.0, 0.0).0, dist < 120.0);
+            metti(
+                3 << 40 | id,
+                mesh,
+                trasforma(p, giro, 1.0),
+                Segno::mezzo(
+                    b.colore,
+                    (id % 16) as u8,
+                    b.velocita > 0.1 && notte > 0.3,
+                    false,
+                    0,
+                    0.0,
+                    1.0,
+                    0.0,
+                )
+                .0,
+                dist < 120.0,
+            );
             if b.velocita > 0.6 && b.barca != Barca::Vela {
                 let forza = (b.velocita / 7.0).min(1.0);
                 let lunga = b.barca.lunga() as f32;
-                let (cella, mut q) = trasforma(b.p + glam::DVec3::Y * 0.05, Quat::from_rotation_y(b.angolo as f32), 1.0);
+                let (cella, mut q) = trasforma(
+                    b.p + glam::DVec3::Y * 0.05,
+                    Quat::from_rotation_y(b.angolo as f32),
+                    1.0,
+                );
                 q.scale = Vec3::new(lunga, 1.0, lunga);
-                metti(4 << 40 | id, SCIA, (cella, q), (forza * 255.0) as u32, false);
+                metti(
+                    4 << 40 | id,
+                    SCIA,
+                    (cella, q),
+                    (forza * 255.0) as u32,
+                    false,
+                );
             }
         };
         for (i, b) in l.in_moto(t, o, VISTA_BARCHE * k, notte > 0.5) {
@@ -275,6 +480,11 @@ impl Plugin for ViviPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Viventi>()
             .add_systems(Startup, carica)
-            .add_systems(Update, (vivono.in_set(Vive), disegna.after(Vive)).chain().before(SeguiOcchio));
+            .add_systems(
+                Update,
+                (vivono.in_set(Vive), disegna.after(Vive))
+                    .chain()
+                    .before(SeguiOcchio),
+            );
     }
 }

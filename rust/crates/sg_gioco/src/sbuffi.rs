@@ -26,7 +26,10 @@ struct Resti {
 
 impl Resti {
     fn caso(&mut self) -> f32 {
-        self.seme = self.seme.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        self.seme = self
+            .seme
+            .wrapping_mul(1_664_525)
+            .wrapping_add(1_013_904_223);
         (self.seme >> 8) as f32 / 16_777_216.0
     }
     /// Tra -1 e 1.
@@ -42,7 +45,9 @@ impl Resti {
 fn polvere_di(s: Superficie) -> Vec3 {
     match s {
         Superficie::Prato => Vec3::new(0.20, 0.17, 0.11),
-        Superficie::Ghiaia | Superficie::Massicciata | Superficie::Ciottoli => Vec3::new(0.42, 0.40, 0.36),
+        Superficie::Ghiaia | Superficie::Massicciata | Superficie::Ciottoli => {
+            Vec3::new(0.42, 0.40, 0.36)
+        }
         _ => Vec3::new(0.34, 0.30, 0.24),
     }
 }
@@ -69,7 +74,11 @@ fn solleva(
     let qui = DVec3::from(posa.posizione);
     let vel = v.velocita.abs() as f32;
     let auto = v.scheda.carreggiata > 0.0;
-    let ang = if auto { v.angolo } else { v.angolo + v.derapata };
+    let ang = if auto {
+        v.angolo
+    } else {
+        v.angolo + v.derapata
+    };
     let avanti = Vec3::new(-(ang.sin() as f32), 0.0, -(ang.cos() as f32));
     let corsa = {
         let a = if auto { v.direzione } else { v.angolo };
@@ -80,7 +89,12 @@ fn solleva(
     let davanti = qui + (avanti * mezzo).as_dvec3();
     let normale = |x: f64, y: f64, z: f64| {
         let h = |x: f64, z: f64| suolo.suolo.quota_suolo(x, z, y).y;
-        Vec3::new((h(x - 0.25, z) - h(x + 0.25, z)) as f32, 0.5, (h(x, z - 0.25) - h(x, z + 0.25)) as f32).normalize()
+        Vec3::new(
+            (h(x - 0.25, z) - h(x + 0.25, z)) as f32,
+            0.5,
+            (h(x, z - 0.25) - h(x, z + 0.25)) as f32,
+        )
+        .normalize()
     };
 
     for e in guida.sim.eventi() {
@@ -89,12 +103,18 @@ fn solleva(
                 let [x, y, z] = s.posizione;
                 let suola = suolo.suolo.quota_suolo(x, z, y).y;
                 let forza = (0.55 + vel * 0.012).min(0.95);
-                segni.aggiungi(DVec3::new(x, suola, z), s.angolo as f32, normale(x, y, z), forza);
+                segni.aggiungi(
+                    DVec3::new(x, suola, z),
+                    s.angolo as f32,
+                    normale(x, y, z),
+                    forza,
+                );
             }
             Evento::Atterrato { molla } => {
                 for _ in 0..(6.0 + *molla as f32 * 120.0).min(18.0) as u32 {
                     let velocita = corsa * 0.35 + r.vario(1.4) + Vec3::Y * 0.5;
-                    let posto = if r.caso() < 0.5 { dietro } else { davanti } + r.vario(0.15).as_dvec3();
+                    let posto =
+                        if r.caso() < 0.5 { dietro } else { davanti } + r.vario(0.15).as_dvec3();
                     p.nasci(Particella {
                         genere: Genere::Sbuffo,
                         posto,
@@ -115,7 +135,11 @@ fn solleva(
     }
 
     let a_terra = !v.in_aria && v.caduta <= 0.0;
-    let neve = if amb.quota >= amb.quota_neve_caduta - 40.0 { amb.neve_a_terra } else { 0.0 };
+    let neve = if amb.quota >= amb.quota_neve_caduta - 40.0 {
+        amb.neve_a_terra
+    } else {
+        0.0
+    };
     let bagnato = amb.bagnato * (1.0 - neve);
     // fumo: la gomma che striscia si scalda; sul bagnato quasi niente
     if a_terra && v.sgomma() && neve < 0.3 {
@@ -144,15 +168,24 @@ fn solleva(
         }
     }
     // polvere fuori strada, zolle con il gas aperto, neve sollevata
-    let morbido = matches!(v.superficie, Superficie::Prato | Superficie::Ghiaia | Superficie::Massicciata);
+    let morbido = matches!(
+        v.superficie,
+        Superficie::Prato | Superficie::Ghiaia | Superficie::Massicciata
+    );
     if a_terra && (morbido || !v.su_strada || neve > 0.3) && vel > 3.0 {
         r.polvere += dt * (vel * 1.8).min(70.0) * (1.0 - bagnato * 0.8);
         while r.polvere >= 1.0 {
             r.polvere -= 1.0;
             let bianca = neve > 0.3;
             let zolla = r.caso() < 0.35 && (v.gas > 0.5 || bagnato > 0.4);
-            let colore = if bianca { Vec3::splat(0.86) } else { polvere_di(v.superficie) * (1.0 - 0.4 * bagnato) };
-            let velocita = corsa * if zolla { -0.12 } else { 0.25 } + r.vario(1.0) + Vec3::Y * if zolla { 2.6 } else { 0.6 };
+            let colore = if bianca {
+                Vec3::splat(0.86)
+            } else {
+                polvere_di(v.superficie) * (1.0 - 0.4 * bagnato)
+            };
+            let velocita = corsa * if zolla { -0.12 } else { 0.25 }
+                + r.vario(1.0)
+                + Vec3::Y * if zolla { 2.6 } else { 0.6 };
             let posto = dietro + (r.vario(0.12) + Vec3::Y * 0.08).as_dvec3();
             p.nasci(if zolla {
                 Particella {
@@ -190,7 +223,9 @@ fn solleva(
         while r.spruzzo >= 1.0 {
             r.spruzzo -= 1.0;
             let su = (vel * 0.10).min(3.4);
-            let velocita = corsa * (0.55 + r.caso() * 0.25) + Vec3::Y * su * (0.4 + r.caso() * 0.7) + r.vario(0.7);
+            let velocita = corsa * (0.55 + r.caso() * 0.25)
+                + Vec3::Y * su * (0.4 + r.caso() * 0.7)
+                + r.vario(0.7);
             p.nasci(Particella {
                 genere: Genere::Spruzzo,
                 posto: dietro + (r.vario(0.07) + Vec3::Y * 0.12).as_dvec3(),
@@ -212,7 +247,9 @@ fn solleva(
             p.nasci(Particella {
                 genere: Genere::Spruzzo,
                 posto: davanti + (lato * 0.06 + Vec3::Y * 0.05).as_dvec3(),
-                velocita: corsa * 0.7 + lato * (0.8 + vel * 0.03) + Vec3::Y * (0.4 + r.caso() * 0.7),
+                velocita: corsa * 0.7
+                    + lato * (0.8 + vel * 0.03)
+                    + Vec3::Y * (0.4 + r.caso() * 0.7),
                 raggio: [0.04, 0.22],
                 vita: 0.35,
                 colore: Vec3::splat(0.75),
@@ -248,7 +285,9 @@ fn solleva(
         while r.fiamma >= 1.0 {
             r.fiamma -= 1.0;
             let scarichi = &modello.0.scarichi;
-            let Some(s) = scarichi.get((r.caso() * scarichi.len() as f32) as usize) else { continue };
+            let Some(s) = scarichi.get((r.caso() * scarichi.len() as f32) as usize) else {
+                continue;
+            };
             let bocca = giro * Vec3::from(s.uscita);
             let dir = giro * Vec3::from(s.direzione);
             p.nasci(Particella {
@@ -271,6 +310,7 @@ pub struct SbuffiPlugin;
 
 impl Plugin for SbuffiPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Fiammata>().add_systems(Update, solleva.after(Muovi));
+        app.init_resource::<Fiammata>()
+            .add_systems(Update, solleva.after(Muovi));
     }
 }

@@ -8,7 +8,8 @@ use bevy::prelude::*;
 use bevy::render::extract_resource::{ExtractResource, ExtractResourcePlugin};
 use bevy::render::render_asset::RenderAssets;
 use bevy::render::render_resource::binding_types::{
-    sampler, storage_buffer_read_only_sized, texture_2d, texture_3d, texture_storage_2d, uniform_buffer,
+    sampler, storage_buffer_read_only_sized, texture_2d, texture_3d, texture_storage_2d,
+    uniform_buffer,
 };
 use bevy::render::render_resource::*;
 use bevy::render::renderer::{RenderContext, RenderDevice, RenderGraph, RenderQueue};
@@ -82,10 +83,7 @@ fn prepara(
                 texture_2d(TextureSampleType::Float { filterable: true }),
                 texture_2d(TextureSampleType::Float { filterable: true }),
                 sampler(SamplerBindingType::Filtering),
-                texture_storage_2d(
-                    TextureFormat::Rgba16Float,
-                    StorageTextureAccess::WriteOnly,
-                ),
+                texture_storage_2d(TextureFormat::Rgba16Float, StorageTextureAccess::WriteOnly),
                 uniform_buffer::<Parametri>(false),
                 texture_3d(TextureSampleType::Float { filterable: true }),
             ),
@@ -97,10 +95,7 @@ fn prepara(
             ShaderStages::COMPUTE,
             (
                 texture_2d(TextureSampleType::Float { filterable: true }),
-                texture_storage_2d(
-                    TextureFormat::Rgba16Float,
-                    StorageTextureAccess::WriteOnly,
-                ),
+                texture_storage_2d(TextureFormat::Rgba16Float, StorageTextureAccess::WriteOnly),
             ),
         ),
     );
@@ -247,8 +242,13 @@ fn cambiato_di_colpo(
     mut nuvole: ResMut<Nuvole>,
     mut prima: Local<Option<(u32, Vec3, f32)>>,
 ) {
-    let adesso = (volta.versione, amb.sole, amb.adesso.nuvole + amb.adesso.grigio);
-    let salto = |p: &(u32, Vec3, f32)| p.1.angle_between(adesso.1) > 0.02 || (p.2 - adesso.2).abs() > 0.08;
+    let adesso = (
+        volta.versione,
+        amb.sole,
+        amb.adesso.nuvole + amb.adesso.grigio,
+    );
+    let salto =
+        |p: &(u32, Vec3, f32)| p.1.angle_between(adesso.1) > 0.02 || (p.2 - adesso.2).abs() > 0.08;
     match &*prima {
         None => *prima = Some(adesso),
         Some(p) if p.0 != adesso.0 || p.2 != adesso.2 => {

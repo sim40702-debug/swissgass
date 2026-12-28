@@ -2,7 +2,6 @@
 
 pub mod ambiente;
 pub mod arredo;
-pub mod vita;
 pub mod case;
 pub mod cielo;
 pub mod comune;
@@ -21,6 +20,7 @@ pub mod shader;
 pub mod tavola;
 pub mod temporale;
 pub mod verde;
+pub mod vita;
 
 use bevy::prelude::*;
 
