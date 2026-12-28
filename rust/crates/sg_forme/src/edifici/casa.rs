@@ -26,6 +26,9 @@ pub struct Luce {
     /// Lumen.
     pub forza: f32,
     pub raggio: f32,
+    /// Verso della strada e larghezza della vetrina, per la luce che cade a terra.
+    pub fuori: Vec2,
+    pub larga: f32,
 }
 
 /// Dove finisce una casa disegnata.
@@ -627,6 +630,19 @@ impl Casa {
         let mut messi = 0;
         for f in self.facciate.iter().filter(|f| f.indietro == 0.0) {
             let l = &self.pianta.lati[f.lato];
+            // dove finisce una casa della fila
+            for (s, _) in f.sezioni.iter().take(f.sezioni.len().saturating_sub(1)) {
+                let t = self.telaio(f);
+                let giu = l.portico.map_or(l.terra(*s) - 0.05, |y| y + PORTICO_ALTO);
+                g.tubo(
+                    t.p(*s, self.cima - 0.3, 0.09),
+                    t.p(*s, giu, 0.09),
+                    0.045,
+                    6,
+                    &v,
+                    0.9,
+                );
+            }
             if l.l < 4.0 || l.portico.is_some() || messi >= 4 || !(l.convesso[0] && l.giro[0] > 0.5)
             {
                 continue;
@@ -775,18 +791,17 @@ impl Casa {
                 );
             }
         }
-        if liv == Livello::Vicino {
-            let (y, d) = if f.indietro > 0.0 {
-                (y0 - 0.5, 1.2)
-            } else {
-                (y0 - 0.9, 0.7)
-            };
+        // sotto i portici bastano le lanterne; le altre servono anche lontano, per la luce a terra
+        if f.indietro == 0.0 {
+            let (y, d) = (y0 - 0.9, 0.7);
             let caldo = [1.0, 0.8, 0.55];
             out.luci.push(Luce {
                 p: t.p(m, y, d),
                 colore: caldo,
                 forza: 1600.0,
                 raggio: 9.0,
+                fuori: Vec2::new(t.n.x, t.n.z),
+                larga: posto,
             });
         }
     }
@@ -902,7 +917,7 @@ impl Casa {
             }
         }
         // il fianco verso una casa senza portico è già disegnato da lei; se il lato è libero c'è l'arco laterale
-        if vicino {
+        {
             let mut k = 0;
             while k < n {
                 let c = t.p(passo * (k as f32 + 0.5), y + 3.2, -1.9);
@@ -911,7 +926,13 @@ impl Casa {
                     colore: [1.0, 0.76, 0.48],
                     forza: 1300.0,
                     raggio: 8.0,
+                    fuori: l.n,
+                    larga: passo * 2.0,
                 });
+                k += 2;
+                if !vicino {
+                    continue;
+                }
                 // lanterna appesa
                 let ferro = Vernice::nuova(Strato::Metallo).esa(0x1e2022);
                 out.muri
@@ -947,7 +968,6 @@ impl Casa {
                         [255, 200, 130, 255],
                     );
                 }
-                k += 2;
             }
         }
     }
@@ -1093,24 +1113,36 @@ impl Casa {
                 let alto = (self.cima - y0) / k;
                 // sotto il piano terra i piani sono negativi: lo shader lì non mette finestre
                 let sotto = (giu - y0) / alto;
-                g.quattro(
-                    [
-                        t.p(0.0, giu, 0.0),
-                        t.p(l.l, giu, 0.0),
-                        t.p(l.l, self.cima, 0.0),
-                        t.p(0.0, self.cima, 0.0),
-                    ],
-                    [
-                        Vec2::new(0.0, sotto),
-                        Vec2::new(n, sotto),
-                        Vec2::new(n, k),
-                        Vec2::new(0.0, k),
-                    ],
-                    &v,
-                    // qui lo sporco porta la larghezza di una campata e l'occlusione l'altezza di un piano
-                    [(l.l / n / 12.0).min(1.0); 4],
-                    [(alto / 8.0).min(1.0); 4],
-                );
+                let mut da = 0.0;
+                let intera = [(l.l, [1.0f32; 3])];
+                let sezioni = if f.sezioni.is_empty() {
+                    &intera[..]
+                } else {
+                    &f.sezioni
+                };
+                for (fine, m) in sezioni {
+                    let v = v.tinta(std::array::from_fn(|i| v.tinta[i] * m[i]));
+                    let (u0, u1) = (n * da / l.l, n * fine / l.l);
+                    g.quattro(
+                        [
+                            t.p(da, giu, 0.0),
+                            t.p(*fine, giu, 0.0),
+                            t.p(*fine, self.cima, 0.0),
+                            t.p(da, self.cima, 0.0),
+                        ],
+                        [
+                            Vec2::new(u0, sotto),
+                            Vec2::new(u1, sotto),
+                            Vec2::new(u1, k),
+                            Vec2::new(u0, k),
+                        ],
+                        &v,
+                        // qui lo sporco porta la larghezza di una campata e l'occlusione l'altezza di un piano
+                        [(l.l / n / 12.0).min(1.0); 4],
+                        [(alto / 8.0).min(1.0); 4],
+                    );
+                    da = *fine;
+                }
             } else {
                 t.piano(
                     g,

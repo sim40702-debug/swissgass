@@ -35,8 +35,9 @@ const LATO: array<f32, 4> = array<f32, 4>(62.5, 125.0, 1000.0, 4000.0);
 const FINE: array<f32, 4> = array<f32, 4>(64.0, 200.0, 2400.0, 8200.0);
 
 /// Quanto è ancora presente il livello `l` alla distanza d (1 = tutto).
-fn presenza(l: u32, d: f32) -> f32 {
-    let f = FINE[l];
+fn presenza(l: u32, d: f32, scala: f32) -> f32 {
+    // la qualità sposta solo i due livelli vicini
+    let f = FINE[l] * select(1.0, scala, l < 2u);
     let largo = f * 0.07;
     return clamp((f + largo - d) / (2.0 * largo), 0.0, 1.0);
 }
@@ -46,13 +47,14 @@ fn intervallo(dal_centro: vec2<f32>, origine: vec3<f32>, tag: u32) -> vec2<f32> 
     let l = tag & 3u;
     let centro = dal_centro + LATO[l] * 0.5;
     let d = distance(origine.xz + centro, view.lod_view_world_position.xz);
-    let alto = presenza(l, d);
+    let scala = f32(tag >> 18u) * 0.05;
+    let alto = presenza(l, d, scala);
     var basso = 0.0;
     if l > 0u {
         let n = select(4.0, 2.0, l == 1u);
         let q = vec2<u32>(clamp(floor(centro / LATO[l] * n), vec2(0.0), vec2(n - 1.0)));
         let bit = 2u + q.y * u32(n) + q.x;
-        if ((tag >> bit) & 1u) != 0u { basso = presenza(l - 1u, d); }
+        if ((tag >> bit) & 1u) != 0u { basso = presenza(l - 1u, d, scala); }
     }
     return vec2(basso, alto);
 }

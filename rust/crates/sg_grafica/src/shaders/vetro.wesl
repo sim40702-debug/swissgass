@@ -355,7 +355,7 @@ fn fragment(in: Passa) -> @location(0) vec4<f32> {
         let d = vec3(-dot(v, u), -v.y, dot(v, ng));
         let fondo = select(3.0 + 2.6 * caso(seme, 9u), 3.4, tipo == VETRINA);
         let lati = vec3(sx + larga + dx_, max(sill + alta + 0.25, 2.55), fondo);
-        if vista < 170.0 {
+        if vista < 170.0 && amb.regole.w > 0.5 {
             let r = stanza(o, d, lati, seme, tipo, sill, px);
             dentro = r.colore * (e_giorno * r.luce_giorno * 2.4 + accesa * espo * r.luce_lampada * 1.25);
             dentro += accesa * espo * r.propria * 2.0;

@@ -27,6 +27,19 @@ pub fn attacco(casa: &Casa, liv: Livello, s: &Sito, out: &mut Uscita) {
                 .filter(|a| matches!(a.tipo, Tipo::Portone | Tipo::PortaVetro))
             {
                 gradini(a.s, a.y[0], l, &t, s, g);
+                if a.tipo == Tipo::PortaVetro {
+                    // pensilina sopra l'atrio
+                    let v = casa.stile.rilievi;
+                    t.blocco(
+                        g,
+                        [a.s[0] - 0.7, a.s[1] + 0.7],
+                        [a.y[1] + 0.12, a.y[1] + 0.28],
+                        [0.0, 1.4],
+                        &v,
+                        SENZA_DIETRO,
+                        0.9,
+                    );
+                }
             }
         }
     }

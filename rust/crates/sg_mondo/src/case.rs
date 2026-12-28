@@ -4,6 +4,7 @@
 //! shader casa per casa (`case.wesl`): qui si costruiscono i gruppi prima che servano e si dice a ogni gruppo, con il
 //! suo `MeshTag`, quali gruppi più fini sono già pronti. Così un dettaglio in ritardo non lascia mai un buco.
 
+use crate::luci::{Lampioni, Negozio};
 use crate::magazzino::Magazzino;
 use crate::pezzi::Raggi;
 use crate::spazio::{Occhio, PosizioneOcchio, Radice, SeguiOcchio, posto};
@@ -20,11 +21,13 @@ use sg_forme::edifici::luoghi::Paesi;
 use sg_forme::edifici::tetto::Livello;
 use sg_grafica::ambiente::{Ambiente, luci_accese};
 use sg_grafica::case::{MaterialiCase, a_mesh};
+use sg_grafica::regole::Regole;
 use std::collections::HashMap;
 use std::sync::Arc;
 
 /// Lato dei gruppi e distanza a cui finisce ogni livello: gli stessi numeri di `case.wesl`.
 const LATI: [f64; 4] = [62.5, 125.0, 1000.0, 4000.0];
+/// La qualità moltiplica le prime due.
 const FINE: [f64; 4] = [64.0, 200.0, 2400.0, 8200.0];
 /// Si comincia a costruire tanti metri prima (a 130 km/h sono 36 m al secondo).
 const ANTICIPO: [f64; 4] = [75.0, 130.0, 300.0, 0.0];
@@ -32,6 +35,11 @@ const ANTICIPO: [f64; 4] = [75.0, 130.0, 300.0, 0.0];
 /// Quante luci vere hanno i negozi, e fin dove.
 const LUCI: usize = 12;
 const RAGGIO_LUCI: f64 = 70.0;
+
+/// Passo della scala delle distanze (lo stesso di `case.wesl`).
+const PASSO_SCALA: f64 = 0.05;
+/// Primo bit della scala nel `MeshTag`: prima ci sono il livello (2) e le parti pronte (16).
+const BIT_SCALA: u32 = 18;
 
 type Chiave = (u8, i32, i32);
 
@@ -49,9 +57,21 @@ pub struct Case {
     gruppi: HashMap<Chiave, Gruppo>,
     paesi: Option<Arc<Vec<Paesi>>>,
     mancanti: Option<usize>,
+    /// Vetrine arrivate e non ancora nella mappa della luce a terra.
+    luci_nuove: bool,
+    /// `Regole::case` in passi di [`PASSO_SCALA`]: viaggia nel `MeshTag`, così lo shader usa lo stesso numero.
+    scala: u32,
 }
 
 impl Case {
+    /// Distanza a cui finisce un livello, con la qualità scelta.
+    fn fine(&self, l: usize) -> f64 {
+        if l < 2 {
+            FINE[l] * self.scala as f64 * PASSO_SCALA
+        } else {
+            FINE[l]
+        }
+    }
     /// Tutte le case che servono attorno al punto attuale ci sono.
     pub fn pronte(&self) -> bool {
         self.mancanti == Some(0)
@@ -147,7 +167,7 @@ fn lavora(mag: &Magazzino, paesi: &[Paesi], k: Chiave) -> Uscita {
 fn elenca(mag: &Magazzino, case: &Case, o: DVec3) -> Vec<(Chiave, f64)> {
     let mut v = Vec::new();
     for (l, lato) in LATI.iter().enumerate() {
-        let massimo = FINE[l] * 1.08 + ANTICIPO[l];
+        let massimo = case.fine(l) * 1.08 + ANTICIPO[l];
         let n = (massimo / lato).ceil() as i32;
         let (cx, cz) = ((o.x / lato).floor() as i32, (o.z / lato).floor() as i32);
         for z in cz - n..=cz + n {
@@ -189,12 +209,16 @@ fn aggiorna(
     radice: Res<Radice>,
     mut case: ResMut<Case>,
     mut forme: ResMut<Assets<Mesh>>,
+    (regole, mut lampioni): (Res<Regole>, ResMut<Lampioni>),
     mut visibili: Query<&mut Visibility>,
 ) {
     let (Some(mag), Some(mat)) = (mag, mat) else {
         return;
     };
     let case = &mut *case;
+    case.scala = (f64::from(regole.case) / PASSO_SCALA)
+        .round()
+        .clamp(1.0, 200.0) as u32;
     let paesi = case
         .paesi
         .get_or_insert_with(|| {
@@ -228,6 +252,19 @@ fn aggiorna(
             .iter()
             .map(|l| (DVec3::new(o.x, 0.0, o.y) + l.p.as_dvec3(), *l))
             .collect();
+        if k.0 == 1 && !g.luci.is_empty() {
+            let v = g
+                .luci
+                .iter()
+                .map(|(p, l)| Negozio {
+                    p: *p,
+                    fuori: l.fuori,
+                    larga: l.larga,
+                })
+                .collect();
+            lampioni.negozi.insert((k.1, k.2), v);
+            case.luci_nuove = true;
+        }
         let base = (
             Transform::from_translation(scarto),
             cella,
@@ -288,6 +325,11 @@ fn aggiorna(
         );
     }
     case.mancanti = Some(mancanti + in_corso);
+    // la mappa della luce a terra si rifà una volta sola, quando ci sono tutte
+    if case.luci_nuove && mancanti + in_corso == 0 {
+        case.luci_nuove = false;
+        lampioni.versione += 1;
+    }
     // 3. via quello che non serve
     let servono: std::collections::HashSet<Chiave> = voglie.iter().map(|v| v.0).collect();
     case.gruppi.retain(|k, g| {
@@ -296,20 +338,28 @@ fn aggiorna(
             for e in [g.muri, g.vetri].into_iter().flatten() {
                 commands.entity(e).despawn();
             }
+            if k.0 == 1 {
+                lampioni.negozi.remove(&(k.1, k.2));
+            }
         }
         tieni
     });
     // 4. a ogni gruppo quali gruppi più fini ci sono
     let mut nuovi = Vec::new();
     for (k, g) in &case.gruppi {
-        if !g.pronto || k.0 == 0 {
+        if !g.pronto {
             continue;
         }
         // il quadrato è diviso in n x n parti; ognuna può contenere più gruppi del livello più fine
         let n = if k.0 == 1 { 2 } else { 4 };
-        let parte = (LATI[k.0 as usize] / LATI[k.0 as usize - 1]).round() as i32 / n;
-        let mut tag = k.0 as u32;
-        for i in 0..n * n {
+        let sotto_lato = if k.0 == 0 {
+            LATI[0]
+        } else {
+            LATI[k.0 as usize - 1]
+        };
+        let parte = (LATI[k.0 as usize] / sotto_lato).round() as i32 / n;
+        let mut tag = k.0 as u32 | case.scala << BIT_SCALA;
+        for i in 0..if k.0 == 0 { 0 } else { n * n } {
             let (x, z) = ((k.1 * n + i % n) * parte, (k.2 * n + i / n) * parte);
             let c_e = |a: i32| {
                 let sotto = (k.0 - 1, x + a % parte, z + a / parte);
@@ -350,7 +400,8 @@ fn aggiorna(
         let c = origine(*k) + l / 2.0 - DVec2::new(occhio.0.x, occhio.0.z);
         let lontano = (c.abs() + l / 2.0).length();
         let quanti = if k.0 == 1 { 4 } else { 16 };
-        let tutto = g.tag >> 2 == (1 << quanti) - 1 && lontano < FINE[k.0 as usize - 1] * 0.92;
+        let tutto = g.tag >> 2 & 0xffff == (1 << quanti) - 1
+            && lontano < case.fine(k.0 as usize - 1) * 0.92;
         for e in [g.muri, g.vetri].into_iter().flatten() {
             if let Ok(mut v) = visibili.get_mut(e) {
                 v.set_if_neq(if tutto {
@@ -426,7 +477,7 @@ fn prepara_luci(mut commands: Commands, radice: Res<Radice>) {
 
 fn accendi(
     case: Res<Case>,
-    amb: Res<Ambiente>,
+    (amb, regole): (Res<Ambiente>, Res<Regole>),
     occhio: Res<PosizioneOcchio>,
     mut luci: Query<(
         &mut LuceNegozio,
@@ -449,13 +500,13 @@ fn accendi(
     let mut vicine: Vec<(f64, DVec3, Luce)> = case
         .gruppi
         .iter()
-        .filter(|(k, _)| k.0 == 0)
+        .filter(|(k, _)| k.0 == 1)
         .flat_map(|(_, g)| g.luci.iter())
         .map(|(p, l)| (p.distance(occhio.0), *p, *l))
         .filter(|l| l.0 < RAGGIO_LUCI)
         .collect();
     vicine.sort_by(|a, b| a.0.total_cmp(&b.0));
-    vicine.truncate(LUCI);
+    vicine.truncate(LUCI.min(regole.luci / 3));
     // chi è già acceso resta dov'è: si spostano solo le luci libere
     let gia: Vec<DVec3> = luci.iter().filter_map(|l| l.0.0).collect();
     let mut nuove: Vec<_> = vicine.iter().filter(|v| !gia.contains(&v.1)).collect();
