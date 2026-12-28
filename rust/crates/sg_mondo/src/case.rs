@@ -80,7 +80,11 @@ fn lavora(mag: &Magazzino, paesi: &[Paesi], k: Chiave) -> Uscita {
     else {
         return Uscita::default();
     };
-    let regione = mag.regioni().iter().position(|r| Arc::ptr_eq(r, &reg)).unwrap_or(0);
+    let regione = mag
+        .regioni()
+        .iter()
+        .position(|r| Arc::ptr_eq(r, &reg))
+        .unwrap_or(0);
     let Some(paesi) = paesi.get(regione) else {
         return Uscita::default();
     };
@@ -89,11 +93,23 @@ fn lavora(mag: &Magazzino, paesi: &[Paesi], k: Chiave) -> Uscita {
     let bordo = if sagome { 0 } else { 1 };
     let largo = (lato / LATO_TASSELLO).ceil() as i32;
     let tasselli: Vec<_> = (-bordo..largo + bordo)
-        .flat_map(|z| (-bordo..largo + bordo).map(move |x| IdTassello::new(primo.ix + x, primo.iz + z)))
+        .flat_map(|z| {
+            (-bordo..largo + bordo).map(move |x| IdTassello::new(primo.ix + x, primo.iz + z))
+        })
         .filter_map(|id| mag.tassello(id))
         .collect();
-    let fonti: Vec<Fonte> = tasselli.iter().map(|t| Fonte { id: t.id, edifici: &t.dati.edifici }).collect();
-    let fini: HashMap<IdTassello, usize> = tasselli.iter().enumerate().map(|(i, t)| (t.id, i)).collect();
+    let fonti: Vec<Fonte> = tasselli
+        .iter()
+        .map(|t| Fonte {
+            id: t.id,
+            edifici: &t.dati.edifici,
+        })
+        .collect();
+    let fini: HashMap<IdTassello, usize> = tasselli
+        .iter()
+        .enumerate()
+        .map(|(i, t)| (t.id, i))
+        .collect();
     let terreno = |x: f64, z: f64| {
         let id = IdTassello::che_contiene(x, z);
         match fini.get(&id) {
@@ -132,14 +148,20 @@ fn elenca(mag: &Magazzino, case: &Case, o: DVec3) -> Vec<(Chiave, f64)> {
                 let k = (l as u8, x, z);
                 let d = distanza(k, o);
                 // chi c'è già resta un po' più a lungo: niente avanti e indietro
-                let resta = if case.gruppi.contains_key(&k) { lato * 0.4 } else { 0.0 };
+                let resta = if case.gruppi.contains_key(&k) {
+                    lato * 0.4
+                } else {
+                    0.0
+                };
                 if d > massimo + resta {
                     continue;
                 }
                 let a = origine(k);
                 let t = IdTassello::che_contiene(a.x + 0.1, a.y + 0.1);
                 let largo = (lato / LATO_TASSELLO).ceil() as i32;
-                if !(0..largo * largo).any(|i| mag.esiste(IdTassello::new(t.ix + i % largo, t.iz + i / largo))) {
+                if !(0..largo * largo)
+                    .any(|i| mag.esiste(IdTassello::new(t.ix + i % largo, t.iz + i / largo)))
+                {
                     continue;
                 }
                 // prima i livelli larghi vicini, poi i dettagli: subito qualcosa da vedere
@@ -161,11 +183,20 @@ fn aggiorna(
     mut case: ResMut<Case>,
     mut forme: ResMut<Assets<Mesh>>,
 ) {
-    let (Some(mag), Some(mat)) = (mag, mat) else { return };
+    let (Some(mag), Some(mat)) = (mag, mat) else {
+        return;
+    };
     let case = &mut *case;
     let paesi = case
         .paesi
-        .get_or_insert_with(|| Arc::new(mag.regioni().iter().map(|r| Paesi::nuovi(&r.regione.localita)).collect()))
+        .get_or_insert_with(|| {
+            Arc::new(
+                mag.regioni()
+                    .iter()
+                    .map(|r| Paesi::nuovi(&r.regione.localita))
+                    .collect(),
+            )
+        })
         .clone();
     // 1. lavori finiti
     let (mut finiti, mut in_corso) = (0, 0);
@@ -184,13 +215,27 @@ fn aggiorna(
         g.pronto = true;
         let o = origine(*k);
         let (cella, scarto) = posto(DVec3::new(o.x, 0.0, o.y));
-        g.luci = u.luci.iter().map(|l| (DVec3::new(o.x, 0.0, o.y) + l.p.as_dvec3(), *l)).collect();
+        g.luci = u
+            .luci
+            .iter()
+            .map(|l| (DVec3::new(o.x, 0.0, o.y) + l.p.as_dvec3(), *l))
+            .collect();
         case.conti[k.0 as usize][0] += u.muri.triangoli() + u.vetri.triangoli();
         case.conti[k.0 as usize][1] += 1;
-        let base = (Transform::from_translation(scarto), cella, ChildOf(radice.0), MeshTag::new(k.0 as u32));
+        let base = (
+            Transform::from_translation(scarto),
+            cella,
+            ChildOf(radice.0),
+            MeshTag::new(k.0 as u32),
+        );
         g.tag = k.0 as u32;
         if !u.muri.vuoto() {
-            let mut e = commands.spawn((Mesh3d(forme.add(a_mesh(u.muri))), MeshMaterial3d(mat.muri.clone()), base.clone()));
+            let mut e = commands.spawn((
+                Triangoli(k.0, u.muri.triangoli()),
+                Mesh3d(forme.add(a_mesh(u.muri))),
+                MeshMaterial3d(mat.muri.clone()),
+                base.clone(),
+            ));
             if k.0 > 1 {
                 e.insert(NotShadowCaster);
             }
@@ -199,7 +244,13 @@ fn aggiorna(
         if !u.vetri.vuoto() {
             g.vetri = Some(
                 commands
-                    .spawn((Mesh3d(forme.add(a_mesh(u.vetri))), MeshMaterial3d(mat.vetri.clone()), base, NotShadowCaster))
+                    .spawn((
+                        Triangoli(k.0, u.vetri.triangoli()),
+                        Mesh3d(forme.add(a_mesh(u.vetri))),
+                        MeshMaterial3d(mat.vetri.clone()),
+                        base,
+                        NotShadowCaster,
+                    ))
                     .id(),
             );
         }
@@ -270,6 +321,41 @@ fn aggiorna(
     }
 }
 
+/// Triangoli di un pezzo, per i conti di `SG_CONTI`.
+#[derive(Component)]
+struct Triangoli(u8, usize);
+
+/// Con la variabile `SG_CONTI` scrive quanti disegni e triangoli di case ci sono nell'inquadratura.
+fn conta(
+    case: Res<Case>,
+    pezzi: Query<(&Triangoli, &ViewVisibility)>,
+    mut fermo: Local<u32>,
+    mut vuole: Local<Option<bool>>,
+) {
+    if !*vuole.get_or_insert_with(|| std::env::var("SG_CONTI").is_ok()) {
+        return;
+    }
+    let si_vede = pezzi.iter().any(|p| p.1.get());
+    *fermo = if case.pronte() && si_vede {
+        *fermo + 1
+    } else {
+        0
+    };
+    if *fermo != 3 {
+        return;
+    }
+    let mut v = [[0usize; 2]; 4];
+    for (t, _) in pezzi.iter().filter(|p| p.1.get()) {
+        v[t.0 as usize][0] += 1;
+        v[t.0 as usize][1] += t.1;
+    }
+    let somma = v.iter().fold([0, 0], |a, b| [a[0] + b[0], a[1] + b[1]]);
+    println!(
+        "case nell'inquadratura (disegni, triangoli) vicino {:?} medio {:?} lontano {:?} sagome {:?} in tutto {somma:?}; caricati {:?}",
+        v[0], v[1], v[2], v[3], case.conti
+    );
+}
+
 /// Le luci vere dei negozi: sempre le stesse entità, spostate sulle vetrine più vicine.
 #[derive(Component)]
 struct LuceNegozio(Option<DVec3>);
@@ -279,7 +365,12 @@ fn prepara_luci(mut commands: Commands, radice: Res<Radice>) {
         commands.spawn((
             Name::new("luce di negozio"),
             LuceNegozio(None),
-            PointLight { intensity: 0.0, range: 9.0, shadow_maps_enabled: false, ..default() },
+            PointLight {
+                intensity: 0.0,
+                range: 9.0,
+                shadow_maps_enabled: false,
+                ..default()
+            },
             Transform::default(),
             big_space::prelude::CellCoord::default(),
             ChildOf(radice.0),
@@ -292,7 +383,13 @@ fn accendi(
     case: Res<Case>,
     amb: Res<Ambiente>,
     occhio: Res<PosizioneOcchio>,
-    mut luci: Query<(&mut LuceNegozio, &mut PointLight, &mut Transform, &mut big_space::prelude::CellCoord, &mut Visibility)>,
+    mut luci: Query<(
+        &mut LuceNegozio,
+        &mut PointLight,
+        &mut Transform,
+        &mut big_space::prelude::CellCoord,
+        &mut Visibility,
+    )>,
 ) {
     let accese = luci_accese(&amb);
     if accese <= 0.0 {
@@ -352,6 +449,9 @@ impl Plugin for CasePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Case>()
             .add_systems(Startup, prepara_luci)
-            .add_systems(Update, (aggiorna, accendi).chain().before(SeguiOcchio));
+            .add_systems(
+                Update,
+                (aggiorna, accendi, conta).chain().before(SeguiOcchio),
+            );
     }
 }

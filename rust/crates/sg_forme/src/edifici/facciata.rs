@@ -174,23 +174,35 @@ pub fn piani(s: &Stile, terra: f32, sotto: f32, cima: f32) -> Vec<Piano> {
     let mut n = 0;
     while y - sotto > 2.3 && n > -4 {
         n -= 1;
-        v.push(Piano { y: [y - s.alto_piano, y], numero: n });
+        v.push(Piano {
+            y: [y - s.alto_piano, y],
+            numero: n,
+        });
         y -= s.alto_piano;
     }
     v.reverse();
     let alto = cima - terra;
     let resto = alto - s.alto_terra;
     if resto < s.alto_piano * 0.62 {
-        v.push(Piano { y: [terra, cima], numero: 0 });
+        v.push(Piano {
+            y: [terra, cima],
+            numero: 0,
+        });
         return v;
     }
     let quanti = (resto / s.alto_piano).round().max(1.0);
     // si aggiusta l'altezza dei piani; quello che avanza va al piano terra
     let h = (resto / quanti).min(s.alto_piano * 1.12);
     let y0 = cima - h * quanti;
-    v.push(Piano { y: [terra, y0], numero: 0 });
+    v.push(Piano {
+        y: [terra, y0],
+        numero: 0,
+    });
     for k in 0..quanti as i32 {
-        v.push(Piano { y: [y0 + h * k as f32, y0 + h * (k + 1) as f32], numero: k + 1 });
+        v.push(Piano {
+            y: [y0 + h * k as f32, y0 + h * (k + 1) as f32],
+            numero: k + 1,
+        });
     }
     v
 }
@@ -210,7 +222,10 @@ fn assi(l: f32, larga: f32, minimo: f32, st: &Stile, principale: bool, c: &mut C
         return Vec::new();
     }
     if utile < minimo {
-        return vec![Asse { s: l / 2.0, genere: 0 }];
+        return vec![Asse {
+            s: l / 2.0,
+            genere: 0,
+        }];
     }
     let passo = st.passo.max(minimo);
     let n = (utile / passo).round().max(1.0) as usize + 1;
@@ -220,7 +235,10 @@ fn assi(l: f32, larga: f32, minimo: f32, st: &Stile, principale: bool, c: &mut C
     if n >= 4 && spazio < 0.93 {
         match c.intero(4) {
             // a coppie
-            0 => salti.iter_mut().enumerate().for_each(|(i, s)| *s = if i % 2 == 0 { spazio.max(0.74) } else { 1.35 }),
+            0 => salti
+                .iter_mut()
+                .enumerate()
+                .for_each(|(i, s)| *s = if i % 2 == 0 { spazio.max(0.74) } else { 1.35 }),
             // centro largo
             1 => {
                 let m = n - 1;
@@ -261,7 +279,10 @@ fn assi(l: f32, larga: f32, minimo: f32, st: &Stile, principale: bool, c: &mut C
                 0
             };
             let storta = st.disordine > 0.45;
-            Asse { s: if storta { s + c.tra(-0.25, 0.25) } else { s }, genere }
+            Asse {
+                s: if storta { s + c.tra(-0.25, 0.25) } else { s },
+                genere,
+            }
         })
         .collect()
 }
@@ -351,15 +372,23 @@ impl Regole<'_> {
             {
                 let d = PORTICO_PROFONDO.min(l.l);
                 let (s0, s1) = if inizio { (0.0, d) } else { (l.l - d, l.l) };
-                if let Some(t) = tratti.iter_mut().find(|t| t[0] <= s0 + 1e-3 && t[1] >= s1 - 1e-3) {
+                if let Some(t) = tratti
+                    .iter_mut()
+                    .find(|t| t[0] <= s0 + 1e-3 && t[1] >= s1 - 1e-3)
+                {
                     if inizio { t[0] = s1 } else { t[1] = s0 }
                 }
                 let libero = l.copertura(s0, s1) < y + 1.0;
                 tratti.push([s0, s1, if libero { y - 0.7 } else { y + PORTICO_ALTO }]);
                 if libero && d > 2.0 {
-                    let (a, b) = if inizio { (PILASTRO, d - 0.15) } else { (l.l - d + 0.15, l.l - PILASTRO) };
+                    let (a, b) = if inizio {
+                        (PILASTRO, d - 0.15)
+                    } else {
+                        (l.l - d + 0.15, l.l - PILASTRO)
+                    };
                     let r = (b - a) / 2.0;
-                    let mut q = base_apertura([a, b], [y - 0.6, (y + 2.3 + r).min(y + 3.75)], Tipo::Vuoto);
+                    let mut q =
+                        base_apertura([a, b], [y - 0.6, (y + 2.3 + r).min(y + 3.75)], Tipo::Vuoto);
                     q.arco = Arco::Tondo;
                     q.fondo = 0.5;
                     archi_laterali.push(q);
@@ -402,7 +431,10 @@ impl Regole<'_> {
         sopra.tratti = vec![[0.0, l.l, y - 0.7]];
         let tondo = c.capita(0.75);
         for k in 0..n {
-            let (a, b) = (passo * k as f32 + PILASTRO / 2.0, passo * (k + 1) as f32 - PILASTRO / 2.0);
+            let (a, b) = (
+                passo * k as f32 + PILASTRO / 2.0,
+                passo * (k + 1) as f32 - PILASTRO / 2.0,
+            );
             if b - a < 0.8 {
                 continue;
             }
@@ -433,7 +465,15 @@ impl Regole<'_> {
     }
 
     /// Negozi affiancati su tutto il lato.
-    fn negozi(&self, l: &Lato, f: &mut Facciata, y: f32, soffitto: f32, c: &mut Caso, portico: bool) {
+    fn negozi(
+        &self,
+        l: &Lato,
+        f: &mut Facciata,
+        y: f32,
+        soffitto: f32,
+        c: &mut Caso,
+        portico: bool,
+    ) {
         let n = ((l.l - 0.6) / c.tra(3.3, 4.3)).round().max(1.0) as usize;
         let passo = (l.l - 0.6) / n as f32;
         let alta = (soffitto - y - 0.95).min(2.75);
@@ -443,7 +483,10 @@ impl Regole<'_> {
         let mut inizio = 0.0;
         let arco = self.stile.famiglia == Famiglia::Palazzo && c.capita(0.35) && !portico;
         for k in 0..n {
-            let (a, b) = (0.3 + passo * k as f32 + 0.28, 0.3 + passo * (k + 1) as f32 - 0.28);
+            let (a, b) = (
+                0.3 + passo * k as f32 + 0.28,
+                0.3 + passo * (k + 1) as f32 - 0.28,
+            );
             let libera = l.copertura(a, b) < y;
             if k == casa {
                 restano = 0;
@@ -459,12 +502,20 @@ impl Regole<'_> {
             }
             if restano == 0 {
                 numero = c.u32() as u8;
-                restano = if k + 1 < n && k + 1 != casa && c.capita(0.35) { 2 } else { 1 };
+                restano = if k + 1 < n && k + 1 != casa && c.capita(0.35) {
+                    2
+                } else {
+                    1
+                };
                 inizio = a;
             }
             restano -= 1;
             let ingresso = restano == 0;
-            let terra = if portico { y } else { l.terra(a).max(l.terra(b)) };
+            let terra = if portico {
+                y
+            } else {
+                l.terra(a).max(l.terra(b))
+            };
             if libera && terra < y + 0.4 {
                 let mut q = base_apertura([a, b], [y + 0.02, y + alta], Tipo::Vetrina);
                 q.fondo = 0.22;
@@ -473,7 +524,10 @@ impl Regole<'_> {
                 q.negozio = Some(numero);
                 // il bit basso dice allo shader da che parte sta la porta (o che non c'è)
                 q.seme = if ingresso { numero | 1 } else { numero & !1 };
-                q.stanza = [if a > inizio + 0.1 { passo } else { 0.25 }, if ingresso { 0.25 } else { passo }];
+                q.stanza = [
+                    if a > inizio + 0.1 { passo } else { 0.25 },
+                    if ingresso { 0.25 } else { passo },
+                ];
                 f.aperture.push(q);
                 if ingresso {
                     f.insegne.push(Insegna {
@@ -494,13 +548,21 @@ impl Regole<'_> {
         let f_attico = st.tetto != FormaTetto::Piatto;
         let [larga, alta, davanzale] = st.finestra;
         // le ante aperte hanno bisogno di posto sul muro
-        let minimo = if st.oscuri == Oscuri::Persiane { larga * 2.0 + 0.22 } else { larga + 0.55 };
+        let minimo = if st.oscuri == Oscuri::Persiane {
+            larga * 2.0 + 0.22
+        } else {
+            larga + 0.55
+        };
         let assi = assi(l.l, larga, minimo, st, f.principale, c);
         f.campate = assi.len() as u8;
         let centro = assi
             .iter()
             .enumerate()
-            .min_by(|a, b| (a.1.s - l.l / 2.0).abs().total_cmp(&(b.1.s - l.l / 2.0).abs()))
+            .min_by(|a, b| {
+                (a.1.s - l.l / 2.0)
+                    .abs()
+                    .total_cmp(&(b.1.s - l.l / 2.0).abs())
+            })
             .map(|v| v.0);
         let ingresso = self.ingresso == Some(l_indice(f));
         let ultimo = self.piani.last().map_or(0, |p| p.numero);
@@ -522,7 +584,11 @@ impl Regole<'_> {
                     }
             })
             .collect();
-        for p in self.piani.iter().filter(|p| p.numero >= da || p.numero < 0 && da == 0) {
+        for p in self
+            .piani
+            .iter()
+            .filter(|p| p.numero >= da || p.numero < 0 && da == 0)
+        {
             let [y0, y1] = p.y;
             let h = y1 - y0;
             let terra = p.numero == 0;
@@ -543,10 +609,26 @@ impl Regole<'_> {
                 };
                 let y = y0.max(l.terra(s) + 0.03);
                 let q = [s - w / 2.0, s + w / 2.0];
-                if y + k < y1 - 0.1 && l.copertura(q[0], q[1]) < y && q[0] > 0.15 && q[1] < l.l - 0.15 {
+                if y + k < y1 - 0.1
+                    && l.copertura(q[0], q[1]) < y
+                    && q[0] > 0.15
+                    && q[1] < l.l - 0.15
+                {
                     let vetro = matches!(st.famiglia, Famiglia::Condominio | Famiglia::Uffici);
-                    let mut a = base_apertura(q, [y, y + k], if vetro { Tipo::PortaVetro } else { Tipo::Portone });
-                    a.fondo = if st.famiglia == Famiglia::Palazzo { 0.35 } else { 0.22 };
+                    let mut a = base_apertura(
+                        q,
+                        [y, y + k],
+                        if vetro {
+                            Tipo::PortaVetro
+                        } else {
+                            Tipo::Portone
+                        },
+                    );
+                    a.fondo = if st.famiglia == Famiglia::Palazzo {
+                        0.35
+                    } else {
+                        0.22
+                    };
                     a.arco = match st.famiglia {
                         Famiglia::Palazzo if c.capita(0.6) => Arco::Tondo,
                         Famiglia::Popolare | Famiglia::Paese if c.capita(0.35) => Arco::Ribassato,
@@ -557,13 +639,24 @@ impl Regole<'_> {
                     f.aperture.push(a);
                     occupati.push([q[0] - 0.5, q[1] + 0.5]);
                 }
-                if matches!(st.famiglia, Famiglia::Villa | Famiglia::Condominio) && l.l > 8.0 && c.capita(0.55) {
-                    let quanti = if st.famiglia == Famiglia::Condominio { ((l.l - 6.0) / 3.6).clamp(1.0, 4.0) as usize } else { 1 };
+                if matches!(st.famiglia, Famiglia::Villa | Famiglia::Condominio)
+                    && l.l > 8.0
+                    && c.capita(0.55)
+                {
+                    let quanti = if st.famiglia == Famiglia::Condominio {
+                        ((l.l - 6.0) / 3.6).clamp(1.0, 4.0) as usize
+                    } else {
+                        1
+                    };
                     for k in 0..quanti {
                         let a = 0.6 + k as f32 * 2.95;
                         let q = [a, a + 2.55];
                         let y = l.terra(a).max(l.terra(a + 2.5)) + 0.02;
-                        if y + 2.2 < y1 && (y - y0).abs() < 0.8 && l.copertura(q[0], q[1]) < y && occupati.iter().all(|o| q[1] < o[0] || q[0] > o[1]) {
+                        if y + 2.2 < y1
+                            && (y - y0).abs() < 0.8
+                            && l.copertura(q[0], q[1]) < y
+                            && occupati.iter().all(|o| q[1] < o[0] || q[0] > o[1])
+                        {
                             let mut a = base_apertura(q, [y, y + 2.15], Tipo::Garage);
                             a.fondo = 0.25;
                             f.aperture.push(a);
@@ -573,11 +666,20 @@ impl Regole<'_> {
                 }
             }
             for (i, asse) in assi.iter().enumerate() {
-                if asse.genere == 2 || occupati.iter().any(|o| asse.s + larga / 2.0 > o[0] && asse.s - larga / 2.0 < o[1]) {
+                if asse.genere == 2
+                    || occupati
+                        .iter()
+                        .any(|o| asse.s + larga / 2.0 > o[0] && asse.s - larga / 2.0 < o[1])
+                {
                     continue;
                 }
                 let bagno = asse.genere == 1;
-                let cc = &mut Caso::nuovo(self.id ^ ((l_indice(f) as u64) << 40) ^ ((i as u64) << 20) ^ (p.numero as u64 & 0xff) << 8);
+                let cc = &mut Caso::nuovo(
+                    self.id
+                        ^ ((l_indice(f) as u64) << 40)
+                        ^ ((i as u64) << 20)
+                        ^ (p.numero as u64 & 0xff) << 8,
+                );
                 let alto = p.numero == ultimo && ultimo >= 2 && f_attico;
                 // il piano nobile è il più alto, l'ultimo il più basso
                 let spinta = match st.famiglia {
@@ -592,13 +694,25 @@ impl Regole<'_> {
                     w = (larga * 0.6).max(0.5);
                     k = (alta * 0.62).max(0.55);
                     sotto = y0 + davanzale + alta - k - 0.05;
-                    t = if tipo == Tipo::Finestra { Tipo::Piccola } else { Tipo::Moderna };
+                    t = if tipo == Tipo::Finestra {
+                        Tipo::Piccola
+                    } else {
+                        Tipo::Moderna
+                    };
                 }
                 if st.famiglia == Famiglia::Rustico {
-                    t = if larga < 0.7 { Tipo::Piccola } else { Tipo::Finestra };
+                    t = if larga < 0.7 {
+                        Tipo::Piccola
+                    } else {
+                        Tipo::Finestra
+                    };
                 }
-                let balcone = con_balcone[i] && p.numero > 0 && !bagno && (st.balconi != Balconi::Ferro || p.numero == nobile || Some(i) == centro);
-                let mut a = base_apertura([asse.s - w / 2.0, asse.s + w / 2.0], [sotto, sotto + k], t);
+                let balcone = con_balcone[i]
+                    && p.numero > 0
+                    && !bagno
+                    && (st.balconi != Balconi::Ferro || p.numero == nobile || Some(i) == centro);
+                let mut a =
+                    base_apertura([asse.s - w / 2.0, asse.s + w / 2.0], [sotto, sotto + k], t);
                 if balcone {
                     a.y[0] = y0 + 0.06;
                     a.tipo = Tipo::PortaFinestra;
@@ -612,9 +726,20 @@ impl Regole<'_> {
                 }
                 a.pavimento = y0;
                 a.seme = seme_finestra(f.seme, i as u32, (p.numero + 4) as u32);
-                let prima = if i > 0 { asse.s - assi[i - 1].s } else { asse.s * 2.0 };
-                let dopo = if i + 1 < assi.len() { assi[i + 1].s - asse.s } else { (l.l - asse.s) * 2.0 };
-                a.stanza = [(prima / 2.0 - w / 2.0).clamp(0.15, 2.4), (dopo / 2.0 - w / 2.0).clamp(0.15, 2.4)];
+                let prima = if i > 0 {
+                    asse.s - assi[i - 1].s
+                } else {
+                    asse.s * 2.0
+                };
+                let dopo = if i + 1 < assi.len() {
+                    assi[i + 1].s - asse.s
+                } else {
+                    (l.l - asse.s) * 2.0
+                };
+                a.stanza = [
+                    (prima / 2.0 - w / 2.0).clamp(0.15, 2.4),
+                    (dopo / 2.0 - w / 2.0).clamp(0.15, 2.4),
+                ];
                 a.fondo = match st.famiglia {
                     Famiglia::Rustico => 0.3,
                     Famiglia::Palazzo | Famiglia::Paese => 0.22,
@@ -627,16 +752,28 @@ impl Regole<'_> {
                 }
                 if let Some((largo, _)) = st.cornici {
                     a.cornice = largo;
-                    a.timpano = st.famiglia == Famiglia::Palazzo && p.numero == nobile && !bagno && self.id % 3 != 0;
+                    a.timpano = st.famiglia == Famiglia::Palazzo
+                        && p.numero == nobile
+                        && !bagno
+                        && !self.id.is_multiple_of(3);
                 }
-                if st.famiglia == Famiglia::Palazzo && self.id % 5 == 0 && p.numero == nobile && !bagno {
+                if st.famiglia == Famiglia::Palazzo
+                    && self.id.is_multiple_of(5)
+                    && p.numero == nobile
+                    && !bagno
+                {
                     a.arco = Arco::Tondo;
                     a.timpano = false;
                     if a.scuro != Scuro::No {
                         a.scuro = Scuro::No;
                     }
                 }
-                a.fiori = a.davanzale && !bagno && st.oscuri == Oscuri::Persiane && f.principale && p.numero > 0 && cc.capita(0.13);
+                a.fiori = a.davanzale
+                    && !bagno
+                    && st.oscuri == Oscuri::Persiane
+                    && f.principale
+                    && p.numero > 0
+                    && cc.capita(0.13);
                 f.aperture.push(a);
                 if !balcone {
                     continue;
@@ -672,11 +809,16 @@ impl Regole<'_> {
         }
         // balconi vicini alla stessa quota diventano uno solo
         if !matches!(st.balconi, Balconi::Ferro) {
-            f.balconi.sort_by(|a, b| a.y.total_cmp(&b.y).then(a.s[0].total_cmp(&b.s[0])));
+            f.balconi
+                .sort_by(|a, b| a.y.total_cmp(&b.y).then(a.s[0].total_cmp(&b.s[0])));
             let mut uniti: Vec<Balcone> = Vec::with_capacity(f.balconi.len());
             for b in f.balconi.drain(..) {
                 match uniti.last_mut() {
-                    Some(u) if (u.y - b.y).abs() < 0.01 && b.s[0] - u.s[1] < 0.5 && b.s[1] - u.s[0] < 11.0 => {
+                    Some(u)
+                        if (u.y - b.y).abs() < 0.01
+                            && b.s[0] - u.s[1] < 0.5
+                            && b.s[1] - u.s[0] < 11.0 =>
+                    {
                         u.s[1] = b.s[1];
                         u.tenda |= b.tenda;
                     }
@@ -705,12 +847,17 @@ impl Regole<'_> {
                 let k = (alto - 0.9).clamp(2.4, 4.4);
                 let mut a = base_apertura([m - w / 2.0, m + w / 2.0], [y, y + k], Tipo::Garage);
                 a.fondo = 0.2;
-                if self.libera(l, a.s, a.y, true) && l.terra(a.s[0]).max(l.terra(a.s[1])) < y + 0.4 {
+                if self.libera(l, a.s, a.y, true) && l.terra(a.s[0]).max(l.terra(a.s[1])) < y + 0.4
+                {
                     f.aperture.push(a);
                 }
             } else {
                 let w = (passo - 0.8).min(st.finestra[0]);
-                let mut a = base_apertura([m - w / 2.0, m + w / 2.0], [self.cima - 1.0 - st.finestra[1], self.cima - 1.0], Tipo::Industriale);
+                let mut a = base_apertura(
+                    [m - w / 2.0, m + w / 2.0],
+                    [self.cima - 1.0 - st.finestra[1], self.cima - 1.0],
+                    Tipo::Industriale,
+                );
                 a.fondo = 0.1;
                 a.pavimento = y;
                 a.seme = seme_finestra(f.seme, i as u32, 4);
@@ -719,9 +866,17 @@ impl Regole<'_> {
                 }
             }
             if self.ingresso == Some(f.lato) && i == 0 && passo > 3.0 {
-                let mut a = base_apertura([m - passo * 0.5 + 0.5, m - passo * 0.5 + 1.5], [y, y + 2.1], Tipo::Portone);
+                let mut a = base_apertura(
+                    [m - passo * 0.5 + 0.5, m - passo * 0.5 + 1.5],
+                    [y, y + 2.1],
+                    Tipo::Portone,
+                );
                 a.fondo = 0.1;
-                if self.libera(l, a.s, a.y, true) && f.aperture.iter().all(|b| b.s[0] > a.s[1] + 0.1 || b.s[1] < a.s[0] - 0.1 || b.y[0] > a.y[1]) {
+                if self.libera(l, a.s, a.y, true)
+                    && f.aperture
+                        .iter()
+                        .all(|b| b.s[0] > a.s[1] + 0.1 || b.s[1] < a.s[0] - 0.1 || b.y[0] > a.y[1])
+                {
                     f.aperture.push(a);
                 }
             }
@@ -736,7 +891,11 @@ impl Regole<'_> {
             let m = l.l / 2.0;
             let y = l.terra(m) + 0.35;
             let w = (l.l * 0.22).clamp(1.2, 2.2);
-            let mut a = base_apertura([m - w / 2.0, m + w / 2.0], [y, y + (w * 1.75).min(alto * 0.5)], Tipo::Portone);
+            let mut a = base_apertura(
+                [m - w / 2.0, m + w / 2.0],
+                [y, y + (w * 1.75).min(alto * 0.5)],
+                Tipo::Portone,
+            );
             a.fondo = 0.45;
             a.cornice = 0.28;
             a.timpano = true;
@@ -779,7 +938,11 @@ impl Regole<'_> {
         let m = l.l / 2.0;
         let w = (l.l * 0.36).clamp(0.6, 1.8);
         // la cella delle campane, aperta
-        let mut a = base_apertura([m - w / 2.0, m + w / 2.0], [self.cima - 0.9 - w * 1.9, self.cima - 0.9], Tipo::Vuoto);
+        let mut a = base_apertura(
+            [m - w / 2.0, m + w / 2.0],
+            [self.cima - 0.9 - w * 1.9, self.cima - 0.9],
+            Tipo::Vuoto,
+        );
         a.arco = Arco::Tondo;
         a.fondo = 0.45;
         a.cornice = 0.14;
@@ -806,7 +969,11 @@ impl Regole<'_> {
             for i in 0..n as usize {
                 let m = passo * (i as f32 + 0.5);
                 let y = l.terra(m) + 0.03;
-                let mut a = base_apertura([m - 1.2, m + 1.2], [y, y + (alto - 0.35).clamp(1.7, 2.15)], Tipo::Garage);
+                let mut a = base_apertura(
+                    [m - 1.2, m + 1.2],
+                    [y, y + (alto - 0.35).clamp(1.7, 2.15)],
+                    Tipo::Garage,
+                );
                 a.fondo = 0.14;
                 if a.y[1] < self.cima - 0.1 && l.copertura(a.s[0], a.s[1]) < y {
                     f.aperture.push(a);
@@ -814,7 +981,11 @@ impl Regole<'_> {
             }
         } else if l.l > 2.5 && c.capita(0.4) {
             let y = l.terra_max() + 1.3;
-            let mut a = base_apertura([l.l / 2.0 - 0.35, l.l / 2.0 + 0.35], [y, y + 0.55], Tipo::Piccola);
+            let mut a = base_apertura(
+                [l.l / 2.0 - 0.35, l.l / 2.0 + 0.35],
+                [y, y + 0.55],
+                Tipo::Piccola,
+            );
             a.seme = 3;
             a.pavimento = y - 1.3;
             if self.libera(l, a.s, a.y, false) {
@@ -830,14 +1001,24 @@ fn l_indice(f: &Facciata) -> usize {
 
 /// Quale lato ha l'ingresso: quello che guarda la strada più vicina, se è abbastanza lungo.
 pub fn ingresso(p: &Pianta, st: &Stile, cima: f32) -> Option<usize> {
-    let minimo = if st.famiglia == Famiglia::Rustico { 2.2 } else { 2.8 };
+    let minimo = if st.famiglia == Famiglia::Rustico {
+        2.2
+    } else {
+        2.8
+    };
     p.lati
         .iter()
         .enumerate()
-        .filter(|(_, l)| l.l > minimo && l.attaccato(l.terra_max() + 1.0) < 0.35 && cima - l.terra_max() > 2.0)
+        .filter(|(_, l)| {
+            l.l > minimo && l.attaccato(l.terra_max() + 1.0) < 0.35 && cima - l.terra_max() > 2.0
+        })
         .min_by(|a, b| {
             let v = |l: &Lato| {
-                let chiesa = if st.famiglia == Famiglia::Chiesa { l.l * 1.2 } else { -l.l.min(12.0) * 0.35 };
+                let chiesa = if st.famiglia == Famiglia::Chiesa {
+                    l.l * 1.2
+                } else {
+                    -l.l.min(12.0) * 0.35
+                };
                 l.strada.min(20.0) + (l.terra_max() - l.terra_min()) * 3.0 + chiesa
             };
             v(a.1).total_cmp(&v(b.1))
@@ -853,7 +1034,11 @@ pub fn vernice_lontana(f: &Facciata, st: &Stile, muro: &Vernice) -> Vernice {
     v.modo = super::guscio::Modo::Facciata;
     v.seme = f.seme;
     // 0 niente, 1 persiane, 2 tapparelle o niente, 3 balconi lunghi
-    let genere = if !f.balconi.is_empty() && matches!(st.balconi, Balconi::Ringhiera | Balconi::Pieno | Balconi::Logge) {
+    let genere = if !f.balconi.is_empty()
+        && matches!(
+            st.balconi,
+            Balconi::Ringhiera | Balconi::Pieno | Balconi::Logge
+        ) {
         3
     } else if st.oscuri == Oscuri::Persiane {
         1
@@ -861,6 +1046,11 @@ pub fn vernice_lontana(f: &Facciata, st: &Stile, muro: &Vernice) -> Vernice {
         2
     };
     let q = |x: f32| (x.clamp(0.0, 1.0) * 255.0) as u8;
-    v.extra = [q(st.finestra[0] / 5.0), q(st.finestra[1] / 5.0), genere, q(st.eta)];
+    v.extra = [
+        q(st.finestra[0] / 5.0),
+        q(st.finestra[1] / 5.0),
+        genere,
+        q(st.eta),
+    ];
     v
 }

@@ -15,7 +15,9 @@ use std::time::Instant;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let a: Vec<String> = std::env::args().skip(1).collect();
-    let p = Pacchetto::apri(std::path::Path::new(a.first().map_or("dati/R_2696_1106.sgr", |v| v)))?;
+    let p = Pacchetto::apri(std::path::Path::new(
+        a.first().map_or("dati/R_2696_1106.sgr", |v| v),
+    ))?;
     let r = Arc::new(p.regione()?);
     let rete = Rete::nuova(r.clone());
     let paesi = Paesi::nuovi(&r.localita);
@@ -31,7 +33,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let terreno = |x: f64, z: f64| {
         let id = IdTassello::che_contiene(x, z);
         let (a, b) = id.angolo();
-        tasselli.get(&id).map_or(0.0, |t| t.quote.altezza(x - a, z - b))
+        tasselli
+            .get(&id)
+            .map_or(0.0, |t| t.quote.altezza(x - a, z - b))
     };
     for (nome, lato, det) in [
         ("vicino", 62.5, Dettaglio::Casa(Livello::Vicino)),
@@ -50,10 +54,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let c = IdTassello::che_contiene(o.x + 0.1, o.y + 0.1);
                 let largo = (lato / 500.0).ceil() as i32;
                 let fonti: Vec<Fonte> = (-1..=largo)
-                    .flat_map(|dz| (-1..=largo).map(move |dx| IdTassello::new(c.ix + dx, c.iz + dz)))
-                    .filter_map(|id| tasselli.get(&id).map(|t| Fonte { id, edifici: &t.edifici }))
+                    .flat_map(|dz| {
+                        (-1..=largo).map(move |dx| IdTassello::new(c.ix + dx, c.iz + dz))
+                    })
+                    .filter_map(|id| {
+                        tasselli.get(&id).map(|t| Fonte {
+                            id,
+                            edifici: &t.edifici,
+                        })
+                    })
                     .collect();
-                let m = Mondo { fonti: &fonti, terreno: &terreno, rete: &rete, urbano: &r.urbano, paesi: &paesi };
+                let m = Mondo {
+                    fonti: &fonti,
+                    terreno: &terreno,
+                    rete: &rete,
+                    urbano: &r.urbano,
+                    paesi: &paesi,
+                };
                 let t = Instant::now();
                 let u = costruisci(&m, o, lato, det);
                 let ms = t.elapsed().as_secs_f64() * 1000.0;
@@ -61,7 +78,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     peggio = (ms, o);
                 }
                 u.muri.controlla().map_err(|e| format!("{nome} {o}: {e}"))?;
-                u.vetri.controlla().map_err(|e| format!("{nome} {o}: {e}"))?;
+                u.vetri
+                    .controlla()
+                    .map_err(|e| format!("{nome} {o}: {e}"))?;
                 // il davanti di ogni triangolo deve accordarsi con la normale
                 let g = &u.muri;
                 let storti = g
@@ -76,7 +95,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     })
                     .count();
                 if storti > g.indici.len() / 3000 {
-                    println!("{nome} {o}: {storti} triangoli al contrario su {}", g.indici.len() / 3);
+                    println!(
+                        "{nome} {o}: {storti} triangoli al contrario su {}",
+                        g.indici.len() / 3
+                    );
                 }
                 let mut c: Vec<[i16; 2]> = g.casa.clone();
                 c.dedup();

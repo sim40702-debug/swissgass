@@ -41,15 +41,42 @@ impl Voce {
         (self.testo.chars().count() as f32 * 0.072).clamp(0.2, 0.96)
     }
     pub fn fondo_colore(&self) -> [u8; 3] {
-        [(self.fondo >> 16) as u8, (self.fondo >> 8) as u8, self.fondo as u8]
+        [
+            (self.fondo >> 16) as u8,
+            (self.fondo >> 8) as u8,
+            self.fondo as u8,
+        ]
     }
 }
 
-const fn v(testo: &'static str, carattere: Carattere, fondo: u32, lettere: bool, acceso: bool, tenda: u32) -> Voce {
-    Voce { testo, carattere, fondo, lettere, acceso, tenda, simbolo: Simbolo::Lettera }
+const fn v(
+    testo: &'static str,
+    carattere: Carattere,
+    fondo: u32,
+    lettere: bool,
+    acceso: bool,
+    tenda: u32,
+) -> Voce {
+    Voce {
+        testo,
+        carattere,
+        fondo,
+        lettere,
+        acceso,
+        tenda,
+        simbolo: Simbolo::Lettera,
+    }
 }
 const fn croce(testo: &'static str, carattere: Carattere, fondo: u32) -> Voce {
-    Voce { testo, carattere, fondo, lettere: false, acceso: true, tenda: 0x4d7358, simbolo: Simbolo::Croce }
+    Voce {
+        testo,
+        carattere,
+        fondo,
+        lettere: false,
+        acceso: true,
+        tenda: 0x4d7358,
+        simbolo: Simbolo::Croce,
+    }
 }
 
 use Carattere::{Bastone as B, Graziato as G};
@@ -97,7 +124,14 @@ pub const INSEGNE: [Voce; 60] = [
     v("Kebab Bosforo", B, 0xb83020, false, true, 0x9a4a3a),
     v("Elettrodomestici Volta", B, 0x24406a, false, true, 0x4a5f7a),
     v("Pescheria del Molo", B, 0x1c6a8a, false, true, 0x4a7a8a),
-    v("Frutta e Verdura Nespola", B, 0x4a8a2c, false, true, 0x4d7358),
+    v(
+        "Frutta e Verdura Nespola",
+        B,
+        0x4a8a2c,
+        false,
+        true,
+        0x4d7358,
+    ),
     v("Caffetteria Moka", B, 0x5a3420, true, true, 0xb98a4a),
     croce("Farmacia Sant'Antonio", G, 0x1c6a3c),
     v("Trattoria Pergola", G, 0x3a5a2c, false, true, 0x4d7358),
@@ -114,7 +148,14 @@ pub const INSEGNE: [Voce; 60] = [
     v("Bar Sport", B, 0x1c5a9a, false, true, 0x4a5f7a),
     v("Salumeria Lucmagn", B, 0x8a3428, false, true, 0x9a4a3a),
     v("Colori Tavolozza", B, 0xd85a2c, false, true, 0xc9a24a),
-    v("Studio Dentistico Perla", B, 0x3a7a8a, true, false, 0x7a8a96),
+    v(
+        "Studio Dentistico Perla",
+        B,
+        0x3a7a8a,
+        true,
+        false,
+        0x7a8a96,
+    ),
 ];
 
 #[cfg(test)]
