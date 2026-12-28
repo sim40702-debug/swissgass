@@ -51,7 +51,7 @@ pub(crate) fn base(finestra: Option<Window>) -> PluginGroupBuilder {
 }
 
 fn comune(app: &mut App) {
-    let (magazzino, errori) = Magazzino::apri(&percorsi::dati());
+    let (magazzino, errori) = Magazzino::apri_da(&percorsi::cartelle_dati());
     for e in &errori {
         error!("{e}");
     }

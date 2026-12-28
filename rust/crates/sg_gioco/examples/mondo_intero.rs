@@ -5,13 +5,14 @@
 #![allow(clippy::unwrap_used)]
 
 use bevy::asset::RenderAssetUsages;
+use bevy::ecs::schedule::SingleThreadedExecutor;
 use bevy::math::DVec2;
 use bevy::mesh::PrimitiveTopology;
 use bevy::prelude::*;
 use sg_gioco::guida::{Guida, SuoloVivo, metti_su_strada};
 use sg_grafica::comune::CodaScritture;
 use sg_mondo::percorso::{Grafo, PilotaAutomatico};
-use sg_mondo::{Magazzino, Mondo};
+use sg_mondo::{Magazzino, Mondo, processore_ms};
 use std::time::{Duration, Instant};
 
 const DA: DVec2 = DVec2::new(5200.0, -900.0);
@@ -60,6 +61,11 @@ fn main() {
     .add_systems(Last, butta);
     app.finish();
     app.cleanup();
+    // tutti i sistemi su questo filo: così il tempo di processore del filo è tutto il lavoro del fotogramma, e il carico degli
+    // altri programmi non conta. Nel gioco i sistemi vanno in parallelo: il fotogramma vero dura meno.
+    for (_, s) in app.world_mut().resource_mut::<Schedules>().iter_mut() {
+        s.set_executor(SingleThreadedExecutor::new());
+    }
     let w = app.world_mut();
     let mag = w.resource::<Magazzino>().clone();
     let percorso = PilotaAutomatico::nuovo(
@@ -105,9 +111,13 @@ fn main() {
         if anticipo > 0.0 {
             std::thread::sleep(Duration::from_secs_f64(anticipo));
         }
-        let t = Instant::now();
+        let t = processore_ms();
         app.update();
-        tempi.push((t.elapsed().as_secs_f64() * 1000.0, tempo));
+        let ms = processore_ms() - t;
+        if ms > 25.0 {
+            println!("  fotogramma da {ms:.1} ms a {tempo:.1} s");
+        }
+        tempi.push((ms, tempo));
         let w = app.world();
         let m = w.resource::<Mondo>();
         indietro.push(m.mancanti + m.in_corso);
@@ -137,7 +147,7 @@ fn main() {
         mag.quanti()
     );
     println!(
-        "filo principale per fotogramma: media {media:.2} ms, mediana {:.2}, 99 % {:.2}, 99,9 % {:.2}; i peggiori {:?}",
+        "processore per fotogramma, tutti i sistemi in fila: media {media:.2} ms, mediana {:.2}, 99 % {:.2}, 99,9 % {:.2}; i peggiori {:?}",
         q(0.5),
         q(0.99),
         q(0.999),
