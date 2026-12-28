@@ -1,5 +1,5 @@
 # Vedi .github/workflows/rust-foto.yml
-mac: piazza_giorno,viale_vicino,stazione_notte,strada_bagnata_notte,bosco_orselina,panorama,film_lungolago --profilo ultra_portatile --misura 1920x1080 --scala 0.55 --attesa 90
+# secondo giro
 piazza_giorno --misura 1280x720 --attesa 16
 piazza_neve --misura 1280x720 --attesa 16
 panorama --misura 1280x720 --attesa 16
@@ -13,8 +13,9 @@ stazione_notte --misura 1280x720 --attesa 16
 strada_bagnata_notte --misura 1280x720 --attesa 16
 bosco_orselina --misura 1280x720 --attesa 16
 prato_orselina --misura 1280x720 --attesa 16
-corsa_casco,corsa_ruota --misura 1280x720
-corsa_derapata,corsa_dietro --misura 1280x720
-corsa_pioggia_notte --misura 1280x720
-film_lungolago --misura 640x360
-film_salita --misura 640x360
+corsa_casco --misura 960x540
+corsa_ruota --misura 960x540
+corsa_derapata --misura 960x540
+corsa_dietro --misura 960x540
+corsa_pioggia_notte --misura 960x540
+film_lungolago --misura 480x270 --profilo ultra_portatile

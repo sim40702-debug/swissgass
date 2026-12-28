@@ -766,6 +766,66 @@
     "gy": 30,
     "gz": -60
    }
+  },
+  {
+   "id": "veicolo_dietro",
+   "nome": "Veicolo da vicino",
+   "x": 1247,
+   "z": 70,
+   "ora": 15,
+   "meteo": "sereno",
+   "cam": {
+    "dist": 3.1,
+    "alt": 1.25,
+    "ang": 40,
+    "guardaAvanti": 0.0,
+    "guardaAlt": 0.75
+   }
+  },
+  {
+   "id": "veicolo_davanti",
+   "nome": "Veicolo da vicino",
+   "x": 1247,
+   "z": 70,
+   "ora": 15,
+   "meteo": "sereno",
+   "cam": {
+    "dist": 3.1,
+    "alt": 1.1,
+    "ang": 215,
+    "guardaAvanti": 0.0,
+    "guardaAlt": 0.75
+   }
+  },
+  {
+   "id": "auto_dietro",
+   "nome": "Veicolo da vicino",
+   "x": 1247,
+   "z": 70,
+   "ora": 15,
+   "meteo": "sereno",
+   "cam": {
+    "dist": 6.2,
+    "alt": 1.7,
+    "ang": 38,
+    "guardaAvanti": 0.0,
+    "guardaAlt": 0.6
+   }
+  },
+  {
+   "id": "auto_davanti",
+   "nome": "Veicolo da vicino",
+   "x": 1247,
+   "z": 70,
+   "ora": 15,
+   "meteo": "sereno",
+   "cam": {
+    "dist": 6.2,
+    "alt": 1.5,
+    "ang": 215,
+    "guardaAvanti": 0.0,
+    "guardaAlt": 0.6
+   }
   }
  ]
 }
