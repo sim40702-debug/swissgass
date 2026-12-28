@@ -80,6 +80,11 @@ impl Vernice {
         self.extra = e;
         self
     }
+    /// Illuminata di notte da lampade vicine, tanti lux: vale a ogni distanza e non costa una luce vera.
+    pub fn notte(mut self, lux: f32) -> Self {
+        self.extra[3] = (lux / 2.0).clamp(0.0, 255.0) as u8;
+        self
+    }
     pub fn per(mut self, k: f32) -> Self {
         self.tinta = self.tinta.map(|t| t * k);
         self
@@ -99,7 +104,7 @@ pub struct Guscio {
     pub extra: Vec<[u8; 4]>,
     /// Radice della tinta divisa per 4, e occlusione.
     pub colori: Vec<[u8; 4]>,
-    /// Centro della casa rispetto all'origine del gruppo, in passi da 10 cm.
+    /// Centro della casa rispetto al centro del gruppo, in passi da 10 cm.
     pub casa: Vec<[i16; 2]>,
     pub indici: Vec<u32>,
     pub centro: [i16; 2],

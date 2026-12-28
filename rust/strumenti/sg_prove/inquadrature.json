@@ -117,16 +117,16 @@
   {
    "id": "orselina",
    "nome": "Orselina, ville sulla collina",
-   "x": 786,
-   "z": -944,
+   "x": 551,
+   "z": -1102,
    "ora": 16,
    "meteo": "sereno",
    "cam": {
     "dist": 8,
-    "alt": 3,
-    "ang": -15,
+    "alt": 2.4,
+    "ang": 10,
     "guardaAvanti": 20,
-    "guardaAlt": 3
+    "guardaAlt": 2.5
    }
   },
   {

@@ -263,23 +263,15 @@ impl Muratore<'_> {
                     0.95,
                 );
             }
-        } else if a.davanzale {
-            t.piano(
-                self.muri,
-                [a.s[0] - 0.07, a.s[1] + 0.07],
-                [a.y[0] - 0.1, a.y[0]],
-                0.035,
-                &self.pietra(),
-                [0.2; 2],
-                [0.9; 2],
-            );
+        } else if a.davanzale && a.cornice <= 0.0 {
+            t.piano(self.muri, [a.s[0] - 0.07, a.s[1] + 0.07], [a.y[0] - 0.1, a.y[0]], 0.035, &self.pietra(), [0.2; 2], [0.9; 2]);
         }
         if !vicino && a.cornice > 0.0 {
             // cornice piatta: una lastra appena davanti al muro, il vetro le sta sopra
             t.piano(
                 self.muri,
                 [a.s[0] - a.cornice, a.s[1] + a.cornice],
-                [a.y[0], a.y[1] + a.cornice],
+                [a.y[0] - if a.davanzale { 0.1 } else { 0.0 }, a.y[1] + a.cornice],
                 0.02,
                 &self.st.rilievi,
                 [0.0; 2],
@@ -427,7 +419,7 @@ impl Muratore<'_> {
                 0b1_1101,
                 0.97,
             );
-            if self.st.famiglia == Famiglia::Palazzo || self.st.famiglia == Famiglia::Chiesa {
+            if a.timpano || a.cimasa {
                 // la cimasa
                 let y = y1 + w;
                 let e = w + 0.1;
@@ -914,16 +906,16 @@ fn ringhiera(
                 1.0,
             );
         }
-        let n_sbarre = (l / if legno { 0.17 } else { 0.125 }).round().max(1.0) as usize;
+        let n_sbarre = (l / if legno { 0.17 } else { 0.135 }).round().max(1.0) as usize;
         for k in 0..=n_sbarre {
             let p = a + u * (l * k as f32 / n_sbarre as f32);
             let w = if legno { 0.03 } else { 0.0075 };
             let mezzo = p + Vec3::Y * (alto / 2.0 + 0.04);
-            // prisma a tre facce: bastano per il ferro sottile
+            // due facce a spigolo bastano per il ferro sottile; il legno ha anche il retro
             let (x, z) = (u * w, n * w);
-            let c = [mezzo - x - z * 0.6, mezzo + x - z * 0.6, mezzo + z];
+            let c = [mezzo + x - z * 0.6, mezzo + z, mezzo - x - z * 0.6];
             let h = Vec3::Y * (alto / 2.0 - 0.04);
-            for i in 0..3 {
+            for i in 0..if legno { 3 } else { 2 } {
                 let (p, q) = (c[(i + 1) % 3], c[i]);
                 g.quadro([p - h, q - h, q + h, p + h], v, 0.95);
             }

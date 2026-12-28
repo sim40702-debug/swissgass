@@ -40,11 +40,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     for (nome, lato, det) in [
         ("vicino", 62.5, Dettaglio::Casa(Livello::Vicino)),
         ("medio", 125.0, Dettaglio::Casa(Livello::Medio)),
-        ("lontano", 500.0, Dettaglio::Casa(Livello::Lontano)),
-        ("sagoma", 2000.0, Dettaglio::Sagoma),
+        ("lontano", 1000.0, Dettaglio::Casa(Livello::Lontano)),
+        ("sagoma", 4000.0, Dettaglio::Sagoma),
     ] {
         let (mut muri, mut vetri, mut luci, mut gruppi, mut case) = (0, 0, 0, 0, 0);
         let mut peggio = (0.0f64, DVec2::ZERO);
+        let mut per_modo: HashMap<(u8, u8), usize> = HashMap::new();
         let t0 = Instant::now();
         let k = (raggio / lato).ceil() as i32;
         let (ix, iz) = ((cx / lato).floor() as i32, (cz / lato).floor() as i32);
@@ -103,11 +104,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let mut c: Vec<[i16; 2]> = g.casa.clone();
                 c.dedup();
                 case += c.len();
+                for t in g.indici.chunks(3) {
+                    let d = g.dati[t[0] as usize];
+                    *per_modo.entry((d[0], d[1])).or_default() += 1;
+                }
                 gruppi += (!g.vuoto()) as usize;
                 muri += g.triangoli();
                 vetri += u.vetri.triangoli();
                 luci += u.luci.len();
             }
+        }
+        let mut v: Vec<_> = per_modo.into_iter().collect();
+        v.sort_by_key(|q| std::cmp::Reverse(q.1));
+        println!("    somma {}", v.iter().map(|q| q.1).sum::<usize>());
+        for ((strato, modo), n) in v.iter().take(12) {
+            println!("    {:?} modo {modo}: {n}", sg_forme::strato::Strato::TUTTI[*strato as usize]);
         }
         let ms = t0.elapsed().as_secs_f64() * 1000.0;
         println!(
