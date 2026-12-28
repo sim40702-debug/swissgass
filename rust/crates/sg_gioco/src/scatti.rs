@@ -191,11 +191,13 @@ pub fn gira(
     mag: Res<Magazzino>,
     mut inq: ResMut<Inquadratura>,
     mondo: Res<Mondo>,
-    (mappe, acque, veicolo, case): (
+    (mappe, acque, veicolo, case, verde, conti): (
         Res<MappeVive>,
         Res<sg_mondo::acque::Acque>,
         Res<crate::veicolo::VeicoloPronto>,
         Res<sg_mondo::case::Case>,
+        Res<sg_mondo::verde::VerdeVivo>,
+        Res<sg_grafica::verde::ContiVerde>,
     ),
     mut tmp: Query<(&mut Temporale, &mut Camera)>,
     (mut detto, mut vista): (Local<f32>, ResMut<Vista>),
@@ -267,7 +269,7 @@ pub fn gira(
     }
     r.contati += 1;
     // il mondo e le mappe devono essere pronti, poi l'upscaling si riempie
-    let pronto = mondo.pronto() && mappe.pronte() && acque.pronte() && veicolo.0 && case.pronte();
+    let pronto = mondo.pronto() && mappe.pronte() && acque.pronte() && veicolo.0 && case.pronte() && verde.pronto();
     if !pronto && r.contati < 20_000 {
         r.contati = 2;
         nuvole.subito = 2;
@@ -279,13 +281,14 @@ pub fn gira(
         if ora - *detto > 5.0 {
             *detto = ora;
             println!(
-                "{ora:.0} s: {} pezzi in corso, {} da fare, mappe {}, acque {}, veicolo {}, case {}",
+                "{ora:.0} s: {} pezzi in corso, {} da fare, mappe {}, acque {}, veicolo {}, case {}, {}",
                 mondo.in_corso,
                 mondo.mancanti,
                 mappe.stato(),
                 acque.pronte(),
                 veicolo.0,
-                case.pronte()
+                case.pronte(),
+                verde.stato()
             );
         }
         std::thread::sleep(std::time::Duration::from_millis(5));
@@ -347,6 +350,11 @@ pub fn gira(
     }
     if r.contati > attesa {
         r.in_corso = true;
+        if std::env::var("SG_CONTI").is_ok()
+            && let Ok(c) = conti.0.lock()
+        {
+            println!("{}: {:?}", s.id, *c);
+        }
         let percorso = r.cartella.join(format!("{}.png", s.id));
         scatta(&mut commands, &p, percorso);
     }

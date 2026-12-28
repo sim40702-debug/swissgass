@@ -10,6 +10,8 @@ pub mod orizzonte;
 pub mod percorso;
 pub mod pezzi;
 pub mod spazio;
+pub mod verde;
+pub mod verde_posti;
 
 use bevy::prelude::*;
 
@@ -26,6 +28,7 @@ impl Plugin for MondoPlugin {
             mappe::MappePlugin,
             orizzonte::OrizzontePlugin,
             acque::AcquePlugin,
+            verde::VerdePlugin,
             luci::LuciPlugin,
             case::CasePlugin,
         ));

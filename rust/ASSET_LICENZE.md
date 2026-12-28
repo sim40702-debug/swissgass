@@ -49,3 +49,13 @@ Preparati da `strumenti/sg_materiali`: ridotti a 1024 punti, colore medio e cont
 | `tronco_palma` | Palm Tree Bark (`palm_tree_bark`) | Dimitrios Savva, Rico Cilliers | https://polyhaven.com/a/palm_tree_bark | CC0 |
 | `tessuto` | Rough Linen (`rough_linen`) | colormass, Rico Cilliers | https://polyhaven.com/a/rough_linen | CC0 |
 <!-- fine materiali -->
+
+<!-- natura -->
+## Natura (nessuna risorsa esterna)
+
+Foglie, rametti, fronde, erbe, fiori e immagini degli alberi lontani (`risorse/natura.sgn`) sono disegnati dal programma
+`strumenti/sg_natura`: contorni, nervature e colori sono calcolati, non ci sono fotografie né modelli di altri. Le cortecce, la roccia
+e il muschio usano i materiali CC0 della tabella qui sopra.
+
+Per rifare il file: `cargo run --release -p sg_natura -- crea risorse/natura.sgn` (circa un minuto).
+<!-- fine natura -->

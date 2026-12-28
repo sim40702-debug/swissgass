@@ -4742,6 +4742,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "sg_natura"
+version = "0.19.0"
+dependencies = [
+ "anyhow",
+ "glam 0.33.12",
+ "image",
+ "intel_tex_2",
+ "rayon",
+ "sg_dati",
+ "sg_forme",
+]
+
+[[package]]
 name = "sg_prove"
 version = "0.19.0"
 dependencies = [

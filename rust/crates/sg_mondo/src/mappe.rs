@@ -183,7 +183,8 @@ fn griglia_vicina(mag: &Magazzino, x0: f64, z0: f64) -> Griglia {
                 rs[c] = h;
                 // chiome: alte 8-15 m, irregolari
                 let caso = sg_forme::caso::Caso::da_posto((x / 6.0).floor() as i64, (z / 6.0).floor() as i64, 3).uno();
-                rc[c] = h + if bosco > 0.35 { (7.0 + 7.0 * caso) * bosco } else { 0.0 };
+                // un quarto delle celle resta aperto: nel bosco arrivano macchie di sole e un po' di cielo
+                rc[c] = h + if bosco > 0.35 && caso > 0.25 { (4.0 + 10.0 * caso) * bosco } else { 0.0 };
             }
         });
     for (id, t) in &tasselli {

@@ -575,3 +575,34 @@ pub struct FileMateriali {
     pub colore: Vec<Vec<u8>>,
     pub rilievo: Vec<Vec<u8>>,
 }
+
+/// Un albero (o una macchia di bosco) visto da lontano: 8 giri x 4 altezze in un'immagine sola.
+#[derive(Encode, Decode)]
+pub struct ImmagineLontana {
+    /// Numero di `sg_forme::piante::Specie`; da 200 in su sono macchie di bosco.
+    pub specie: u8,
+    pub variante: u8,
+    /// Misure inquadrate (m).
+    pub raggio: f32,
+    pub basso: f32,
+    pub alto: f32,
+    /// Colore e copertura; normale (x, y), luce che passa, buio (a metà risoluzione). BC7, tutti i livelli in fila.
+    pub colore: Vec<u8>,
+    pub rilievo: Vec<u8>,
+}
+
+/// Contenuto del file `natura.sgn` preparato da `sg_natura`.
+#[derive(Encode, Decode)]
+pub struct FileNatura {
+    /// `sg_forme::piante::VERSIONE_PIANTE` con cui sono state fatte le immagini lontane.
+    pub versione: u32,
+    /// Carte (ordine di `sg_forme::piante::rametti::Rametto::TUTTI`): lato del colore, il rilievo è la metà.
+    pub lato: u32,
+    pub livelli: u32,
+    pub colore: Vec<Vec<u8>>,
+    pub rilievo: Vec<Vec<u8>>,
+    pub largo_i: u32,
+    pub alto_i: u32,
+    pub livelli_i: u32,
+    pub immagini: Vec<ImmagineLontana>,
+}
