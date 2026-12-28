@@ -9,6 +9,10 @@ on:
     paths: ["rust/strumenti/sg_prove/richiesta.txt"]
   workflow_dispatch:
 
+concurrency:
+  group: foto
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -17,7 +21,7 @@ env:
 
 jobs:
   foto:
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 90
     defaults:
       run:

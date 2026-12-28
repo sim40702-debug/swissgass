@@ -43,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest, macos-latest]
+        os: [ubuntu-24.04, windows-latest, macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     defaults:
@@ -120,15 +120,17 @@ jobs:
           retention-days: 7
           compression-level: 0
 
+  # Il programma da provare si costruisce solo quando serve: il messaggio del commit contiene [consegna]
   programma:
     needs: dati
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[consegna]')
     strategy:
       fail-fast: false
       matrix:
         include:
           - { os: windows-latest, nome: Windows, bersaglio: x86_64-pc-windows-msvc }
-          - { os: macos-latest, nome: Mac-arm64, bersaglio: aarch64-apple-darwin }
-          - { os: macos-latest, nome: Mac-x64, bersaglio: x86_64-apple-darwin }
+          - { os: macos-15, nome: Mac-arm64, bersaglio: aarch64-apple-darwin }
+          - { os: macos-15, nome: Mac-x64, bersaglio: x86_64-apple-darwin }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     defaults:
