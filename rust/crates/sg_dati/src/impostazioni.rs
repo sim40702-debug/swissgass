@@ -148,7 +148,7 @@ impl Default for Grafica {
             scala: Scala::Dinamica,
             limite_fps: 0,
             sincronia: true,
-            schermo_intero: true,
+            schermo_intero: false,
             luminosita: 0.0,
         }
     }
@@ -403,6 +403,12 @@ pub fn cartella() -> PathBuf {
         da("XDG_CONFIG_HOME").or_else(|| da("HOME").map(|h| h.join(".config")))
     };
     base.unwrap_or_else(|| PathBuf::from(".")).join("Swissgass")
+}
+
+/// Dove si mettono le regioni scaricate ([`crate::scarico`]). Il gioco le legge all'avvio insieme a quelle installate, e a
+/// parità di regione preferisce queste.
+pub fn cartella_scaricate() -> PathBuf {
+    cartella().join("regioni")
 }
 
 pub fn file() -> PathBuf {

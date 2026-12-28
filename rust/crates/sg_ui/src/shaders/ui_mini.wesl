@@ -42,6 +42,11 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
     // freccia del veicolo, sempre al centro
     let k = largo / 176.0;
     let f = gira(p, m.b.x) / k;
+    // cono di vista davanti al veicolo: chiaro vicino, svanisce verso il bordo
+    let lungo = length(f) / 88.0;
+    let largo_cono = atan2(abs(f.x), -f.y);
+    let cono = (1.0 - smoothstep(0.50, 0.56, largo_cono)) * (1.0 - smoothstep(0.1, 0.72, lungo));
+    c = mix(c, m.freccia.rgb, cono * 0.42);
     // metà destra della freccia, l'altra è uguale allo specchio
     let s = vec2(abs(f.x), f.y);
     let punta = vec2(0.0, -11.0);

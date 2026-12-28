@@ -256,15 +256,13 @@ fn stazione(
     }
     *fatto = Some(inq.occhio);
     if nuove {
-        let g = mag.generazione();
+        let tutte = mag.regioni();
         *auto = (
-            Some(g),
-            mag.regioni()
-                .iter()
-                .flat_map(|r| della_stazione(&r.rete))
-                .collect(),
+            Some(mag.generazione()),
+            tutte.iter().flat_map(|r| della_stazione(&r.rete)).collect(),
         );
     }
+    let auto = &auto.1;
     let a = Attrezzi {
         forme: &forme,
         vita: &vita,
@@ -273,7 +271,7 @@ fn stazione(
         occhio: inq.occhio,
         k: regole.case * 0.75,
     };
-    let copie = auto.1.iter().enumerate().map(|(i, f)| Copia {
+    let copie = auto.iter().enumerate().map(|(i, f)| Copia {
         id: i as u64,
         mezzo: f.mezzo,
         posa: f.posa,

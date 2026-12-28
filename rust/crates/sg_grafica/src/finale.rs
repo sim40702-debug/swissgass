@@ -20,8 +20,7 @@ pub struct Finale {
     pub grana: f32,
     pub contrasto: f32,
     pub saturazione: f32,
-    /// Bilanciamento del bianco: < 0 più freddo, > 0 più caldo.
-    pub calore: f32,
+    pub libero2: f32,
     pub fotogramma: f32,
     /// Vista annebbiata dopo una caduta 0-1; oltre 1 = schermo nero.
     pub danno: f32,
@@ -30,6 +29,10 @@ pub struct Finale {
     pub tempo: f32,
     pub proporzione: f32,
     pub libero: f32,
+    /// I tre colori del [`crate::look::Look`].
+    pub bianco: Vec4,
+    pub scure: Vec4,
+    pub chiare: Vec4,
 }
 
 impl Default for Finale {
@@ -40,13 +43,16 @@ impl Default for Finale {
             grana: 0.5,
             contrasto: 1.0,
             saturazione: 1.0,
-            calore: 0.0,
+            libero2: 0.0,
             fotogramma: 0.0,
             danno: 0.0,
             gocce: 0.0,
             tempo: 0.0,
             proporzione: 16.0 / 9.0,
             libero: 0.0,
+            bianco: crate::look::GIORNO.bianco,
+            scure: crate::look::GIORNO.scure,
+            chiare: crate::look::GIORNO.chiare,
         }
     }
 }
@@ -77,6 +83,10 @@ impl Plugin for FinalePlugin {
     fn build(&self, app: &mut App) {
         crate::shader!(app, "finale.wesl");
         app.add_plugins(FullscreenMaterialPlugin::<Finale>::default())
-            .add_systems(PostUpdate, aggiorna);
+            .add_systems(PostUpdate, aggiorna)
+            .add_systems(
+                PostUpdate,
+                crate::look::applica.after(crate::comune::AggiornaAmbiente),
+            );
     }
 }

@@ -7,5 +7,7 @@
 
 pub mod coord;
 pub mod formato;
+pub mod foto;
 pub mod impostazioni;
 pub mod pacchetto;
+pub mod scarico;

@@ -35,6 +35,11 @@ Un'impostazione si cambia solo in `Scelte`: `qualita.rs` la applica e la salva.
 - Suoni: l'interfaccia manda `Suonino` (passa, conferma, indietro, errore); `suono.rs` li passa a `sg_audio`.
 - Gamepad: croce o levetta per muoversi, A sceglie, B torna, LB/RB cambiano scheda, Start apre il menu. Le prove in
   `schermate.rs` usano tutte le pagine con un gamepad finto. In modalità foto le levette muovono la macchina fotografica.
+- Aggiornamenti (`sg_gioco/src/aggiornamenti.rs`): SOLO pre-release `swissgass-rs-v…`, mai "latest". Impronta SHA-256 presa da
+  GitHub e controllata da `sg_dati::scarico`; si scarica e si installa solo con due sì di chi gioca. Portatile e Linux: si apre la pagina.
+- Regioni (`sg_gioco/src/regioni.rs`): dalla mappa del Ticino. Si legge `manifesto.json` dalla pre-release
+  `swissgass-rs-dati-v<formato>`; finché non esiste il gioco lo dice e continua. I file vanno in `<cartella personale>/regioni`.
+- Look di giorno, tramonto, notte, brutto tempo e galleria: `sg_grafica/src/look.rs`.
 - Vista casco: `Strumenti::casco` stringe gli strumenti negli angoli; in una finestra stretta salgono sopra gli specchi.
 - Aggiornamenti: con `Collegati::aggiornamento = Some(versione)` compare il pulsante, che manda `Richiesta::Aggiorna`.
 - Scaricare le regioni: `Cantone::regione(x, z)` dice quale serve e se c'è; la nota sta in `Cantone::punto`.

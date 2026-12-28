@@ -3,8 +3,10 @@ import bevy_core_pipeline::fullscreen_vertex_shader::FullscreenVertexOutput;
 
 struct Finale {
     nitidezza: f32, vignettatura: f32, grana: f32, contrasto: f32,
-    saturazione: f32, calore: f32, fotogramma: f32, danno: f32,
+    saturazione: f32, libero2: f32, fotogramma: f32, danno: f32,
     gocce: f32, tempo: f32, proporzione: f32, libero: f32,
+    // look del momento (look.rs): guadagni e luce; tinta delle ombre e quanto si alzano; tinta delle luci e grana
+    bianco: vec4<f32>, scure: vec4<f32>, chiare: vec4<f32>,
 }
 @group(0) @binding(0) var schermo: texture_2d<f32>;
 @group(0) @binding(1) var camp: sampler;
@@ -121,8 +123,10 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let q = (in.uv - 0.5) * vec2(f.proporzione, 1.0) / length(vec2(f.proporzione, 1.0)) * 2.0;
     let r2 = dot(q, q);
     c *= mix(1.0, 1.0 / ((1.0 + 0.55 * r2) * (1.0 + 0.55 * r2)), f.vignettatura);
-    c *= vec3(1.0 + 0.07 * f.calore, 1.0, 1.0 - 0.09 * f.calore);
-    c = agx(c * 1.15);
+    c = agx(c * f.bianco.rgb * (1.15 * f.bianco.w));
+    // tinte del momento: le ombre da una parte, le luci dall'altra; i mezzi toni stanno in mezzo
+    let chiaro = smoothstep(0.02, 0.55, sqrt(luma(c)) * 0.9);
+    c *= mix(f.scure.rgb * (1.0 + f.scure.w), f.chiare.rgb, chiaro);
     if f.danno > 0.01 {
         let bordo = smoothstep(0.25, 1.1, r2) * min(f.danno, 1.0);
         c = mix(c, vec3(0.18, 0.004, 0.0), bordo * 0.85);
@@ -131,6 +135,6 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     // grana fine e niente fasce nei cieli
     let g = caso(in.uv * dim * 0.317 + fract(f.fotogramma * 0.0137) * 71.0) + caso(in.uv * dim * 0.519 + fract(f.fotogramma * 0.0231) * 37.0) - 1.0;
     let l = luma(c);
-    c += c * g * (0.022 * f.grana) + g * 0.0012 * sqrt(max(l, 1e-4) + 0.02) * 2.0;
+    c += c * g * (0.022 * f.grana * f.chiare.w) + g * 0.0012 * sqrt(max(l, 1e-4) + 0.02) * 2.0;
     return vec4(satura3(c), 1.0);
 }

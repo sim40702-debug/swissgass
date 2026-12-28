@@ -18,6 +18,8 @@ pub struct Regole {
     pub riflessi: f32,
     pub stanze: bool,
     pub ombre: bool,
+    /// Ombre larghe dei monti e delle case lontane.
+    pub ombre_monti: bool,
     pub ombre_lato: usize,
     pub ombre_lontane: f32,
     pub cascate: usize,
@@ -66,6 +68,7 @@ impl Regole {
             riflessi: se(Effetto::Riflessi, v(0.0, 9.0, 11.0, 16.0, 24.0)),
             stanze: a(Effetto::Stanze) && p != Profilo::Bassa,
             ombre: a(Effetto::Ombre),
+            ombre_monti: a(Effetto::OmbreMonti),
             ombre_lato: v(1024.0, 1536.0, 1536.0, 2048.0, 4096.0) as usize,
             ombre_lontane: v(60.0, 90.0, 110.0, 150.0, 220.0),
             cascate: v(2.0, 3.0, 3.0, 3.0, 4.0) as usize,
@@ -105,6 +108,21 @@ impl Regole {
             nuvole_passi: u.nuvole_passi,
             nuvole_riquadri: u.nuvole_riquadri,
             stanze: u.stanze,
+            ..self
+        }
+    }
+
+    /// Con una mappa aperta la scena non si vede: resta accesa (se no il motore perde i cambi avvenuti nel frattempo), ma
+    /// senza niente che costi.
+    pub fn coperta(self) -> Self {
+        Self {
+            occlusione: 0.0,
+            contatto: 0.0,
+            riflessi: 0.0,
+            foschia: 0.0,
+            ombre: false,
+            sfocatura: false,
+            nuvole_riquadri: 0,
             ..self
         }
     }

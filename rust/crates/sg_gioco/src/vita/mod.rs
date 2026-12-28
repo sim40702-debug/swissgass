@@ -113,7 +113,7 @@ const OLTRE: f64 = 150.0;
 
 fn regione(mag: &Magazzino, attuale: Option<usize>, p: DVec3) -> Option<usize> {
     if let Some(i) = attuale
-        && let Some(r) = mag.regioni().iter().find(|r| r.numero == i)
+        && let Some(r) = mag.viva_numero(i)
     {
         let c = r.regione.cuore;
         if p.x > c[0] - OLTRE && p.x < c[1] + OLTRE && p.z > c[2] - OLTRE && p.z < c[3] + OLTRE {
@@ -161,9 +161,10 @@ fn traffico(
     let Some(r) = regione(&mag, vivo.regione, centro) else {
         return;
     };
-    let Some(reg) = mag.regioni().iter().find(|q| q.numero == r).cloned() else {
+    let Some(reg) = mag.viva_numero(r) else {
         return;
     };
+    vivo.reti.retain(|n, _| mag.viva_numero(*n).is_some());
     let di_qui = match vivo.reti.entry(r).or_insert_with(|| {
         Rete::Lavora(AsyncComputeTaskPool::get().spawn(async move {
             DiRegione {

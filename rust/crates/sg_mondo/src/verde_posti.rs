@@ -272,6 +272,41 @@ impl Suolo {
             t.dati.uso.get(r * MASCHERA_LATO + c).copied().unwrap_or(0)
         })
     }
+    /// Quanto il prato è curato (0 da sfalcio, 1 rasato): media di quello che c'è attorno, così il confine tra due usi del
+    /// suolo o tra due celle dell'abitato non diventa una linea nell'erba.
+    fn cura(&self, x: f64, z: f64) -> f32 {
+        const R: f64 = 10.0;
+        let mut somma = 0.0;
+        for (a, b) in [
+            (0.0, 0.0),
+            (R, 0.0),
+            (-R, 0.0),
+            (0.0, R),
+            (0.0, -R),
+            (6.0, 6.0),
+            (-6.0, 6.0),
+            (6.0, -6.0),
+            (-6.0, -6.0),
+        ] {
+            let (px, pz) = (x + a, z + b);
+            somma += match self.uso(px, pz) {
+                1 | 3 | 4 => 1.0,
+                5..=7 => {
+                    // i quartieri sono celle da 80 m: si interpola
+                    let l = 80.0;
+                    let u = |i: f64, j: f64| self.reg().urbano.qui(px + i, pz + j).0;
+                    let f = |v: f64| (((v / l - 0.5).rem_euclid(1.0)) as f32, -l * 0.5);
+                    let ((fx, m), (fz, _)) =
+                        (f(px - self.reg().urbano.x0), f(pz - self.reg().urbano.z0));
+                    let q = (u(m, m) * (1.0 - fx) + u(-m, m) * fx) * (1.0 - fz)
+                        + (u(m, -m) * (1.0 - fx) + u(-m, -m) * fx) * fz;
+                    liscio(0.05, 0.15, q)
+                }
+                _ => 0.0,
+            };
+        }
+        somma / 9.0
+    }
     /// Bosco 0-1, interpolato.
     fn bosco(&self, x: f64, z: f64) -> f32 {
         self.qui(x, z).map_or(0.0, |(t, a, b)| {
@@ -1282,34 +1317,30 @@ pub fn erba(mag: &Magazzino, ix: i32, iz: i32) -> Option<Mazzo> {
             let mut c = Caso::da_posto(i, j, 71);
             let mut inc = liscio(0.35, 0.75, ru[0] + (rf[1] - 0.5) * 0.5).max(alto);
             // nei paesi di montagna il "residenziale" è quasi tutto prato da sfalcio: rasato solo dove le case sono fitte
-            let abitato = s.reg().urbano.qui(x, z).0;
-            let curato = matches!(uso, 1 | 3 | 4)
-                || (matches!(uso, 5..=7)
-                    && abitato + 0.10 * (macchie(x, z, 28.0, 75) - 0.5) > 0.10);
-            if curato {
-                inc *= 0.25;
-            }
+            let cura = s.cura(x, z);
+            inc *= 1.0 - 0.75 * cura;
             // vicino alla strada si taglia
             let ciglio = liscio(0.0, 2.2, (d.min(dn) - margine) as f32);
-            let (specie, mut h) = if curato {
-                // prato di parco: un solo tipo di filo e altezza quasi uguale, con trifoglio e margherite sparsi
-                if c.capita(0.16) {
+            // dal prato rasato a quello alto si passa in una ventina di metri, zolla per zolla e con altezze di mezzo
+            let selvatica = c.uno();
+            let (specie, alta) =
+                if inc + (selvatica - 0.5) * 0.6 > 0.55 && foglie < 0.4 && ciglio > 0.3 {
+                    (Specie::ErbaAlta, c.tra(0.62, 1.12) * (1.0 - 0.35 * alto))
+                } else if c.uno() < cura * 0.16 {
+                    // trifoglio e margherite
                     (Specie::ErbaTosata, 1.0)
                 } else {
-                    (Specie::ErbaPrato, c.tra(0.50, 0.62))
-                }
-            } else if inc + (c.uno() - 0.5) * 0.35 > 0.55 && foglie < 0.4 && ciglio > 0.3 {
-                (Specie::ErbaAlta, c.tra(0.62, 1.12) * (1.0 - 0.35 * alto))
-            } else {
-                (Specie::ErbaPrato, c.tra(0.65, 1.35))
+                    (Specie::ErbaPrato, c.tra(0.75, 1.25))
+                };
+            let rasata = match specie {
+                Specie::ErbaAlta => 0.34,
+                Specie::ErbaTosata => 1.0,
+                _ => c.tra(0.52, 0.62),
             };
+            let mut h = alta + (rasata - alta) * cura;
             h *= (0.45 + 0.55 * ciglio) * (0.35 + 0.65 * vita) * (1.0 - 0.4 * foglie);
             // chiazze: qui più fitta e alta, là più bassa
-            h *= if curato {
-                0.90 + 0.20 * macchie(x, z, 3.4, 72)
-            } else {
-                0.62 + 0.76 * macchie(x, z, 3.4, 72)
-            };
+            h *= 1.0 + (0.38 - 0.28 * cura) * (2.0 * macchie(x, z, 3.4, 72) - 1.0);
             let q = (DVec3::new(x, y, z) - cesto.angolo).as_vec3();
             let v = specie.varianti();
             let quale = if specie == Specie::ErbaAlta {

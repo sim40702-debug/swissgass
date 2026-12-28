@@ -5,7 +5,7 @@ use crate::forme::{Maglia, riempi};
 use crate::foto::sciogli;
 use anyhow::{Context, Result, ensure};
 use sg_dati::coord::{IdTassello, LATO_TASSELLO, da_lv95};
-use sg_dati::formato::{FOTO_LATO, Orizzonte};
+use sg_dati::formato::{FOTO_LATO, MASCHERA_LATO, Orizzonte};
 use sg_dati::pacchetto::{Pacchetto, leggi_valore, scrivi_valore};
 use std::path::Path;
 
@@ -61,6 +61,15 @@ pub fn colore_calcolato(quota: f64, pendenza: f64, variazione: f64) -> [f64; 3] 
     mescola(alto, ROCCIA, roccia).map(|v| v * (1.0 + variazione * 0.05))
 }
 
+/// Quanto bosco c'è (0-255) dove non lo dice nessuno: stessi limiti di [`colore_calcolato`], così colore e alberi vanno insieme.
+pub fn bosco_calcolato(quota: f64, pendenza: f64, variazione: f64) -> u8 {
+    let limite = 1800.0 + variazione * 130.0 - pendenza * 150.0;
+    let b = rampa(pendenza, 0.06, 0.22)
+        * (1.0 - rampa(quota, limite - 90.0, limite + 90.0))
+        * (1.0 - rampa(pendenza, 0.85, 1.35));
+    (b * 225.0) as u8
+}
+
 /// Onde lente e sempre uguali: niente numeri a caso, così il file non cambia da una volta all'altra.
 pub fn onde(x: f64, z: f64) -> f64 {
     ((x * 0.0021 + z * 0.0013).sin()
@@ -69,8 +78,31 @@ pub fn onde(x: f64, z: f64) -> f64 {
         / 3.0
 }
 
+/// Bosco medio in 8 x 8 riquadri di un tassello.
+fn boschi(fine: &[u8]) -> [u8; 64] {
+    let lato = MASCHERA_LATO;
+    std::array::from_fn(|q| {
+        let (r, c) = (q / 8, q % 8);
+        let (r0, r1) = (r * lato / 8, (r + 1) * lato / 8);
+        let (c0, c1) = (c * lato / 8, (c + 1) * lato / 8);
+        let (mut somma, mut n) = (0u32, 0u32);
+        for y in r0..r1 {
+            for x in c0..c1 {
+                somma += u32::from(fine.get(y * lato + x).copied().unwrap_or(0));
+                n += 1;
+            }
+        }
+        (somma / n.max(1)) as u8
+    })
+}
+
 /// Colori medi dai pacchetti già convertiti (tasselli del cuore): 8 x 8 pixel da 62,5 m, quasi il passo del rilievo.
-fn dalle_foto(cartella: &Path, o: &Orizzonte, colori: &mut [[f64; 3]]) -> Result<usize> {
+fn dalle_foto(
+    cartella: &Path,
+    o: &Orizzonte,
+    colori: &mut [[f64; 3]],
+    bosco: &mut [u8],
+) -> Result<usize> {
     let mut elenco: Vec<_> = std::fs::read_dir(cartella)
         .with_context(|| format!("non leggo {}", cartella.display()))?
         .filter_map(|f| f.ok().map(|f| f.path()))
@@ -85,7 +117,7 @@ fn dalle_foto(cartella: &Path, o: &Orizzonte, colori: &mut [[f64; 3]]) -> Result
         for v in p.voci().filter(|v| v.cuore) {
             let t = p.tassello(v.id)?;
             if !t.foto_bc1.is_empty() {
-                foto.insert(v.id, sciogli(&t.foto_bc1, livello).1);
+                foto.insert(v.id, (sciogli(&t.foto_bc1, livello).1, boschi(&t.bosco)));
             }
         }
         for (i, colore) in colori.iter_mut().enumerate() {
@@ -95,10 +127,11 @@ fn dalle_foto(cartella: &Path, o: &Orizzonte, colori: &mut [[f64; 3]]) -> Result
             let x = o.x0 + (i % o.colonne as usize) as f64 * o.passo as f64;
             let z = o.z0 + (i / o.colonne as usize) as f64 * o.passo as f64;
             let id = IdTassello::che_contiene(x, z);
-            if let Some(f) = foto.get(&id) {
+            if let Some((f, b)) = foto.get(&id) {
                 let (ax, az) = id.angolo();
                 let k = |v: f64| ((v / LATO_TASSELLO * 8.0) as usize).min(7);
                 *colore = f[k(z - az) * 8 + k(x - ax)].map(f64::from);
+                bosco[i] = b[k(z - az) * 8 + k(x - ax)];
                 presi += 1;
             }
         }
@@ -143,10 +176,10 @@ pub fn crea(cantone: &Path, uscita: &Path, pacchetti: Option<&Path>) -> Result<(
         z0,
         passo: r.passo_m,
     };
-    let mut colori: Vec<[f64; 3]> = (0..n)
+    let (mut colori, mut bosco): (Vec<[f64; 3]>, Vec<u8>) = (0..n)
         .map(|i| {
             if o.quote[i] == 0 {
-                return BOSCO;
+                return (BOSCO, 0);
             }
             let (c, riga) = (i % w, i / w);
             let vicino = |j: usize| if o.quote[j] == 0 { metri(i) } else { metri(j) };
@@ -154,9 +187,13 @@ pub fn crea(cantone: &Path, uscita: &Path, pacchetti: Option<&Path>) -> Result<(
             let gz = vicino(if riga + 1 < maglia.righe { i + w } else { i })
                 - vicino(if riga > 0 { i - w } else { i });
             let (x, z) = maglia.dove(i);
-            colore_calcolato(metri(i), gx.hypot(gz) / (2.0 * r.passo_m), onde(x, z))
+            let (h, pendenza, v) = (metri(i), gx.hypot(gz) / (2.0 * r.passo_m), onde(x, z));
+            (
+                colore_calcolato(h, pendenza, v),
+                bosco_calcolato(h, pendenza, v),
+            )
         })
-        .collect();
+        .unzip();
     let Cantone { laghi } = leggi_json(&cantone.join("cantone.json"))?;
     for l in &laghi {
         let contorno: Vec<[f64; 2]> =
@@ -168,12 +205,16 @@ pub fn crea(cantone: &Path, uscita: &Path, pacchetti: Option<&Path>) -> Result<(
                     [x, z]
                 })
                 .collect();
-        riempi(&maglia, &contorno, &[], |i| colori[i] = ACQUA);
+        riempi(&maglia, &contorno, &[], |i| {
+            colori[i] = ACQUA;
+            bosco[i] = 0;
+        });
     }
     let presi = match pacchetti {
-        Some(cartella) => dalle_foto(cartella, &o, &mut colori)?,
+        Some(cartella) => dalle_foto(cartella, &o, &mut colori, &mut bosco)?,
         None => 0,
     };
+    o.bosco = bosco;
     o.colori = colori
         .iter()
         .flat_map(|c| c.map(|v| v.round().clamp(0.0, 255.0) as u8))

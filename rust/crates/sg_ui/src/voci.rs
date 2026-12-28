@@ -29,6 +29,7 @@ pub enum Voce {
     Ciclo,
     Realistico,
     Mese,
+    Traffico,
     Essenziale,
     Minimappa,
     MappaRuota,
@@ -125,6 +126,7 @@ impl Voce {
             Self::Ciclo => "Il tempo scorre",
             Self::Realistico => "Meteo realistico",
             Self::Mese => "Mese",
+            Self::Traffico => "Traffico",
             Self::Essenziale => "Strumenti essenziali",
             Self::Minimappa => "Minimappa",
             Self::MappaRuota => "La minimappa gira con te",
@@ -197,10 +199,15 @@ impl Voce {
                 "Quanto si sfoca il movimento. L'effetto si accende nella scheda Grafica."
             }
             Self::Meteo => "Automatico cambia da solo ogni 10 minuti, seguendo il mese.",
-            Self::Ora => "Puoi cambiarla anche guidando, con il tasto di «Cambia ora del giorno».",
+            Self::Ora => {
+                "Si cambia anche dal menu e, guidando, con il tasto di «Cambia ora del giorno»."
+            }
             Self::Ciclo => "Un giorno intero dura 8 minuti.",
             Self::Realistico => {
                 "La neve cade e resta solo dove fa abbastanza freddo, secondo la quota e il mese."
+            }
+            Self::Traffico => {
+                "Quante macchine, moto e bus ci sono sulle strade. A zero le strade sono vuote."
             }
             Self::Mese => "Cambia l'altezza del sole e la quota della neve.",
             Self::Essenziale => "Solo velocità e marcia, piccole. Il resto sparisce.",
@@ -228,7 +235,9 @@ impl Voce {
             Self::Mese => Tipo::Scelta(&MESI),
             Self::ScalaFissa => c(0.3, 1.0, 0.05),
             Self::Luminosita => c(-1.0, 1.0, 0.1),
-            Self::Generale | Self::Motore | Self::Ambiente | Self::Interfaccia => c(0.0, 1.0, 0.05),
+            Self::Generale | Self::Motore | Self::Ambiente | Self::Interfaccia | Self::Traffico => {
+                c(0.0, 1.0, 0.05)
+            }
             Self::CampoBase => c(50.0, 90.0, 1.0),
             Self::Campo | Self::Vibrazione => c(0.0, 2.0, 0.1),
             Self::Sfocatura | Self::Scritte => c(0.0, 1.0, 0.1),
@@ -294,6 +303,7 @@ impl Voce {
             Self::Ora => p.ora,
             Self::Ciclo => da_uno(p.ciclo),
             Self::Realistico => da_uno(p.realistico),
+            Self::Traffico => p.traffico,
             Self::Mese => p.mese.clamp(1, 12) as f32 - 1.0,
             Self::Essenziale => da_uno(h.essenziale),
             Self::Minimappa => da_uno(!h.nascondi_mappa),
@@ -354,6 +364,7 @@ impl Voce {
             Self::Ora => i.partita.ora = v,
             Self::Ciclo => i.partita.ciclo = si,
             Self::Realistico => i.partita.realistico = si,
+            Self::Traffico => i.partita.traffico = v,
             Self::Mese => i.partita.mese = posto as u32 + 1,
             Self::Essenziale => i.schermata.essenziale = si,
             Self::Minimappa => i.schermata.nascondi_mappa = !si,
@@ -373,6 +384,7 @@ impl Voce {
     pub fn testo(self, v: f32) -> String {
         match self {
             Self::Ora => testo_ora(v),
+            Self::Traffico if v < 0.01 => "Nessuno".into(),
             Self::CampoBase => format!("{v:.0}°"),
             Self::Luminosita if v.abs() < 0.05 => "Normale".into(),
             Self::Luminosita => format!("{v:+.1}").replace('.', ","),
@@ -458,6 +470,7 @@ pub fn gruppi(s: crate::stato::Scheda) -> Vec<Gruppo> {
         S::Meteo => vec![
             g("Adesso", &[Voce::Meteo, Voce::Ora, Voce::Ciclo]),
             g("Stagione", &[Voce::Mese, Voce::Realistico]),
+            g("Strade", &[Voce::Traffico]),
         ],
         S::Schermo => vec![
             g("Strumenti", &[Voce::Essenziale, Voce::Scritte]),

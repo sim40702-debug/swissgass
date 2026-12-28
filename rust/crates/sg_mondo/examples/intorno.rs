@@ -9,7 +9,7 @@ fn main() {
         .filter_map(|v| v.parse().ok())
         .collect();
     let (x, z) = (a[0], a[1]);
-    let r = &m.regioni()[0];
+    let r = m.prepara(x, z).unwrap();
     let mut v = Vec::new();
     r.rete.vicini(x, z, |s, i| {
         let (p, q) = r.rete.segmento(s, i);

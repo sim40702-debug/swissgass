@@ -52,9 +52,10 @@ fn racconta(
     scelte: Res<Scelte>,
     vista: Res<Vista>,
     amb: Res<Ambiente>,
-    (pausa, vita, mag): (
+    (pausa, vita, bench, mag): (
         Res<Pausa>,
         Res<crate::vita::TrafficoVivo>,
+        Res<crate::benchmark::Benchmark>,
         Option<Res<sg_mondo::magazzino::Magazzino>>,
     ),
     mut suonini: MessageReader<sg_ui::Suonino>,
@@ -99,7 +100,8 @@ fn racconta(
     if !pausa.0 {
         dintorni.racconta(mag.as_deref(), &guida, &amb, tempo.delta_secs(), stato);
     }
-    stato.pausa = pausa.0;
+    // durante la misura silenzio: anche il suono costa
+    stato.pausa = pausa.0 || bench.in_corso();
     let s = &scelte.0.suono;
     audio.imposta_volumi(Volumi {
         generale: s.generale,

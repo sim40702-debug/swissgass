@@ -132,14 +132,53 @@ pub fn specchio(s: &Specchio, origine: DVec2, terreno: &dyn Fn(f64, f64) -> f64)
     a
 }
 
-/// Un corso d'acqua: nastro che scende con il letto e non risale mai.
-pub fn fiume(f: &Fiume, origine: DVec2, terreno: &dyn Fn(f64, f64) -> f64) -> Acqua {
+/// Un corso d'acqua: nastro che scende con il letto e non risale mai. `tombino(x, z, quota)`: lì sopra passa una strada e
+/// l'acqua scorre sotto, in un tubo.
+pub fn fiume(
+    f: &Fiume,
+    origine: DVec2,
+    terreno: &dyn Fn(f64, f64) -> f64,
+    tombino: &dyn Fn(f64, f64, f64) -> bool,
+) -> Acqua {
     let mut a = Acqua::default();
-    let n = f.punti.len();
-    if n < 2 {
+    if f.punti.len() < 2 {
         return a;
     }
-    let p: Vec<DVec2> = f.punti.iter().map(|q| DVec2::from(*q)).collect();
+    // Il terreno si guarda ogni 4 m, il passo delle quote: con i soli punti dei dati il nastro tagliava le gobbe del terreno e
+    // spuntava qua e là come una chiazza.
+    let mut p: Vec<DVec2> = vec![DVec2::from(f.punti[0])];
+    for w in f.punti.windows(2) {
+        let (a, b) = (DVec2::from(w[0]), DVec2::from(w[1]));
+        let k = (a.distance(b) / 4.0).ceil().max(1.0) as usize;
+        let punto = |i: usize| a.lerp(b, i as f64 / k as f64);
+        // com'è lì il terreno, e se ci passa sopra una strada
+        let posto: Vec<(f64, bool)> = (0..=k)
+            .map(|i| {
+                let q = punto(i);
+                let y = terreno(q.x, q.y);
+                (y, tombino(q.x, q.y, y))
+            })
+            .collect();
+        // si tengono solo i punti che servono: dove il pendio è uniforme ne bastano pochi
+        let mut da = 0;
+        while da < k {
+            let mut al = da + 1;
+            while al < k {
+                let ((y0, s), (y1, _)) = (posto[da], posto[al + 1]);
+                let dritto = (da..=al + 1).all(|j| {
+                    let t = (j - da) as f64 / (al + 1 - da) as f64;
+                    (posto[j].0 - (y0 + (y1 - y0) * t)).abs() < 0.3 && posto[j].1 == s
+                });
+                if !dritto {
+                    break;
+                }
+                al += 1;
+            }
+            p.push(punto(al));
+            da = al;
+        }
+    }
+    let n = p.len();
     let h = f.larghezza as f64 / 2.0;
     let letto: Vec<f64> = p.iter().map(|q| terreno(q.x, q.y)).collect();
     // l'acqua va dal capo più alto a quello più basso
@@ -168,9 +207,21 @@ pub fn fiume(f: &Fiume, origine: DVec2, terreno: &dyn Fn(f64, f64) -> f64) -> Ac
         let pende = ((quota[k] - quota[j]).abs() / p[k].distance(p[j]).max(0.5)).min(0.5);
         let v = (0.35 + 5.0 * pende.sqrt()) * verso;
         for (m, l) in [-1.0, 0.0, 1.0].into_iter().enumerate() {
-            let q = p[i] + lato * (h * l) - origine;
-            a.posizioni
-                .push([q.x as f32, (quota[i] + alto) as f32, q.y as f32]);
+            let q = p[i] + lato * (h * l);
+            let suolo = terreno(q.x, q.y);
+            // un ruscello scavalca le piccole gobbe del terreno: sparire lì sotto lo ridurrebbe a chiazze
+            let quota = if f.larghezza < 6.0 && letto[i] - quota[i] < 1.2 {
+                letto[i]
+            } else {
+                quota[i]
+            };
+            // la riva bassa non resta sospesa: di traverso l'acqua segue il pendio
+            let mut y = quota.min(suolo) + alto;
+            if tombino(q.x, q.y, y) {
+                y = y.min(suolo) - 1.0;
+            }
+            let q = q - origine;
+            a.posizioni.push([q.x as f32, y as f32, q.y as f32]);
             a.corrente.push([(d.x * v) as f32, (d.y * v) as f32]);
             a.uv.push([if m == 1 { h as f32 } else { 0.0 }, lunga as f32]);
         }
@@ -306,7 +357,12 @@ mod prove {
             larghezza: 6.0,
             punti: (0..20).map(|i| [i as f64 * 5.0, 0.0]).collect(),
         };
-        let a = fiume(&f, DVec2::ZERO, &|x, _| 100.0 - x * 0.05 + (x * 0.7).sin());
+        let a = fiume(
+            &f,
+            DVec2::ZERO,
+            &|x, _| 100.0 - x * 0.05 + (x * 0.7).sin(),
+            &|_, _, _| false,
+        );
         for w in a.posizioni.chunks(3).collect::<Vec<_>>().windows(2) {
             assert!(w[1][1][1] <= w[0][1][1] + 1e-4);
         }
