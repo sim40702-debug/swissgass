@@ -1,4 +1,4 @@
-# SM 450 e pilota: come si creano
+# Moto, auto e pilota: come si creano
 
 Tutto nasce da questi script: niente modelli o texture presi da fuori. Dalla cartella `rust/`:
 
@@ -15,6 +15,16 @@ Senza il carattere Inter le scritte usano DejaVu e cambiano un po' aspetto.
 Ci vogliono circa 6 minuti a macchina libera. Rifacendolo, forme, nomi, perni e misure sono gli stessi; il file puo' cambiare di
 pochi vertici (la riduzione dei triangoli di Blender non e' identica al bit), senza differenze visibili.
 
+Gli altri veicoli (stessi attrezzi, uno alla volta, 2-4 minuti ciascuno):
+
+```
+blender -b -t 2 -P strumenti/moto/crea_veicolo.py -- --veicolo naked890            # finito: 3 livelli, ombre cotte, json
+blender -b -t 2 -P strumenti/moto/crea_veicolo.py -- --veicolo naked890 --veloce --fuori /tmp/prova    # prova: solo livello 0
+blender -b -t 2 -P strumenti/moto/anteprima.py -- risorse/moto /tmp tre,lato_d 32 0 "" 900x600 --veicolo naked890 [--senza-pilota]
+python3 strumenti/moto/controlla.py                                                # struttura, triangoli, misure contro scheda.rs
+blender -b -t 2 -P strumenti/moto/verso.py -- risorse/moto/naked890.glb /tmp/verso.jpg   # facce rovesciate in rosso
+```
+
 Escono in `risorse/moto/`: `sm450.glb`, `pilota.glb`, `sm450.json` (misure, perni, punti utili, ossa, triangoli).
 
 ## File
@@ -30,6 +40,16 @@ Escono in `risorse/moto/`: `sm450.glb`, `pilota.glb`, `sm450.json` (misure, pern
 | `pilota.py`, `foglio.py` | corpo, tuta, guanti, stivali, casco, scheletro, atlante cotto |
 | `grafica.py` | adesivi, targa, strumento, grane ripetibili |
 | `finitura.py`, `glb.py` | normali, ombra nei vertici, scrittura del file |
+| `crea_veicolo.py` | crea uno degli altri veicoli e il suo json; `misure.py` contiene le misure di tutti (tabella `ALTRI`) |
+| `pelle.py` | carrozzerie: una forma continua (funzione) e i pannelli ritagliati sopra, con fughe, bordi, zone di colore, scritte |
+| `corpi.py` | parafanghi, fari, selle, incavi delle luci, viti sulle carene |
+| `avantreno.py` | ruote in lega, forcelle, piastre, manubri, specchi, strumenti |
+| `meccanica.py` | motori in linea a 2 e 4 cilindri, scarichi, forcelloni, radiatori, pedane, portatarga |
+| `naked.py`, `strada.py`, `sport.py`, `scooter.py` | le quattro stradali |
+| `fuoristrada.py`, `sm690.py`, `enduro.py` | le due che usano telaio e motore della SM 450 |
+| `drift_forma.py`, `drift.py`, `drift_interni.py` | la Drift GT: forma, pannelli e meccanica, interni |
+| `posa.py` | mette il pilota esistente su ogni veicolo |
+| `controlla.py`, `verso.py` | controlli |
 
 ## Assi e nodi
 
@@ -65,3 +85,42 @@ Per la cinematica inversa: braccio 0,295 m, avambraccio 0,262, coscia 0,445, sti
 - `vernice_grafica` e `targa` usano l'atlante degli adesivi; `plastica_nera`, `alluminio_fuso`, `sella` una grana ripetibile;
   `pelle_tuta`, `guanti`, `stivali`, `casco` l'atlante cotto del pilota (colore, normale, ORM).
 - Marchi e nomi (MRW, GASS, AuraPostale) sono inventati. La targa `TI 0450` ha lo zero davanti apposta, per non essere quella di qualcuno.
+
+## Gli otto veicoli
+
+Sono quelli di `anteprima/src/moto_modelli.js` e di `scheda.rs`: SM 450, SM 690, Strada 700, Naked 890, Sport 1000 RR, Enduro 450,
+Scooter 125 in `risorse/moto/`, Drift GT in `risorse/auto/`. Passo, raggi, carreggiata e posto del pilota sono quelli della scheda.
+
+Nodi delle moto: gli stessi della SM 450, piu' i pezzi che si possono togliere o cambiare: `silenziatore`, `portatarga`, `specchi`, `paramani`,
+`cupolino` (vedi `garage.pezzi_staccabili` nel json). Lo scooter non ha `catena`, e la sua marmitta e' figlia di `forcellone` perche' si muove col motore.
+
+Nodi dell'auto:
+
+```
+auto
+├─ corpo
+│  ├─ cristalli, interni, alettone, silenziatore
+│  ├─ cofano              perno sul bordo dietro (gira attorno al suo X)
+│  ├─ porta_s, porta_d    perno sul bordo davanti (girano attorno al loro Y)
+│  ├─ fari, stop, retromarcia, frecce, targa
+│  └─ volante             gira attorno al suo Y (gia' inclinato)
+├─ sterzo_as ─ ruota_as   lo sterzo gira attorno a Y, la ruota attorno a X (a = davanti, p = dietro, s = sinistra, d = destra)
+├─ sterzo_ad ─ ruota_ad
+├─ mozzo_ps ─ ruota_ps    mozzo: pinza del freno, segue la sospensione ma non gira
+└─ mozzo_pd ─ ruota_pd
+```
+
+Le ruote di destra riusano la mesh di quelle di sinistra (la mesh e' girata di mezzo giro dentro il nodo: il nodo della ruota resta dritto).
+
+## Pilota sugli altri veicoli
+
+In ogni json `pilota.ossa` ha la posa gia' pronta (stesso formato e stesse lunghezze di `sm450.json`): mani sulle manopole o sul volante, piedi sulle pedane,
+sulla pedana piatta (scooter) o sui pedali (auto). Il gioco la puo' usare al posto della posa di riposo di `pilota.glb`.
+
+## Garage
+
+Nella 0.18.0 il garage fa scegliere **solo il veicolo**: non ci sono varianti di colore, ruote o scarico. I file sono comunque pronti: nel json `garage.colori`
+dice quali materiali corrispondono alle voci `telaio`, `carena`, `grafica`, `sella` di `moto_modelli.js` (sono tinte piene: basta cambiare il colore di base),
+e `garage.pezzi_staccabili` quali nodi si possono nascondere o sostituire. Le scritte sono lettere vere, non immagini.
+
+Materiali in piu' da pilotare: `luce_retromarcia`, `luce_giorno`, `luce_targa`. Trasparenti (`alphaMode: BLEND`): `vetro_faro`, `plexiglass`, `vetro`.

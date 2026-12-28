@@ -51,6 +51,8 @@ def ruota_lega(centro, raggio, larghezza, cerchio_l, passi_n, anteriore, n=5, st
     prof = [(0.2255, -w), (0.2262, -w - 0.0028), (0.2215, -w - 0.0045), (0.2125, -w - 0.0015), (0.2085, -w + 0.008), (0.2065, -w * 0.55),
             (0.1985, -w * 0.30), (0.1975, 0), (0.1985, w * 0.30), (0.2065, w * 0.55), (0.2085, w - 0.008), (0.2125, w + 0.0015),
             (0.2215, w + 0.0045), (0.2262, w + 0.0028), (0.2255, w)]
+    if O.lod == 2:
+        prof = prof[::3] + [prof[-1]]
     O.metti(tornio([(a + dr, b) for a, b in prof][::-1], c, Y, mat, 84, angolo=45))
     if filetto:
         for l in (1, -1):

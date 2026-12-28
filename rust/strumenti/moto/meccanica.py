@@ -16,8 +16,8 @@ QUADRA = raccorda([(-1, -1), (1, -1), (1, 1), (-1, 1)], 0.45, 4)
 
 
 def saldatura(punti, mat, r=0.0026):
-    P = spline(np.asarray(punti, float), 36)
-    O.metti(tubo(P, r * (1 + 0.22 * np.sin(np.arange(len(P)) * 1.9)), mat, 6, morbido=False), lod=0)
+    P = spline(np.asarray(punti, float), 22)
+    O.metti(tubo(P, r * (1 + 0.20 * np.sin(np.arange(len(P)) * 2.4)), mat, 4, morbido=False, tappi=False), lod=0)
 
 
 def nodo_saldato(c, n, r, mat):

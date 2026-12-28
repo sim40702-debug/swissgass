@@ -16,7 +16,7 @@ QUADRA = raccorda([(-1, -1), (1, -1), (1, 1), (-1, 1)], 0.45, 4)
 
 def saldatura(punti, r=0.0028, mat="vernice_telaio"):
     """Cordone di saldatura a squamette."""
-    P = spline(np.asarray(punti, float), 40)
+    P = spline(np.asarray(punti, float), 22 if LEGGERO else 40)
     k = np.arange(len(P))
     O.metti(tubo(P, r * (1 + 0.22 * np.sin(k * 1.9)), mat, 6, morbido=False), lod=0)
 

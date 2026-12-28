@@ -224,9 +224,9 @@ def scudo():
     fr = tondo([(0.118, 0.826, 0.012), (0.186, 0.842, 0.014), (0.196, 0.800, 0.016), (0.130, 0.782, 0.012)], 0.01)
     fori = [fr, fr[::-1] * [-1, 1]]
     fn = _fuori_scudo
-    O.metti(pannello(fn, F, C, "vernice_carena", passo=0.020, bordo=0.007, fondo=0.024, fori=fori))
+    O.metti(pannello(fn, F, C, "vernice_carena", passo=0.020, bordo=0.007, fondo=0.031, fori=fori))
     for l, f in zip((1, -1), fori):
-        vasca(fn, F, f, 0.022, "parabola", fondo_scala=0.86, direzione=(0.9, 0.4 * l, 0))
+        vasca(fn, F, f, 0.022, "parabola", fondo_scala=0.86, direzione=(0.9, 0.4 * l, 0), lontano="freccia")
         O.metti(pannello(fn, F, f, "freccia", 0.0015, 0.0015, 0.001, 0.012, retro=False, alza=-0.0006), lod=1)
         nastro(fn, F, np.array([(0.128 * l, 0.792), (0.160 * l, 0.800), (0.192 * l, 0.806)]), 0.003, "cromo", alza=-0.001, spesso=0.002, lod=0)
     # cravatta crema con griglia del clacson
@@ -244,7 +244,7 @@ def scudo():
     B = fronte(0.55, 1.4, -1)
     C2 = tondo(np.vstack([np.column_stack([w - 0.004, z]), np.column_stack([-w + 0.004, z])[::-1]]), 0.010, 3)
     buco = tondo([(0.150, 0.790, 0.02), (-0.150, 0.790, 0.02), (-0.135, 0.600, 0.03), (0.135, 0.600, 0.03)], 0.02)
-    O.metti(pannello(dentro_, B, C2, "plastica_grigia", passo=0.024, bordo=0.007, fondo=0.026, fori=[buco] if O.lod < 2 else [], retro=False))
+    O.metti(pannello(dentro_, B, C2, "plastica_grigia", passo=0.024, bordo=0.007, fondo=0.031, fori=[buco] if O.lod < 2 else [], retro=False))
     if O.lod < 2:
         O.metti(pannello(dentro_, B, buco, "plastica_grigia", passo=0.022, bordo=0.0035, fuga=0.0016, retro=False))
     P = proietta(dentro_, B, np.array([(0.0, 0.765), (0.0, 0.840)]))
@@ -272,6 +272,7 @@ def pedana():
             y = (0.034 + i * 0.0138) * l
             O.metti(scatola((0.788, y, 0.3262), (0.360, 0.0055, 0.0034), 0.0014, "gomma", None, 1), lod=0)
     O.metti(pannello(fn, sotto(0.0, 0.6), tondo([(0.500, 0.130), (0.960, 0.105), (1.050, 0.070), (1.050, -0.070), (0.960, -0.105), (0.500, -0.130)], 0.03), "plastica_nera", passo=0.030, retro=False), lod=1)
+    O.metti(scatola((0.488, 0, 0.272), (0.024, 0.270, 0.096), 0.010, "plastica_nera"), lod=1)          # chiude la pedana dietro
     # cavalletto centrale piegato
     for l in (1, -1):
         O.metti(tubo([(0.520, 0.075 * l, 0.210), (0.400, 0.110 * l, 0.150), (0.270, 0.125 * l, 0.135), (0.225, 0.150 * l, 0.135)], 0.0095, "alluminio_nero", 10), lod=1)
@@ -318,15 +319,17 @@ def dietro():
     D = giro_z(0.05, 0.33, -1)
     lim = proietta(fn, lato(1), np.array([(-0.232, 0.738), (-0.268, 0.690), (-0.262, 0.640), (-0.215, 0.598)]))
     u = D.inv(lim)
-    C = np.vstack([u, u[::-1] * [-1, 1]])
+    y0 = abs(lim[0, 1])
+    q = D.inv(proietta(fn, sopra(), np.array([(-0.232, y) for y in np.linspace(-y0, y0, 11)[1:-1]])))      # il bordo di sopra segue il coperchio
+    C = np.vstack([u, u[::-1] * [-1, 1], q])
     fan = tondo([(0.066, 0.694, 0.012), (0.066, 0.648, 0.016), (-0.066, 0.648, 0.016), (-0.066, 0.694, 0.012)], 0.012)
     fc = tondo([(0.078, 0.692, 0.010), (0.116, 0.690, 0.010), (0.112, 0.654, 0.014), (0.078, 0.650, 0.010)], 0.01)
     fori = [fan, fc, fc[::-1] * [-1, 1]]
     O.metti(pannello(fn, D, C, "vernice_carena", passo=0.018, bordo=0.0035, fuga=0.001, fori=fori, fondo=0.012, retro=False))
-    vasca(fn, D, fan, 0.020, "parabola", direzione=(-1, 0, 0.1))
+    vasca(fn, D, fan, 0.020, "parabola", direzione=(-1, 0, 0.1), lontano="luce_stop")
     O.metti(pannello(fn, D, fan, "luce_stop", 0.002, 0.003, 0.001, 0.014, retro=False, alza=0.0015))
     for l, f in ((1, fori[1]), (-1, fori[2])):
-        vasca(fn, D, f, 0.018, "parabola", direzione=(-0.9, 0.4 * l, 0.1))
+        vasca(fn, D, f, 0.018, "parabola", direzione=(-0.9, 0.4 * l, 0.1), lontano="freccia")
         O.metti(pannello(fn, D, f, "freccia", 0.0015, 0.0025, 0.001, 0.014, retro=False, alza=0.0008), lod=1)
     nastro(fn, D, np.array([(-0.120, 0.706), (0, 0.710), (0.120, 0.706)]), 0.007, "cromo", spesso=0.003, lod=1)
     # sotto la coda: passaruota nero

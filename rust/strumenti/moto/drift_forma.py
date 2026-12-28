@@ -7,7 +7,7 @@ import numpy as np
 
 from forme import raccorda, v3
 from misure import *
-from pelle import Carta, Sagoma, angolo_tondo, curva, fronte, giro_z, lato, liscio, morbida, proietta, sopra, sotto, tabella, tondo
+from pelle import Carta, Sagoma, angolo_tondo, curva, fronte, giro_x, giro_z, lato, liscio, morbida, proietta, sopra, sotto, tabella, tondo
 import sdf
 
 RUOTA_D, RUOTA_P = v3(2.55, 0, 0.32), v3(0, 0, 0.32)
@@ -36,12 +36,13 @@ def linea_bassa(x):
 def corpo_basso(P):
     x, y, z = P[:, 0], np.abs(P[:, 1]), P[:, 2]
     rd, rp = np.hypot(x - 2.55, z - 0.32), np.hypot(x, z - 0.32)
-    d = _PIANTA(x, P[:, 1]) + _DENTRO(z)
+    dietro = 1 - liscio((x + 0.84) / 0.40)                                    # la faccia dietro resta quasi verticale
+    d = _PIANTA(x, P[:, 1]) + _DENTRO(z) * (1 - 0.92 * dietro * liscio((z - 0.62) / 0.10))
     d = d - 0.030 * liscio((0.520 - rd) / 0.110) - 0.036 * liscio((0.530 - rp) / 0.120)                        # passaruota larghi
     lungo = liscio((3.05 - x) / 0.25) * liscio((x + 0.78) / 0.12)
-    d = d + 0.010 * (1 - liscio((z - linea_alta(x) + 0.005) / 0.014)) * lungo * liscio((z - 0.45) / 0.15)       # spigolo alto
+    d = d + 0.012 * (1 - liscio((z - linea_alta(x) + 0.030) / 0.050)) * lungo * liscio((z - 0.42) / 0.22)       # spigolo alto
     porta = liscio((2.10 - x) / 0.15) * liscio((x - 0.42) / 0.20)
-    d = d + 0.020 * liscio((z - linea_bassa(x)) / 0.020) * liscio((linea_alta(x) - 0.02 - z) / 0.26) * porta       # incavo della porta
+    d = d + 0.018 * liscio((z - linea_bassa(x)) / 0.045) * liscio((linea_alta(x) - 0.04 - z) / 0.26) * porta       # incavo della porta
     # sopra: bombatura e parafanghi piu' alti del cofano
     zz = z + 0.085 * y * y
     zz = zz - 0.040 * np.exp(-((x - 2.50) / 0.42) ** 2) * liscio((y - 0.50) / 0.20) - 0.046 * np.exp(-((x + 0.02) / 0.50) ** 2) * liscio((y - 0.58) / 0.18)
@@ -65,6 +66,7 @@ def scocca(P):
 
 F = scocca
 LATO, SOPRA = lato(1, 1.3, 0.2), sopra(1.8, 0.2)
+FIANCO = giro_x(0.20, 0.48, 0.66, 1, 1.5)          # gira attorno a un asse lungo la macchina: buona anche per spalle e montanti
 MUSO, CODA = giro_z(2.25, 1.22, 1, 1.6), giro_z(0.45, 1.375, -1, 1.7)
 
 
@@ -74,6 +76,11 @@ def su_lato(q):
 
 def su_sopra(q):
     return proietta(F, SOPRA, np.asarray(q, float), 90)
+
+
+def in_fianco(q):
+    """Punti (x, z) visti di lato -> coordinate della carta FIANCO."""
+    return FIANCO.inv(su_lato(q))
 
 
 def arco(c, a0, a1, n=30, r=R_ARCO):

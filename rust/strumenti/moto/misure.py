@@ -11,6 +11,7 @@ import os
 import numpy as np
 
 VEICOLO = os.environ.get("SG_VEICOLO", "sm450")
+LEGGERO = VEICOLO != "sm450"                   # gli altri veicoli usano dettagli un po' piu' leggeri (file sotto i 6 MB)
 PASSO = 1.48
 R_DAV, R_DIE = 0.30, 0.31
 DIETRO = np.array([0.0, 0.0, R_DIE])
@@ -67,7 +68,7 @@ ALTRI = {
                      PEDANA=(0.465, 0.215, 0.385), MANOPOLA=(0.955, 0.355, 1.050), D_MANOPOLA=(-0.13, 1, -0.02), BACINO=(0.435, 0, 0.940), SELLA=(0.45, 0, 0.835)),
     "sport1000": dict(PASSO=1.40, R_DAV=0.31, R_DIE=0.32, INCL=23.5, OFF_PERNO=0.012, OFF_PIASTRE=0.026, Y_STELI=0.106, S_TESTA=(0.490, 0.620),
                       PERNO_FORCELLONE=(0.520, 0, 0.440), PIGNONE=(0.612, 0, 0.445), Y_CATENA=0.110,
-                      PEDANA=(0.360, 0.215, 0.440), MANOPOLA=(1.030, 0.315, 0.868), D_MANOPOLA=(-0.34, 1, -0.14), BACINO=(0.435, 0, 0.960), SELLA=(0.44, 0, 0.855)),
+                      PEDANA=(0.360, 0.215, 0.440), MANOPOLA=(1.030, 0.315, 0.868), D_MANOPOLA=(-0.34, 1, -0.14), BACINO=(0.455, 0, 0.965), SELLA=(0.46, 0, 0.855)),
     "scooter125": dict(PASSO=1.33, R_DAV=0.24, R_DIE=0.24, INCL=27.0, OFF_PERNO=0.0, OFF_PIASTRE=0.034, Y_STELI=0.088, S_TESTA=(0.300, 0.330),
                        PERNO_FORCELLONE=(0.340, 0, 0.300), PIGNONE=(0.300, 0, 0.30), PEDANA=(0.690, 0.140, 0.322), MANOPOLA=(0.862, 0.325, 1.000),
                        D_MANOPOLA=(-0.16, 1, -0.03), BACINO=(0.305, 0, 0.895), SELLA=(0.30, 0, 0.790)),

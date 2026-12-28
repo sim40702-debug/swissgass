@@ -151,6 +151,32 @@ def _griglia(anelli, p):
     return g
 
 
+def sfoltisci(C, tol):
+    """Toglie da un contorno chiuso i punti che non servono (Douglas-Peucker)."""
+    C = np.asarray(C, float)
+    n = len(C)
+    if n < 8:
+        return C
+    tieni = np.zeros(n, bool)
+    a = int(np.argmax(np.linalg.norm(C - C[0], axis=1)))
+    tieni[[0, a]] = True
+    pila = [(0, a), (a, n)]
+    while pila:
+        i, j = pila.pop()
+        if j - i < 2:
+            continue
+        p, q = C[i], C[j % n]
+        e = q - p
+        l = np.linalg.norm(e)
+        P = C[i + 1:j]
+        d = np.linalg.norm(P - p, axis=1) if l < 1e-9 else np.abs((P[:, 0] - p[0]) * e[1] - (P[:, 1] - p[1]) * e[0]) / l
+        k = int(np.argmax(d))
+        if d[k] > tol:
+            tieni[i + 1 + k] = True
+            pila += [(i, i + 1 + k), (i + 1 + k, j)]
+    return C[tieni] if tieni.sum() >= 4 else C
+
+
 def triangola_con(anelli, interni, linee):
     """Come forme.triangola ma con linee in piu' che i triangoli devono rispettare. linee = [(punti, chiusa)]."""
     from mathutils.geometry import delaunay_2d_cdt
@@ -196,9 +222,13 @@ def pannello(fn, carta, contorno, mat, spessore=0.003, bordo=0.004, fuga=0.0, pa
     """Pannello ritagliato sulla forma. contorno e fori in coordinate della carta. fuga = quanto si ritira dal contorno.
     pieghe = linee dove la forma ha uno spigolo. zone = [(contorno, materiale)]: parti dello stesso pannello verniciate di un
     altro colore (nessuna sovrapposizione). fondo = profondita' del risvolto del bordo. Restituisce una lista di pezzi."""
-    f = passo / max(O.q, 0.22)
+    f = passo / (0.19 if O.lod == 2 else max(O.q, 0.22))
+    if O.lod == 2:                                     # da lontano niente buchi: li copre vasca() con una macchia piatta
+        fori = ()
     anelli = []
     for i, c in enumerate([contorno, *fori]):
+        if O.lod:
+            c = sfoltisci(c, 0.0045 if O.lod == 2 else 0.0008)
         c = infittisci(np.asarray(c, float), f * 0.9)
         if (area2(c) < 0) == (i == 0):
             c = c[::-1]
@@ -206,6 +236,8 @@ def pannello(fn, carta, contorno, mat, spessore=0.003, bordo=0.004, fuga=0.0, pa
     nb = O.n(3, 1)
     giu = fondo if fondo is not None else spessore + bordo * 0.4
     ultimi, ultimi3, F_giri = [], [], []
+    if O.lod == 2:                                     # da lontano basta la faccia: niente bordo ripiegato
+        bordo = 0.001
     for c in anelli:
         P0 = proietta(fn, carta, c)
         N0 = normale(fn, P0)
@@ -236,12 +268,16 @@ def pannello(fn, carta, contorno, mat, spessore=0.003, bordo=0.004, fuga=0.0, pa
     linee, fitti = [], []
     e = 0.0045 if O.lod == 0 else 0.0
     for l in pieghe:
+        if O.lod == 2:
+            break
         l = infittisci(np.asarray(l, float), f * 0.8, chiusa=False)
         t = unita(np.gradient(l, axis=0))
         n = np.column_stack([-t[:, 1], t[:, 0]])
         for d in ((-e, 0, e) if e else (0,)):
             fitti.append((l + n * d)[interno(l + n * d, 0.002)])
     for c, _ in zone:
+        if O.lod:
+            c = sfoltisci(c, 0.0045 if O.lod == 2 else 0.0008)
         c = infittisci(np.asarray(c, float), f * 0.8)
         fitti.append(c)
         linee.append((c, True))
@@ -250,7 +286,7 @@ def pannello(fn, carta, contorno, mat, spessore=0.003, bordo=0.004, fuga=0.0, pa
         v = np.concatenate(fitti)
         if len(v):
             g = g[cKDTree(v).query(g)[0] > f * 0.42]
-    pp = [q for q in fitti[:len(fitti) - len(zone)] if len(q)]
+    pp = [q for q in (fitti[:len(fitti) - len(zone)] if zone else fitti) if len(q)]
     if linee or pp:
         q2, tri = triangola_con(ultimi, np.concatenate([g] + pp) if len(g) or pp else g, linee)
     else:
@@ -301,7 +337,7 @@ def pannello(fn, carta, contorno, mat, spessore=0.003, bordo=0.004, fuga=0.0, pa
             N.append(n)
             T.append(s + base)
             base += len(p)
-    if retro:
+    if retro and O.lod < 2:
         q3, t3 = triangola([carta.inv(r[0][:len(c)]) for r, c in zip(F_giri, anelli)], _griglia(anelli, f * 1.8))
         m = sum(map(len, anelli))
         p = proietta(fn, carta, q3[m:])
@@ -319,7 +355,7 @@ def pannello(fn, carta, contorno, mat, spessore=0.003, bordo=0.004, fuga=0.0, pa
 
 def adesivo(fn, carta, contorno, mat, alza=0.0005, passo=0.02, fori=(), uv_fn=None):
     """Striscia sottile appoggiata sulla forma (vernice di un altro colore)."""
-    f = passo / max(O.q, 0.22)
+    f = passo / (0.19 if O.lod == 2 else max(O.q, 0.22))
     if O.lod == 1:
         alza = alza * 3
     elif O.lod == 2:

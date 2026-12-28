@@ -40,6 +40,7 @@ M.update({
     "parabola": dict(colore=(0.88, 0.885, 0.89), metallo=1.0, ruvido=0.07),
 })
 M.update(getattr(V, "MATERIALI", {}))
+crea.SCALA_UV.update({"plastica_interni": 1 / 0.030, "tessuto": 1 / 0.020, "pelle_volante": 1 / 0.024})
 if hasattr(V, "NODI_IN_PIU"):
     crea.NODI.update(V.NODI_IN_PIU)
 if hasattr(V, "NODI"):
@@ -47,30 +48,73 @@ if hasattr(V, "NODI"):
     crea.NODI.update(V.NODI)
 
 
+def togli_nascosti(pezzi, soglia, giri=16, lato=110):
+    """Livelli lontani: via i pezzi che da fuori non si vedono quasi mai. Si guarda da tante direzioni con una griglia di raggi."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    ost = [p for p in pezzi if p.mat not in ("vetro", "vetro_faro", "plexiglass")]
+    V, F, chi, base = [], [], [], 0
+    for i, p in enumerate(ost):
+        V.append(p.V)
+        F.append(p.F + base)
+        chi.append(np.full(len(p.F), i))
+        base += len(p.V)
+    V, F, chi = np.concatenate(V), np.concatenate(F), np.concatenate(chi)
+    b = BVHTree.FromPolygons(V.tolist(), F.tolist(), all_triangles=True)
+    c, r = (V.min(axis=0) + V.max(axis=0)) / 2, np.linalg.norm(np.ptp(V, axis=0)) / 2
+    colpi, tot = np.zeros(len(ost)), 0
+    for k in range(giri):
+        a, h = k / giri * 2 * np.pi, (0.05, 0.35, 0.8)[k % 3]
+        d = -np.array([np.cos(a) * np.cos(h), np.sin(a) * np.cos(h), np.sin(h)])
+        u = np.cross(d, [0, 0, 1.0])
+        u /= np.linalg.norm(u)
+        w = np.cross(u, d)
+        for s in np.linspace(-1, 1, lato):
+            for t_ in np.linspace(-1, 1, lato):
+                o = c - d * r * 1.5 + u * s * r + w * t_ * r
+                i = b.ray_cast(Vector(o), Vector(d))[2]
+                if i is not None:
+                    colpi[chi[i]] += 1
+                    tot += 1
+    ok = {id(p) for p, n in zip(ost, colpi) if n >= soglia * tot or p.nodo.startswith("ruota") and n > 0}
+    return [p for p in pezzi if id(p) in ok or p.mat in ("vetro", "vetro_faro", "plexiglass", "luce_anteriore", "luce_stop", "display")]
+
+
 def crea_file():
     grafica.atlante_piccolo(TMP / "atlante.jpg", V.GRAFICA)
     grafica.strumento(TMP / "strumento.jpg", V.NOME)
     grafica.grane(TMP)
     livelli, conteggi = {}, {}
-    budget = getattr(V, "BUDGET", {0: 100000, 1: 24000, 2: 4200})
-    for lod in (0,) if VELOCE else (0, 1, 2):
+    budget = getattr(V, "BUDGET", {0: 120000, 1: 25000, 2: 4500})
+    for lod in (0,) if VELOCE else (tuple(map(int, ARG[ARG.index("--livelli") + 1])) if "--livelli" in ARG else (0, 1, 2)):
         t0 = time.time()
         officina({0: 1.0, 1: 0.5, 2: 0.28}[lod], lod)
         V.costruisci()
         pezzi = [p for p in O.pezzi if len(p.F)]
+        if lod == 2:                                   # da lontano la minuteria non si vede: meglio spendere sui pezzi grandi
+            pezzi = [p for p in pezzi if np.linalg.norm(np.ptp(p.V, axis=0)) > (0.13 if AUTO else 0.10)]
         n = sum(len(p.F) for p in pezzi)
+        if lod and not VELOCE:
+            pezzi = togli_nascosti(pezzi, {1: 0.00004, 2: 0.0014}[lod])
+            print("  pezzi visibili: da %d a %d triangoli" % (n, sum(len(p.F) for p in pezzi)))
         if lod == 0:
             conta = {}
             for p in pezzi:
                 conta[p.nodo, p.mat] = conta.get((p.nodo, p.mat), 0) + len(p.F)
             print("piu' pesanti:", sorted(((v, *k) for k, v in conta.items()), reverse=True)[:14], flush=True)
+        n = sum(len(p.F) for p in pezzi)
+        if lod == 2 and "--conta" in ARG:
+            conta = {}
+            for p in pezzi:
+                conta[p.nodo, p.mat] = conta.get((p.nodo, p.mat), 0) + len(p.F)
+            print("livello 2:", sorted(((v, *k) for k, v in conta.items()), reverse=True)[:40], flush=True)
         if n > budget[lod] and not VELOCE:
             pezzi = crea.riduci(pezzi, budget[lod], lod)
         if VELOCE:
             import finitura
             omb = {id(p): (finitura.normali_angoli(p), np.ones((len(p.F), 3))) for p in pezzi}
         else:
-            omb = crea.ombre(pezzi, {0: 36, 1: 28, 2: 20}[lod])
+            omb = crea.ombre(pezzi, {0: 30, 1: 24, 2: 20}[lod])
         livelli[lod] = (pezzi, omb)
         print("LOD%d: %d -> %d triangoli (%.0f s)" % (lod, n, sum(len(p.F) for p in pezzi), time.time() - t0), flush=True)
     g = Glb()
@@ -80,6 +124,7 @@ def crea_file():
     nome0 = "auto" if AUTO else "moto"
     indici = {nome0: g.nodo(nome0, extra={"veicolo": ID, "nota": "origine a terra a meta' del passo, -Z avanti, +Y su"})}
     mondo = {nome0: (np.zeros(3), np.eye(3))}
+    cloni, maglie = getattr(V, "CLONI", {}), {}
     for nome, (padre, perno, storto) in crea.NODI.items():
         pos = np.zeros(3) if perno is None else nel_gioco(perno)
         R = storto if isinstance(storto, np.ndarray) else (Rs if storto else np.eye(3))
@@ -87,12 +132,19 @@ def crea_file():
         indici[nome] = g.nodo(nome, indici[padre], Rp.T @ (pos - pp), quaternione(Rp.T @ R) if not np.allclose(Rp, R) else None)
         mondo[nome] = (pos, R)
         for lod, (pezzi, omb) in livelli.items():
+            if nome in cloni:                          # ruota di destra: la stessa mesh della sinistra, girata di mezzo giro
+                m, tot = maglie[cloni[nome], lod]
+                conteggi.setdefault("lod%d" % lod, {})[nome] = tot
+                g.nodo("%s_lod%d" % (nome, lod), indici[nome], rot=[0.0, 1.0, 0.0, 0.0], mesh=m)
+                continue
             miei = [p for p in pezzi if p.nodo == nome]
             if not miei:
                 continue
             parti, tot = crea.parti_mesh(miei, omb, pos, R)
             conteggi.setdefault("lod%d" % lod, {})[nome] = tot
-            g.nodo("%s_lod%d" % (nome, lod), indici[nome], mesh=g.mesh("%s_lod%d" % (nome, lod), parti))
+            m = g.mesh("%s_lod%d" % (nome, lod), parti)
+            maglie[nome, lod] = (m, tot)
+            g.nodo("%s_lod%d" % (nome, lod), indici[nome], mesh=m)
     byte = g.scrivi(FUORI / (ID + ".glb"))
     print("%s.glb %.2f MB, materiali %d" % (ID, byte / 1e6, len(usati)))
     for k, v in conteggi.items():

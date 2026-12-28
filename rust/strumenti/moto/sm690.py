@@ -75,7 +75,7 @@ def davanti():
     fin = tondo([(0.034, 0.990, 0.012), (0.040, 0.930, 0.03), (0.034, 0.852, 0.014), (-0.034, 0.852, 0.014), (-0.040, 0.930, 0.03), (-0.034, 0.990, 0.012)], 0.012, 6)
     z = np.array([(0.060, 1.130), (0.050, 0.990), (0.058, 0.930), (0.050, 0.850), (0.060, 0.800), (0.200, 0.800), (0.200, 1.130)])
     O.metti(pannello(masc, F, C, "vernice_carena", 0.0035, 0.004, passo=0.011, fori=[fin], fondo=0.024, zone=[(z, "vernice_fascia"), (z * [-1, 1], "vernice_fascia")]))
-    vasca(masc, F, fin, 0.045, "plastica_nera", fondo_scala=0.82, direzione=(1, 0, -0.1))
+    vasca(masc, F, fin, 0.045, "plastica_nera", fondo_scala=0.82, direzione=(1, 0, -0.1), lontano="luce_anteriore")
     x = lambda q: float(proietta(masc, F, [[0, q]])[0, 0])
     for q in (0.952, 0.890):
         modulo_led((x(q) - 0.012, 0, q), (1, 0, -0.03), 0.0225, 0.024)

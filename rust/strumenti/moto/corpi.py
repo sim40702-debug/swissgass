@@ -98,8 +98,11 @@ def modulo_led(c, d, r=0.021, profondo=0.026):
     O.metti(tornio([(math.cos(t) * r, -0.012 + math.sin(t) * r * 0.55) for t in a], c, d, "luce_anteriore", 24, angolo=80), lod=2)
 
 
-def vasca(fn, carta, contorno, profondo, mat="plastica_nera", mat_fondo=None, fondo_scala=0.86, direzione=None, bordo=0.0):
-    """Incavo dietro un'apertura della carrozzeria: pareti che rientrano e fondo. Restituisce i punti del fondo."""
+def vasca(fn, carta, contorno, profondo, mat="plastica_nera", mat_fondo=None, fondo_scala=0.86, direzione=None, bordo=0.0, lontano="plastica_nera"):
+    """Incavo dietro un'apertura della carrozzeria: pareti che rientrano e fondo. Da lontano (livello 2) diventa una macchia
+    piatta del materiale `lontano`: cosi' i fari si vedono accesi anche a cento metri."""
+    if O.lod == 2:
+        return O.metti(adesivo(fn, carta, contorno, lontano, passo=0.03)), None
     C = np.asarray(contorno, float)
     C = C if area2(C) > 0 else C[::-1]
     P = proietta(fn, carta, C)
@@ -141,7 +144,7 @@ def sella(sag_punti, largo, r=0.030, mat="sella", cuciture=(), filo="filo", pass
     fn = lambda P: cuscino(P, sag, largo, r)
     lo = np.array([C[:, 0].min() - 0.012, -0.20, C[:, 1].min() - 0.012])
     hi = np.array([C[:, 0].max() + 0.012, 0.20, C[:, 1].max() + 0.012])
-    p = sdf.fondi(fn, lo, hi, 0.0065, 5200, mat, organico=False, angolo=50)
+    p = sdf.fondi(fn, lo, hi, 0.0065, 3400, mat, organico=True, simmetrico=True)
     O.metti(p)
     for x in cuciture:
         # taglio trasversale: una costura che segue la superficie da un lato all'altro

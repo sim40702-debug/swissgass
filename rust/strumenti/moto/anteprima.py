@@ -148,6 +148,10 @@ cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam"))
 sc.collection.objects.link(cam)
 sc.camera = cam
 cam.data.clip_start = 0.02
+if "--luce" in A:                                   # lampada vicino alla camera, per gli interni
+    lp = bpy.data.objects.new("Lampada", bpy.data.lights.new("Lampada", "POINT"))
+    lp.data.energy, lp.data.shadow_soft_size = float(opz("--luce", 12)), 0.12
+    sc.collection.objects.link(lp)
 sc.render.image_settings.file_format = "JPEG"
 sc.render.image_settings.quality = 90
 # auto: stesse regole, piu' lontano
@@ -156,13 +160,17 @@ INQ.update({
     "a_muso": ((-1.5, 4.6, 0.95), (-0.25, 1.9, 0.5), 60), "a_coda": ((1.4, -4.3, 1.1), (0.15, -2.0, 0.6), 60), "a_fronte": ((0.0, 8.0, 0.9), (0, 0, 0.6), 80), "a_retro": ((0.0, -8.0, 0.95), (0, 0, 0.62), 80),
     "a_alto": ((-3.6, 0.6, 5.0), (0, 0.1, 0.5), 55), "a_ruota": ((-2.4, 2.0, 0.55), (-0.76, 1.27, 0.32), 75), "a_interni": ((-0.95, -0.55, 1.45), (-0.10, 0.75, 0.78), 26),
     "a_volante": ((-0.38, -0.28, 1.12), (-0.30, 0.8, 0.86), 22), "a_porta": ((-3.0, -0.6, 1.25), (-0.8, 0.2, 0.7), 60), "a_sotto": ((-3.0, 2.0, -1.2), (0, 0, 0.3), 40),
-    "a_faro": ((-1.6, 2.9, 0.95), (-0.62, 1.95, 0.62), 75), "guida": ((-0.38, -0.02, 1.16), (-0.36, 1.2, 0.98), 20),
+    "a_faro": ((-1.6, 2.9, 0.95), (-0.62, 1.95, 0.62), 75), "guida": ((-0.38, 0.05, 1.14), (-0.30, 1.0, 0.92), 18), "dentro": ((0.30, -0.35, 1.18), (-0.30, 0.55, 0.62), 18),
+    "foglio_d": ((-2.55, 2.95, 1.40), (0, 0.04, 0.80), 49), "foglio_p": ((2.35, -2.95, 1.45), (0, -0.02, 0.58), 57),
     "vista_casco": ((0.0, 0.06, 1.55), (0, 0.9, 0.95), 24), "serbatoio": ((-1.3, 0.35, 1.45), (0, 0.08, 0.90), 60), "tre": ((-1.9, 2.2, 1.25), (0, 0.10, 0.62), 50), "tre_p": ((-1.9, -2.1, 1.35), (0, -0.10, 0.62), 50),
 })
 for v in VISTE:
     pos, g, lente = INQ[v]
     cam.location = pos
+    if "--luce" in A:
+        lp.location = Vector(pos) + Vector((0.05, 0, 0.08))
     cam.data.lens = lente
+    bpy.data.objects["Terra"].hide_render = pos[2] < 0
     cam.rotation_euler = (Vector(g) - Vector(pos)).to_track_quat("-Z", "Y").to_euler()
     sc.render.filepath = str(USC / (PREF + v + ".jpg"))
     bpy.ops.render.render(write_still=True)

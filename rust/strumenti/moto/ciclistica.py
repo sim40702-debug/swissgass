@@ -21,7 +21,7 @@ RC = 0.2262            # raggio del bordo del cerchio da 17 pollici
 def _profilo_gomma(raggio, larghezza, cerchio_l, rc=RC):
     """Profilo della gomma: funzione t (metri lungo il battistrada, 0 = centro) -> (y, r, ny, nr)."""
     mezzo = larghezza / 2
-    freccia = 0.031 if larghezza < 0.13 else (0.036 if larghezza < 0.155 else 0.047)
+    freccia = 0.031 if larghezza < 0.13 else (0.036 if larghezza < 0.155 else (0.047 if larghezza < 0.2 else 0.017))
     w = mezzo - 0.002
     Rc = (w * w + freccia * freccia) / (2 * freccia)
     a_max = math.asin(w / Rc)
@@ -55,9 +55,9 @@ def gomma(centro, raggio, larghezza, cerchio_l, passi_n, rc=RC, scritta="MRW  RA
         O.q = q
         return [p]
 
-    nt = 18
+    nt = 12 if LEGGERO else 18
     tg = np.linspace(-T, T, nt + 1)
-    nu = 7
+    nu = 5 if LEGGERO else 7
     ug = np.linspace(0, passo, nu + 1)
     # intagli in coordinate "raddrizzate" (u, t): stanno tutti dentro un passo del disegno
     mm = 0.001
@@ -204,11 +204,15 @@ def disco(c, R, r_int, lato, petali, flottante):
     fuori = margherita(R, 0.0055, petali, 8)
     fori = []
     if O.lod == 0:
+        lati_f = 6 if LEGGERO else 7
         for k in range(petali * 2):
             a0 = (k + 0.5) / (petali * 2) * TAU
-            schema = [(0.0, 0.92), (0.055, 0.865), (-0.055, 0.865), (0.115, 0.92), (0.0, 0.83)] if flottante else [(0.0, 0.90), (0.09, 0.83), (-0.09, 0.83), (0.0, 0.76)]
+            schema = [(0.0, 0.92), (0.055, 0.865), (-0.055, 0.865), (0.115, 0.92), (0.0, 0.83)][:4 if LEGGERO else 5] if flottante else [(0.0, 0.90), (0.09, 0.83), (-0.09, 0.83), (0.0, 0.76)]
             for da, rr in schema:
-                fori.append(cerchio2(math.cos(a0 + da) * R * rr, math.sin(a0 + da) * R * rr, 0.0033, 7, a0))
+                fori.append(cerchio2(math.cos(a0 + da) * R * rr, math.sin(a0 + da) * R * rr, 0.0033, lati_f, a0))
+    if O.lod >= 2 and LEGGERO:
+        O.metti(lastra(cerchio2(0, 0, R, 50), [cerchio2(0, 0, r_int or R * 0.55, 36)], 0.0048, "disco", 0, c, assi))
+        return
     if flottante:
         dentro_c = margherita(r_int, -0.0035, petali, 6, TAU / petali / 2)
         fori.append(dentro_c)
@@ -641,9 +645,10 @@ def comandi(paramani=True, specchi=True, gomma_manopola="gomma"):
         # manopola con zigrinatura ad anelli e flangia
         prof = [(0.0125, -0.066), (0.0205, -0.066), (0.0215, -0.063), (0.0205, -0.060), (0.0165, -0.057)]
         if O.lod == 0:
-            for i in range(17):
-                t = -0.054 + i * 0.0066
-                prof += [(0.0160, t), (0.0168, t + 0.0012), (0.0168, t + 0.0040), (0.0160, t + 0.0052)]
+            q_ = 2 if LEGGERO else 1
+            for i in range(17 // q_):
+                t = -0.054 + i * 0.0066 * q_
+                prof += [(0.0160, t), (0.0168, t + 0.0012 * q_), (0.0168, t + 0.0040 * q_), (0.0160, t + 0.0052 * q_)]
         else:
             prof += [(0.0166, 0.056)]
         prof += [(0.0172, 0.060), (0.0190, 0.063), (0.0175, 0.068), (0.0, 0.069)]

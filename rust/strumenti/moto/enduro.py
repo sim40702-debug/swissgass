@@ -129,8 +129,8 @@ def costruisci():
 
 def paramotore():
     """Piastra spessa sotto il motore con fori di alleggerimento e fianchi rialzati."""
-    C = [[(x, y * w, z) for y, z in ((-0.150, zz + 0.110 * h), (-0.128, zz + 0.030 * h), (-0.085, zz), (0.085, zz), (0.128, zz + 0.030 * h), (0.150, zz + 0.110 * h))]
-         for x, zz, w, h in ((0.600, 0.200, 0.80, 0.2), (0.680, 0.160, 0.92, 0.6), (0.800, 0.148, 1.0, 1.0), (0.930, 0.166, 1.0, 1.0), (1.015, 0.224, 0.90, 0.8), (1.072, 0.320, 0.66, 0.4), (1.098, 0.420, 0.40, 0.1))]
+    C = [[(x, y * w, z) for y, z in ((-0.132, zz + 0.085 * h), (-0.120, zz + 0.025 * h), (-0.085, zz), (0.085, zz), (0.120, zz + 0.025 * h), (0.132, zz + 0.085 * h))]
+         for x, zz, w, h in ((0.610, 0.186, 0.96, 0.7), (0.700, 0.168, 1.0, 0.9), (0.800, 0.160, 1.0, 1.0), (0.930, 0.172, 1.0, 1.0), (1.020, 0.226, 0.94, 0.9), (1.075, 0.316, 0.78, 0.7), (1.104, 0.410, 0.60, 0.5))]
     G = superficie(np.array(C), O.n(18, 5), O.n(18, 6))
     O.metti(guscio(G, 0.0045, "plastica_nera"), lod=1)
 
@@ -147,7 +147,7 @@ def davanti():
     fin = tondo([(0.074, 0.980, 0.014), (0.080, 0.932, 0.018), (0.048, 0.896, 0.016), (-0.048, 0.896, 0.016), (-0.080, 0.932, 0.018), (-0.074, 0.980, 0.014)], 0.014, 6)
     z = np.array([(-0.2, 0.995), (0.2, 0.995), (0.2, 1.2), (-0.2, 1.2)])
     O.metti(pannello(masc, F, C, "vernice_carena", 0.0035, 0.004, passo=0.011, fori=[fin], fondo=0.024, zone=[(z, "vernice_fascia")]))
-    vasca(masc, F, fin, 0.050, "parabola", mat_fondo="plastica_nera", fondo_scala=0.72, direzione=(1, 0, -0.1))
+    vasca(masc, F, fin, 0.050, "parabola", mat_fondo="plastica_nera", fondo_scala=0.72, direzione=(1, 0, -0.1), lontano="luce_anteriore")
     x = lambda q: float(proietta(masc, F, [[0, q]])[0, 0])
     modulo_led((x(0.938) - 0.014, 0, 0.938), (1, 0, -0.03), 0.0290, 0.030)
     for l in (1, -1):

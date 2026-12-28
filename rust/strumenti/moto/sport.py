@@ -163,7 +163,7 @@ def plastiche():
     sfogo = tondo([(0.900, 0.610, 0.02), (1.010, 0.652, 0.02), (0.985, 0.560, 0.03), (0.905, 0.440, 0.015), (0.862, 0.440, 0.015), (0.880, 0.520, 0.03)], 0.02)
     z1 = np.vstack([np.column_stack([x, _riga1(x) - 0.012])[12:], np.column_stack([x, _riga1(x) - 0.012 - 0.070 * (x - 0.60) / 0.7])[::-1][:-12]])
     z2 = np.array([(0.55, 0.20), (0.55, 0.352), (0.74, 0.352), (0.93, 0.386), (1.20, 0.470), (1.20, 0.20)])
-    fiancata(carena, fianco, passo=0.018, fori=[sfogo], pieghe=[p1, p2], fuga=0.0012, bordo=0.0032, zone=[(z1, "vernice_fascia"), (z2, "vernice_fascia")], mat_retro="plastica_nera")
+    fiancata(carena, fianco, passo=0.018, spessore=0.0065, fori=[sfogo], pieghe=[p1, p2], fuga=0.0012, bordo=0.0032, zone=[(z1, "vernice_fascia"), (z2, "vernice_fascia")], mat_retro="plastica_nera")
     for k in range(4):                    # lamelle nello sfogo
         t = k / 3
         y = lambda X, Z: float(proietta(carena, lato(1), [[X, Z]])[0, 1])
@@ -204,7 +204,7 @@ def muso():
     O.metti(pannello(carena, ct, C, "vernice_carena", passo=0.016, fori=fari + [presa], fuga=0.0012, bordo=0.0030, zone=[(zona, "vernice_fascia"), (zona * [-1, 1], "vernice_fascia")], mat_retro="plastica_nera", fondo=0.007))
     vasca(carena, ct, presa, 0.120, "plastica_nera", fondo_scala=0.75, direzione=(1, 0, 0.02))
     for l, f in zip((1, -1), fari):
-        vasca(carena, ct, f, 0.050, "plastica_nera", fondo_scala=0.80, direzione=(0.92, 0.38 * l, 0.05), bordo=0.004)
+        vasca(carena, ct, f, 0.050, "plastica_nera", fondo_scala=0.80, direzione=(0.92, 0.38 * l, 0.05), bordo=0.004, lontano="luce_anteriore")
         for uu, zz, r in ((0.095, 0.803, 0.0150), (0.137, 0.822, 0.0115)):
             p = proietta(carena, ct, [[uu * l, zz]])[0]
             modulo_led(p - v3(0.92, 0.38 * l, 0) * 0.016, (1, 0, -0.03), r, 0.022)
@@ -299,7 +299,7 @@ def coda():
     cuc = morbida([(0.262, 0.920), (0.200, 0.945), (0.060, 0.982), (-0.100, 1.010), (-0.222, 1.018)], 26)
     s2 = sopra().inv(proietta(fn, lato(1), cuc))
     O.metti(pannello(fn, sopra(), np.vstack([s2, s2[::-1] * [1, -1]]), "vernice_carena", 0.003, 0.0025, 0.001, 0.018, retro=False,
-                     zone=[(np.array([(0.30, -0.034), (-0.30, -0.020), (-0.30, 0.020), (0.30, 0.034)]), "vernice_fascia")]))
+                     zone=[(np.array([(0.30, -0.030), (-0.30, -0.008), (-0.30, 0.008), (0.30, 0.030)]), "vernice_fascia")]))
     x = np.linspace(-0.22, 0.44, 40)
     C = np.vstack([cuc, tondo([(-0.240, 1.004), (-0.160, 0.950), (0.040, 0.876), (0.260, 0.808), (0.445, 0.782), (0.460, 0.824), (0.300, 0.890)], 0.012, 4)])
     zz = np.vstack([np.column_stack([x, riga(x) - 0.010]), [(0.46, 0.70), (-0.24, 0.90)]])

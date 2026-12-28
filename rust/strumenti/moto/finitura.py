@@ -47,6 +47,22 @@ def normali_angoli(p):
     return N
 
 
+def accorpa_normali(P, N, cos=0.9945):
+    """Nello stesso punto le normali quasi uguali (entro 6 gradi) diventano una sola: meno vertici, stesso aspetto."""
+    _, g = np.unique(np.round(P, 5), axis=0, return_inverse=True)
+    g = g.reshape(-1)
+    fuori, libero = N.copy(), np.arange(len(N))
+    for _ in range(10):
+        if not len(libero):
+            break
+        _, primo, inv = np.unique(g[libero], return_index=True, return_inverse=True)
+        capo = N[libero[primo]][inv.reshape(-1)]
+        preso = np.sum(capo * N[libero], axis=1) > cos
+        fuori[libero[preso]] = capo[preso]
+        libero = libero[~preso]
+    return fuori
+
+
 def salda(P, *altri, decimali=5):
     """Unisce gli angoli uguali. P e altri: (n, k). Restituisce indici unici e mappa."""
     chiave = np.concatenate([np.round(P, 6)] + [np.round(a, decimali - 1) if a.shape[1] != 3 else np.round(a, min(2, decimali - 1)) for a in altri], axis=1)
