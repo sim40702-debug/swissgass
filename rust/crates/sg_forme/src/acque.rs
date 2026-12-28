@@ -77,9 +77,41 @@ pub fn specchio(s: &Specchio, origine: DVec2, terreno: &dyn Fn(f64, f64) -> f64)
     if c.len() < 3 {
         return a;
     }
-    for p in &c {
-        let y = s.quota.unwrap_or_else(|| terreno(p.x as f64 + origine.x, p.y as f64 + origine.y) + 0.15);
-        a.posizioni.push([p.x, y as f32, p.y]);
+    // Senza quota è un fiume largo: il contorno sta sulla sponda, più alta dell'acqua. Il pelo dell'acqua è il punto più
+    // basso lì attorno, lisciato lungo il fiume perché scenda piano.
+    let quote: Vec<f64> = match s.quota {
+        Some(q) => vec![q; c.len()],
+        None => {
+            let basso = |p: &Vec2| {
+                let (x, z) = (p.x as f64 + origine.x, p.y as f64 + origine.y);
+                let mut m = terreno(x, z);
+                for k in 0..12 {
+                    let (sn, cs) = (f64::from(k) / 12.0 * std::f64::consts::TAU).sin_cos();
+                    for r in [8.0, 18.0, 30.0] {
+                        m = m.min(terreno(x + cs * r, z + sn * r));
+                    }
+                }
+                m
+            };
+            let q: Vec<f64> = c.iter().map(basso).collect();
+            (0..c.len())
+                .map(|i| {
+                    let (mut somma, mut pesi) = (0.0, 0.0);
+                    for (j, p) in c.iter().enumerate() {
+                        let d2 = f64::from(p.distance_squared(c[i])) / (90.0 * 90.0);
+                        if d2 < 6.0 {
+                            let w = (-d2).exp();
+                            somma += q[j] * w;
+                            pesi += w;
+                        }
+                    }
+                    somma / pesi + 0.3
+                })
+                .collect()
+        }
+    };
+    for (p, y) in c.iter().zip(&quote) {
+        a.posizioni.push([p.x, *y as f32, p.y]);
         a.corrente.push([0.0, 0.0]);
         a.uv.push([99.0, 0.0]);
     }

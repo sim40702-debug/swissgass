@@ -2,6 +2,7 @@
 //!
 //! ```text
 //! sg_materiali CARTELLA_PRONTI USCITA.sgm
+//! sg_materiali leggeri materiali.sgm materiali_base.sgm    senza il livello più grande (512 punti): un quarto del peso
 //! ```
 
 use anyhow::{Context, Result, ensure};
@@ -78,8 +79,27 @@ fn comprimi(mut dati: Vec<u8>, lato: usize, livelli: u32, colore: bool) -> Vec<u
     v
 }
 
+/// Il file che sta nell'installatore: gli stessi materiali senza il livello da 1024 punti.
+fn leggeri(da: &Path, a: &Path) -> Result<()> {
+    let mut f: FileMateriali = sg_dati::pacchetto::leggi_valore(da)?;
+    ensure!(f.livelli > 1, "{}: un livello solo", da.display());
+    // BC7: un byte per punto
+    let primo = (f.lato * f.lato) as usize;
+    for v in f.colore.iter_mut().chain(&mut f.rilievo) {
+        v.drain(..primo);
+    }
+    f.lato /= 2;
+    f.livelli -= 1;
+    sg_dati::pacchetto::scrivi_valore(a, &f)?;
+    println!("{}: {:.1} MB", a.display(), std::fs::metadata(a)?.len() as f64 / 1e6);
+    Ok(())
+}
+
 fn main() -> Result<()> {
     let arg: Vec<String> = std::env::args().skip(1).collect();
+    if let ["leggeri", da, a] = arg.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
+        return leggeri(Path::new(da), Path::new(a));
+    }
     ensure!(arg.len() == 2, "uso: sg_materiali CARTELLA_PRONTI USCITA.sgm");
     let dir = Path::new(&arg[0]);
     let lato = 1024usize;

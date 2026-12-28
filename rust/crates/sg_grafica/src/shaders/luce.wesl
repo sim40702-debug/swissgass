@@ -270,7 +270,7 @@ fn occlusione_vicina(p: vec3<f32>, n: vec3<f32>, pixel: vec2<f32>, vista: f32) -
         let d2 = dot(v, v);
         somma += max(dot(v, n) - 0.012 - vista * 0.0016, 0.0) / (d2 + 0.012) * satura(1.6 - d2 / (raggio * raggio));
     }
-    let chiuso = satura(1.0 - somma * 0.62 / f32(giri) * raggio);
+    let chiuso = satura(1.0 - somma * 0.85 / f32(giri) * raggio);
     return mix(chiuso, 1.0, smoothstep(55.0, 90.0, vista));
 }
 
@@ -334,7 +334,18 @@ fn riflesso_schermo(p: vec3<f32>, r: vec3<f32>, base: vec3<f32>, pixel: vec2<f32
                 let uv = uh - textureLoad(vb::motion_vector_prepass_texture, vec2<i32>(uh * view.main_pass_viewport.zw), 0).xy;
                 if any(uv < vec2(0.0)) || any(uv > vec2(1.0)) { return base; }
                 let bordo = satura((1.0 - max(abs(nd.x), abs(nd.y))) * 7.0) * satura(2.0 - d / 80.0);
-                let col = textureSampleLevel(vb::view_transmission_texture, vb::view_transmission_sampler, uv * view.main_pass_viewport.zw / view.viewport.zw, 0.0).rgb;
+                // sull'acqua ruvida ogni luce diventa una striscia verticale: si media in su e in giù, e un punto fortissimo
+                // non deve accendere pixel isolati
+                let sc = view.main_pass_viewport.zw / view.viewport.zw;
+                let alto = clamp(distance(hi, p) * 0.0028 + 0.004, 0.004, 0.035) * (0.4 + ruvido * 6.0);
+                var col = vec3(0.0);
+                for (var k = 0; k < 5; k++) {
+                    let o = (f32(k) - 2.0 + (trema - 0.5)) * 0.5 * alto;
+                    let c = textureSampleLevel(vb::view_transmission_texture, vb::view_transmission_sampler, clamp(uv + vec2(0.0, o), vec2(0.001), vec2(0.999)) * sc, 0.0).rgb;
+                    col += c / (1.0 + max(c.r, max(c.g, c.b)) * 0.25);
+                }
+                col *= 0.2;
+                col = col / max(1.0 - max(col.r, max(col.g, col.b)) * 0.25, 0.3);
                 return mix(base, col, bordo * smoothstep(0.55, 0.2, ruvido));
             }
         }
@@ -382,8 +393,8 @@ fn illumina(s_in: Punto) -> vec3<f32> {
         var lucido = riflesso(s.p, rg, 0.05);
         // l'asfalto bagnato non è uno specchio: allunga i riflessi in verticale
         if s.vernice > 0.25 && s.ng.y > 0.7 {
-            let mosso = (1.0 - s.vernice) * 0.5 + 0.035;
-            rg = normalize(rg + vec3(0.0, (puntini(s.pixel.xy + 31.0) - 0.35) * mosso, 0.0) + (s.n - s.ng) * mosso);
+            let mosso = (1.0 - s.vernice) * 0.3 + 0.02;
+            rg = normalize(rg + vec3(0.0, (puntini(s.pixel.xy + 31.0) - 0.35) * mosso, 0.0) + (s.n - s.ng) * mosso * 0.5);
         }
         if s.vernice > 0.25 { lucido = riflesso_schermo(s.p, rg, lucido, s.pixel.xy, 0.05 + (1.0 - s.vernice) * 0.3); }
         c = c * (1.0 - fc) + lucido * fc * mix(chiuso, 1.0, 0.3);

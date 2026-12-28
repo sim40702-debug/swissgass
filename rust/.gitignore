@@ -1,5 +1,5 @@
 target/
 dati/
 uscite/
-risorse/materiali.sgm
+risorse/materiali*.sgm
 __pycache__/

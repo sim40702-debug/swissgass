@@ -356,7 +356,9 @@ impl Ambiente {
         } else {
             -0.004
         };
-        self.neve_a_terra = (self.neve_a_terra + accumulo * dt).clamp(0.0, 1.0);
+        // con la neve leggera resta uno strato sottile: tracce e pietre si vedono ancora
+        let tetto = if voluta.neve > 0.0 { 0.45 + 0.55 * voluta.neve } else { 1.0f32.min(self.neve_a_terra.max(0.4)) };
+        self.neve_a_terra = (self.neve_a_terra + accumulo * dt).clamp(0.0, tetto);
         verso(
             &mut self.vento,
             0.25 + 0.5 * voluta.grigio + 0.35 * voluta.pioggia,
@@ -474,7 +476,7 @@ pub struct CieloPronto {
 }
 
 /// Luna piena: 0,25 lux veri; di notte l'occhio si abitua più di una macchina fotografica, quindi un po' di più.
-const LUNA_LUX: f32 = 7.0;
+const LUNA_LUX: f32 = 3.2;
 
 /// Rifà le tabelle in secondo piano quando il sole si muove.
 #[derive(Resource, Default)]
@@ -613,7 +615,7 @@ pub fn componi(amb: &Ambiente, volta: &CieloPronto, gpu: &mut AmbienteGpu) {
         * std::f32::consts::PI
         + luce * dir.y.max(0.15);
     let media = su.dot(Vec3::new(0.2126, 0.7152, 0.0722)).max(1e-6);
-    let bianco = Vec3::ONE.lerp(Vec3::splat(media) / su.max(Vec3::splat(media * 0.2)), 0.38);
+    let bianco = Vec3::ONE.lerp(Vec3::splat(media) / su.max(Vec3::splat(media * 0.2)), 0.26 + 0.12 * (amb.elevazione() / 12.0).clamp(0.0, 1.0));
     let espo3 = bianco * espo;
     let altri = [
         amb.vento,
@@ -641,7 +643,8 @@ pub fn componi(amb: &Ambiente, volta: &CieloPronto, gpu: &mut AmbienteGpu) {
         // La luce che arriva dal cielo rimbalza su case, strade e monti prima di finire nelle ombre: lì il blu è molto meno
         // forte che nel cielo stesso (che si disegna da un'altra tabella).
         let grigia = Vec3::splat(v.dot(Vec3::new(0.2126, 0.7152, 0.0722)));
-        let v = grigia.lerp(v, 0.52 + 0.28 * amb.notte);
+        // (al tramonto ancora meno: tutto attorno è caldo)
+        let v = grigia.lerp(v, 0.30 + 0.24 * (amb.elevazione() / 14.0).clamp(0.0, 1.0) + 0.46 * amb.notte);
         gpu.sh[k] = (v * espo3).extend(altri[k]);
     }
     gpu.origine.w = c.grigio;
