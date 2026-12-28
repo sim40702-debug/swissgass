@@ -299,7 +299,9 @@ pub fn gira(
     r.contati += 1;
     // il mondo e le mappe devono essere pronti, poi l'upscaling si riempie
     let pronto = mondo.pronto() && mappe.pronte() && acque.pronte() && veicolo.0 && case.pronte() && arredo.pronto() && verde.pronto();
-    if !pronto && r.contati < 20_000 {
+    // una volta partiti non ci si ferma più: muovendosi c'è sempre qualcosa che arriva, come nel gioco
+    let in_corsa = s.moto.is_some() && r.contati > 6;
+    if !pronto && !in_corsa && r.contati < 20_000 {
         r.contati = 2;
         nuvole.subito = 2;
         // senza ombre finché si carica: con il disegno fatto dal processore costano più di tutto il resto
@@ -343,7 +345,7 @@ pub fn gira(
         esci.write(AppExit::error());
         return;
     }
-    if compila.quanti() > 0 && r.contati < 5000 {
+    if compila.quanti() > 0 && !in_corsa && r.contati < 5000 {
         r.contati = r.contati.min(5);
         nuvole.subito = 2;
         for (mut t, _) in &mut tmp {
