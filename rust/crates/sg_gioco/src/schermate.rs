@@ -395,6 +395,8 @@ pub fn a_mano() {
         ..default()
     })));
     let (magazzino, _) = Magazzino::apri(&percorsi::dati());
+    // qui non c'è il mondo che carica da sé
+    magazzino.prepara(804.0, -18.0);
     app.insert_resource(magazzino)
         .insert_resource(sg_ui::mappa::CartellaRisorse(percorsi::risorse()))
         .add_plugins(sg_ui::InterfacciaPlugin)
@@ -458,6 +460,8 @@ pub fn fotografa(o: Opzioni) -> anyhow::Result<()> {
         None,
     ));
     let sfondo = sfondo.transpose()?.map(|i| immagini.add(i));
+    // qui non c'è il mondo che carica da sé
+    magazzino.prepara(804.0, -18.0);
     app.insert_resource(magazzino)
         .insert_resource(sg_ui::mappa::CartellaRisorse(percorsi::risorse()))
         .insert_resource(sg_ui::tocco::PuntatoreFinto(true))

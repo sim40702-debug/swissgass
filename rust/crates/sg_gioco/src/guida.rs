@@ -3,20 +3,41 @@
 use bevy::input::gamepad::{Gamepad, GamepadAxis, GamepadButton};
 use bevy::math::DVec3;
 use bevy::prelude::*;
+use bevy::tasks::{AsyncComputeTaskPool, Task, block_on, poll_once};
 use sg_dati::coord::IdTassello;
+use sg_fisica::mondo::{RegionePronta, TasselloPronto};
 use sg_fisica::{Comandi, IdVeicolo, PuntoStrada, Simulatore, Suolo, SuoloMondo};
 use sg_mondo::magazzino::distanza;
 use sg_mondo::pezzi::MarciapiediPronti;
 use sg_mondo::{Magazzino, spazio::PosizioneOcchio};
 use sg_ui::{Azione, Tastiera};
-use std::collections::HashSet;
+use std::collections::hash_map::Entry;
+use std::collections::{HashMap, HashSet};
+
+/// Fin dove si preparano i tasselli per la fisica, e quando si tolgono (m).
+const TASSELLI: f64 = 700.0;
+const VIA: f64 = 1300.0;
+/// Entro questa distanza la fisica deve avere tutto: se manca qualcosa si aspetta.
+const SUBITO: f64 = 150.0;
+
+/// Una regione o un tassello pronti per la fisica, preparati in secondo piano.
+enum Arrivo {
+    Regione(usize, RegionePronta),
+    Tassello(IdTassello, Option<TasselloPronto>),
+}
 
 /// Il mondo come lo vede la fisica.
 #[derive(Resource)]
 pub struct SuoloVivo {
     pub suolo: SuoloMondo,
+    /// Tasselli messi, o che non si riescono a leggere (non si riprova a ogni fotogramma).
     caricati: HashSet<IdTassello>,
-    regioni: usize,
+    /// Regioni del magazzino e il loro numero nella fisica.
+    regioni: HashMap<usize, u16>,
+    lavori: Vec<Task<Arrivo>>,
+    in_corso: HashSet<Result<IdTassello, usize>>,
+    /// Quante volte si è dovuto aspettare il disco mentre si guidava: dovrebbe restare zero.
+    pub attese: u32,
 }
 
 impl Default for SuoloVivo {
@@ -24,31 +45,130 @@ impl Default for SuoloVivo {
         Self {
             suolo: SuoloMondo::new(),
             caricati: HashSet::new(),
-            regioni: 0,
+            regioni: HashMap::new(),
+            lavori: Vec::new(),
+            in_corso: HashSet::new(),
+            attese: 0,
         }
     }
 }
 
+/// I tasselli che esistono entro `raggio` dal punto, dal più vicino.
+fn attorno(mag: &Magazzino, x: f64, z: f64, raggio: f64) -> Vec<IdTassello> {
+    let a = IdTassello::che_contiene(x - raggio, z - raggio);
+    let b = IdTassello::che_contiene(x + raggio, z + raggio);
+    let mut v: Vec<IdTassello> = (a.iz..=b.iz)
+        .flat_map(|iz| (a.ix..=b.ix).map(move |ix| IdTassello::new(ix, iz)))
+        .filter(|id| distanza(*id, x, z) < raggio && mag.esiste(*id))
+        .collect();
+    v.sort_by(|a, b| distanza(*a, x, z).total_cmp(&distanza(*b, x, z)));
+    v
+}
+
 impl SuoloVivo {
-    /// Carica subito tutto ciò che serve attorno a un punto (avvio, spostamenti).
-    pub fn prepara(&mut self, mag: &Magazzino, x: f64, z: f64, raggio: f64) {
-        while self.regioni < mag.regioni().len() {
-            self.suolo.carica_regione(&mag.regioni()[self.regioni].regione);
-            self.regioni += 1;
-        }
-        let c = IdTassello::che_contiene(x, z);
-        for dz in -2..=2 {
-            for dx in -2..=2 {
-                let id = IdTassello::new(c.ix + dx, c.iz + dz);
-                if distanza(id, x, z) < raggio
-                    && !self.caricati.contains(&id)
-                    && let Some(t) = mag.tassello(id)
+    fn metti(&mut self, a: Arrivo) {
+        match a {
+            Arrivo::Regione(n, r) => {
+                self.in_corso.remove(&Err(n));
+                if let Entry::Vacant(v) = self.regioni.entry(n) {
+                    v.insert(self.suolo.metti_regione(r));
+                }
+            }
+            Arrivo::Tassello(id, t) => {
+                self.in_corso.remove(&Ok(id));
+                if self.caricati.insert(id)
+                    && let Some(t) = t
                 {
-                    self.suolo.carica_tassello(id, &t.dati);
-                    self.caricati.insert(id);
+                    self.suolo.metti_tassello(id, t);
                 }
             }
         }
+    }
+
+    /// Manca qualcosa entro `raggio` dal punto?
+    fn manca(&self, mag: &Magazzino, x: f64, z: f64, raggio: f64) -> bool {
+        attorno(mag, x, z, raggio).into_iter().any(|id| {
+            !self.caricati.contains(&id) || mag.padrone(id).is_some_and(|n| !self.regioni.contains_key(&n))
+        })
+    }
+
+    /// Carica subito tutto ciò che serve attorno a un punto (avvio, spostamenti).
+    pub fn prepara(&mut self, mag: &Magazzino, x: f64, z: f64, raggio: f64) {
+        for id in attorno(mag, x, z, raggio) {
+            if let Some(n) = mag.padrone(id)
+                && !self.regioni.contains_key(&n)
+                && let Some(r) = mag.carica(n)
+            {
+                self.metti(Arrivo::Regione(n, RegionePronta::nuova(&r.regione)));
+            }
+            if !self.caricati.contains(&id) {
+                let t = mag.tassello(id).map(|t| TasselloPronto::nuovo(id, &t.dati));
+                self.metti(Arrivo::Tassello(id, t));
+            }
+        }
+    }
+
+    /// Da chiamare a ogni fotogramma: prepara in secondo piano ciò che sta davanti, toglie ciò che è lontano.
+    pub fn segui(&mut self, mag: &Magazzino, x: f64, z: f64) {
+        let bacino = AsyncComputeTaskPool::get();
+        let mut arrivi = Vec::new();
+        self.lavori.retain_mut(|t| match block_on(poll_once(t)) {
+            Some(a) => {
+                arrivi.push(a);
+                false
+            }
+            None => true,
+        });
+        for a in arrivi {
+            self.metti(a);
+        }
+        // regioni: le stesse del magazzino
+        let vive = mag.regioni();
+        for r in vive.iter() {
+            if !self.regioni.contains_key(&r.numero) && self.in_corso.insert(Err(r.numero)) {
+                let r = r.clone();
+                self.lavori
+                    .push(bacino.spawn(async move { Arrivo::Regione(r.numero, RegionePronta::nuova(&r.regione)) }));
+            }
+        }
+        let suolo = &mut self.suolo;
+        self.regioni.retain(|n, posto| {
+            let resta = vive.iter().any(|r| r.numero == *n);
+            if !resta {
+                // liberare tante strade dura: non nel fotogramma
+                let vecchia = suolo.scarica_regione(*posto);
+                bacino.spawn(async move { drop(vecchia) }).detach();
+            }
+            resta
+        });
+        // tasselli
+        for id in attorno(mag, x, z, TASSELLI) {
+            if self.in_corso.len() >= 4 {
+                break;
+            }
+            if !self.caricati.contains(&id) && self.in_corso.insert(Ok(id)) {
+                let m = mag.clone();
+                self.lavori.push(bacino.spawn(async move {
+                    Arrivo::Tassello(id, m.tassello(id).map(|t| TasselloPronto::nuovo(id, &t.dati)))
+                }));
+            }
+        }
+        self.caricati.retain(|id| {
+            let resta = distanza(*id, x, z) < VIA;
+            if !resta {
+                suolo.scarica_tassello(*id);
+            }
+            resta
+        });
+        if self.manca(mag, x, z, SUBITO) {
+            self.attese += 1;
+            self.prepara(mag, x, z, SUBITO);
+        }
+    }
+
+    /// Regioni e tasselli tenuti adesso.
+    pub fn quanti(&self) -> (usize, usize) {
+        (self.regioni.len(), self.caricati.len())
     }
 }
 
@@ -182,9 +302,7 @@ fn avanza(
     }
     let p = guida.posizione();
     let _ = occhio;
-    if !suolo.suolo.pronto(p.x, p.z, 150.0) {
-        suolo.prepara(&mag, p.x, p.z, 400.0);
-    }
+    suolo.segui(&mag, p.x, p.z);
     let Guida { sim, comandi, .. } = &mut *guida;
     sim.avanza(tempo.delta_secs_f64(), comandi, &suolo.suolo);
 }

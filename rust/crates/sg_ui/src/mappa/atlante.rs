@@ -1,11 +1,13 @@
-//! I dati della mappa della regione, preparati una volta sola in secondo piano: strade in celle da 1 km, acque, verde,
-//! ferrovie, nomi, rilievo. Gli edifici si leggono dai tasselli quando si guardano da vicino.
+//! I dati della mappa attorno a chi gioca, preparati in secondo piano: strade in celle da 1 km, acque, verde, ferrovie,
+//! nomi, rilievo. Ogni regione caricata ha la sua [`Parte`], fatta una volta sola; l'atlante le mette insieme e si rifà quando
+//! una regione arriva o se ne va. Gli edifici si leggono dai tasselli quando si guardano da vicino.
 
 use super::ricerca::Luogo;
 use bevy::log::debug;
 use sg_dati::coord::IdTassello;
-use sg_dati::formato::{Griglia80, TipoStrada};
+use sg_dati::formato::{Griglia80, Orizzonte, TipoStrada};
 use sg_mondo::Magazzino;
+use sg_mondo::magazzino::RegioneViva;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -87,6 +89,7 @@ pub struct CaseTassello {
 }
 
 /// Rilievo ombreggiato e bosco su una griglia sola per tutte le regioni.
+#[derive(Default)]
 pub struct Rilievo {
     pub x0: f64,
     pub z0: f64,
@@ -100,24 +103,53 @@ pub struct Rilievo {
 
 const CELLA: f32 = 1000.0;
 
+/// Quello che una regione porta sulla mappa.
+#[derive(Default)]
+pub struct Parte {
+    area: [f64; 4],
+    strade: Vec<Arc<StradaMappa>>,
+    /// Strade per cella, solo nelle celle di questa regione.
+    celle: HashMap<(i32, i32), Vec<u32>>,
+    verdi: Vec<Arc<(Verde, Poligono)>>,
+    acque: Vec<Arc<Poligono>>,
+    fiumi: Vec<Arc<Percorso>>,
+    ferrovie: Vec<Arc<Percorso>>,
+    funivie: Vec<Arc<Percorso>>,
+    luoghi: Vec<Arc<NomeLuogo>>,
+    zone: Vec<Arc<NomeZona>>,
+    interesse: Vec<Arc<PuntoInteresse>>,
+    laghi: Vec<([f32; 2], String)>,
+    quartieri: Option<Arc<([f64; 4], Griglia80)>>,
+    rilievo: Rilievo,
+    ricerca: Vec<Luogo>,
+    /// Per ogni nome di via il tratto più lungo: porta la ricerca al posto giusto.
+    vie: HashMap<Arc<str>, (f32, [f32; 2])>,
+}
+
+type Case = HashMap<IdTassello, Arc<CaseTassello>>;
+/// Oltre tanti tasselli guardati le case più vecchie si dimenticano (circa 40 kB l'uno).
+const CASE_TENUTE: usize = 900;
+
 pub struct Atlante {
     pub mag: Magazzino,
-    pub strade: Vec<StradaMappa>,
+    /// Le parti con il numero della loro regione.
+    parti: Vec<(usize, Arc<Parte>)>,
+    pub strade: Vec<Arc<StradaMappa>>,
     celle: HashMap<(i32, i32), Vec<u32>>,
-    pub verdi: Vec<(Verde, Poligono)>,
-    pub acque: Vec<Poligono>,
-    pub fiumi: Vec<Percorso>,
-    pub ferrovie: Vec<Percorso>,
-    pub funivie: Vec<Percorso>,
-    pub luoghi: Vec<NomeLuogo>,
-    pub zone: Vec<NomeZona>,
-    pub interesse: Vec<PuntoInteresse>,
+    pub verdi: Vec<Arc<(Verde, Poligono)>>,
+    pub acque: Vec<Arc<Poligono>>,
+    pub fiumi: Vec<Arc<Percorso>>,
+    pub ferrovie: Vec<Arc<Percorso>>,
+    pub funivie: Vec<Arc<Percorso>>,
+    pub luoghi: Vec<Arc<NomeLuogo>>,
+    pub zone: Vec<Arc<NomeZona>>,
+    pub interesse: Vec<Arc<PuntoInteresse>>,
     pub laghi: Vec<([f32; 2], String)>,
-    pub quartieri: Vec<([f64; 4], Griglia80)>,
+    pub quartieri: Vec<Arc<([f64; 4], Griglia80)>>,
     pub rilievo: Rilievo,
     pub ricerca: Vec<Luogo>,
     pub limiti: [f64; 4],
-    case: Mutex<HashMap<IdTassello, Arc<CaseTassello>>>,
+    case: Arc<Mutex<Case>>,
 }
 
 fn classe(t: TipoStrada) -> u8 {
@@ -151,112 +183,94 @@ fn celle_di(r: &Riquadro) -> impl Iterator<Item = (i32, i32)> + use<> {
     (z0..=z1).flat_map(move |z| (x0..=x1).map(move |x| (x, z)))
 }
 
-fn ombreggia(mag: &Magazzino) -> Rilievo {
-    let vuoto = Rilievo {
-        x0: 0.0,
-        z0: 0.0,
-        passo: 20.0,
-        colonne: 0,
-        righe: 0,
-        luce: Vec::new(),
-        bosco: Vec::new(),
+/// Il rilievo di una regione, con la luce da nord-ovest.
+fn ombreggia(o: &Orizzonte) -> Rilievo {
+    let (w, h) = (o.colonne as usize, o.righe as usize);
+    if w < 3 || h < 3 {
+        return Rilievo::default();
+    }
+    let passo = f64::from(o.passo);
+    let mut ris = Rilievo {
+        x0: o.x0,
+        z0: o.z0,
+        passo,
+        colonne: w,
+        righe: h,
+        luce: vec![0; w * h],
+        bosco: o.bosco.clone(),
     };
-    let regioni: Vec<_> = mag
-        .regioni()
-        .iter()
-        .map(|r| &r.regione)
-        .filter(|r| r.lontano.colonne > 2 && r.lontano.righe > 2)
-        .collect();
-    let Some(prima) = regioni.first() else {
-        return vuoto;
+    ris.bosco.resize(w * h, 0);
+    let q = |c: usize, r: usize| f32::from(o.quote[r * w + c]) * o.scala;
+    for j in 0..h {
+        for i in 0..w {
+            if o.quote[j * w + i] == 0 {
+                continue;
+            }
+            let dx = q((i + 1).min(w - 1), j) - q(i.saturating_sub(1), j);
+            let dz = q(i, (j + 1).min(h - 1)) - q(i, j.saturating_sub(1));
+            let ombra = (-dx - dz) / (2.0 * passo as f32);
+            let v = 0.5 + (ombra * 0.75).clamp(-0.5, 0.5);
+            ris.luce[j * w + i] = (v * 254.0) as u8 + 1;
+        }
+    }
+    ris
+}
+
+/// Un rilievo solo per tutte le parti.
+fn unisci_rilievi(tutti: &[&Rilievo]) -> Rilievo {
+    let tutti: Vec<_> = tutti.iter().filter(|r| r.colonne > 2).collect();
+    let Some(prima) = tutti.first() else {
+        return Rilievo::default();
     };
-    let passo = f64::from(prima.lontano.passo);
+    let passo = prima.passo;
     let mut l = [f64::MAX, f64::MIN, f64::MAX, f64::MIN];
-    for r in &regioni {
-        let o = &r.lontano;
+    for r in &tutti {
         let (x1, z1) = (
-            o.x0 + f64::from(o.colonne - 1) * passo,
-            o.z0 + f64::from(o.righe - 1) * passo,
+            r.x0 + (r.colonne - 1) as f64 * passo,
+            r.z0 + (r.righe - 1) as f64 * passo,
         );
-        l = [l[0].min(o.x0), l[1].max(x1), l[2].min(o.z0), l[3].max(z1)];
+        l = [l[0].min(r.x0), l[1].max(x1), l[2].min(r.z0), l[3].max(z1)];
     }
     let colonne = ((l[1] - l[0]) / passo).round() as usize + 1;
     let righe = ((l[3] - l[2]) / passo).round() as usize + 1;
     let mut ris = Rilievo {
         x0: l[0],
         z0: l[2],
+        passo,
         colonne,
         righe,
         luce: vec![0; colonne * righe],
         bosco: vec![0; colonne * righe],
-        passo,
     };
-    for r in &regioni {
-        let o = &r.lontano;
-        let (w, h) = (o.colonne as usize, o.righe as usize);
+    for r in tutti {
         let (dc, dr) = (
-            ((o.x0 - l[0]) / passo).round() as usize,
-            ((o.z0 - l[2]) / passo).round() as usize,
+            ((r.x0 - l[0]) / passo).round() as usize,
+            ((r.z0 - l[2]) / passo).round() as usize,
         );
-        let q = |c: usize, r: usize| f32::from(o.quote[r * w + c]) * o.scala;
-        for j in 0..h {
-            for i in 0..w {
-                let k = (j + dr) * colonne + i + dc;
+        for j in 0..r.righe {
+            for i in 0..r.colonne {
+                let (k, n) = ((j + dr) * colonne + i + dc, j * r.colonne + i);
                 // dove due regioni si sovrappongono i dati sono gli stessi: basta la prima
-                if ris.luce[k] != 0 || o.quote[j * w + i] == 0 {
-                    continue;
+                if ris.luce[k] == 0 {
+                    ris.luce[k] = r.luce[n];
+                    ris.bosco[k] = r.bosco[n];
                 }
-                let dx = q((i + 1).min(w - 1), j) - q(i.saturating_sub(1), j);
-                let dz = q(i, (j + 1).min(h - 1)) - q(i, j.saturating_sub(1));
-                // luce da nord-ovest
-                let ombra = (-dx - dz) / (2.0 * passo as f32);
-                let v = 0.5 + (ombra * 0.75).clamp(-0.5, 0.5);
-                ris.luce[k] = (v * 254.0) as u8 + 1;
-                ris.bosco[k] = o.bosco.get(j * w + i).copied().unwrap_or(0);
             }
         }
     }
     ris
 }
 
-impl Atlante {
-    /// Da chiamare fuori dal filo principale: mezzo secondo per regione. `lago` dice come si chiama l'acqua in un punto.
-    pub fn nuovo(mag: Magazzino, lago: impl Fn(f64, f64) -> Option<String>) -> Self {
-        let mut a = Self {
-            strade: Vec::new(),
-            celle: HashMap::new(),
-            verdi: Vec::new(),
-            acque: Vec::new(),
-            fiumi: Vec::new(),
-            ferrovie: Vec::new(),
-            funivie: Vec::new(),
-            luoghi: Vec::new(),
-            zone: Vec::new(),
-            interesse: Vec::new(),
-            laghi: Vec::new(),
-            quartieri: Vec::new(),
-            rilievo: ombreggia(&mag),
-            ricerca: Vec::new(),
-            limiti: [f64::MAX, f64::MIN, f64::MAX, f64::MIN],
-            case: Mutex::new(HashMap::new()),
-            mag: mag.clone(),
-        };
-        // la via più lunga con ogni nome porta la ricerca al posto giusto
-        let mut vie: HashMap<Arc<str>, (f32, [f32; 2])> = HashMap::new();
-        for r in mag.regioni() {
+impl Parte {
+    fn nuova(mag: &Magazzino, r: &RegioneViva, lago: impl Fn(f64, f64) -> Option<String>) -> Self {
             let g = &r.regione;
-            let l = &mut a.limiti;
-            *l = [
-                l[0].min(g.area[0]),
-                l[1].max(g.area[1]),
-                l[2].min(g.area[2]),
-                l[3].max(g.area[3]),
-            ];
-            // ogni regione disegna solo ciò che è suo: ai margini ci sono le stesse cose della vicina
-            let mio = |x: f32, z: f32| {
-                mag.regione_di(IdTassello::che_contiene(f64::from(x), f64::from(z)))
-                    .is_some_and(|p| Arc::ptr_eq(&p, r))
+            let mut a = Self {
+                area: g.area,
+                rilievo: ombreggia(&g.lontano),
+                ..Default::default()
             };
+            // ogni regione disegna solo ciò che è suo: ai margini ci sono le stesse cose della vicina
+            let mio = |x: f32, z: f32| mag.e_di(r.numero, f64::from(x), f64::from(z));
             let mia_cella =
                 |c: (i32, i32)| mio((c.0 as f32 + 0.5) * CELLA, (c.1 as f32 + 0.5) * CELLA);
             for s in g.strade.iter().chain(&g.pedonali) {
@@ -281,7 +295,7 @@ impl Atlante {
                     .sum();
                 let mezzo = punti[punti.len() / 2];
                 if !nome.is_empty() && mio(mezzo[0], mezzo[1]) {
-                    let v = vie.entry(nome.clone()).or_insert((0.0, mezzo));
+                    let v = a.vie.entry(nome.clone()).or_insert((0.0, mezzo));
                     if lunga > v.0 {
                         *v = (lunga, mezzo);
                     }
@@ -301,20 +315,20 @@ impl Atlante {
                     } else {
                         format!("{che}, {nome}")
                     };
-                    a.interesse.push(PuntoInteresse {
+                    a.interesse.push(Arc::new(PuntoInteresse {
                         tipo,
                         nome,
                         posto: mezzo,
-                    });
+                    }));
                 }
-                a.strade.push(StradaMappa {
+                a.strade.push(Arc::new(StradaMappa {
                     r: q,
                     classe: classe(s.tipo),
                     ponte: s.ponte,
                     galleria: s.galleria,
                     nome,
                     punti,
-                });
+                }));
             }
             for v in &g.aree {
                 let tipo = match v.tipo.as_str() {
@@ -344,14 +358,16 @@ impl Atlante {
                         1.2,
                     ));
                 }
-                a.verdi.push((tipo, p));
+                a.verdi.push(Arc::new((tipo, p)));
             }
             a.acque
-                .extend(g.specchi.iter().map(|s| poligono(&s.contorno, &s.buchi)));
-            let linea = |punti: Vec<[f32; 2]>, largo: f32| Percorso {
-                r: riquadro(&punti),
-                largo,
-                punti,
+                .extend(g.specchi.iter().map(|s| Arc::new(poligono(&s.contorno, &s.buchi))));
+            let linea = |punti: Vec<[f32; 2]>, largo: f32| {
+                Arc::new(Percorso {
+                    r: riquadro(&punti),
+                    largo,
+                    punti,
+                })
             };
             a.fiumi
                 .extend(g.fiumi.iter().map(|f| linea(piatti(&f.punti), f.larghezza)));
@@ -377,11 +393,11 @@ impl Atlante {
                         } else {
                             f.nome.as_str()
                         };
-                        a.interesse.push(PuntoInteresse {
+                        a.interesse.push(Arc::new(PuntoInteresse {
                             tipo: Interesse::Stazione,
                             nome: format!("{nome} ({dove})"),
                             posto: q,
-                        });
+                        }));
                     }
                 }
                 if !f.nome.is_empty() && mio(p[0][0], p[0][1]) {
@@ -414,64 +430,135 @@ impl Atlante {
                     l.z,
                     scala,
                 ));
-                a.luoghi.push(NomeLuogo {
+                a.luoghi.push(Arc::new(NomeLuogo {
                     nome: l.nome.clone(),
                     ordine,
                     posto: [l.x as f32, l.z as f32],
-                });
+                }));
             }
             for z in &g.zone {
                 let e = z.etichetta;
-                // la stessa valle può stare in due regioni: il nome si scrive una volta sola
-                let gia = a.zone.iter().any(|x| x.nome == z.nome);
-                if !gia {
-                    a.ricerca
-                        .push(Luogo::nuovo(&z.nome, "Zona", 0, e[0], e[1], 0.09));
-                }
-                a.zone.push(NomeZona {
-                    nome: if gia { String::new() } else { z.nome.clone() },
+                a.zone.push(Arc::new(NomeZona {
+                    nome: z.nome.clone(),
                     posto: [e[0] as f32, e[1] as f32],
                     verticale: z.verticale,
                     confini: confini_veri(&piatti(&z.contorno), &g.area.map(|v| v as f32), mio),
-                });
+                }));
             }
-            a.quartieri.push((g.cuore, g.urbano.clone()));
-        }
+            a.quartieri = Some(Arc::new((g.cuore, g.urbano.clone())));
         // i laghi grandi portano il loro nome; ai margini tra due regioni una volta sola
-        let mut grandi: Vec<&Poligono> = a.acque.iter().filter(|l| area(&l.r) > 3e5).collect();
+        let acque = a.acque.clone();
+        let mut grandi: Vec<&Arc<Poligono>> = acque.iter().filter(|l| area(&l.r) > 3e5).collect();
         grandi.sort_by(|x, y| area(&y.r).total_cmp(&area(&x.r)));
         for l in grandi {
             if let Some(p) = punto_interno(&l.anelli[0], &l.r)
                 && let Some(nome) = lago(f64::from(p[0]), f64::from(p[1]))
                 && !a.laghi.iter().any(|x| x.1 == nome)
             {
-                a.ricerca.push(Luogo::nuovo(
-                    &nome,
-                    "Lago",
-                    3,
-                    f64::from(p[0]),
-                    f64::from(p[1]),
-                    0.12,
-                ));
                 a.laghi.push((p, nome));
             }
         }
+        a
+    }
+}
+
+impl Atlante {
+    /// Le regioni caricate adesso. Da chiamare fuori dal filo principale: qualche decimo di secondo per ogni regione che
+    /// `prima` non aveva. `lago` dice come si chiama l'acqua in un punto.
+    pub fn nuovo(mag: Magazzino, prima: Option<&Atlante>, lago: impl Fn(f64, f64) -> Option<String>) -> Self {
+        let parti: Vec<(usize, Arc<Parte>)> = mag
+            .regioni()
+            .iter()
+            .map(|r| {
+                let gia = prima.and_then(|a| a.parti.iter().find(|p| p.0 == r.numero));
+                let p = gia.map_or_else(|| Arc::new(Parte::nuova(&mag, r, &lago)), |p| p.1.clone());
+                (r.numero, p)
+            })
+            .collect();
+        let mut a = Self {
+            strade: Vec::new(),
+            celle: HashMap::new(),
+            verdi: Vec::new(),
+            acque: Vec::new(),
+            fiumi: Vec::new(),
+            ferrovie: Vec::new(),
+            funivie: Vec::new(),
+            luoghi: Vec::new(),
+            zone: Vec::new(),
+            interesse: Vec::new(),
+            laghi: Vec::new(),
+            quartieri: Vec::new(),
+            rilievo: unisci_rilievi(&parti.iter().map(|p| &p.1.rilievo).collect::<Vec<_>>()),
+            ricerca: Vec::new(),
+            limiti: [f64::MAX, f64::MIN, f64::MAX, f64::MIN],
+            case: prima.map_or_else(Arc::default, |p| p.case.clone()),
+            mag,
+            parti: Vec::new(),
+        };
+        let mut vie: HashMap<Arc<str>, (f32, [f32; 2])> = HashMap::new();
+        for (_, p) in &parti {
+            let l = &mut a.limiti;
+            *l = [
+                l[0].min(p.area[0]),
+                l[1].max(p.area[1]),
+                l[2].min(p.area[2]),
+                l[3].max(p.area[3]),
+            ];
+            let da = a.strade.len() as u32;
+            a.strade.extend(p.strade.iter().cloned());
+            for (c, v) in &p.celle {
+                a.celle.entry(*c).or_default().extend(v.iter().map(|i| i + da));
+            }
+            a.verdi.extend(p.verdi.iter().cloned());
+            a.acque.extend(p.acque.iter().cloned());
+            a.fiumi.extend(p.fiumi.iter().cloned());
+            a.ferrovie.extend(p.ferrovie.iter().cloned());
+            a.funivie.extend(p.funivie.iter().cloned());
+            a.luoghi.extend(p.luoghi.iter().cloned());
+            a.interesse.extend(p.interesse.iter().cloned());
+            a.quartieri.extend(p.quartieri.iter().cloned());
+            a.ricerca.extend(p.ricerca.iter().cloned());
+            for z in &p.zone {
+                // la stessa valle può stare in due regioni: il nome si scrive e si cerca una volta sola
+                if a.zone.iter().any(|x| x.nome == z.nome) {
+                    a.zone.push(Arc::new(NomeZona {
+                        nome: String::new(),
+                        posto: z.posto,
+                        verticale: z.verticale,
+                        confini: z.confini.clone(),
+                    }));
+                } else {
+                    let e = z.posto.map(f64::from);
+                    a.ricerca.push(Luogo::nuovo(&z.nome, "Zona", 0, e[0], e[1], 0.09));
+                    a.zone.push(z.clone());
+                }
+            }
+            for (posto, nome) in &p.laghi {
+                if !a.laghi.iter().any(|x| x.1 == *nome) {
+                    let e = posto.map(f64::from);
+                    a.ricerca.push(Luogo::nuovo(nome, "Lago", 3, e[0], e[1], 0.12));
+                    a.laghi.push((*posto, nome.clone()));
+                }
+            }
+            for (nome, v) in &p.vie {
+                let q = vie.entry(nome.clone()).or_insert(*v);
+                if v.0 > q.0 {
+                    *q = *v;
+                }
+            }
+        }
         for (nome, (_, p)) in vie {
-            a.ricerca.push(Luogo::nuovo(
-                &nome,
-                "Strada",
-                5,
-                f64::from(p[0]),
-                f64::from(p[1]),
-                1.6,
-            ));
+            a.ricerca
+                .push(Luogo::nuovo(&nome, "Strada", 5, f64::from(p[0]), f64::from(p[1]), 1.6));
         }
         // le strade grandi si disegnano sopra: l'ordine nelle celle è quello di disegno
         for c in a.celle.values_mut() {
             c.sort_by_key(|i| a.strade[*i as usize].classe);
         }
+        a.parti = parti;
         debug!(
-            "atlante: {} strade, {} acque, {} zone, {} nomi",
+            "atlante: {} regioni, {} strade, {} acque, {} zone, {} nomi",
+            a.parti.len(),
             a.strade.len(),
             a.acque.len(),
             a.zone.len(),
@@ -491,7 +578,7 @@ impl Atlante {
         v.dedup();
         let mut s: Vec<&StradaMappa> = v
             .into_iter()
-            .map(|i| &self.strade[i as usize])
+            .map(|i| &*self.strade[i as usize])
             .filter(|s| si_toccano(&s.r, r))
             .collect();
         s.sort_by_key(|s| s.classe);
@@ -543,10 +630,12 @@ impl Atlante {
                     .collect()
             });
         let c = Arc::new(CaseTassello { case });
-        self.case
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(id, c.clone());
+        let mut tenute = self.case.lock().unwrap_or_else(PoisonError::into_inner);
+        if tenute.len() > CASE_TENUTE {
+            tenute.clear();
+        }
+        tenute.insert(id, c.clone());
+        drop(tenute);
         c
     }
 }

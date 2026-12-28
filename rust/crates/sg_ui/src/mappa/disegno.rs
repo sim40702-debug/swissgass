@@ -258,7 +258,7 @@ fn fondo(a: &Atlante, q: &Quadro, tela: &mut PixmapMut, y0: u32) {
                     .quartieri
                     .iter()
                     .find(|g| *x >= g.0[0] && *x < g.0[1] && z >= g.0[2] && z < g.0[3]);
-                if let Some((_, g)) = qui {
+                if let Some((_, g)) = qui.map(|q| &**q) {
                     // tra le celle da 80 m si sfuma: niente quadretti
                     let mut somma = [0.0f32; 5];
                     let (ux, uz) = ((x - g.x0) / 80.0 - 0.5, (z - g.z0) / 80.0 - 0.5);
@@ -499,7 +499,7 @@ fn striscia(a: &Atlante, q: &Quadro, tela: &mut PixmapMut, y0: u32) {
         }
     }
     if l(Livello::Acque) {
-        riempi(tela, a.acque.iter(), q, dy, tav.acqua, &vista);
+        riempi(tela, a.acque.iter().map(|p| &**p), q, dy, tav.acqua, &vista);
         for f in a.fiumi.iter().filter(|f| si_toccano(&f.r, &vista)) {
             let largo = (1.1 * q.punto).max(f.largo * q.scala as f32);
             traccia(
@@ -522,7 +522,7 @@ fn striscia(a: &Atlante, q: &Quadro, tela: &mut PixmapMut, y0: u32) {
     };
     strade(tela, &vis, q, dy);
     if l(Livello::Ferrovie) {
-        let v = |p: &&Percorso| si_toccano(&p.r, &vista);
+        let v = |p: &&std::sync::Arc<Percorso>| si_toccano(&p.r, &vista);
         let largo = (1.6 * q.punto).max(2.2 * q.scala as f32);
         let binari = || a.ferrovie.iter().filter(v).map(|f| f.punti.as_slice());
         traccia(tela, binari(), q, dy, tav.ferrovia, &tratto(largo, None));
