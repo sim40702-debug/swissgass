@@ -257,7 +257,7 @@ fn aggiorna(
                 .luci
                 .iter()
                 .map(|(p, l)| Negozio {
-                    p: *p,
+                    p: *p + DVec3::new(l.fuori.x as f64, 0.0, l.fuori.y as f64) * l.esce as f64,
                     fuori: l.fuori,
                     larga: l.larga,
                 })

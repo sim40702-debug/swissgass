@@ -805,10 +805,10 @@ impl Muratore<'_> {
             0.9,
         );
         let colore = *c.scegli(&[0xb8283a, 0xc8465e, 0xb03050, 0xd8d0d4]);
-        let n = (a.larga() / 0.13) as usize;
+        let n = (a.larga() / 0.2) as usize;
         for k in 0..n {
             let s = a.s[0] + 0.14 + (a.larga() - 0.28) * k as f32 / (n.max(2) - 1) as f32;
-            let r = c.tra(0.06, 0.1);
+            let r = c.tra(0.09, 0.14);
             let giu = c.tra(-0.06, 0.08);
             let v =
                 Vernice::nuova(Strato::Muschio).esa(if c.capita(0.5) { 0x42602c } else { colore });
@@ -822,7 +822,7 @@ impl Muratore<'_> {
                 -f * r,
                 &v,
                 if (e.cross(Vec3::Y)).dot(-f) > 0.0 {
-                    TUTTE
+                    0b01_1101
                 } else {
                     0
                 },
@@ -996,7 +996,7 @@ fn ringhiera(
                 1.0,
             );
         }
-        let n_sbarre = (l / if legno { 0.17 } else { 0.135 }).round().max(1.0) as usize;
+        let n_sbarre = (l / if legno { 0.17 } else { 0.155 }).round().max(1.0) as usize;
         for k in 0..=n_sbarre {
             let p = a + u * (l * k as f32 / n_sbarre as f32);
             let w = if legno { 0.03 } else { 0.0075 };

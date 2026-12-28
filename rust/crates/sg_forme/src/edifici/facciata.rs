@@ -840,9 +840,7 @@ impl Regole<'_> {
                 }
                 if let Some((largo, _)) = st.cornici {
                     a.cornice = largo;
-                    a.cimasa = st.famiglia == Famiglia::Palazzo
-                        && (p.numero == nobile || p.numero == nobile + 1)
-                        && !bagno;
+                    a.cimasa = st.famiglia == Famiglia::Palazzo && p.numero == nobile && !bagno;
                     a.timpano = st.famiglia == Famiglia::Palazzo
                         && p.numero == nobile
                         && !bagno

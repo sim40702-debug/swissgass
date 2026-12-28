@@ -29,6 +29,8 @@ pub struct Luce {
     /// Verso della strada e larghezza della vetrina, per la luce che cade a terra.
     pub fuori: Vec2,
     pub larga: f32,
+    /// Quanto più in fuori esce la luce rispetto alla lampada (gli archi di un portico).
+    pub esce: f32,
 }
 
 /// Dove finisce una casa disegnata.
@@ -802,6 +804,7 @@ impl Casa {
                 raggio: 9.0,
                 fuori: Vec2::new(t.n.x, t.n.z),
                 larga: posto,
+                esce: 0.0,
             });
         }
     }
@@ -928,6 +931,7 @@ impl Casa {
                     raggio: 8.0,
                     fuori: l.n,
                     larga: passo * 2.0,
+                    esce: 1.7,
                 });
                 k += 2;
                 if !vicino {
