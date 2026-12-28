@@ -158,6 +158,53 @@
       }
     },
     {
+      "id": "viale_vicino",
+      "nome": "Viale alberato del lungolago, sotto i platani (da vicino)",
+      "x": 1247,
+      "z": 70,
+      "ora": 11,
+      "meteo": "sereno",
+      "cam": {
+        "assoluto": true,
+        "dx": -22,
+        "dy": 1.7,
+        "dz": -9,
+        "gx": -6,
+        "gy": 3.6,
+        "gz": 0
+      }
+    },
+    {
+      "id": "bosco_vicino",
+      "nome": "Bosco sopra il Lago di Vogorno, controluce (da vicino)",
+      "x": 4800,
+      "z": -3100,
+      "ora": 9,
+      "meteo": "sereno",
+      "cam": {
+        "dist": 9,
+        "alt": 1.7,
+        "ang": 215,
+        "guardaAvanti": -12,
+        "guardaAlt": 3.2
+      }
+    },
+    {
+      "id": "prato_vicino",
+      "nome": "Prato e versante di bosco a Lavertezzo (da vicino)",
+      "x": 3938,
+      "z": -10048,
+      "ora": 13,
+      "meteo": "sereno",
+      "cam": {
+        "dist": 8,
+        "alt": 1.5,
+        "ang": -70,
+        "guardaAvanti": 6,
+        "guardaAlt": 1.2
+      }
+    },
+    {
       "id": "semaforo_crepuscolo",
       "nome": "Semafori e lampioni vicino alla stazione, al crepuscolo",
       "x": 1200,

@@ -28,10 +28,10 @@ import { creaNatura } from "./istanze_natura.js";
 // erba         moltiplicatori di raggio e densita' scritti in impostazioni.js (erba, densitaErba)
 // natura       raggio in metri (0 = spenta) e densita' di massi, ghiaioni e tronchi
 export const PRESET = {
-  bassa: { dissolvenza: false, distanza: 0.7, alberi: { ricco: 0, vicino: 45, medio: 170, cespugli: 110, ombreBosco: false }, erba: { raggio: 1, densita: 1 }, natura: { raggio: 0, densita: 0 } },
-  media: { dissolvenza: true, distanza: 0.85, alberi: { ricco: 30, vicino: 75, medio: 260, cespugli: 170, ombreBosco: false }, erba: { raggio: 1.4, densita: 1.3 }, natura: { raggio: 170, densita: 0.7 } },
-  alta: { dissolvenza: true, distanza: 1, alberi: { ricco: 50, vicino: 110, medio: 350, cespugli: 230, ombreBosco: true }, erba: { raggio: 1.6, densita: 1.5 }, natura: { raggio: 260, densita: 1 } },
-  ultra: { dissolvenza: true, distanza: 1.5, alberi: { ricco: 80, vicino: 160, medio: 500, cespugli: 320, ombreBosco: true }, erba: { raggio: 1.6, densita: 1.6 }, natura: { raggio: 380, densita: 1.3 } }
+  bassa: { dissolvenza: false, distanza: 0.7, alberi: { ricco: 0, vicino: 16, medio: 60, cespugli: 60, ombreBosco: false }, erba: { raggio: 1, densita: 1 }, natura: { raggio: 0, densita: 0 } },
+  media: { dissolvenza: true, distanza: 0.85, alberi: { ricco: 10, vicino: 35, medio: 100, cespugli: 110, ombreBosco: false }, erba: { raggio: 1.4, densita: 1.3 }, natura: { raggio: 170, densita: 0.7 } },
+  alta: { dissolvenza: true, distanza: 1, alberi: { ricco: 25, vicino: 65, medio: 170, cespugli: 170, ombreBosco: true }, erba: { raggio: 1.6, densita: 1.5 }, natura: { raggio: 260, densita: 1 } },
+  ultra: { dissolvenza: true, distanza: 1.5, alberi: { ricco: 45, vicino: 110, medio: 260, cespugli: 260, ombreBosco: true }, erba: { raggio: 1.6, densita: 1.6 }, natura: { raggio: 380, densita: 1.3 } }
 };
 
 export function creaIstanze(ctx) {
