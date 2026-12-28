@@ -1,6 +1,7 @@
 //! Il veicolo che si vede: modello, parti che si muovono, luci e pilota con cinematica inversa.
 
 use crate::guida::{Guida, Muovi};
+use crate::modello::{self, Modello};
 use crate::occhio::{Inquadratura, Vista};
 use bevy::camera::visibility::NoFrustumCulling;
 use bevy::gltf::GltfAssetLabel;
@@ -33,6 +34,7 @@ struct Parti {
     stop: Vec<Handle<Carrozzeria>>,
     faro: Vec<Handle<Carrozzeria>>,
     display: Vec<Handle<Carrozzeria>>,
+    retro: Vec<Handle<Carrozzeria>>,
     pronta: bool,
     /// Movimento morbido del corpo del pilota.
     corpo: Corpo,
@@ -59,15 +61,15 @@ struct Corpo {
 #[derive(Resource, Default)]
 pub struct VeicoloPronto(pub bool);
 
-fn file_di(id: IdVeicolo) -> &'static str {
-    match id {
-        IdVeicolo::Sm450 => "moto/sm450.glb",
-        // gli altri modelli arrivano con la Tappa 2
-        _ => "moto/sm450.glb",
-    }
-}
-
-fn carica(mut commands: Commands, guida: Res<Guida>, mut parti: ResMut<Parti>, risorse: Res<AssetServer>, radice: Res<Radice>) {
+fn carica(
+    mut commands: Commands,
+    guida: Res<Guida>,
+    mut parti: ResMut<Parti>,
+    mut modello: ResMut<Modello>,
+    mut pronto: ResMut<VeicoloPronto>,
+    risorse: Res<AssetServer>,
+    radice: Res<Radice>,
+) {
     let id = guida.sim.veicolo().scheda.id;
     if parti.id == Some(id) {
         return;
@@ -75,6 +77,11 @@ fn carica(mut commands: Commands, guida: Res<Guida>, mut parti: ResMut<Parti>, r
     for e in [parti.moto, parti.pilota].into_iter().flatten() {
         commands.entity(e).despawn();
     }
+    pronto.0 = false;
+    modello.0 = modello::leggi(id).unwrap_or_else(|e| {
+        error!("{e}");
+        modello::Misure::default()
+    });
     let mut metti = |f: String| {
         commands
             .spawn((
@@ -86,7 +93,7 @@ fn carica(mut commands: Commands, guida: Res<Guida>, mut parti: ResMut<Parti>, r
             ))
             .id()
     };
-    let moto = metti(file_di(id).to_string());
+    let moto = metti(format!("{}.glb", modello::file(id)));
     let pilota = metti("moto/pilota.glb".to_string());
     commands.entity(moto).insert(CorpoMoto);
     commands.entity(pilota).insert(CorpoPilota);
@@ -103,6 +110,7 @@ fn da_standard(m: &StandardMaterial, nome: &str, comune: &Comune) -> Carrozzeria
     let luce = match nome {
         // luminanze vere in cd/m², guardate da davanti
         "luce_anteriore" => Vec3::new(1.0, 0.97, 0.92) * 9000.0,
+        "luce_giorno" => Vec3::new(1.0, 1.0, 1.0) * 5000.0,
         "luce_stop" => Vec3::new(1.0, 0.03, 0.02) * 260.0,
         "display" => Vec3::new(0.5, 0.75, 1.0) * 120.0,
         _ => Vec3::ZERO,
@@ -110,7 +118,13 @@ fn da_standard(m: &StandardMaterial, nome: &str, comune: &Comune) -> Carrozzeria
     Carrozzeria::nuovo(
         comune,
         DatiCarrozzeria {
-            colore: Vec4::new(c.red, c.green, c.blue, 1.0),
+            colore: Vec4::new(
+                c.red,
+                c.green,
+                c.blue,
+                // vetri e plexiglas: quanto coprono ciò che hanno dietro
+                if matches!(m.alpha_mode, AlphaMode::Opaque | AlphaMode::Mask(_)) { 1.0 } else { c.alpha.clamp(0.02, 0.98) },
+            ),
             finitura: Vec4::new(
                 m.perceptual_roughness,
                 m.metallic,
@@ -139,6 +153,7 @@ fn trova(
     nomi_materiali: Query<&bevy::gltf::GltfMaterialName>,
     mut nuovi: ResMut<Assets<Carrozzeria>>,
     mut pronto: ResMut<VeicoloPronto>,
+    modello: Res<Modello>,
 ) {
     let (Some(comune), false, Some(moto), Some(pilota)) = (comune, parti.pronta, parti.moto, parti.pilota) else {
         return;
@@ -162,6 +177,7 @@ fn trova(
             match nm.as_str() {
                 "luce_stop" => parti.stop.push(h.clone()),
                 "luce_anteriore" => parti.faro.push(h.clone()),
+                "luce_retromarcia" => parti.retro.push(h.clone()),
                 "display" => parti.display.push(h.clone()),
                 _ => {}
             }
@@ -169,9 +185,6 @@ fn trova(
                 .entity(e)
                 .remove::<MeshMaterial3d<StandardMaterial>>()
                 .insert((MeshMaterial3d(h), NoFrustumCulling));
-            if nm == "vetro_faro" {
-                commands.entity(e).insert(Visibility::Hidden);
-            }
             // livello di dettaglio: dal nome del nodo o del suo padre
             let sopra = padri.get(e).ok().and_then(|p| nomi.get(p.parent()).ok()).map(|n| n.as_str().to_string()).unwrap_or_default();
             for l in 0..3u8 {
@@ -196,6 +209,29 @@ fn trova(
             } else if !nome.is_empty() {
                 parti.nodi.insert(nome.clone(), (e, *t));
             }
+        }
+    }
+    // il pilota del file sta seduto sulla SM 450: ogni veicolo ha la sua posa di riposo
+    let nuove: HashMap<String, Affine3A> = modello
+        .0
+        .pilota
+        .ossa
+        .iter()
+        .map(|(n, o)| (n.clone(), Affine3A::from_rotation_translation(Quat::from_array(o.rotazione_mondo).normalize(), o.inizio.into())))
+        .collect();
+    for (n, r) in &nuove {
+        let Some(o) = parti.ossa.get(n) else { continue };
+        let sopra = o
+            .padre
+            .as_ref()
+            .and_then(|p| nuove.get(p).copied().or_else(|| parti.ossa.get(p).map(|o| o.riposo)))
+            .unwrap_or(Affine3A::IDENTITY);
+        let (scala, giro, posto) = (sopra.inverse() * *r).to_scale_rotation_translation();
+        let vecchia = o.locale.scale;
+        let _ = scala;
+        if let Some(o) = parti.ossa.get_mut(n) {
+            o.riposo = *r;
+            o.locale = Transform { translation: posto, rotation: giro, scale: vecchia };
         }
     }
     parti.pronta = true;
@@ -245,6 +281,7 @@ fn muovi(
     mut pose: Query<&mut Transform, Without<Occhio>>,
     mut celle: Query<&mut CellCoord, Without<Occhio>>,
     mut vis: Query<&mut Visibility>,
+    modello: Res<Modello>,
 ) {
     if !parti.pronta {
         return;
@@ -272,6 +309,20 @@ fn muovi(
     nodo("sterzo", &|b| Transform { rotation: b.rotation * Quat::from_rotation_y(sterzo), ..*b });
     nodo("ruota_davanti", &|b| Transform { rotation: b.rotation * Quat::from_rotation_x(posa.ruota_davanti as f32), ..*b });
     nodo("ruota_dietro", &|b| Transform { rotation: b.rotation * Quat::from_rotation_x(posa.ruota_dietro as f32), ..*b });
+    // macchina: ruote davanti sterzate, volante che gira sei volte tanto
+    for n in ["sterzo_as", "sterzo_ad"] {
+        nodo(n, &|b| Transform { rotation: b.rotation * Quat::from_rotation_y(sterzo), ..*b });
+    }
+    for (n, a) in [
+        ("ruota_as", posa.ruota_davanti),
+        ("ruota_ad", posa.ruota_davanti),
+        ("ruota_ps", posa.ruota_dietro),
+        ("ruota_pd", posa.ruota_dietro),
+    ] {
+        nodo(n, &|b| Transform { rotation: b.rotation * Quat::from_rotation_x(a as f32), ..*b });
+    }
+    nodo("volante", &|b| Transform { rotation: b.rotation * Quat::from_rotation_y(sterzo * 6.0), ..*b });
+    let auto = v.scheda.carreggiata > 0.0;
     // forcella: affonda in frenata e sulle buche
     let preme = (v.molla as f32 - v.affondamento as f32 * 0.9).clamp(-0.03, 0.14);
     nodo("forcella_bassa", &|b| Transform { translation: b.translation + Vec3::Y * preme, ..*b });
@@ -283,11 +334,11 @@ fn muovi(
     let c = &mut parti.corpo;
     let va = |a: &mut f32, b: f32, k: f32| *a += (b - *a) * (1.0 - (-dt * k).exp());
     // supermotard: il busto resta più dritto della moto e il corpo si sposta all'esterno in alto
-    va(&mut c.lato, piega.sin() * 0.16, 6.0);
-    va(&mut c.avanti, (v.affondamento as f32 * 1.6).clamp(-0.1, 0.06) - v.impennata as f32 * 0.10, 5.0);
-    let in_piedi = (v.impennata as f32).max(0.0) * 0.16 + if v.in_aria { 0.10 } else { 0.0 };
+    va(&mut c.lato, if auto { 0.0 } else { piega.sin() * 0.16 }, 6.0);
+    va(&mut c.avanti, if auto { 0.0 } else { 1.0 } * (v.affondamento as f32 * 1.6).clamp(-0.1, 0.06) - v.impennata as f32 * 0.10, 5.0);
+    let in_piedi = if auto { 0.0 } else { (v.impennata as f32).max(0.0) * 0.16 + if v.in_aria { 0.10 } else { 0.0 } };
     va(&mut c.alto, in_piedi - (v.molla as f32) * 0.5, 7.0);
-    va(&mut c.piede, if vel < 1.2 && v.caduta <= 0.0 && v.impennata < 0.05 { 1.0 } else { 0.0 }, 5.0);
+    va(&mut c.piede, if !auto && vel < 1.2 && v.caduta <= 0.0 && v.impennata < 0.05 { 1.0 } else { 0.0 }, 5.0);
     va(&mut c.sguardo, (v.sterzo_dolce as f32) * 0.5, 4.0);
     let corpo = *c;
     let volo = posa.pilota.is_some();
@@ -302,12 +353,13 @@ fn muovi(
         *t = Transform::from_translation(s - g * bacino).with_rotation(g);
     }
     if !volo {
-        posa_pilota(parti, &mut pose, &corpo, sterzo, piega);
+        posa_pilota(parti, &mut pose, &corpo, sterzo, if auto { 0.0 } else { piega }, &modello.0);
     }
 
     // --- livelli di dettaglio e visibilità
     let d = inq.occhio.distance(DVec3::from(posa.posizione)) as f32;
-    let livello = if d < 14.0 { 0 } else if d < 50.0 { 1 } else { 2 };
+    let [l0, l1] = modello.0.distanze_lod;
+    let livello = if d < l0 { 0 } else if d < l1 { 1 } else { 2 };
     let casco = *vista == Vista::Casco && inq.segue && !volo;
     for (l, pil, e) in &parti.livelli {
         if let Ok(mut x) = vis.get_mut(*e) {
@@ -317,7 +369,7 @@ fn muovi(
     }
 }
 
-fn posa_pilota(parti: &Parti, pose: &mut Query<&mut Transform, Without<Occhio>>, c: &Corpo, sterzo: f32, piega: f32) {
+fn posa_pilota(parti: &Parti, pose: &mut Query<&mut Transform, Without<Occhio>>, c: &Corpo, sterzo: f32, piega: f32, misure: &modello::Misure) {
     let ossa = &parti.ossa;
     let Some(bacino) = ossa.get("bacino") else { return };
     // rotazioni e posizioni nuove nello spazio del modello
@@ -349,8 +401,11 @@ fn posa_pilota(parti: &Parti, pose: &mut Query<&mut Transform, Without<Occhio>>,
     }
     // mani sul manubrio (che gira) e piedi sulle pedane
     let perno = parti.nodi.get("sterzo").map_or((Vec3::ZERO, Quat::IDENTITY), |(_, t)| (t.translation, t.rotation));
-    let gira = |p: Vec3| perno.0 + perno.1 * Quat::from_rotation_y(sterzo) * perno.1.inverse() * (p - perno.0);
-    let giro_mano = perno.1 * Quat::from_rotation_y(sterzo) * perno.1.inverse();
+    // in macchina le mani seguono il volante fino a un quarto di giro, poi lo lasciano scorrere
+    let (centro, giro_mano) = misure
+        .giro_volante((sterzo * 6.0).clamp(-1.5, 1.5))
+        .unwrap_or((perno.0, perno.1 * Quat::from_rotation_y(sterzo) * perno.1.inverse()));
+    let gira = |p: Vec3| centro + giro_mano * (p - centro);
     for (l, segno) in [("s", -1.0f32), ("d", 1.0)] {
         let n = |b: &str| format!("{b}_{l}");
         let trova = |b: &str| ossa.get_key_value(n(b).as_str());
@@ -410,7 +465,16 @@ fn posa_pilota(parti: &Parti, pose: &mut Query<&mut Transform, Without<Occhio>>,
 }
 
 /// Faro, stop e strumenti.
-fn luci(guida: Res<Guida>, amb: Res<Ambiente>, parti: Res<Parti>, mut mat: ResMut<Assets<Carrozzeria>>, mut gpu: ResMut<AmbienteGpu>, mut stato: Local<(f32, f32)>) {
+fn luci(
+    guida: Res<Guida>,
+    amb: Res<Ambiente>,
+    parti: Res<Parti>,
+    modello: Res<Modello>,
+    mut mat: ResMut<Assets<Carrozzeria>>,
+    mut gpu: ResMut<AmbienteGpu>,
+    mut stato: Local<(f32, f32)>,
+    mut indietro: Local<Option<bool>>,
+) {
     if !parti.pronta {
         return;
     }
@@ -427,16 +491,25 @@ fn luci(guida: Res<Guida>, amb: Res<Ambiente>, parti: Res<Parti>, mut mat: ResMu
             }
         }
     }
+    let retro = v.velocita < -0.3;
+    if *indietro != Some(retro) {
+        *indietro = Some(retro);
+        for h in &parti.retro {
+            if let Some(mut m) = mat.get_mut(h) {
+                m.dati.luce = (Vec3::ONE * if retro { 4000.0 } else { 0.0 }).extend(m.dati.luce.w);
+            }
+        }
+    }
     // il faro è acceso anche di giorno, ma illumina la strada solo quando è buio
     let posa = guida.sim.posa();
     let q = posa.quaternione();
     let g = Quat::from_xyzw(q[0] as f32, q[1] as f32, q[2] as f32, q[3] as f32) * Quat::from_rotation_y(posa.sterzo as f32 * 0.8);
     let o = DVec3::new(gpu.origine.x as f64, gpu.origine.y as f64, gpu.origine.z as f64);
-    let p = (DVec3::from(posa.posizione) - o).as_vec3() + g * Vec3::new(0.0, 0.872, -0.70);
+    let p = (DVec3::from(posa.posizione) - o).as_vec3() + g * (modello.0.faro() + Vec3::NEG_Z * 0.06);
     let dir = g * Vec3::new(0.0, -0.02, -1.0).normalize();
     let espo = gpu.sh[2].w;
     // 22 000 candele al centro del fascio
-    let forza = if v.caduta > 0.0 { 0.0 } else { 30_000.0 * buio * espo };
+    let forza = if v.caduta > 0.0 { 0.0 } else { 30_000.0 * if v.scheda.carreggiata > 0.0 { 1.7 } else { 1.0 } * buio * espo };
     gpu.faro_pos = p.extend(forza);
     gpu.faro_dir = dir.extend(gpu.faro_dir.w);
 }
@@ -446,6 +519,7 @@ pub struct VeicoloPlugin;
 impl Plugin for VeicoloPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Parti>()
+            .init_resource::<Modello>()
             .init_resource::<VeicoloPronto>()
             .add_systems(Update, (carica, trova).chain().before(Muovi))
             .add_systems(Update, muovi.after(Muovi).after(trova))

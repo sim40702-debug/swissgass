@@ -103,6 +103,7 @@ pub struct Rullino {
     cartella: PathBuf,
     misura: UVec2,
     attesa: u32,
+    veicolo: sg_fisica::IdVeicolo,
     attuale: usize,
     contati: u32,
     in_corso: bool,
@@ -145,6 +146,7 @@ impl Rullino {
             cartella: o.cartella.clone(),
             misura: o.misura,
             attesa: o.attesa,
+            veicolo: sg_fisica::IdVeicolo::da_sigla(&o.scelte.partita.veicolo).unwrap_or(sg_fisica::IdVeicolo::Sm450),
             attuale: 0,
             contati: 0,
             in_corso: false,
@@ -237,7 +239,7 @@ pub fn gira(
         amb.realistico = !s.meteo.starts_with("neve");
         guida.attiva = false;
         // ogni foto comincia con una moto intera: niente ferite della scena di prima
-        guida.sim = sg_fisica::Simulatore::new(sg_fisica::IdVeicolo::Sm450, 1);
+        guida.sim = sg_fisica::Simulatore::new(r.veicolo, 1);
         let Some(q) = metti_su_strada(&mut guida, &mut suolo, &mag, s.x, s.z) else {
             error!("{}: nessuna strada vicina", s.id);
             r.attuale += 1;

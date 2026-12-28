@@ -5,6 +5,7 @@ pub mod contorno;
 pub mod diagnosi;
 pub mod guida;
 pub mod interfaccia;
+pub mod modello;
 pub mod occhio;
 pub mod percorsi;
 pub mod qualita;

@@ -53,5 +53,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) davanti: bool) -> @location
         s.luce_propria += base * (mix(65.0, 240.0, su * su) * 0.3183 * esposizione() * b * s.ao);
         s.ao *= 1.0 - b;
     }
+    let copre = dati.colore.w;
+    if copre < 0.99 {
+        s.colore *= copre;
+        s.ruvido = min(s.ruvido, 0.08);
+        let c = colore_finale(s);
+        let f = 0.04 + 0.96 * pow(1.0 - satura(dot(s.ng, s.v)), 5.0);
+        return vec4(c.rgb, copre + (1.0 - copre) * f);
+    }
     return colore_finale(s);
 }
