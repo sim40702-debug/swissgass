@@ -122,6 +122,27 @@ fn fragment(in: VertexOutput, @builtin(front_facing) davanti: bool) -> @location
             c = mix(c, vec3(0.62, 0.52, 0.38) * (0.8 + 0.2 * sin(in.uv.x * 70.0)), tenda * 0.8);
             let nv = satura(dot(s.ng, s.v));
             s.luce_propria = c * (0.7 + 0.3 * rumore4(in.uv * 0.09).x) * (7.0 * buio * espo * (0.3 + 0.7 * nv));
+        } else if tinta && strato == 1 {
+            // parabrezza di un bus: si guarda lungo il corridoio. uv = (metri dal centro, quota)
+            let q = vec2(in.uv.x / 1.15, (in.uv.y - 1.72) / 0.95);
+            let r = max(max(abs(q.x), abs(q.y)), 0.12);
+            let fondo = 1.0 / r; // cresce verso il punto di fuga: 1 = appena dietro il vetro
+            let px = max(fwidth(fondo) * 0.6, 0.02);
+            let soffitto = step(abs(q.x), q.y);
+            let fianco = step(abs(q.y), abs(q.x));
+            // soffitto con due file di luci, fianchi con i finestrini neri fra i montanti, pavimento scuro
+            var c = vec3(0.16, 0.15, 0.14);
+            let file = smoothstep(0.12, 0.04, abs(abs(q.x) * fondo - 0.5));
+            c = mix(c, vec3(0.42, 0.42, 0.40) + vec3(1.5, 1.55, 1.6) * file, soffitto);
+            let montante = smoothstep(0.36 - px, 0.36 + px, abs(fract(fondo * 0.9) - 0.5));
+            c = mix(c, mix(vec3(0.05, 0.055, 0.07), vec3(0.40, 0.38, 0.34), montante), fianco);
+            c = mix(c, vec3(0.30, 0.29, 0.27), smoothstep(0.2, 0.13, r));
+            // cruscotto e posto di guida (a sinistra di chi guida, cioè a destra di chi guarda la fronte)
+            c = mix(c, vec3(0.03), smoothstep(1.32, 1.24, in.uv.y));
+            let sedile = max(abs(in.uv.x + 0.55) - 0.23, in.uv.y - 1.78);
+            c = mix(c, vec3(0.03, 0.035, 0.05), smoothstep(0.03, -0.03, sedile));
+            let nv = satura(dot(s.ng, s.v));
+            s.luce_propria = c * (mix(25.0, 9.0, buio) * espo * (0.25 + 0.75 * nv));
         } else if tinta {
             let y = in.uv.y;
             let z = in.uv.x;

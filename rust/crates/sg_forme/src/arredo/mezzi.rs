@@ -632,7 +632,8 @@ fn finestrini() -> Pennello {
         .con(modo::VETRO + modo::TINTA)
 }
 
-/// Vetro con una luce calda dietro (di notte): `Tessuto` = locale chiuso, gli altri strati = vettura.
+/// Vetro con una luce calda dietro (di notte): `Tessuto` = locale chiuso, `AsfaltoVecchio` = parabrezza di un bus
+/// (corridoio in profondità), gli altri strati = vettura vista di fianco.
 pub fn porta_tinta(strato: Strato) -> Pennello {
     Pennello::nuovo(strato)
         .tinto([0.012, 0.016, 0.02])
@@ -957,7 +958,14 @@ pub fn bus(b: &mut Banco, snodato: bool, liv: u8) {
         &gomma(0x101214),
         false,
     );
-    pezza(b, 1.03, &[1.03, 1.6, 2.3, 2.5], 0.01, &finestrini(), true);
+    pezza(
+        b,
+        1.03,
+        &[1.03, 1.6, 2.3, 2.5],
+        0.01,
+        &porta_tinta(Strato::AsfaltoVecchio),
+        true,
+    );
     // l'indicatore sta dietro il vetro, dritto
     b.manifesto(
         0.0,
