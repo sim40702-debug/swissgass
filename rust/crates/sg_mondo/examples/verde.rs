@@ -1,10 +1,35 @@
 //! Conta le piante attorno a un punto e quanto costa metterle: `verde CARTELLA_DATI X Z`.
 use sg_dati::coord::IdTassello;
 use sg_forme::piante::Specie;
+use sg_grafica::verde::Mazzo;
 use sg_mondo::Magazzino;
 use sg_mondo::verde_posti as posti;
 use std::collections::BTreeMap;
 use std::time::Instant;
+
+/// Piante finite su una carreggiata o in piazza, e dentro una casa: devono essere zero.
+fn fuori_posto(mag: &Magazzino, m: &Mazzo) -> [usize; 2] {
+    let mut n = [0; 2];
+    for (f, p) in m.piante() {
+        let id = IdTassello::che_contiene(p.x, p.z);
+        let Some(r) = mag.regione_di(id) else {
+            continue;
+        };
+        // gli alberi veri che stanno dentro una piazza pavimentata sono al loro posto
+        let strada =
+            r.rete.coperto(p.x, p.z, p.y, u32::MAX, 0.0, false) && !r.rete.in_piazza(p.x, p.z);
+        let casa = mag.vicinato(id).dentro_edificio(p.x, p.z, p.y + 1.0);
+        n[0] += strada as usize;
+        n[1] += casa as usize;
+        if strada || casa {
+            println!(
+                "   famiglia {f} a {:.1} {:.1} {:.1}: strada {strada} casa {casa}",
+                p.x, p.y, p.z
+            );
+        }
+    }
+    n
+}
 
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
@@ -19,7 +44,7 @@ fn main() {
         .flat_map(|s| (0..s.varianti()).map(move |_| s.chiave().to_string()))
         .chain((0..5).map(|i| format!("macchia_{i}")))
         .collect();
-    let stampa = |che: &str, pezzi: Vec<Option<sg_grafica::verde::Mazzo>>, ms: f64| {
+    let stampa = |che: &str, pezzi: Vec<Option<Mazzo>>, ms: f64| {
         let q = pezzi.len();
         let mut v: BTreeMap<&str, usize> = BTreeMap::new();
         for m in pezzi.iter().flatten() {
@@ -32,7 +57,11 @@ fn main() {
             v.values().sum::<usize>(),
             ms / q as f64
         );
-        println!("   {v:?}");
+        let male = pezzi.iter().flatten().fold([0; 2], |s, m| {
+            let n = fuori_posto(&mag, m);
+            [s[0] + n[0], s[1] + n[1]]
+        });
+        println!("   in strada {}, in casa {}  {v:?}", male[0], male[1]);
     };
     let id = IdTassello::che_contiene(x, z);
     let _ = mag.vicinato(id);

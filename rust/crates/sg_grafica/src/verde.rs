@@ -311,6 +311,13 @@ impl Mazzo {
             .collect();
         Self { angolo, blocchi }
     }
+    /// Famiglia e posizione vera di ogni pianta (per le prove).
+    pub fn piante(&self) -> impl Iterator<Item = (u8, DVec3)> + '_ {
+        self.blocchi
+            .iter()
+            .flat_map(|(_, v)| v)
+            .map(|i| (i.famiglia(), self.angolo + i.xyz().as_dvec3()))
+    }
     /// Quante piante di ogni famiglia.
     pub fn conta(&self) -> Vec<(u8, usize)> {
         let mut v: std::collections::BTreeMap<u8, usize> = Default::default();
@@ -607,9 +614,9 @@ fn famiglia_gpu(p: &Piante, i: usize, file: Option<&Immagini>, q: &QualitaVerde)
             _ => {
                 // l'immagine lontana arriva più vicina negli alberi piccoli
                 [
-                    30.0 * d * k.max(0.4),
-                    78.0 * d * k.max(0.45),
-                    165.0 * d * k.max(0.45),
+                    25.0 * d * k.max(0.4),
+                    62.0 * d * k.max(0.45),
+                    132.0 * d * k.max(0.45),
                     if immagine[0] >= 0.0 {
                         if m.altezza < 6.0 {
                             q.alberi * 0.35
@@ -1802,5 +1809,80 @@ impl Plugin for VerdePlugin {
                     .in_set(RenderGraphSystems::Render),
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod prove {
+    use super::*;
+
+    #[test]
+    fn istanza_va_e_torna() {
+        let p = Vec3::new(123.4, 456.7, 499.9);
+        let i = Istanza::pianta(77, p, 0.25, 1.0, 1.2, 0.5, 0.5, 0.3);
+        assert_eq!(i.famiglia(), 77);
+        assert!((i.xyz() - p).length() < 0.02);
+        let z = Istanza::zolla(5, p, Vec2::new(-0.5, 1.5), 1.0, 7, 0.2, 0.9);
+        let salita = |b: u32| (b as f32 / 255.0 - 0.50196) * 4.0;
+        assert!((salita(z.b & 255) + 0.5).abs() < 0.02);
+        assert!((salita((z.b >> 8) & 255) - 1.5).abs() < 0.02);
+    }
+
+    #[test]
+    fn i_blocchi_si_prendono_e_si_restituiscono() {
+        let mut v = Verde::default();
+        let liberi = v.blocchi_liberi.len();
+        let piante: Vec<Istanza> = (0..200)
+            .map(|i| {
+                Istanza::pianta(
+                    0,
+                    Vec3::new(i as f32, 300.0, 5.0),
+                    0.0,
+                    1.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                )
+            })
+            .collect();
+        let n = v
+            .metti(Mazzo::nuovo(DVec3::ZERO, &piante))
+            .expect("c'è posto");
+        assert_eq!((v.quante, liberi - v.blocchi_liberi.len()), (200, 4));
+        v.togli(n);
+        assert_eq!((v.quante, v.blocchi_liberi.len()), (0, liberi));
+    }
+
+    #[test]
+    fn stagioni() {
+        // 23 agosto: estate piena
+        assert_eq!(stagione(235.0), Vec3::ZERO);
+        // gennaio: spogli; fine ottobre: colori ma foglie ancora sui rami
+        assert!(stagione(15.0).y > 0.9);
+        let ottobre = stagione(300.0);
+        assert!(ottobre.x > 0.8 && ottobre.y < 0.05);
+        assert!(stagione(120.0).z > 0.9);
+    }
+
+    #[test]
+    fn le_famiglie_stanno_nel_byte_e_hanno_una_forma() {
+        let p = Piante::pronte();
+        assert!(p.misure.len() < 256);
+        for s in Specie::TUTTE {
+            for v in 0..s.varianti() {
+                let f = Famiglia::di(*s, v) as usize;
+                assert_eq!(p.specie[f], Some(*s));
+                assert!(p.forme[f].iter().all(|q| q.indici > 0), "{s:?}");
+            }
+        }
+        // tutta la vegetazione in memoria sta larga nei 250 MB
+        let byte = p.vertici.len() * size_of::<VerticeGpu>() + p.indici.len() * 4;
+        println!(
+            "forme: {} vertici, {:.1} MB",
+            p.vertici.len(),
+            byte as f64 / 1e6
+        );
+        assert!(byte < 40_000_000);
     }
 }

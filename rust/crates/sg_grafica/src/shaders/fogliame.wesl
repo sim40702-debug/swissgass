@@ -1,6 +1,6 @@
 // Vegetazione: colore e luce. La profondità è già decisa: ogni punto passa di qui una volta sola.
 import package::shaders::mondo::{amb, satura, quota, rumore4_livello, ripeti, fermo, puntini, luce_volta, luci_accese, aria, PI, mat_colore, caso1};
-import package::shaders::luce::{Punto, punto_nuovo, colore_finale, bagna, visibilita, una_luce, lampade, faro_moto, ambiente_brdf};
+import package::shaders::luce::{Punto, punto_nuovo, colore_finale, bagna, visibilita, lampade, faro_moto, ambiente_brdf};
 import package::shaders::strati::{leggi, leggi_vario, terna, mescola_altezza};
 import package::shaders::suolo::{strati, foto, lontano, FINESTRA, quanta_neve, PRATO, PRATO_ALTO, MUSCHIO, ROCCIA, colore_medio};
 import package::shaders::verde::{Vertice, Pianta, Famiglia, posa, gen, famiglie, leggi_pianta, scegli_immagine, LEGNO, FOGLIA, FILO, IMMAGINE};
@@ -111,25 +111,40 @@ fn vertex(v: Vertice) -> Uscita {
     return o;
 }
 
+/// Il sole su una foglia: diffusa un po' avvolgente, luce che attraversa, lucido tenue. Niente Fresnel radente: su migliaia di
+/// foglie girate a caso diventerebbe un velo bianco controluce.
+fn sole_su_foglia(s: Punto, l: vec3<f32>, e: vec3<f32>) -> vec3<f32> {
+    let nl = dot(s.n, l);
+    let davanti = satura((nl + 0.15) / 1.15);
+    let dietro = pow(satura(dot(-s.v, l)), 5.0);
+    let attraversa = satura((0.55 - nl) / 1.55) * 0.75 + 0.9 * dietro;
+    let nh = satura(dot(s.n, normalize(l + s.v)));
+    let a = s.ruvido * s.ruvido;
+    let d = (nh * a * a - nh) * nh + 1.0;
+    let lucido = 0.035 * a * a / (PI * d * d) * 0.5 * satura(nl * 2.0);
+    return (s.colore / PI * davanti + s.passa / PI * attraversa + vec3(lucido)) * e;
+}
+
 /// Luce sulle foglie: come `illumina`, ma il riflesso è quello diffuso della volta (una foglia è ruvida) e costa la metà.
 /// `chiuso` = quanto il punto sta dentro la chioma: dove non ci sono più le ombre vere fa ombra lui.
-fn luce_foglia(s: Punto, chiuso: f32) -> vec3<f32> {
+fn luce_foglia(s: Punto, chiuso: f32, scosta: f32) -> vec3<f32> {
     let l = amb.luce_dir.xyz;
     let d = distance(s.p, view.world_position);
-    let vis = visibilita(s.p, normalize(s.n * 0.4 + l), s.pixel, true);
+    // si guarda l'ombra un po' più verso il sole: una foglia del guscio non si fa ombra con la carta accanto
+    let vis = visibilita(s.p + l * scosta, normalize(s.n * 0.4 + l), s.pixel, true);
     let lontano = smoothstep(gen.misure.z * 0.75, gen.misure.z, d);
     let sole = vis.sole * mix(1.0, smoothstep(0.05, 0.62, 1.0 - chiuso), 0.25 + 0.75 * lontano);
     let f0 = vec3(0.16 * s.riflettanza * s.riflettanza);
-    var c = una_luce(s, f0 * (0.25 + 0.75 * satura(dot(s.n, s.v) * 1.6)), s.colore, l, amb.luce.rgb * sole, 0.02);
+    var c = sole_su_foglia(s, l, amb.luce.rgb * sole);
     // la mappa della visibilità conta le chiome come piene: per le foglie stesse sarebbe buio due volte
-    let aperto = mix(vis.cielo, 1.0, 0.35);
+    let aperto = mix(vis.cielo, 1.0, 0.5);
     let cielo = aperto * s.ao;
     let volta = luce_volta(s.n);
     let sole_a_terra = amb.luce.rgb * max(l.y, 0.0) / PI;
     let sopra = luce_volta(vec3(0.0, 1.0, 0.0));
     // dentro una chioma la luce rimbalza verde da foglia a foglia
     let rimbalzo = (sole_a_terra * vis.attorno + sopra * vis.cielo) * vec3(0.15, 0.16, 0.10) * (0.35 + 0.65 * satura(0.55 - 0.45 * s.n.y)) * (0.35 + 0.65 * s.ao);
-    let tra_foglie = amb.luce.rgb / PI * (vis.sole * 0.6 + vis.attorno * 0.4) * (s.colore + s.passa * 0.6) * 0.22;
+    let tra_foglie = amb.luce.rgb / PI * (vis.sole * 0.6 + vis.attorno * 0.4) * (s.colore + s.passa * 0.7) * 0.42 * (0.4 + 0.6 * s.ao);
     c += s.colore * (volta * cielo + rimbalzo + tra_foglie);
     c += s.passa * luce_volta(-s.n) * cielo * 0.6;
     // una chioma non ha un bordo liscio: niente alone chiaro di Fresnel sui contorni
@@ -182,6 +197,7 @@ fn fragment(in: Uscita) -> @location(0) vec4<f32> {
         return colore_finale(s);
     }
     var chiuso = 1.0 - in.tinta.a;
+    var scosta = 0.0;
     if in.che.y == FOGLIA {
         let c = textureSampleBias(carte, camp, in.uv, i32(in.che.x), view.mip_bias);
         let r = textureSampleBias(carte_rilievo, camp, in.uv, i32(in.che.x), view.mip_bias);
@@ -190,12 +206,13 @@ fn fragment(in: Uscita) -> @location(0) vec4<f32> {
         let secca = in.autunno.a * satura(r.b * 4.0);
         col = mix(col, in.autunno.rgb * (0.45 + 0.8 * satura(dot(c.rgb, LUMA) / 0.055)) * in.tinta.g, secca);
         let xy = r.rg * 2.0 - 1.0;
-        s.n = normalize(terna(n0, in.p, in.uv) * vec3(xy * vec2(1.0, -1.0) * 0.8, 1.0));
-        s.passa = col * vec3(1.05, 1.25, 0.55) * r.b * 1.25;
+        s.n = normalize(terna(n0, in.p, in.uv) * vec3(xy * vec2(1.0, -1.0) * 1.15, 1.0));
+        s.passa = col * vec3(1.02, 1.06, 0.66) * r.b * 1.12;
         s.colore = innevata(col, neve * smoothstep(0.1, 0.7, n0.y) * 0.85);
         s.ruvido = 0.62;
         s.riflettanza = 0.42;
-        s.ao = in.tinta.a * mix(0.55, 1.0, r.a);
+        s.ao = in.tinta.a * mix(0.45, 1.0, r.a);
+        scosta = 0.75;
     } else if in.che.y == FILO {
         let col = mix(in.tinta.rgb, in.autunno.rgb, in.autunno.a);
         s.colore = innevata(col, neve);
@@ -221,7 +238,7 @@ fn fragment(in: Uscita) -> @location(0) vec4<f32> {
         col = mix(col, in.autunno.rgb * (0.45 + 0.8 * satura(dot(c.rgb, LUMA) / 0.055)) * in.tinta.g, secca);
         // d'inverno i rami spogli: grigio bruno
         col = mix(col, vec3(0.055, 0.046, 0.038), gen.stagione.y * step(0.01, in.autunno.a) * 0.9);
-        s.passa = col * vec3(1.05, 1.25, 0.55) * r.b * 1.1;
+        s.passa = col * vec3(1.02, 1.06, 0.66) * r.b * 1.0;
         s.colore = innevata(col, neve * smoothstep(0.1, 0.8, s.n.y) * 0.8);
         s.ruvido = 0.7;
         s.riflettanza = 0.35;
@@ -234,5 +251,5 @@ fn fragment(in: Uscita) -> @location(0) vec4<f32> {
     let b = amb.suolo.x * (1.0 - neve);
     s.colore *= mix(1.0, 0.78, b);
     s.ruvido = mix(s.ruvido, 0.34, b * 0.8);
-    return vec4(min(aria(luce_foglia(s, chiuso), s.p), vec3(600.0)), 1.0);
+    return vec4(min(aria(luce_foglia(s, chiuso, scosta), s.p), vec3(600.0)), 1.0);
 }

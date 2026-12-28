@@ -418,7 +418,10 @@ fn cresci(s: Specie, r: &Ritratto, variante: usize, caso: &mut Caso) -> Impalcat
     // masse di foglie dentro la sagoma, soprattutto verso l'esterno
     let mut masse: Vec<(Vec3, f32)> = Vec::new();
     let fuori_asse = Vec3::new(caso.tra(-1.0, 1.0), 0.0, caso.tra(-1.0, 1.0)) * raggio * 0.12;
-    let lobi = (caso.tra(0.0, 6.28), caso.tra(0.0, 6.28));
+    let lobi = (
+        caso.tra(0.0, std::f32::consts::TAU),
+        caso.tra(0.0, std::f32::consts::TAU),
+    );
     let mut prove = 0;
     while masse.len() < r.masse && prove < 4000 {
         prove += 1;
@@ -634,7 +637,7 @@ pub(super) fn livelli(
             (0.016, 9, 1),
             (0.045f32.min(grosso * 0.3), 5, 3),
             (0.10f32.min(grosso * 0.6), 4, 5),
-            (0.10f32.min(grosso * 0.6), 4, 6),
+            (0.12f32.min(grosso * 0.7), 3, 8),
         ]
     };
     let n = i.carte.len();
@@ -673,8 +676,8 @@ pub(super) fn livelli(
             }
             // solo per le mappe di ombra: metà delle foglie basta a fermare il sole e costa la metà dei punti
             3 => {
-                let quante = ((n as f32 * if aghi { 0.085 } else { 0.058 }) as usize).max(10);
-                let c = dirada(&i.carte, quante, if basso { 2.8 } else { 2.6 }, &mut c2);
+                let quante = ((n as f32 * if aghi { 0.062 } else { 0.042 }) as usize).max(10);
+                let c = dirada(&i.carte, quante, 3.0, &mut c2);
                 metti(&mut f, &c, &massa, Carte::Piatte, gonfia, i.altezza);
             }
             _ => {

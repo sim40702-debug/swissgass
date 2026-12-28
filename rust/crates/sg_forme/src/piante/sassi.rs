@@ -93,7 +93,7 @@ fn masso(variante: usize, c: &mut Caso) -> Vec<FormaVerde> {
         .map(|i| {
             (
                 super::chioma::sfera(c) * (2.0 + i as f32 * 1.7),
-                c.tra(0.0, 6.28),
+                c.tra(0.0, std::f32::consts::TAU),
                 0.035 / (1.0 + i as f32 * 0.6),
             )
         })

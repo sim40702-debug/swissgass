@@ -784,18 +784,14 @@ pub fn disegna(r: Rametto) -> (Quadro, Quadro) {
             }
         }
         Rametto::Spiga => {
-            for k in 0..3 {
-                let x = c.tra(-0.12, 0.12);
+            for k in 0..2 {
+                let x = c.tra(-0.2, 0.2);
                 let a = Vec3::new(x * l, 0.0, 0.0);
-                let b = Vec3::new(
-                    (x + c.tra(-0.18, 0.18)) * l,
-                    h * (0.97 - 0.12 * k as f32),
-                    0.0,
-                );
-                d.legno(a, b, 0.0011, 0.0007, [0.10, 0.10, 0.04]);
+                let b = Vec3::new((x + c.tra(-0.2, 0.2)) * l, h * (0.97 - 0.2 * k as f32), 0.0);
+                d.legno(a, b, 0.0008, 0.0005, [0.065, 0.075, 0.032]);
                 let dir = (b - a).normalize_or(Vec3::Y);
-                for i in 0..46 {
-                    let t = 0.70 + 0.30 * i as f32 / 46.0;
+                for i in 0..26 {
+                    let t = 0.78 + 0.22 * i as f32 / 26.0;
                     let s = if i % 2 == 0 { 1.0 } else { -1.0 };
                     let v = (dir + Vec3::X * s * c.tra(0.2, 0.75)).normalize_or(dir);
                     let tinta = Tinta {
@@ -807,8 +803,8 @@ pub fn disegna(r: Rametto) -> (Quadro, Quadro) {
                         a.lerp(b, t),
                         v,
                         Vec3::Z,
-                        c.tra(0.010, 0.020) * (1.25 - t * 0.6),
-                        0.0032,
+                        c.tra(0.008, 0.015) * (1.25 - t * 0.6),
+                        0.0024,
                         0.0,
                         0.0,
                         &tinta,
@@ -891,7 +887,7 @@ fn fiore(
     cuore: [f32; 3],
     c: &mut Caso,
 ) {
-    let g = c.tra(0.0, 6.28);
+    let g = c.tra(0.0, std::f32::consts::TAU);
     let faccia = (Vec3::Z + sfera(c) * 0.55).normalize_or(Vec3::Z);
     let (u, w) = faccia.any_orthonormal_pair();
     let tinta = Tinta {
