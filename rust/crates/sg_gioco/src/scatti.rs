@@ -220,6 +220,8 @@ pub fn gira(
         // le scene con la neve della 0.18.0 sono in pianura: lì il meteo realistico era spento
         amb.realistico = !s.meteo.starts_with("neve");
         guida.attiva = false;
+        // ogni foto comincia con una moto intera: niente ferite della scena di prima
+        guida.sim = sg_fisica::Simulatore::new(sg_fisica::IdVeicolo::Sm450, 1);
         let Some(q) = metti_su_strada(&mut guida, &mut suolo, &mag, s.x, s.z) else {
             error!("{}: nessuna strada vicina", s.id);
             r.attuale += 1;

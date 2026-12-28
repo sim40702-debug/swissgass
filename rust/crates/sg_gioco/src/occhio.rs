@@ -123,7 +123,7 @@ fn trema(t: f32, k: f32) -> f32 {
 }
 
 /// Occhi del pilota rispetto alla moto (`sm450.json`), un filo più avanti per non vedere l'interno del casco.
-const OCCHI: Vec3 = Vec3::new(0.0, 1.655, -0.17);
+const OCCHI: Vec3 = Vec3::new(0.0, 1.64, 0.02);
 
 fn segui(
     tempo: Res<Time>,
@@ -161,7 +161,7 @@ fn segui(
         let su = (Vec3::Y * 0.42 + giro * Vec3::Y * 0.58).normalize();
         let testa = giro * OCCHI;
         inq.occhio = p + testa.as_dvec3();
-        let dir = giro * Vec3::new(-(v.sterzo_dolce as f32) * -0.10, -0.24, -1.0).normalize();
+        let dir = giro * Vec3::new(-(v.sterzo_dolce as f32) * -0.10, -0.27, -1.0).normalize();
         let dir = dir + Vec3::new(trema(t, 9.0), trema(t + 7.0, 11.0), 0.0) * scossa * 1.6;
         inq.guarda = inq.occhio + dir.as_dvec3();
         inq.su = su;

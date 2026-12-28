@@ -241,8 +241,8 @@
    "ora": 16,
    "meteo": "sereno",
    "moto": {
-    "kmh": 60,
-    "secondi": 1.2,
+    "kmh": 50,
+    "secondi": 1.0,
     "gas": 0.5,
     "vista": "casco"
    }
@@ -255,8 +255,8 @@
    "ora": 16,
    "meteo": "pioggia_intensa",
    "moto": {
-    "kmh": 80,
-    "secondi": 1.5,
+    "kmh": 45,
+    "secondi": 1.0,
     "gas": 0.5,
     "vista": "ruota"
    }

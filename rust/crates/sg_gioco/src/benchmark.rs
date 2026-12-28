@@ -100,6 +100,14 @@ pub struct Benchmark {
 }
 
 impl Benchmark {
+    /// Avvio da riga di comando: si parte subito e alla fine si chiude.
+    pub fn da_riga(prova: Option<Tipo>) -> Self {
+        Self {
+            richiesto: prova,
+            poi_esci: prova.is_some(),
+            ..default()
+        }
+    }
     pub fn in_corso(&self) -> bool {
         self.corso.is_some()
     }

@@ -98,11 +98,7 @@ pub fn gioca(prova: Option<crate::benchmark::Tipo>) {
     .insert_resource(crate::qualita::Scelte(Impostazioni::leggi(&sg_dati::impostazioni::file())));
     comune(&mut app);
     app.add_plugins((crate::suono::SuonoPlugin, crate::tasti::TastiPlugin))
-        .insert_resource(crate::benchmark::Benchmark {
-            richiesto: prova,
-            poi_esci: prova.is_some(),
-            ..default()
-        })
+        .insert_resource(crate::benchmark::Benchmark::da_riga(prova))
         .add_systems(PostStartup, partenza)
         .run();
 }
