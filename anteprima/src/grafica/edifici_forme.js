@@ -66,6 +66,9 @@ function forma(disegna) { const f = nuovaForma(); disegna(f); return geometria(f
 // Blocco: davanzali, stipiti, marcapiani, cornicioni, solette, zoccoli, travetti (10 triangoli)
 export function formaBlocco() { return forma(function (f) { cassa(f, -0.5, 0.5, 0, 1, 0, 1); }); }
 
+// Lo stesso blocco visto da oltre 40 m, senza le due testate (6 triangoli): fronte, sopra e sotto
+export function formaBloccoLontano() { return forma(function (f) { cassa(f, -0.5, 0.5, 0, 1, 0, 1, 1, "dl"); }); }
+
 // Pannello pieno: tutte e sei le facce (parapetti dei balconi visti da lontano)
 export function formaScatola() { return forma(function (f) { cassa(f, -0.5, 0.5, 0, 1, -0.5, 0.5, 1, "s"); }); }
 
@@ -92,7 +95,7 @@ export function formaPersiana(stecche) {
 
 // Anta vista da oltre 40 m: telaio in luce e campo un po' piu' scuro (stesso colore medio della persiana ricca)
 export function formaPersianaSemplice() {
-  return forma(function (f) { cassa(f, -0.5, 0.5, 0, 1, 0, 1, 0.84); });
+  return forma(function (f) { cassa(f, -0.5, 0.5, 0, 1, 0, 1, 0.84, "das"); });
 }
 
 // Porta d'ingresso: due ante a specchiature, sopraluce di vetro scuro e maniglia
@@ -143,7 +146,9 @@ export function formaRinghiera(bacchette) {
     cassa(f, -0.5, 0.5, 0.84, 0.865, -0.012, 0.012, 1, "l");
     for (let i = 0; i < bacchette; i++) {
       const x = -0.5 + (i + 0.5) / bacchette;
-      cassa(f, x - 0.008, x + 0.008, 0, 0.96, -0.008, 0.008, 1, "as");
+      // bacchetta a tre facce
+      const A = [x - 0.009, 0.007], B = [x + 0.009, 0.007], C = [x, -0.011];
+      for (const [p, q] of [[A, B], [B, C], [C, A]]) quad(f, [p[0], 0, p[1]], [q[0], 0, q[1]], [q[0], 0.96, q[1]], [p[0], 0.96, p[1]]);
     }
   });
 }
@@ -230,8 +235,8 @@ export function formaFiori() {
     let s = 91;
     const caso = function () { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
     const colori = [[0.09, 0.2, 0.05], [0.13, 0.27, 0.07], [0.62, 0.035, 0.05], [0.72, 0.09, 0.16]];
-    for (let i = 0; i < 34; i++) {
-      const x = caso() - 0.5, z = 0.15 + caso() * 0.9, fiore = i > 17, y = (fiore ? 0.35 : 0) + caso() * 0.55, r = fiore ? 0.05 : 0.075, a = caso() * 6.3, c = Math.cos(a) * r, d = Math.sin(a) * r * 4;
+    for (let i = 0; i < 24; i++) {
+      const x = caso() - 0.5, z = 0.15 + caso() * 0.9, fiore = i > 11, y = (fiore ? 0.35 : 0) + caso() * 0.55, r = fiore ? 0.05 : 0.075, a = caso() * 6.3, c = Math.cos(a) * r, d = Math.sin(a) * r * 4;
       const q = colori[(fiore ? 2 : 0) + (caso() < 0.5 ? 0 : 1)], h = r * 5;
       quad(f, [x - c, y, z - d], [x + c, y, z + d], [x + c * 0.7, y + h, z + d * 0.7 + 0.12], [x - c * 0.7, y + h, z - d * 0.7 + 0.12], q);
     }

@@ -13,6 +13,7 @@ import { creaMaterialePBR } from "./pbr_libreria.js";
 import { concatena, livelloPBR } from "./pbr_shader.js";
 import { effettoAttivo, livello } from "./effetti.js";
 import { aggiungiMeteo } from "../meteo_shader.js";
+import { ringhiereVere } from "../facciate.js";
 import * as F from "./edifici_forme.js";
 import { creaDisegnatore, quotaX, quotaY } from "./edifici_facciate.js";
 
@@ -22,7 +23,7 @@ import { creaDisegnatore, quotaX, quotaY } from "./edifici_facciate.js";
 export const PRESET = {
   bassa: null,
   media: { ombra: 30, ricco: 20, ringhiere: 30, vicino: 42, medio: 105, costruisci: 150, ms: 1 },
-  alta: { ombra: 42, ricco: 32, ringhiere: 50, vicino: 70, medio: 165, costruisci: 225, ms: 1.2 },
+  alta: { ombra: 36, ricco: 30, ringhiere: 48, vicino: 65, medio: 150, costruisci: 208, ms: 1.2 },
   ultra: { ombra: 65, ricco: 60, ringhiere: 90, vicino: 130, medio: 300, costruisci: 370, ms: 1.6 }
 };
 
@@ -55,8 +56,8 @@ export function creaRilievo(scena, ambiente, edifici, rigioca, suolo) {
   const TIPI = {
     vicini: [false, [[F.formaBlocco(), veste(intonaco(), 0.5)]]],
     // l'ombra solo da vicino: chi fa ombra si disegna due volte e anche alle spalle della telecamera
-    medi: [true, [[F.formaBlocco(), veste(intonaco(), 0.8)], [F.formaBlocco(), veste(intonaco(), 0.8), false]]],
-    persiane: [false, [[F.formaPersiana(16), veste(legno(), 0)], [F.formaPersianaSemplice(), veste(legno(), 0)]]],
+    medi: [true, [[F.formaBlocco(), veste(intonaco(), 0.8)], [F.formaBloccoLontano(), veste(intonaco(), 0.8), false]]],
+    persiane: [false, [[F.formaPersiana(12), veste(legno(), 0)], [F.formaPersianaSemplice(), veste(legno(), 0)]]],
     archi: [false, [[F.formaArco(px, py), veste(intonaco(), 0)]]],
     porte: [false, [[F.formaPorta(), veste(legno(), 0)]]],
     ringhiere: [false, [[F.formaRinghiera(9), veste(ferro(), 0)]]],
@@ -69,12 +70,14 @@ export function creaRilievo(scena, ambiente, edifici, rigioca, suolo) {
     tende: [false, [[F.formaTenda(), veste(telo, 0.8)]]],
     fiori: [false, [[F.formaFiori(), veste(creaMaterialePBR("fogliame", { vertexColors: true, side: THREE.DoubleSide }, { colore: 0.3 }), 0)]]]
   };
+  // "ordine": il rilievo si disegna PRIMA delle facciate. Cosi' i punti di muro che copre non si calcolano due volte (lo shader delle
+  // facciate e' il piu' caro): in Piazza Grande vale quasi tutto il costo del rilievo
   const NOMI = Object.keys(TIPI);
   for (const nome of NOMI) {
     const [ombra, livelli] = TIPI[nome];
     r.campi[nome] = creaCampo({
       nome: "rilievo " + nome, genitore: scena, ombra: ombra, scalaDistanza: false, posti: 64,
-      livelli: livelli.map(function (l) { return { forma: l[0], materiale: l[1], a: -1000, ombra: l[2] === undefined ? ombra : l[2] }; })
+      livelli: livelli.map(function (l) { return { forma: l[0], materiale: l[1], a: -1000, ordine: nome === "parapetti" ? 0 : -1, ombra: l[2] === undefined ? ombra : l[2] }; })
     });
   }
 
@@ -159,6 +162,7 @@ export function creaRilievo(scena, ambiente, edifici, rigioca, suolo) {
     r.preset = r.attivo ? p : null;
     const fino = raggioDettagli + ULTIMO, NO = [[0, -1000]];
     for (const nome of NOMI) if (nome !== "parapetti" && !r.attivo) r.campi[nome].distanze(TIPI[nome][1].length > 1 ? [[0, -1000], [0, -1000]] : NO);
+    ringhiereVere.value = r.attivo ? p.ringhiere : 0;      // le bacchette dipinte si spengono dove ci sono quelle vere
     r.campi.parapetti.distanze([[r.attivo ? p.ringhiere : 0, fino]]);
     if (!r.attivo) { for (const c of r.celle.values()) togli(c); r.daFare = []; return; }
     r.campi.vicini.distanze([[0, p.vicino]]);
