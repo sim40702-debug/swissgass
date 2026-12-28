@@ -53,6 +53,69 @@ fn scaffale(q: vec2<f32>, seme: u32, px: f32) -> vec3<f32> {
     return mix(c, vec3(0.3, 0.26, 0.22), smoothstep(0.06, 0.2, px));
 }
 
+/// Quello che sta in vetrina, su un piano vicino al vetro: manichini, cassette, pedane o cartelli.
+fn esposto(q: vec2<f32>, seme: u32, sill: f32, px: f32) -> vec4<f32> {
+    let genere = (seme >> 1u) % 4u;
+    let base = 0.34;
+    var c = vec3(0.45, 0.42, 0.37);
+    var a = riquadro(q, vec2(-1.0, 0.0), vec2(40.0, base), px);
+    if genere == 0u {
+        // manichini vestiti
+        let k = floor(q.x / 0.95);
+        let n = u32(k + 9.0) * 53u + seme;
+        let x = abs(q.x - (k + 0.5) * 0.95 - (caso1(n) - 0.5) * 0.25);
+        let y = q.y - base;
+        let sopra = tinta_merce(caso1(n + 1u), f32(seme)) * 1.2;
+        let sotto = tinta_merce(caso1(n + 2u), f32(seme) + 2.0);
+        var largo = -1.0;
+        var v = vec3(0.6, 0.52, 0.43);
+        if y < 0.78 { largo = mix(0.2, 0.13, y / 0.78) * mix(0.7, 1.25, step(0.5, caso1(n + 3u))); v = sotto; }
+        else if y < 1.3 { largo = 0.13 + 0.09 * smoothstep(0.78, 1.22, y); v = sopra; }
+        else if y < 1.36 { largo = 0.045; }
+        else if y < 1.6 { largo = sqrt(max(0.0144 - (y - 1.48) * (y - 1.48), 0.0)) * 0.85; }
+        let m = satura((largo - x) / px + 0.5) * step(0.0, y);
+        c = mix(c, v * (0.75 + 0.35 * satura(1.0 - x * 4.0)), m);
+        a = max(a, m);
+    } else if genere == 1u {
+        // cassette e barattoli a gradoni
+        let gradone = floor(q.y / 0.3);
+        let k = floor(q.x / 0.42);
+        let n = u32(k + 9.0) * 31u + u32(gradone + 3.0) * 17u + seme;
+        if q.y < 1.22 {
+            let f = vec2(fract(q.x / 0.42) * 0.42, q.y - gradone * 0.3);
+            let palle = length(fract(f / 0.085) - 0.5);
+            let merce = tinta_merce(fract(caso1(n) * 0.5 + 0.45), f32(seme)) * mix(1.5, 0.5, smoothstep(0.25, 0.55, palle));
+            c = mix(vec3(0.3, 0.2, 0.12), merce, riquadro(f, vec2(0.03, 0.09), vec2(0.39, 0.28), px));
+            a = 1.0;
+        }
+    } else {
+        // pedane di altezze diverse con un oggetto ciascuna
+        let k = floor(q.x / 0.6);
+        let n = u32(k + 9.0) * 29u + seme;
+        let x = q.x - k * 0.6;
+        let h = base + 0.1 + 0.4 * caso1(n);
+        let p = riquadro(vec2(x, q.y), vec2(0.08, base), vec2(0.52, h), px);
+        c = mix(c, vec3(0.62, 0.59, 0.53), p);
+        let larga = 0.08 + 0.1 * caso1(n + 4u);
+        let alta = 0.14 + 0.26 * caso1(n + 1u);
+        let y = (q.y - h) / alta;
+        let forma = larga * mix(1.0, 0.55 + 0.45 * cos(y * 5.0), step(0.5, caso1(n + 5u)));
+        let b = satura((forma - abs(x - 0.3)) / px + 0.5) * step(0.0, y) * step(y, 1.0);
+        c = mix(c, tinta_merce(caso1(n + 2u), f32(seme)) * 1.3, b);
+        a = max(a, max(p, b));
+        if genere == 3u {
+            // cartello appeso al vetro
+            let w = q - vec2(0.5 + 0.8 * caso(seme, 31u), 1.35);
+            let f = riquadro(w, vec2(0.0), vec2(0.62, 0.88), px);
+            var t = mix(vec3(0.7, 0.68, 0.62), tinta_merce(caso(seme, 32u), f32(seme) + 1.0) * 1.4, step(0.38, w.y));
+            t = mix(t, vec3(0.08), riquadro(w, vec2(0.08, 0.12), vec2(0.54, 0.17), px) + riquadro(w, vec2(0.08, 0.23), vec2(0.4, 0.28), px));
+            c = mix(c, t, f);
+            a = max(a, f);
+        }
+    }
+    return vec4(c, a);
+}
+
 fn stanza(o: vec3<f32>, d: vec3<f32>, lati: vec3<f32>, seme: u32, tipo: u32, sill: f32, px0: f32) -> Stanza {
     var r: Stanza;
     let negozio = tipo == VETRINA;
@@ -111,22 +174,16 @@ fn stanza(o: vec3<f32>, d: vec3<f32>, lati: vec3<f32>, seme: u32, tipo: u32, sil
     r.luce_lampada = 1.0 / (0.55 + dot(dl, dl) * 0.42);
 
     // un piano di mobili a metà stanza
-    let z = lati.z * select(0.48, 0.2, negozio);
+    let z = lati.z * select(0.48, 0.13, negozio);
     let tz = (z - o.z) / max(d.z, 1e-3);
     if tz < t {
         let q = (o + d * tz).xy;
         var c = vec3(0.0);
         var a = 0.0;
         if negozio {
-            // pedane con la merce
-            let n = u32(floor(q.x / 0.55) + 8.0) + seme * 5u;
-            let hh = 0.35 + 0.45 * caso1(n) + sill;
-            let x = fract(q.x / 0.55) * 0.55;
-            a = riquadro(vec2(x, q.y), vec2(0.06, 0.0), vec2(0.49, hh), px);
-            c = vec3(0.6, 0.58, 0.54);
-            let b = riquadro(vec2(x, q.y), vec2(0.14, hh), vec2(0.41, hh + 0.16 + 0.22 * caso1(n + 1u)), px);
-            c = mix(c, tinta_merce(caso1(n + 2u), f32(seme)), b);
-            a = max(a, b);
+            let e = esposto(q, seme, sill, px);
+            c = e.rgb;
+            a = e.a;
         } else {
             let x0 = lati.x * (0.08 + 0.4 * caso(seme, 5u));
             let g = caso(seme, 6u);

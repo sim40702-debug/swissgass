@@ -595,7 +595,8 @@ impl Regole<'_> {
             let [y0, y1] = p.y;
             let h = y1 - y0;
             let terra = p.numero == 0;
-            if terra && st.negozi && affaccio && (ultimo > 0 || h > 3.4) && f.principale && h > 3.0 {
+            if terra && st.negozi && affaccio && (ultimo > 0 || h > 3.4) && f.principale && h > 3.0
+            {
                 self.negozi(l, f, l.terra_max().max(y0 - 0.6) + 0.06, y1, c, false);
                 continue;
             }
@@ -755,7 +756,9 @@ impl Regole<'_> {
                 }
                 if let Some((largo, _)) = st.cornici {
                     a.cornice = largo;
-                    a.cimasa = st.famiglia == Famiglia::Palazzo && (p.numero == nobile || p.numero == nobile + 1) && !bagno;
+                    a.cimasa = st.famiglia == Famiglia::Palazzo
+                        && (p.numero == nobile || p.numero == nobile + 1)
+                        && !bagno;
                     a.timpano = st.famiglia == Famiglia::Palazzo
                         && p.numero == nobile
                         && !bagno

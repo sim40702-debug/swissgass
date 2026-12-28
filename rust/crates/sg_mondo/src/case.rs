@@ -320,7 +320,12 @@ fn aggiorna(
                 }
             };
             // almeno un gruppo vero, e nessuno che manca
-            if (0..parte * parte).all(c_e) && (0..parte * parte).any(|a| case.gruppi.contains_key(&(k.0 - 1, x + a % parte, z + a / parte))) {
+            if (0..parte * parte).all(c_e)
+                && (0..parte * parte).any(|a| {
+                    case.gruppi
+                        .contains_key(&(k.0 - 1, x + a % parte, z + a / parte))
+                })
+            {
                 tag |= 1 << (2 + i);
             }
         }
@@ -348,7 +353,11 @@ fn aggiorna(
         let tutto = g.tag >> 2 == (1 << quanti) - 1 && lontano < FINE[k.0 as usize - 1] * 0.92;
         for e in [g.muri, g.vetri].into_iter().flatten() {
             if let Ok(mut v) = visibili.get_mut(e) {
-                v.set_if_neq(if tutto { Visibility::Hidden } else { Visibility::Inherited });
+                v.set_if_neq(if tutto {
+                    Visibility::Hidden
+                } else {
+                    Visibility::Inherited
+                });
             }
         }
     }
@@ -370,12 +379,20 @@ fn conta(
         return;
     }
     let mut v = [[0usize; 2]; 4];
-    for t in occhi.iter().flat_map(|o| o.entities.values().flatten()).filter_map(|e| pezzi.get(*e).ok()) {
+    for t in occhi
+        .iter()
+        .flat_map(|o| o.entities.values().flatten())
+        .filter_map(|e| pezzi.get(*e).ok())
+    {
         v[t.0 as usize][0] += 1;
         v[t.0 as usize][1] += t.1;
     }
     let somma = v.iter().fold([0, 0], |a, b| [a[0] + b[0], a[1] + b[1]]);
-    *fermo = if case.pronte() && somma[0] > 0 { *fermo + 1 } else { 0 };
+    *fermo = if case.pronte() && somma[0] > 0 {
+        *fermo + 1
+    } else {
+        0
+    };
     if *fermo == 5 {
         println!(
             "case viste (disegni, triangoli): vicino {:?} medio {:?} lontano {:?} sagome {:?}, in tutto {somma:?}",

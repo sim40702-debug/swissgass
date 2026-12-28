@@ -264,14 +264,25 @@ impl Muratore<'_> {
                 );
             }
         } else if a.davanzale && a.cornice <= 0.0 {
-            t.piano(self.muri, [a.s[0] - 0.07, a.s[1] + 0.07], [a.y[0] - 0.1, a.y[0]], 0.035, &self.pietra(), [0.2; 2], [0.9; 2]);
+            t.piano(
+                self.muri,
+                [a.s[0] - 0.07, a.s[1] + 0.07],
+                [a.y[0] - 0.1, a.y[0]],
+                0.035,
+                &self.pietra(),
+                [0.2; 2],
+                [0.9; 2],
+            );
         }
         if !vicino && a.cornice > 0.0 {
             // cornice piatta: una lastra appena davanti al muro, il vetro le sta sopra
             t.piano(
                 self.muri,
                 [a.s[0] - a.cornice, a.s[1] + a.cornice],
-                [a.y[0] - if a.davanzale { 0.1 } else { 0.0 }, a.y[1] + a.cornice],
+                [
+                    a.y[0] - if a.davanzale { 0.1 } else { 0.0 },
+                    a.y[1] + a.cornice,
+                ],
                 0.02,
                 &self.st.rilievi,
                 [0.0; 2],

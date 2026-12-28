@@ -1,6 +1,6 @@
 # Risorse esterne
 
-Tutte CC0.
+Tutte CC0, tranne i caratteri delle insegne (vedi in fondo).
 
 <!-- materiali -->
 ## Materiali (Poly Haven)
@@ -49,3 +49,12 @@ Preparati da `strumenti/sg_materiali`: ridotti a 1024 punti, colore medio e cont
 | `tronco_palma` | Palm Tree Bark (`palm_tree_bark`) | Dimitrios Savva, Rico Cilliers | https://polyhaven.com/a/palm_tree_bark | CC0 |
 | `tessuto` | Rough Linen (`rough_linen`) | colormass, Rico Cilliers | https://polyhaven.com/a/rough_linen | CC0 |
 <!-- fine materiali -->
+
+## Caratteri per le insegne dei negozi
+
+In `crates/sg_grafica/caratteri/`, file originali non modificati, licenza SIL Open Font License 1.1 (non CC0).
+
+| File | Carattere | Autori |
+|---|---|---|
+| `InterDisplay-Bold.otf` | Inter Display Bold | The Inter Project Authors, https://github.com/rsms/inter |
+| `LiberationSerif-Bold.ttf` | Liberation Serif Bold | Red Hat e Google, https://github.com/liberationfonts/liberation-fonts |

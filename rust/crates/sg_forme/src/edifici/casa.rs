@@ -259,7 +259,11 @@ impl Casa {
             interno.terra = interno.terra.map(|v| v.notte(80.0));
             interno.rilievi = interno.rilievi.notte(80.0);
             let mut m = Muratore {
-                st: if f.indietro > 0.0 { &interno } else { &self.stile },
+                st: if f.indietro > 0.0 {
+                    &interno
+                } else {
+                    &self.stile
+                },
                 liv,
                 muri: &mut out.muri,
                 vetri: &mut out.vetri,
@@ -1090,15 +1094,33 @@ impl Casa {
                 // sotto il piano terra i piani sono negativi: lo shader lì non mette finestre
                 let sotto = (giu - y0) / alto;
                 g.quattro(
-                    [t.p(0.0, giu, 0.0), t.p(l.l, giu, 0.0), t.p(l.l, self.cima, 0.0), t.p(0.0, self.cima, 0.0)],
-                    [Vec2::new(0.0, sotto), Vec2::new(n, sotto), Vec2::new(n, k), Vec2::new(0.0, k)],
+                    [
+                        t.p(0.0, giu, 0.0),
+                        t.p(l.l, giu, 0.0),
+                        t.p(l.l, self.cima, 0.0),
+                        t.p(0.0, self.cima, 0.0),
+                    ],
+                    [
+                        Vec2::new(0.0, sotto),
+                        Vec2::new(n, sotto),
+                        Vec2::new(n, k),
+                        Vec2::new(0.0, k),
+                    ],
                     &v,
                     // qui lo sporco porta la larghezza di una campata e l'occlusione l'altezza di un piano
                     [(l.l / n / 12.0).min(1.0); 4],
                     [(alto / 8.0).min(1.0); 4],
                 );
             } else {
-                t.piano(g, [0.0, l.l], [giu, self.cima], 0.0, &self.stile.muro, [0.6, 0.1], [0.8, 0.95]);
+                t.piano(
+                    g,
+                    [0.0, l.l],
+                    [giu, self.cima],
+                    0.0,
+                    &self.stile.muro,
+                    [0.6, 0.1],
+                    [0.8, 0.95],
+                );
             }
             self.sopra_la_gronda(l, &t, Livello::Lontano, g);
         }
@@ -1134,5 +1156,115 @@ impl Casa {
         ) && matches!(self.zona, 0 | 1)
             && self.densita < 0.3
             && self.genere == 0
+    }
+}
+
+#[cfg(test)]
+mod prove {
+    use super::super::luoghi::Paesi;
+    use super::super::pianta::prove::deserto;
+    use super::*;
+
+    fn quadro(x: f32, z: f32, l: f32, a: f32) -> Vec<Vec2> {
+        vec![
+            Vec2::new(x, z),
+            Vec2::new(x + l, z),
+            Vec2::new(x + l, z + a),
+            Vec2::new(x, z + a),
+        ]
+    }
+
+    /// Una casa in un deserto piatto, con le vicine date, per ogni seme.
+    fn prova(e: &Edificio, c: &[Vec2], altre: &[&Vicina], zona: u8, f: impl Fn(&Casa, &Sito)) {
+        let paesi = Paesi::nuovi(&[]);
+        let din = deserto();
+        let s = Sito {
+            dati: e,
+            contorno: c,
+            altre,
+            din: &din,
+            paese: paesi.qui(0.0, 0.0),
+            densita: 0.3,
+            zona,
+        };
+        if let Some(casa) = Casa::progetta(&s) {
+            f(&casa, &s);
+        }
+    }
+
+    #[test]
+    fn ogni_genere_a_ogni_livello() {
+        for id in 0..240u64 {
+            let (l, a) = (5.0 + (id % 11) as f32 * 3.0, 4.0 + (id % 7) as f32 * 2.0);
+            let e = Edificio {
+                id: id * 7919,
+                base: -0.5,
+                cima: 3.0 + (id % 13) as f32 * 1.6,
+                genere: if id % 9 == 0 { (id / 9 % 4) as u8 } else { 0 },
+                stile: if id % 5 == 0 { 1 + (id % 2) as u8 } else { 0 },
+                tegole: id % 2 == 0,
+                ..Default::default()
+            };
+            prova(&e, &quadro(0.0, 0.0, l, a), &[], (id % 5) as u8, |c, s| {
+                let mut prima = usize::MAX;
+                for liv in [Livello::Vicino, Livello::Medio, Livello::Lontano] {
+                    let mut u = Uscita::default();
+                    c.disegna(liv, s, &mut u);
+                    u.muri.controlla().unwrap();
+                    u.vetri.controlla().unwrap();
+                    let n = u.muri.triangoli() + u.vetri.triangoli();
+                    assert!(n > 0 && n <= prima, "{id} {liv:?}: {n} dopo {prima}");
+                    prima = n;
+                }
+            });
+        }
+    }
+
+    #[test]
+    fn niente_finestre_nei_muri_in_comune() {
+        let v = Vicina::nuova(quadro(14.0, 0.0, 10.0, 12.0), -0.5, 40.0);
+        for id in 0..60 {
+            let e = Edificio {
+                id,
+                base: -0.5,
+                cima: 13.0,
+                tegole: true,
+                ..Default::default()
+            };
+            prova(&e, &quadro(0.0, 0.0, 14.0, 12.0), &[&v], 2, |c, _| {
+                assert!(c.facciate.iter().all(|f| c.pianta.lati[f.lato].n.x < 0.9));
+                assert!(c.facciate.iter().any(|f| !f.aperture.is_empty()));
+            });
+        }
+    }
+
+    #[test]
+    fn sotto_il_portico_si_passa() {
+        // lato 2 = sud (z = 12), pavimento a 0,1: gli archi devono lasciare libere le campate della fisica
+        let e = Edificio {
+            id: 5,
+            base: -0.5,
+            cima: 15.0,
+            tegole: true,
+            portici: vec![(2, 0.1)],
+            ..Default::default()
+        };
+        prova(&e, &quadro(0.0, 0.0, 17.0, 12.0), &[], 2, |c, _| {
+            let f = c
+                .facciate
+                .iter()
+                .find(|f| c.pianta.lati[f.lato].portico.is_some() && f.indietro == 0.0)
+                .unwrap();
+            let archi: Vec<_> = f
+                .aperture
+                .iter()
+                .filter(|a| a.tipo == Tipo::Vuoto)
+                .collect();
+            assert_eq!(archi.len(), campate_portico(17.0));
+            for a in archi {
+                assert!(a.y[0] < 0.1 && a.y[1] > 3.7 && a.larga() > 3.0);
+            }
+            assert!(c.facciate.iter().any(|f| f.indietro == PORTICO_PROFONDO));
+        });
     }
 }
