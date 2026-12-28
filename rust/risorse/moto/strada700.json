@@ -799,23 +799,23 @@
  "triangoli": {
   "moto": {
    "lod0": {
-    "telaio": 56890,
-    "forcellone": 2962,
-    "catena": 5341,
-    "ruota_dietro": 12986,
+    "telaio": 56894,
+    "forcellone": 2960,
+    "catena": 5337,
+    "ruota_dietro": 12988,
     "sterzo": 13080,
-    "forcella_bassa": 5528,
-    "ruota_davanti": 17853,
-    "silenziatore": 899,
+    "forcella_bassa": 5530,
+    "ruota_davanti": 17849,
+    "silenziatore": 902,
     "portatarga": 1452,
     "specchi": 624,
     "cupolino": 2384
    },
    "lod1": {
-    "telaio": 10258,
+    "telaio": 10256,
     "forcellone": 952,
     "catena": 114,
-    "ruota_dietro": 3710,
+    "ruota_dietro": 3712,
     "sterzo": 2689,
     "forcella_bassa": 1472,
     "ruota_davanti": 4750,

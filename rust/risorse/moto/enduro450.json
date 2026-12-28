@@ -805,13 +805,13 @@
  "triangoli": {
   "moto": {
    "lod0": {
-    "telaio": 59888,
+    "telaio": 59890,
     "forcellone": 3302,
     "catena": 6526,
     "ruota_dietro": 12495,
     "sterzo": 16246,
     "forcella_bassa": 3556,
-    "ruota_davanti": 13538,
+    "ruota_davanti": 13536,
     "silenziatore": 1419,
     "portatarga": 1468,
     "specchi": 390,

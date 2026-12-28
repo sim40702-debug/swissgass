@@ -319,9 +319,9 @@ def tetto():
     # montanti visti da dentro
     inv = LATO.inv
     k = int(np.argmin(np.abs(L["cinta"][:, 0] - 0.805)))
-    giu = lambda A: inv(A - normale(SC, A) * 0.026)                 # le stesse linee, spostate sulla faccia interna
+    giu = lambda A: inv(A - normale(SC, A) * 0.044)                 # le stesse linee, spostate sulla faccia interna
     C = unisci_c(inv(L["cinta"][k:]), L["fin_alta"], inv(L["cinta"][:1]), giu(L["W"]), giu(L["RF"][1:]), giu(L["RG"][1:]), [(-0.38, 0.90), (-0.30, 0.70), (0.35, 0.70), (0.805, 0.70)])
-    p = flip(pannello(lambda P: SC(P) + 0.026, LATO, C, "plastica_interni", passo=0.09, bordo=0.002, retro=False))
+    p = flip(pannello(lambda P: SC(P) + 0.044, LATO, C, "plastica_interni", passo=0.045, bordo=0.002, retro=False))
     due(p, 1)
     # antenna
     p = su_sopra([[0.260, 0.0]])[0]

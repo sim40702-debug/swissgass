@@ -161,12 +161,12 @@ def serbatoio():
     s2 = sopra().inv(p3)
     alto = np.vstack([s2, s2[::-1] * [1, -1]])
     tappo = np.stack([np.cos(np.linspace(0, TAU, 28, endpoint=False)) * 0.041 + 0.905, np.sin(np.linspace(0, TAU, 28, endpoint=False)) * 0.041], 1)
-    O.metti(pannello(fn, sopra(), alto, "vernice_carena", 0.003, 0.003, 0.0012, 0.018, fori=[tappo] if O.lod < 2 else [], retro=False))
+    O.metti(pannello(fn, sopra(), alto, "vernice_carena", 0.003, 0.003, 0.0012, 0.018, fori=[tappo] if O.lod < 2 else [], mat_retro="plastica_nera"))
     basso = [(1.056, 0.880), (1.020, 0.800), (0.900, 0.792), (0.760, 0.788), (0.632, 0.806), (0.622, 0.842)]
     C = np.vstack([cuc, tondo(basso, 0.02, 5)])
     linea = np.column_stack([np.linspace(0.64, 1.05, 40), taglio(np.linspace(0.64, 1.05, 40))])
     zona = fascia_tra([(0.690, 0.872), (0.800, 0.908), (0.920, 0.926), (1.070, 0.900)], [(0.690, 0.862), (0.800, 0.889), (0.920, 0.902), (1.070, 0.882)], 24)
-    fiancata(fn, C, retro=False, fuga=0.0012, passo=0.014, pieghe=[linea], bordo=0.003, zone=[(zona, "vernice_fascia")])
+    fiancata(fn, C, mat_retro="plastica_nera", fuga=0.0012, passo=0.014, pieghe=[linea], bordo=0.003, zone=[(zona, "vernice_fascia")])
     scritte_lati(fn, "MRW", (0.770, 0.848), 0.026, "scritte", largo=1.15, angolo=9, alza=0.0014)
     # tappo a scatto incassato
     c = v3(0.905, 0, float(proietta(fn, sopra(), [[0.905, 0]])[0, 2]) - 0.004)

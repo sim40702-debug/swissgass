@@ -264,15 +264,15 @@ def pedana():
     C = tondo([(0.486, 0.330, 0.01), (0.560, 0.318, 0.02), (1.030, 0.318, 0.02), (1.078, 0.330, 0.01), (1.075, 0.262, 0.02), (0.960, 0.222, 0.05), (0.580, 0.222, 0.05), (0.486, 0.244, 0.01)], 0.02)
     fiancata(fn, C, passo=0.020)
     s2 = np.array([(0.500, 0.166), (0.990, 0.166), (1.060, 0.120), (1.060, -0.120), (0.990, -0.166), (0.500, -0.166)])
-    O.metti(pannello(fn, sopra(0.9), tondo(s2, 0.02), "plastica_grigia", passo=0.030, bordo=0.003, retro=False))
+    O.metti(pannello(fn, sopra(0.9), tondo(s2, 0.02), "plastica_grigia", passo=0.030, bordo=0.003, mat_retro="plastica_nera"))
     for l in (1, -1):              # tappetini di gomma a righe
         c = tondo([(0.590, 0.020 * l), (0.985, 0.020 * l), (0.985, 0.150 * l), (0.590, 0.160 * l)], 0.015)
         O.metti(pannello(lambda P: fn(P) - 0.003, sopra(0.9), c, "gomma", 0.003, 0.002, passo=0.030, retro=False), lod=1)
         for i in range(9):
             y = (0.034 + i * 0.0138) * l
             O.metti(scatola((0.788, y, 0.3262), (0.360, 0.0055, 0.0034), 0.0014, "gomma", None, 1), lod=0)
-    O.metti(pannello(fn, sotto(0.0, 0.6), tondo([(0.500, 0.130), (0.960, 0.105), (1.050, 0.070), (1.050, -0.070), (0.960, -0.105), (0.500, -0.130)], 0.03), "plastica_nera", passo=0.030, retro=False), lod=1)
-    O.metti(scatola((0.488, 0, 0.272), (0.024, 0.270, 0.096), 0.010, "plastica_nera"), lod=1)          # chiude la pedana dietro
+    O.metti(pannello(fn, sotto(0.0, 0.6), tondo([(0.500, 0.130), (0.960, 0.105), (1.050, 0.070), (1.050, -0.070), (0.960, -0.105), (0.500, -0.130)], 0.03), "plastica_nera", passo=0.030), lod=1)
+    O.metti(scatola((0.489, 0, 0.272), (0.026, 0.318, 0.108), 0.012, "plastica_nera"), lod=1)          # chiude la pedana dietro
     # cavalletto centrale piegato
     for l in (1, -1):
         O.metti(tubo([(0.520, 0.075 * l, 0.210), (0.400, 0.110 * l, 0.150), (0.270, 0.125 * l, 0.135), (0.225, 0.150 * l, 0.135)], 0.0095, "alluminio_nero", 10), lod=1)
