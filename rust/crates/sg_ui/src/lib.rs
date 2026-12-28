@@ -3,7 +3,9 @@
 //! Non conosce il gioco: legge [`stato::Strumenti`] e [`stato::Avanzamento`], scrive [`stato::Scelte`], manda
 //! [`stato::Richiesta`]. Chi monta il gioco collega le due parti (`sg_gioco::interfaccia`).
 
+pub mod colori;
 pub mod elementi;
+pub mod foto;
 pub mod hud;
 pub mod mappa;
 pub mod pagine;

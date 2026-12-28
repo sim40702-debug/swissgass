@@ -368,6 +368,56 @@ pub(crate) fn chi_si_vede(
     }
 }
 
+/// Quanto alzare gli strumenti perché non finiscano sugli specchi, che dal casco occupano 0,58 altezze per lato e il quinto
+/// più basso dell'immagine.
+fn sopra_gli_specchi(misura: Vec2, ingombro: f32) -> f32 {
+    if misura.x / 2.0 - misura.y * 0.58 < ingombro {
+        misura.y * 0.2
+    } else {
+        0.0
+    }
+}
+
+/// Dal casco il manubrio è largo quasi quanto lo schermo: gli strumenti si stringono negli angoli e il nome della via sale
+/// sopra la mappa.
+pub(crate) fn dal_casco(
+    s: Res<Strumenti>,
+    radice: Query<&ComputedNode, With<Radice>>,
+    mut tondi: Query<(&mut UiTransform, Has<Tondo>), Or<(With<Tondo>, With<CerchioMappa>)>>,
+    mut via: Query<&mut Node, With<Via>>,
+) {
+    let k = if s.casco { 0.84 } else { 1.0 };
+    let verso_angolo = LATO * (1.0 - k) / 2.0;
+    // in una finestra stretta gli specchi arrivano fin lì: si sta sopra
+    let misura = radice.iter().next().map_or(Vec2::new(1920.0, 1080.0), |n| {
+        n.size() * n.inverse_scale_factor()
+    });
+    let sale = if s.casco {
+        sopra_gli_specchi(misura, BORDO + LATO * k)
+    } else {
+        0.0
+    };
+    for (mut t, destra) in &mut tondi {
+        let x = if destra { verso_angolo } else { -verso_angolo };
+        t.set_if_neq(UiTransform {
+            translation: Val2::px(x, verso_angolo - sale),
+            scale: Vec2::splat(k),
+            ..default()
+        });
+    }
+    let (sinistra, sotto) = if s.casco {
+        (BORDO, BORDO + LATO * k + 10.0 + sale)
+    } else {
+        (BORDO + LATO + 16.0, BORDO + 6.0)
+    };
+    for mut n in &mut via {
+        if n.left != px(sinistra) || n.bottom != px(sotto) {
+            n.left = px(sinistra);
+            n.bottom = px(sotto);
+        }
+    }
+}
+
 pub(crate) fn numeri(
     tempo: Res<Time<Real>>,
     s: Res<Strumenti>,
@@ -706,15 +756,24 @@ const DURATA_AVVISO: f32 = 2.6;
 pub(crate) fn avvisi(
     tempo: Res<Time<Real>>,
     c: Res<Caratteri>,
+    foto: Res<crate::stato::StatoFoto>,
     mut a: ResMut<Avvisi>,
     colonna: Query<Entity, With<ColonnaAvvisi>>,
+    mut vista: Query<&mut Visibility, With<ColonnaAvvisi>>,
     vivi: Query<(Entity, &Avviso)>,
     mut commands: Commands,
 ) {
-    if a.coda.is_empty() && vivi.is_empty() {
+    for mut v in &mut vista {
+        v.set_if_neq(if foto.pulita {
+            Visibility::Hidden
+        } else {
+            Visibility::Inherited
+        });
+    }
+    if foto.pulita || a.coda.is_empty() && vivi.is_empty() {
         return;
     }
-    let dt = tempo.delta_secs().min(0.05);
+    let dt = tempo.delta_secs().min(0.25);
     for v in &mut a.bypass_change_detection().coda {
         v.1 += dt;
     }
@@ -782,6 +841,14 @@ mod prove {
             x,
             z: 0.0,
         }
+    }
+
+    #[test]
+    fn strumenti_e_specchi() {
+        let largo = BORDO + LATO * 0.84;
+        assert_eq!(sopra_gli_specchi(Vec2::new(1920.0, 1080.0), largo), 0.0);
+        assert_eq!(sopra_gli_specchi(Vec2::new(2560.0, 1080.0), largo), 0.0);
+        assert!(sopra_gli_specchi(Vec2::new(1440.0, 1080.0), largo) > 200.0);
     }
 
     #[test]

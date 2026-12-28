@@ -9,6 +9,7 @@ pub mod dietro;
 pub mod effetti;
 pub mod finale;
 pub mod foschia;
+pub mod fuoco;
 pub mod libreria;
 pub mod mappe;
 pub mod materiali;
@@ -40,6 +41,7 @@ impl Plugin for GraficaPlugin {
             effetti::EffettiPlugin,
             foschia::FoschiaPlugin,
             mosso::MossoPlugin,
+            fuoco::FuocoPlugin,
         ));
     }
 }

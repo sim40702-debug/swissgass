@@ -7,7 +7,8 @@ struct Parametri {
     piena: vec2<f32>,
     scarto: vec2<f32>,
     nuova: f32,
-    fotogramma: f32,
+    // da quanti fotogrammi è tutto immobile (modalità foto), 0 = si gioca
+    fermo: f32,
 }
 @group(0) @binding(0) var adesso: texture_2d<f32>;
 @group(0) @binding(1) var storia: texture_2d<f32>;
@@ -22,6 +23,9 @@ fn luma(c: vec3<f32>) -> f32 { return dot(c, vec3(0.25, 0.5, 0.25)); }
 // Compressione reversibile: un punto molto luminoso non domina la media (niente sfarfallii)
 fn stringi(c: vec3<f32>) -> vec3<f32> { return c / (1.0 + luma(c)); }
 fn allarga(c: vec3<f32>) -> vec3<f32> { return c / max(1.0 - luma(c), 1e-3); }
+// La stessa cosa, molto più leggera: nelle foto le luci sfocate devono restare dischi pieni e luminosi
+fn stringi_poco(c: vec3<f32>) -> vec3<f32> { return c / (1.0 + luma(c) * 0.08); }
+fn allarga_poco(c: vec3<f32>) -> vec3<f32> { return c / max(1.0 - luma(c) * 0.08, 1e-2); }
 fn a_ycc(c: vec3<f32>) -> vec3<f32> {
     return vec3(dot(c, vec3(0.25, 0.5, 0.25)), dot(c, vec3(0.5, 0.0, -0.5)), dot(c, vec3(-0.25, 0.5, -0.25)));
 }
@@ -57,6 +61,28 @@ fn leggi_storia(uv: vec2<f32>) -> vec4<f32> {
 fn fragment(in: FullscreenVertexOutput) -> Uscita {
     let uv = in.uv;
     let scala = par.interna / par.piena;
+    if par.fermo > 0.5 && par.nuova < 0.5 {
+        // tutto fermo: media vera di tanti fotogrammi, ognuno con altri campioni. Niente ghigliottina sui colori vecchi.
+        let q = uv * par.interna;
+        var somma = vec3(0.0);
+        var pesi = 0.0;
+        for (var y = -1; y <= 1; y++) {
+            for (var x = -1; x <= 1; x++) {
+                let t = clamp(vec2<i32>(floor(q)) + vec2(x, y), vec2(0), vec2<i32>(par.interna) - 1);
+                let d = vec2<f32>(t) + 0.5 + par.scarto - q;
+                let w = exp(-2.9 * dot(d, d));
+                somma += stringi_poco(max(textureLoad(adesso, t, 0).rgb, vec3(0.0))) * w;
+                pesi += w;
+            }
+        }
+        let vecchio = textureLoad(storia, vec2<i32>(in.position.xy), 0);
+        // la storia di quando ci si muoveva vale pochi fotogrammi, poi non si vede più
+        let c = allarga_poco(mix(stringi_poco(vecchio.rgb), somma / max(pesi, 1e-4), 1.0 / (par.fermo + 2.0)));
+        var u: Uscita;
+        u.colore = vec4(c, 1.0);
+        u.storia = vec4(c, 1.0);
+        return u;
+    }
     // dove cade questo pixel nell'immagine piccola: i campioni sono spostati di "scarto"
     let q = uv * par.interna;
     let base = floor(q);

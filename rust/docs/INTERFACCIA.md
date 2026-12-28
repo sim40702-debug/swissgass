@@ -27,7 +27,15 @@ Un'impostazione si cambia solo in `Scelte`: `qualita.rs` la applica e la salva.
 
 ## Punti pronti per dopo
 
-- Modalità foto: `Collegati::modalita_foto = true` accende la voce del menu, che manda `Richiesta::ModalitaFoto`.
+- Modalità foto (tasto V o menu): pannello in `sg_ui/src/foto.rs`, telecamera, rifinitura e scatto in `sg_gioco/src/foto.rs`,
+  sfocatura in `sg_grafica/src/fuoco.rs`. Da fermi si sommano 64 fotogrammi (`Temporale::fermo`) con `Regole::per_foto`. Le
+  fotografie vanno in Immagini/Swissgass (`SG_FOTO` cambia cartella). Uscendo tornano ora, meteo e luminosità di prima.
+- Colori: il json del modello elenca le parti in `garage.colori` (parte → materiali); le tinte sono in `sg_ui/src/colori.rs`, la
+  scelta sta in `Impostazioni.garage[veicolo][parte]` e la applica `veicolo.rs::tingi`.
+- Suoni: l'interfaccia manda `Suonino` (passa, conferma, indietro, errore); `suono.rs` li passa a `sg_audio`.
+- Gamepad: croce o levetta per muoversi, A sceglie, B torna, LB/RB cambiano scheda, Start apre il menu. Le prove in
+  `schermate.rs` usano tutte le pagine con un gamepad finto. In modalità foto le levette muovono la macchina fotografica.
+- Vista casco: `Strumenti::casco` stringe gli strumenti negli angoli; in una finestra stretta salgono sopra gli specchi.
 - Aggiornamenti: con `Collegati::aggiornamento = Some(versione)` compare il pulsante, che manda `Richiesta::Aggiorna`.
 - Scaricare le regioni: `Cantone::regione(x, z)` dice quale serve e se c'è; la nota sta in `Cantone::punto`.
 - Garage: `VistaGarage` è già seguita dalla telecamera (`telecamera_garage` nel ponte).
@@ -38,6 +46,8 @@ Un'impostazione si cambia solo in `Scelte`: `qualita.rs` la applica e la salva.
 swissgass --schermate CARTELLA [hud,menu,mappa…] [--misura 1280x720] [--sfondo foto.png]   tutte le schermate, senza 3D
 swissgass --interfaccia                                                                    in una finestra, senza 3D
 swissgass --foto CARTELLA piazza_giorno --strumenti                                        strumenti sopra la scena vera
+swissgass --foto CARTELLA veicolo_davanti --strumenti --pagina garage --tinte telaio=blu       garage (o foto) sopra la scena
+swissgass --foto CARTELLA foto_moto_sera --obiettivo 50,1.2,0 --attesa 78                   come in modalità foto
 cargo test -p sg_ui -p sg_gioco --lib --profile prova     (insieme: così Bevy non si ricompila)
 ```
 

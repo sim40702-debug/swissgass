@@ -6,7 +6,8 @@
 //! swissgass --misura                          quanto costa ogni effetto su questa scheda video, poi si chiude
 //! swissgass --foto CARTELLA [ID,ID…] [--misura 960x540] [--scala 0.67] [--attesa 24]
 //!                 [--profilo bassa|media|ultra_portatile|alta|ultra] [--senza effetto,effetto] [--veicolo driftgt]
-//!                 [--strumenti]
+//!                 [--strumenti] [--obiettivo FOCALE,F,DISTANZA]   (per esempio 85,1.8,0: fuoco automatico)
+//!                 [--pagina garage|foto] [--tinte telaio=blu,cerchi=oro]
 //! swissgass --schermate CARTELLA [NOME,NOME…] [--misura 1920x1080] [--sfondo FILE.png]
 //!                                             fotografa menu, mappe e strumenti senza caricare il mondo 3D
 //! swissgass --interfaccia                     menu e mappe in una finestra, senza il mondo 3D (sviluppo)
@@ -59,6 +60,11 @@ fn main() -> anyhow::Result<()> {
         if let Some(v) = dopo("--veicolo") {
             scelte.partita.veicolo = v;
         }
+        for t in dopo("--tinte").iter().flat_map(|e| e.split(',')) {
+            let (parte, tinta) = t.split_once('=').context("tinte: PARTE=TINTA,PARTE=TINTA")?;
+            let v = scelte.partita.veicolo.clone();
+            sg_ui::colori::scegli(&mut scelte, &v, parte, tinta);
+        }
         for nome in dopo("--senza").iter().flat_map(|e| e.split(',')) {
             let e: Effetto = serde_json::from_value(nome.into()).with_context(|| format!("effetto sconosciuto: {nome}"))?;
             scelte.grafica.imposta(e, false);
@@ -72,6 +78,18 @@ fn main() -> anyhow::Result<()> {
             scala: dopo("--scala").map_or(Ok(0.67), |s| s.parse())?,
             attesa: dopo("--attesa").map_or(Ok(24), |s| s.parse())?,
             scelte,
+            obiettivo: dopo("--obiettivo")
+                .map(|o| -> anyhow::Result<[f32; 3]> {
+                    let v = o.split(',').map(str::parse).collect::<Result<Vec<f32>, _>>()?;
+                    v.try_into().map_err(|_| anyhow::anyhow!("obiettivo: FOCALE,F,DISTANZA"))
+                })
+                .transpose()?,
+            pagina: match dopo("--pagina").as_deref() {
+                Some("garage") => Some(sg_ui::Pagina::Garage),
+                Some("foto") => Some(sg_ui::Pagina::Foto),
+                Some(p) => anyhow::bail!("pagina: garage o foto, non {p}"),
+                None => None,
+            },
             strumenti: arg.iter().any(|a| a == "--strumenti"),
         });
     }

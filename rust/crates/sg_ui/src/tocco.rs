@@ -92,6 +92,8 @@ pub struct Puntatore {
     pub preso: Option<Entity>,
     /// Quello sotto il puntatore.
     pub sopra: Option<Entity>,
+    /// In questo fotogramma si è premuto qualcosa di spento.
+    pub a_vuoto: bool,
 }
 
 #[derive(Resource, Clone, Copy, Debug, Default)]
@@ -179,6 +181,7 @@ pub(crate) fn tocca(
     });
     let vivo = |e: Entity| premibili.get(e).is_ok_and(|p| p.attivo);
     p.sopra = sotto.filter(|e| vivo(*e));
+    p.a_vuoto = p.appena_giu && sotto.is_some_and(|e| premibili.get(e).is_ok_and(|p| !p.attivo));
     if p.appena_giu {
         p.preso = p.sopra;
         fuoco.tastiera = false;
@@ -230,8 +233,10 @@ pub(crate) fn leggi_mosse(
     if schermo.in_guida() {
         return;
     }
+    // in modalità foto frecce, levette e barra muovono la macchina fotografica: al pannello restano Tab, Invio e la croce
+    let foto = schermo.pagina() == crate::stato::Pagina::Foto;
     let mut di = |k: KeyCode, m: Mossa| {
-        if tasti.just_pressed(k) {
+        if tasti.just_pressed(k) && !(foto && k != KeyCode::Enter && k != KeyCode::NumpadEnter) {
             mosse.write(m);
         }
     };
@@ -266,7 +271,9 @@ pub(crate) fn leggi_mosse(
                 mosse.write(m);
             }
         }
-        spinta += g.left_stick();
+        if !foto {
+            spinta += g.left_stick();
+        }
     }
     let dove = if spinta.length() < 0.55 {
         None
@@ -311,6 +318,10 @@ pub fn vicino(da: (Vec2, Vec2), dir: Vec2, altri: &[(Vec2, Vec2)]) -> Option<usi
             let traverso = (d.dot(lato).abs() - (m.dot(lato) + da.1.dot(lato))).max(0.0);
             // chi è già accanto (stessa riga) non si raggiunge andando su o giù
             if vuoto <= 0.0 && traverso > 0.0 {
+                return None;
+            }
+            // di lato si resta sulla riga: in diagonale si va solo verso qualcosa di lontano (un altro pannello)
+            if dir.x != 0.0 && traverso > vuoto {
                 return None;
             }
             Some((i, vuoto + traverso * 3.0 + d.dot(lato).abs() * 0.12))
@@ -522,6 +533,18 @@ mod prove {
         assert_eq!(vicino(r[0], Vec2::Y, &altri(0)), Some(1));
         assert_eq!(vicino(r[0], Vec2::NEG_Y, &altri(0)), None);
         assert_eq!(vicino(r[3], Vec2::NEG_X, &altri(3)), Some(2));
+    }
+
+    #[test]
+    fn di_lato_si_resta_sulla_riga() {
+        let m = Vec2::new(40.0, 16.0);
+        let qui = (Vec2::new(0.0, 42.0), m);
+        // il vicino in alto a destra no, il pannello lontano sì
+        assert_eq!(vicino(qui, Vec2::X, &[(Vec2::new(82.0, 0.0), m)]), None);
+        assert_eq!(
+            vicino(qui, Vec2::X, &[(Vec2::new(900.0, 400.0), m)]),
+            Some(0)
+        );
     }
 
     #[test]
