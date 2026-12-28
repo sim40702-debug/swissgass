@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used)]
 //! Diagnosi: strade e piazze attorno a un punto.
 use sg_forme::rete::sul_segmento;
 use sg_mondo::Magazzino;

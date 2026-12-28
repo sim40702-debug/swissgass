@@ -1,5 +1,6 @@
 //! Il veicolo guidato: comandi, fisica a passo fisso e contatto con il mondo caricato.
 
+use bevy::input::gamepad::{Gamepad, GamepadAxis, GamepadButton};
 use bevy::math::DVec3;
 use bevy::prelude::*;
 use sg_dati::coord::IdTassello;
@@ -7,6 +8,7 @@ use sg_fisica::{Comandi, IdVeicolo, PuntoStrada, Simulatore, Suolo, SuoloMondo};
 use sg_mondo::magazzino::distanza;
 use sg_mondo::pezzi::MarciapiediPronti;
 use sg_mondo::{Magazzino, spazio::PosizioneOcchio};
+use sg_ui::{Azione, Tastiera};
 use std::collections::HashSet;
 
 /// Il mondo come lo vede la fisica.
@@ -89,7 +91,12 @@ pub fn metti_su_strada(guida: &mut Guida, suolo: &mut SuoloVivo, mag: &Magazzino
     Some(p)
 }
 
-fn tasti(tasti: Res<ButtonInput<KeyCode>>, mut guida: ResMut<Guida>) {
+fn tasti(
+    pad: Query<&Gamepad>,
+    tasti: Res<ButtonInput<KeyCode>>,
+    tastiera: Res<Tastiera>,
+    mut guida: ResMut<Guida>,
+) {
     if let Some(c) = guida.fissi {
         guida.comandi = c;
         return;
@@ -102,15 +109,51 @@ fn tasti(tasti: Res<ButtonInput<KeyCode>>, mut guida: ResMut<Guida>) {
         guida.comandi = Comandi { gas: c.gas, freno_davanti: c.freno, sterzo: c.sterzo, ..Comandi::default() };
         return;
     }
-    let p = |k: &[KeyCode]| if k.iter().any(|k| tasti.pressed(*k)) { 1.0 } else { 0.0 };
+    let da_pad = pad.iter().map(comandi_pad).find(|c| *c != Comandi::default());
+    let p = |a: Azione| if tastiera.premuto(&tasti, a) { 1.0 } else { 0.0 };
     guida.comandi = Comandi {
-        gas: p(&[KeyCode::ArrowUp, KeyCode::KeyW]),
-        freno_davanti: p(&[KeyCode::ArrowDown, KeyCode::KeyS]),
-        freno_dietro: p(&[KeyCode::Space]),
-        sterzo: p(&[KeyCode::ArrowRight, KeyCode::KeyD]) - p(&[KeyCode::ArrowLeft, KeyCode::KeyA]),
-        peso_dietro: p(&[KeyCode::ShiftLeft, KeyCode::ShiftRight]),
-        peso_avanti: p(&[KeyCode::KeyE]),
+        gas: p(Azione::Gas),
+        freno_davanti: p(Azione::Freno),
+        freno_dietro: p(Azione::FrenoDietro),
+        sterzo: p(Azione::Destra) - p(Azione::Sinistra),
+        peso_dietro: p(Azione::PesoDietro),
+        peso_avanti: p(Azione::PesoAvanti),
     };
+    if let Some(c) = da_pad {
+        // tastiera e gamepad insieme: vale chi preme di più
+        let k = &mut guida.comandi;
+        k.gas = k.gas.max(c.gas);
+        k.freno_davanti = k.freno_davanti.max(c.freno_davanti);
+        k.freno_dietro = k.freno_dietro.max(c.freno_dietro);
+        k.peso_dietro = k.peso_dietro.max(c.peso_dietro);
+        k.peso_avanti = k.peso_avanti.max(c.peso_avanti);
+        if c.sterzo.abs() > k.sterzo.abs() {
+            k.sterzo = c.sterzo;
+        }
+    }
+}
+
+/// Levetta analogica: zona morta al centro, poi una curva dolce per le correzioni piccole.
+fn levetta(v: f32) -> f64 {
+    const MORTA: f32 = 0.12;
+    let a = ((v.abs() - MORTA) / (0.96 - MORTA)).clamp(0.0, 1.0);
+    f64::from((a * 0.55 + a * a * a * 0.45) * v.signum())
+}
+
+/// Grilletto destro gas, sinistro freno davanti, A (croce) freno dietro, levetta sinistra sterzo, levetta destra il peso
+/// del pilota (indietro impenna, avanti stoppie), anche con i dorsali.
+fn comandi_pad(g: &Gamepad) -> Comandi {
+    let grilletto = |b: GamepadButton| f64::from(((g.get(b).unwrap_or(0.0) - 0.04) / 0.94).clamp(0.0, 1.0));
+    let premuto = |b: GamepadButton| if g.pressed(b) { 1.0 } else { 0.0 };
+    let peso = levetta(g.get(GamepadAxis::RightStickY).unwrap_or(0.0));
+    Comandi {
+        gas: grilletto(GamepadButton::RightTrigger2),
+        freno_davanti: grilletto(GamepadButton::LeftTrigger2),
+        freno_dietro: premuto(GamepadButton::South),
+        sterzo: levetta(g.get(GamepadAxis::LeftStickX).unwrap_or(0.0)),
+        peso_dietro: premuto(GamepadButton::RightTrigger).max(-peso.min(0.0)),
+        peso_avanti: premuto(GamepadButton::LeftTrigger).max(peso.max(0.0)),
+    }
 }
 
 fn marciapiedi(mut arrivi: MessageReader<MarciapiediPronti>, mut suolo: ResMut<SuoloVivo>) {
@@ -155,6 +198,32 @@ impl Plugin for GuidaPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Guida>()
             .init_resource::<SuoloVivo>()
+            .init_resource::<Tastiera>()
             .add_systems(Update, (tasti, marciapiedi, avanza).chain().in_set(Muovi));
+    }
+}
+
+#[cfg(test)]
+mod prove {
+    use super::*;
+
+    #[test]
+    fn levetta_ferma_al_centro_e_piena_in_fondo() {
+        assert_eq!(levetta(0.05), 0.0);
+        assert_eq!(levetta(-0.1), 0.0);
+        assert!((levetta(1.0) - 1.0).abs() < 1e-6 && (levetta(-1.0) + 1.0).abs() < 1e-6);
+        // a metà corsa meno di metà sterzo: le correzioni piccole sono fini
+        assert!(levetta(0.5) > 0.15 && levetta(0.5) < 0.4);
+    }
+
+    #[test]
+    fn gamepad_analogico() {
+        let mut g = Gamepad::default();
+        assert_eq!(comandi_pad(&g), Comandi::default());
+        g.analog_mut().set(GamepadButton::RightTrigger2, 0.5);
+        g.analog_mut().set(GamepadAxis::RightStickY, -1.0);
+        let c = comandi_pad(&g);
+        assert!((c.gas - 0.489).abs() < 0.01, "{}", c.gas);
+        assert!((c.peso_dietro - 1.0).abs() < 1e-6 && c.peso_avanti == 0.0);
     }
 }

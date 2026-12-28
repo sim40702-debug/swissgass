@@ -139,6 +139,8 @@ pub struct PilotaAutomatico {
     pub fatti: f64,
     /// Velocità massima, m/s.
     pub massima: f64,
+    /// Quanto si tiene a destra del centro della strada, m.
+    pub destra: f64,
 }
 
 /// Comandi scelti, da -1 a 1 (sterzo) e da 0 a 1.
@@ -151,10 +153,10 @@ pub struct ComandiAutomatici {
 
 impl PilotaAutomatico {
     pub fn nuovo(punti: Vec<DVec3>, massima: f64) -> Self {
-        // punti ogni 3 m e angoli arrotondati: un incrocio a novanta gradi non si fa in un punto solo
+        // punti ogni metro e mezzo e angoli arrotondati: un incrocio a novanta gradi non si fa in un punto solo
         let mut fitti: Vec<DVec3> = Vec::new();
         for c in punti.windows(2) {
-            let n = (c[0].distance(c[1]) / 3.0).ceil().max(1.0) as usize;
+            let n = (c[0].distance(c[1]) / 1.5).ceil().max(1.0) as usize;
             fitti.extend((0..n).map(|k| c[0].lerp(c[1], k as f64 / n as f64)));
         }
         fitti.extend(punti.last());
@@ -171,7 +173,7 @@ impl PilotaAutomatico {
             }
             lunghezze.push(l);
         }
-        Self { punti: fitti, lunghezze, fatti: 0.0, massima }
+        Self { punti: fitti, lunghezze, fatti: 0.0, massima, destra: 0.5 }
     }
 
     pub fn lunghezza(&self) -> f64 {
@@ -213,22 +215,22 @@ impl PilotaAutomatico {
             s += 1.0;
         }
         self.fatti = migliore.1.max(self.fatti);
-        let avanti = 4.0 + velocita * 0.55;
+        let avanti = 2.6 + velocita * 0.42;
         // un po' a destra, come si deve
         let dir = self.direzione(self.fatti + avanti);
-        let q = self.punto(self.fatti + avanti) + DVec3::new(-dir.y, 0.0, dir.x) * 1.5;
+        let q = self.punto(self.fatti + avanti) + DVec3::new(-dir.y, 0.0, dir.x) * self.destra;
         let voluto = (-(q.x - p.x)).atan2(-(q.z - p.z));
         let mut errore = voluto - angolo;
         errore = (errore + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI;
         // velocità sicura: la curva più stretta entro lo spazio di frenata
         let mut sicura = self.massima;
-        let mut k = 6.0;
+        let mut k = 3.0;
         while k < 12.0 + velocita * velocita / 7.0 {
-            let (a, b) = (self.direzione(self.fatti + k - 4.0), self.direzione(self.fatti + k + 4.0));
-            let curva = a.angle_to(b).abs() / 8.0;
-            let v = (4.6 / curva.max(1e-4)).sqrt();
-            sicura = sicura.min((v * v + 2.0 * 4.5 * (k - 6.0).max(0.0)).sqrt());
-            k += 4.0;
+            let (a, b) = (self.direzione(self.fatti + k - 3.0), self.direzione(self.fatti + k + 3.0));
+            let curva = a.angle_to(b).abs() / 6.0;
+            let v = (3.4 / curva.max(1e-4)).sqrt();
+            sicura = sicura.min((v * v + 2.0 * 4.5 * (k - 3.0).max(0.0)).sqrt());
+            k += 3.0;
         }
         let resta = self.lunghezza() - self.fatti;
         sicura = sicura.min((2.0 * 4.0 * resta.max(0.0)).sqrt());
@@ -240,7 +242,7 @@ impl PilotaAutomatico {
             gas: (dv * 0.35).clamp(0.0, 0.8),
             freno: (-dv * 0.25 - 0.05).clamp(0.0, 0.7),
             // angolo positivo = sinistra, sterzo positivo = destra
-            sterzo: (-errore * 2.4).clamp(-1.0, 1.0),
+            sterzo: (-errore * 2.8).clamp(-1.0, 1.0),
         }
     }
 }

@@ -17,8 +17,7 @@ struct Suono {
 }
 
 /// Il gioco è fermo (menu, mappa, garage): tutto tace.
-#[derive(Resource, Default)]
-pub struct Pausa(pub bool);
+pub use sg_ui::Pausa;
 
 fn avvia(world: &mut World) {
     let audio = Audio::avvia_o_silenzio();

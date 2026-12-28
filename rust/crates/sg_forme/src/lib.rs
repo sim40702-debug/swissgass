@@ -8,6 +8,7 @@ pub mod arredo;
 pub mod caso;
 pub mod edifici;
 pub mod forma;
+pub mod piante;
 pub mod lampioni;
 pub mod piazze;
 pub mod rete;

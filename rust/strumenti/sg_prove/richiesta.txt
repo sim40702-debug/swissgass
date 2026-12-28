@@ -1,0 +1,4 @@
+# Vedi .github/workflows/rust-foto.yml. Una riga per giro: cartella, inquadrature, opzioni.
+up viale_vicino,panorama,piazza_giorno,piazza_neve,riva_giorno,lungolago_tramonto,semaforo_crepuscolo,vetrine_notte,stazione_notte,strada_bagnata_notte,nebbia_valle,bosco_orselina,prato_orselina,corsa_dietro,corsa_casco,corsa_ruota,corsa_derapata,corsa_pioggia_notte --profilo ultra_portatile --misura 1280x720 --scala 0.6 --attesa 30
+film film_lungolago,film_salita --profilo ultra_portatile --misura 960x540 --scala 0.6
+# giro 2

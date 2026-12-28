@@ -1,0 +1,27 @@
+[package]
+name = "sg_ui"
+description = "Interfaccia: strumenti di guida, menu, impostazioni, mappe, garage"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sg_dati.workspace = true
+sg_fisica.workspace = true
+sg_grafica.workspace = true
+sg_mondo.workspace = true
+rayon.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ab_glyph = "0.2.33"
+# già presente tra le dipendenze di winit: disegna le mappe con il processore
+tiny-skia = { version = "0.11.4", default-features = false, features = ["std", "simd"] }
+bevy = { workspace = true, features = [
+  "std", "async_executor", "multi_threaded", "bevy_asset", "bevy_render", "bevy_core_pipeline", "bevy_log", "bevy_image",
+  "bevy_window", "bevy_text", "bevy_ui", "bevy_ui_render",
+] }
+
+[lints]
+workspace = true
