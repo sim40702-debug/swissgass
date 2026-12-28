@@ -337,7 +337,7 @@ def pannello(fn, carta, contorno, mat, spessore=0.003, bordo=0.004, fuga=0.0, pa
             N.append(n)
             T.append(s + base)
             base += len(p)
-    if retro and O.lod < 2:
+    if retro and (O.lod < 2 or mat_retro):
         q3, t3 = triangola([carta.inv(r[0][:len(c)]) for r, c in zip(F_giri, anelli)], _griglia(anelli, f * 1.8))
         m = sum(map(len, anelli))
         p = proietta(fn, carta, q3[m:])

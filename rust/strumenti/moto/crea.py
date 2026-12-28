@@ -199,15 +199,22 @@ def riduci(pezzi, massimo, lod):
     """Toglie triangoli dove si vede meno: tutti i pezzi insieme, cosi' le zone piatte cedono per prime.
     Da vicino viti e minuterie non si toccano."""
     from scipy.spatial import cKDTree
-    piccolo = {0: 260, 1: 0, 2: 0}[lod]
+    piccolo = {0: 170 if VEICOLO == "driftgt" else 260, 1: 0, 2: 0}[lod]
     # a livello 0 le carrozzerie disegnate con normali esatte restano come sono (riflessi puliti)
     tieni = lambda p: len(p.F) <= piccolo or (lod == 0 and (p.normali is not None and p.mat in ("vernice_carena", "vernice_fascia", "vetro", "vernice_grafica", "sella")
-                                                         or p.mat in ("bordo_cerchio", "plastica_interni") or p.nodo == "interni" and len(p.F) < 700 or VEICOLO == "driftgt" and p.nodo == "silenziatore"
+                                                         or p.mat == "bordo_cerchio"
                                                          or p.nodo in ("volante", "cupolino") or p.nodo == "sterzo" and p.mat in ("gomma", "manopole", "display") and LEGGERO))
     if lod == 2 and LEGGERO:                           # da lontano contano le sagome: gomme rotonde e carrozzeria intera
         tieni = lambda p: p.nodo.startswith("ruota") and p.mat == "gomma" or p.mat in ("vernice_carena", "vernice_fascia", "sella", "targa", "luce_stop", "vetro") or len(p.F) < (100 if p.nodo.startswith("ruota") else 24)
     fermi = [p for p in pezzi if tieni(p)]
     altri = [p for p in pezzi if not tieni(p)]
+    print("  livello %d: protetti %d, da ridurre %d (massimo %d)" % (lod, sum(len(p.F) for p in fermi), sum(len(p.F) for p in altri), massimo), flush=True)
+    if "--conta" in ARG:
+        for nome_, lista in (("protetti", fermi), ("da ridurre", altri)):
+            conta = {}
+            for p in lista:
+                conta[p.nodo, p.mat] = conta.get((p.nodo, p.mat), 0) + len(p.F)
+            print(nome_, sorted(((v, *k) for k, v in conta.items()), reverse=True)[:26], flush=True)
     if lod == 2 and LEGGERO:                           # ognuno per conto suo: nessun pezzo sparisce
         k = max(0.10, (massimo - sum(len(p.F) for p in fermi)) / max(1, sum(len(p.F) for p in altri)))
         for p in altri:
@@ -244,6 +251,11 @@ def riduci(pezzi, massimo, lod):
         q = p.copia()
         f = F2[m]
         q.V, q.F, q.normali, q.tinta = V2[f].reshape(-1, 3), np.arange(len(f) * 3).reshape(-1, 3), None, None
+        if p.mat == "gomma" and p.nodo.startswith("ruota"):       # la riduzione non deve allargare la gomma (tocca terra!)
+            c = (p.V.min(axis=0) + p.V.max(axis=0)) / 2
+            d = (q.V - c) * [1, 0, 1]
+            r, rm = np.linalg.norm(d, axis=1), np.linalg.norm((p.V - c) * [1, 0, 1], axis=1).max()
+            q.V = q.V - d * np.maximum(1 - rm / np.maximum(r, 1e-6), 0)[:, None]
         q.uv = U2[m].reshape(-1, 2) if p.mat in CON_GRAFICA else (None if p.uv is None else uv_scatola_pezzo(q))
         if p.tinta is not None:
             q.tinta = p.tinta[cKDTree(p.V).query(q.V)[1]]

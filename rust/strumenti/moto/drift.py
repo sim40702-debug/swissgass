@@ -68,7 +68,7 @@ NODI = {   # nome: (padre, perno, orientamento)
     "ruota_as": ("sterzo_as", (2.55, M2, 0.32), False), "ruota_ad": ("sterzo_ad", (2.55, -M2, 0.32), False), "ruota_ps": ("mozzo_ps", (0, M2, 0.32), False), "ruota_pd": ("mozzo_pd", (0, -M2, 0.32), False),
 }
 CLONI = {"ruota_ad": "ruota_as", "ruota_pd": "ruota_ps"}          # stessa forma, girata di mezzo giro
-BUDGET = {0: 134000, 1: 21000, 2: 4600}
+BUDGET = {0: 128000, 1: 22000, 2: 4600}
 PUNTI = {}
 
 
@@ -168,13 +168,13 @@ def fianchi():
     C = unisci_c(inv(L["H"]), inv(L["W"][:1]) + [0.012, -0.004], inv(L["DF"][::-1]), in_fianco([(2.168, BASSO_Z)]), inv(L["AD"][::-1]), inv(L["BF"][::-1]))
     x = np.linspace(2.0, 3.1, 40)
     pg = [in_fianco(np.column_stack([x, linea_alta(x)]))]
-    due(pannello(SC, FIANCO, C, "vernice_carena", passo=0.036, bordo=0.0025, fuga=0.0018, fondo=0.024, pieghe=pg, retro=False, zone=zona_bassa()))
+    due(pannello(SC, FIANCO, C, "vernice_carena", passo=0.045, bordo=0.0025, fuga=0.0018, fondo=0.024, pieghe=pg, retro=False, zone=zona_bassa()))
     # fianco dietro con montanti e profilo del tetto: un pezzo unico, come nella lamiera vera
     k = int(np.argmin(np.abs(L["cinta"][:, 0] - 0.805)))
     fin_alta = morbida([(0.140, 0.985), (0.215, 1.080), (0.420, 1.196), (0.800, 1.236), (0.980, 1.240), (1.260, 1.206), (1.600, 1.075), (1.925, 0.935)], 44)
     C = unisci_c(inv(L["cinta"][k:]), in_fianco(fin_alta), inv(L["cinta"][:1]), inv(L["W"]), inv(L["RF"][1:]), inv(L["RG"][1:]), inv(L["TR"][1:]), inv(L["S"][1:]), inv(L["BS"][1:]), inv(L["AP"][1:]), in_fianco([(0.400, BASSO_Z)]), inv(L["DR"]))
     x = np.linspace(-0.76, 0.80, 50)
-    due(pannello(SC, FIANCO, C, "vernice_carena", passo=0.034, bordo=0.0025, fuga=0.0018, fondo=0.024, pieghe=[in_fianco(np.column_stack([x, linea_alta(x)]))], retro=False, zone=zona_bassa()))
+    due(pannello(SC, FIANCO, C, "vernice_carena", passo=0.043, bordo=0.0025, fuga=0.0018, fondo=0.024, pieghe=[in_fianco(np.column_stack([x, linea_alta(x)]))], retro=False, zone=zona_bassa()))
     L["fin_alta"] = fin_alta
     # minigonna: profilo che segue il fianco
     q = su_lato(np.column_stack([np.linspace(0.372, 2.182, 24), np.full(24, 0.268)]))
@@ -230,7 +230,7 @@ def cofano():
         y = 0.330 + (x - 2.1) * -0.09
         pg = [np.column_stack([x, y - 0.002]), np.column_stack([x, -(y - 0.002)])]
         st = lambda a, b: np.array([(3.6, a), (3.6, b), (2.0, b * 1.12), (2.0, a * 1.12)])
-        O.metti(pannello(SC, SOPRA, C, "vernice_carena", passo=0.040, bordo=0.0028, fuga=0.0020, fondo=0.020, fori=fori if O.lod < 2 else [], pieghe=pg if O.lod < 2 else [], retro=False,
+        O.metti(pannello(SC, SOPRA, C, "vernice_carena", passo=0.048, bordo=0.0028, fuga=0.0020, fondo=0.020, fori=fori if O.lod < 2 else [], pieghe=pg if O.lod < 2 else [], retro=False,
                          zone=[(st(0.045, 0.185), "vernice_fascia"), (st(-0.185, -0.045), "vernice_fascia")]))
         for l, f in zip((1, -1), fori):
             vasca(SC, SOPRA, f, 0.040, "plastica_nera", direzione=(0, 0, 1))
@@ -267,7 +267,7 @@ def porte():
             x = np.linspace(0.75, 2.02, 50)
             man = tondo([(1.010, 0.800, 0.014), (1.175, 0.797, 0.014), (1.172, 0.762, 0.016), (1.013, 0.765, 0.016)], 0.014)
             mano_l = O.lod < 2
-            O.metti(pannello(SC, c, C, "vernice_carena", passo=0.034, bordo=0.0025, fuga=0.0018, fondo=0.024, fori=[man] if mano_l else [],
+            O.metti(pannello(SC, c, C, "vernice_carena", passo=0.043, bordo=0.0025, fuga=0.0018, fondo=0.024, fori=[man] if mano_l else [],
                              pieghe=[np.column_stack([x, linea_alta(x)]), np.column_stack([x[6:-6], linea_bassa(x[6:-6]) + 0.010])], retro=False, zone=zona_bassa(c)))
             C2 = C.mean(axis=0) + (C - C.mean(axis=0)) * [1.03, 1.03]
             O.metti(pannello(lambda P: SC(P) + 0.030, c, C2, "plastica_nera", passo=0.15, bordo=0.002, retro=False), lod=2)
@@ -347,16 +347,16 @@ def cristalli():
         C = unisci_c(i2(L["ant"][::-1]) + [0.004, 0], i2(L["W"][::-1])[1:], i2(L["vetro_giu"])[1:], i2(L["vetro_giu"][::-1] * m)[1:], i2(L["W"] * m)[1:], i2(L["ant"] * m)[1:-1] + [0.004, 0])
         dentro_ = C.mean(axis=0) + (C - C.mean(axis=0)) * [0.955, 0.945]
         O.metti(pannello(V, SOPRA, C, "vetro", passo=0.07, bordo=0.001, fuga=0.004, retro=False), lod=2)
-        O.metti(pannello(V, SOPRA, C, "plastica_nera", passo=0.05, bordo=0.0012, fuga=0.003, fori=[dentro_], alza=0.0012, retro=False), lod=1)      # serigrafia nera
-        O.metti(flip(pannello(V, SOPRA, C, "plastica_nera", passo=0.05, bordo=0.001, fuga=0.004, fori=[dentro_], alza=-0.004, retro=False)), lod=1)
+        O.metti(pannello(V, SOPRA, C, "plastica_nera", passo=0.08, bordo=0.0012, fuga=0.003, fori=[dentro_], alza=0.0012, retro=False), lod=1)      # serigrafia nera
+        O.metti(flip(pannello(V, SOPRA, C, "plastica_nera", passo=0.08, bordo=0.001, fuga=0.004, fori=[dentro_], alza=-0.004, retro=False)), lod=1)
         # lunotto
         giu = su_sopra(morbida([(-0.410, 0.598), (-0.462, 0.350), (-0.480, 0.0)], 18))
         L["lun_giu"] = giu
         C = unisci_c(i2(L["post"][::-1]), i2(L["RG"][1:]), i2(giu[1:]), i2(giu[::-1] * m)[1:], i2(L["RG"][::-1] * m)[1:], i2(L["post"] * m)[1:-1])
         dentro_ = C.mean(axis=0) + (C - C.mean(axis=0)) * [0.90, 0.93]
         O.metti(pannello(V, SOPRA, C, "vetro", passo=0.07, bordo=0.001, fuga=0.004, retro=False), lod=2)
-        O.metti(pannello(V, SOPRA, C, "plastica_nera", passo=0.05, bordo=0.0012, fuga=0.003, fori=[dentro_], alza=0.0012, retro=False), lod=1)
-        O.metti(flip(pannello(V, SOPRA, C, "plastica_nera", passo=0.05, bordo=0.001, fuga=0.004, fori=[dentro_], alza=-0.004, retro=False)), lod=1)
+        O.metti(pannello(V, SOPRA, C, "plastica_nera", passo=0.08, bordo=0.0012, fuga=0.003, fori=[dentro_], alza=0.0012, retro=False), lod=1)
+        O.metti(flip(pannello(V, SOPRA, C, "plastica_nera", passo=0.08, bordo=0.001, fuga=0.004, fori=[dentro_], alza=-0.004, retro=False)), lod=1)
         O.metti(scritta(lambda P: V(P) - 0.001, _da_dietro(), "GAS GAS GAS", (0.0, 0.075), 0.060, "scritte_bianche", destra=(1, 0), alza=0.002), lod=1)
         # vetri laterali
         cin = LATO.inv(L["cinta"])
@@ -408,7 +408,7 @@ def muso():
     fori = [faro, sp(faro), griglia, bocca, presa, sp(presa)]
     st = lambda a, b: np.array([(a, 0.0), (b, 0.0), (b, 0.80), (a, 0.80)])
     zone = [(np.array([(-1.4, 0.1), (1.4, 0.1), (1.4, 0.248), (-1.4, 0.248)]), "vernice_fascia"), (st(0.045, 0.176) + [0, 0.249], "vernice_fascia"), (st(-0.176, -0.045) + [0, 0.249], "vernice_fascia")]
-    O.metti(pannello(SC, MUSO, C, "vernice_carena", passo=0.034, bordo=0.0030, fuga=0.0018, fondo=0.026, fori=fori if O.lod < 2 else [], retro=False, zone=zone))
+    O.metti(pannello(SC, MUSO, C, "vernice_carena", passo=0.042, bordo=0.0030, fuga=0.0018, fondo=0.026, fori=fori if O.lod < 2 else [], retro=False, zone=zone))
     if O.lod == 2:
         for f, mat in ((griglia, "plastica_nera"), (bocca, "plastica_nera"), (presa, "plastica_nera"), (sp(presa), "plastica_nera")):
             O.metti(adesivo(SC, MUSO, f, mat), lod=2)
@@ -515,7 +515,7 @@ def coda():
     fan = tondo([(0.255, 0.862, 0.014), (0.600, 0.870, 0.03), (0.700, 0.840, 0.02), (0.712, 0.770, 0.02), (0.600, 0.746, 0.03), (0.275, 0.752, 0.014)], 0.02)
     fori = [fan, sp(fan)]
     fascia_n = tondo([(0.262, 0.850), (-0.262, 0.850), (-0.262, 0.764), (0.262, 0.764)], 0.006, 3)
-    O.metti(pannello(SC, CODA, C, "vernice_carena", passo=0.036, bordo=0.0028, fuga=0.0018, fondo=0.024, fori=fori if O.lod < 2 else [], retro=False, zone=[(fascia_n, "plastica_nera")]))
+    O.metti(pannello(SC, CODA, C, "vernice_carena", passo=0.044, bordo=0.0028, fuga=0.0018, fondo=0.024, fori=fori if O.lod < 2 else [], retro=False, zone=[(fascia_n, "plastica_nera")]))
     if O.lod == 2:
         with O.nodo("stop"):
             for f in fori:
@@ -546,7 +546,7 @@ def coda():
     meta = unisci_c(giu[::-1][:-1], a, fondo_)
     C = unisci_c(meta, sp(meta))
     tg = tondo([(0.290, 0.590), (-0.290, 0.590), (-0.275, 0.448), (0.275, 0.448)], 0.02)
-    O.metti(pannello(SC, CODA, C, "vernice_fascia", passo=0.036, bordo=0.0030, fuga=0.0018, fondo=0.026, fori=[tg] if O.lod < 2 else [], retro=False))
+    O.metti(pannello(SC, CODA, C, "vernice_fascia", passo=0.044, bordo=0.0030, fuga=0.0018, fondo=0.026, fori=[tg] if O.lod < 2 else [], retro=False))
     if O.lod < 2:
         vasca(SC, CODA, tg, 0.030, "vernice_fascia", fondo_scala=0.95, direzione=(-1, 0, 0.05))
     with O.nodo("targa"):
@@ -649,7 +649,7 @@ def ruota_auto(c, largo, l, campana):
     """Cerchio da 18 con canale lucido, dieci razze sdoppiate, viti attorno al bordo; gomma larga."""
     c = v3(c)
     rc = 0.2405
-    for p in gomma(c, 0.32, largo, largo - 0.022, 12, rc, "MRW  DRIFT"):
+    for p in gomma(c, 0.32, largo, largo - 0.022, 10, rc, "MRW  DRIFT"):
         O.metti(p)
     w = largo / 2 - 0.011
     f = Y_ * l                                          # verso fuori
@@ -693,8 +693,8 @@ def ruota_auto(c, largo, l, campana):
     A = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], float)
     O.metti(lastra(cerchio2(0, 0, R, 64), fori + [cerchio2(0, 0, 0.090, 36)], 0.007, "disco", 0.0006, base + f * 0.010, A), lod=1)
     O.metti(lastra(cerchio2(0, 0, R, 48), [cerchio2(0, 0, 0.090, 30)], 0.007, "disco", 0.0006, base - f * 0.010, A), lod=1)
-    for i in range(40 if O.lod == 0 else 0):
-        a = i / 40 * TAU
+    for i in range(20 if O.lod == 0 else 0):
+        a = i / 20 * TAU
         O.metti(scatola(base + v3(math.cos(a), 0, math.sin(a)) * 0.128, (0.068, 0.013, 0.004), 0.0005, "disco", giro((0, 1, 0), -math.degrees(a) + 24), 1), lod=0)
     O.metti(tornio(profilo_tondo([(0.092, 0.006), (0.092, 0.012), (0.078, 0.014), (0.074, 0.050), (0.060, 0.054), (0, 0.054)], 0.003, 3), base, f, "alluminio_nero", 40), lod=1)
 
@@ -781,7 +781,7 @@ def dati_json(rif, t):
         "fari": {"centri": due_(fy - v3(0.03, 0, 0)), "direzione": t(dir_gioco(unita(v3(1.0, 0, -0.03))))},
         "luci_stop": due_(st), "luci_retromarcia": due_(proietta(SC, CODA, [[0.486, 0.808]])[0]), "frecce": {"davanti": due_(fr), "dietro": due_(fp)}, "targa": g(P["targa"]),
         "scarichi": [{"uscita": g(a), "direzione": t(dir_gioco(unita(v3(b))))} for a, b in P["scarichi"]],
-        "ingombro": {"lunghezza": 4.39, "larghezza": 1.81, "altezza_tetto": 1.32, "altezza_alettone": 1.30, "luce_da_terra": 0.14},
+        "ingombro": {"lunghezza": 4.44, "larghezza": 1.81, "larghezza_con_specchi": 2.24, "altezza_tetto": 1.33, "altezza_alettone": 1.30, "luce_da_terra": 0.14},
         "nodi": {n: {"padre": q, "perno": g(c) if c is not None else [0, 0, 0]} for n, (q, c, _) in crea.NODI.items()},
         "trasparenti": ["vetro", "vetro_faro"],
         "pilota": {"modello": "../moto/pilota.glb", "nota": "posa di riposo seduta al posto di guida: stesse ossa e lunghezze di sm450.json", "ossa": ossa},

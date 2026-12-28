@@ -124,7 +124,7 @@ def costruisci():
         me.silenziatore(SA, SB, 0.050, 0.058, 2.1, "alluminio_spazzolato", "alluminio_nero", uscita=0.016)
         O.metti(tubo([(0.090, -0.128, 0.835), (0.100, -0.100, 0.870)], 1.0, "alluminio_nero", sezione=raccorda([(-0.002, -0.013), (0.002, -0.013), (0.002, 0.013), (-0.002, 0.013)], 0.001, 2), su=(0, 1, 0)), lod=1)
     with O.nodo("portatarga"):
-        me.portatarga((-0.365, 0, 0.965), (-0.470, 0, 0.800), 20)
+        me.portatarga((-0.330, 0, 0.990), (-0.470, 0, 0.800), 20)
 
 
 def paramotore():

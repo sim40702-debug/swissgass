@@ -55,7 +55,7 @@ def costruisci():
         plastiche()
         con_materiali(carene.sella, {})
     with O.nodo("portatarga"):
-        me.portatarga((-0.255, 0, 0.930), (-0.405, 0, 0.770), 20)
+        me.portatarga((-0.225, 0, 0.966), (-0.405, 0, 0.770), 20)
 
 
 # --- mascherina: due fari uno sopra l'altro in una fessura verticale

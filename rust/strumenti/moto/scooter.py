@@ -244,7 +244,7 @@ def scudo():
     B = fronte(0.55, 1.4, -1)
     C2 = tondo(np.vstack([np.column_stack([w - 0.004, z]), np.column_stack([-w + 0.004, z])[::-1]]), 0.010, 3)
     buco = tondo([(0.150, 0.790, 0.02), (-0.150, 0.790, 0.02), (-0.135, 0.600, 0.03), (0.135, 0.600, 0.03)], 0.02)
-    O.metti(pannello(dentro_, B, C2, "plastica_grigia", passo=0.024, bordo=0.007, fondo=0.031, fori=[buco] if O.lod < 2 else [], retro=False))
+    O.metti(pannello(dentro_, B, C2, "plastica_grigia", passo=0.024, bordo=0.007, fondo=0.031, fori=[buco] if O.lod < 2 else [], retro=True))
     if O.lod < 2:
         O.metti(pannello(dentro_, B, buco, "plastica_grigia", passo=0.022, bordo=0.0035, fuga=0.0016, retro=False))
     P = proietta(dentro_, B, np.array([(0.0, 0.765), (0.0, 0.840)]))
@@ -262,7 +262,7 @@ def pedana():
     fn = lambda P: cuscino(P, sag, w, 0.020)
     T = lato(1)
     C = tondo([(0.486, 0.330, 0.01), (0.560, 0.318, 0.02), (1.030, 0.318, 0.02), (1.078, 0.330, 0.01), (1.075, 0.262, 0.02), (0.960, 0.222, 0.05), (0.580, 0.222, 0.05), (0.486, 0.244, 0.01)], 0.02)
-    fiancata(fn, C, passo=0.020, retro=False)
+    fiancata(fn, C, passo=0.020)
     s2 = np.array([(0.500, 0.166), (0.990, 0.166), (1.060, 0.120), (1.060, -0.120), (0.990, -0.166), (0.500, -0.166)])
     O.metti(pannello(fn, sopra(0.9), tondo(s2, 0.02), "plastica_grigia", passo=0.030, bordo=0.003, retro=False))
     for l in (1, -1):              # tappetini di gomma a righe

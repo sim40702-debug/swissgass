@@ -77,7 +77,7 @@ def togli_nascosti(pezzi, soglia, giri=16, lato=110):
                     colpi[chi[i]] += 1
                     tot += 1
     ok = {id(p) for p, n in zip(ost, colpi) if n >= soglia * tot or p.nodo.startswith("ruota") and n > 0}
-    return [p for p in pezzi if id(p) in ok or p.mat in ("vetro", "vetro_faro", "plexiglass", "luce_anteriore", "luce_stop", "display")]
+    return [p for p in pezzi if id(p) in ok or p.mat in ("vetro", "vetro_faro", "plexiglass", "luce_anteriore", "luce_stop", "display", "plastica_interni")]
 
 
 def crea_file():

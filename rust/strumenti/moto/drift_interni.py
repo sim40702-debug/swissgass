@@ -130,7 +130,7 @@ def plancia():
         O.metti(tornio(profilo_tondo([(0, -0.050), (0.026, -0.048), (0.030, -0.01), (0.031, 0.006), (0.027, 0.008), (0.026, 0.0)], 0.002, 3), p, n, "plastica_nera", 28), lod=1)
         O.metti(tornio([(0.0262, 0.001), (0, 0.001)], p, n, "alluminio_nero", 24), lod=1)
         O.metti(scatola(p + n * 0.0025 + w * 0.006 + u * 0.004, (0.0018, 0.022, 0.0012), 0.0004, "cintura", R @ giro((0, 0, 1), -35 + 30 * k), 1), lod=0)
-        for a in np.linspace(-2.2, 2.2, 9):
+        for a in np.linspace(-2.2, 2.2, 7):
             O.metti(scatola(p + n * 0.0016 + R @ v3(math.sin(a) * 0.021, math.cos(a) * 0.021, 0), (0.0014, 0.005, 0.0008), 0.0002, "plastica_grigia", R @ giro((0, 0, 1), -math.degrees(a)), 1), lod=0)
     # consolle: interruttori con paletta, bocchette, manopole
     n2 = unita(v3(-0.97, 0, 0.22))
@@ -244,7 +244,7 @@ def pannello_porta(l):
     """Rivestimento della porta visto da dentro, con maniglia e tirante."""
     x = np.linspace(0.84, 1.96, O.n(12, 5))
     G = np.array([[(a, l * (0.735 - 0.020 * b - 0.012 * math.sin(b * math.pi)), 0.300 + 0.610 * b) for b in (0, 0.25, 0.5, 0.75, 1.0)] for a in x])
-    O.metti(guscio(verso(G, (0, -l, 0)), 0.004, "plastica_interni"), lod=1)
+    O.metti(guscio(verso(G, (0, -l, 0)), 0.004, "plastica_interni"), lod=2)
     O.metti(scatola((1.36, 0.700 * l, 0.640), (0.360, 0.040, 0.046), 0.014, "tessuto", None, 3), lod=1)
     O.metti(tubo([(1.62, 0.712 * l, 0.760), (1.66, 0.690 * l, 0.768), (1.72, 0.690 * l, 0.768), (1.75, 0.712 * l, 0.760)], 0.0065, "alluminio", 10), lod=0)
     O.metti(tubo([(1.06, 0.712 * l, 0.560), (1.10, 0.685 * l, 0.548), (1.20, 0.683 * l, 0.545), (1.24, 0.712 * l, 0.556)], 1.0, "cintura", sezione=raccorda([(-0.0015, -0.012), (0.0015, -0.012), (0.0015, 0.012), (-0.0015, 0.012)], 0.0006, 2), su=(0, 0, 1)), lod=0)

@@ -766,35 +766,35 @@
  "triangoli": {
   "moto": {
    "lod0": {
-    "telaio": 33544,
-    "forcellone": 20796,
-    "ruota_dietro": 17760,
-    "sterzo": 18198,
-    "forcella_bassa": 6908,
-    "ruota_davanti": 17778,
-    "silenziatore": 2992,
-    "portatarga": 706,
-    "specchi": 1318
+    "telaio": 34087,
+    "forcellone": 20660,
+    "ruota_dietro": 17666,
+    "sterzo": 18068,
+    "forcella_bassa": 6856,
+    "ruota_davanti": 17664,
+    "silenziatore": 2980,
+    "portatarga": 704,
+    "specchi": 1314
    },
    "lod1": {
-    "telaio": 5888,
-    "forcellone": 4582,
-    "ruota_dietro": 3952,
-    "sterzo": 4277,
-    "forcella_bassa": 1350,
-    "ruota_davanti": 3790,
+    "telaio": 5983,
+    "forcellone": 4570,
+    "ruota_dietro": 3922,
+    "sterzo": 4245,
+    "forcella_bassa": 1348,
+    "ruota_davanti": 3776,
     "silenziatore": 650,
-    "portatarga": 154,
+    "portatarga": 150,
     "specchi": 356
    },
    "lod2": {
-    "telaio": 1435,
+    "telaio": 1452,
     "forcellone": 262,
     "ruota_dietro": 1028,
-    "sterzo": 714,
+    "sterzo": 712,
     "forcella_bassa": 237,
     "ruota_davanti": 1028,
-    "silenziatore": 224,
+    "silenziatore": 220,
     "portatarga": 118
    }
   }
