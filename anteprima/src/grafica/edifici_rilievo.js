@@ -22,7 +22,7 @@ import { creaDisegnatore, quotaX, quotaY } from "./edifici_facciate.js";
 export const PRESET = {
   bassa: null,
   media: { ombra: 30, ricco: 20, ringhiere: 30, vicino: 42, medio: 105, costruisci: 150, ms: 1 },
-  alta: { ombra: 45, ricco: 36, ringhiere: 55, vicino: 80, medio: 190, costruisci: 250, ms: 1.2 },
+  alta: { ombra: 42, ricco: 32, ringhiere: 50, vicino: 70, medio: 165, costruisci: 225, ms: 1.2 },
   ultra: { ombra: 65, ricco: 60, ringhiere: 90, vicino: 130, medio: 300, costruisci: 370, ms: 1.6 }
 };
 
@@ -66,7 +66,7 @@ export function creaRilievo(scena, ambiente, edifici, rigioca, suolo) {
     comignoli: [false, [[F.formaComignolo(), veste(intonaco(), 1)]]],
     abbaini: [false, [[F.formaAbbaino(), veste(intonaco(), 0)]]],
     tettucci: [false, [[F.formaTettoAbbaino(), veste(intonaco(), 1)]]],
-    tende: [true, [[F.formaTenda(), veste(telo, 0.8)]]],
+    tende: [false, [[F.formaTenda(), veste(telo, 0.8)]]],
     fiori: [false, [[F.formaFiori(), veste(creaMaterialePBR("fogliame", { vertexColors: true, side: THREE.DoubleSide }, { colore: 0.3 }), 0)]]]
   };
   const NOMI = Object.keys(TIPI);
@@ -172,7 +172,7 @@ export function creaRilievo(scena, ambiente, edifici, rigioca, suolo) {
     r.campi.comignoli.distanze([[0, p.medio]]);
     r.campi.abbaini.distanze([[0, p.medio * 1.05]]);
     r.campi.tettucci.distanze([[0, p.medio * 1.05]]);
-    r.campi.tende.distanze([[0, p.medio * 0.9]]);
+    r.campi.tende.distanze([[0, p.medio * 0.8]]);
     r.campi.fiori.distanze([[0, p.vicino]]);
     r.x = 1e9;                     // si rifa' l'elenco delle celle
   };
@@ -203,13 +203,16 @@ export function creaRilievo(scena, ambiente, edifici, rigioca, suolo) {
   // Parapetti dei balconi visti da lontano: li mette edifici.js quando costruisce un pezzo da 500 m (c'erano gia', in tutte le qualita')
   r.parapetti = function (chiave, elenco) {
     if (elenco.length === 0) return;
-    const mat = [], col = [];
-    for (const [x, y, z, lx, ly, lz, ang, c] of elenco) {
+    // blocchi da 80 m, cosi' quelli lontani o fuori dall'inquadratura non si disegnano
+    const mat = [], col = [], blocchi = [], zona = function (v) { return Math.floor(v[0] / 80) + "," + Math.floor(v[2] / 80); };
+    const ordinati = elenco.map(function (v) { return [zona(v), v]; }).sort(function (a, b) { return a[0] < b[0] ? -1 : (a[0] > b[0] ? 1 : 0); });
+    for (let i = 0, da = 0; i < ordinati.length; i++) if (i + 1 === ordinati.length || ordinati[i + 1][0] !== ordinati[i][0]) { blocchi.push({ inizio: da, quanti: i + 1 - da }); da = i + 1; }
+    for (const [, [x, y, z, lx, ly, lz, ang, c]] of ordinati) {
       const C = Math.cos(ang), S = Math.sin(ang);
       mat.push(C * lx, 0, S * lx, 0, 0, ly, 0, 0, -S * lz, 0, C * lz, 0, x, y, z, 1);
       col.push(c.r, c.g, c.b);
     }
-    r.campi.parapetti.aggiungi("pezzo " + chiave, new Float32Array(mat), new Float32Array(col), [{ inizio: 0, quanti: elenco.length }], 3);
+    r.campi.parapetti.aggiungi("pezzo " + chiave, new Float32Array(mat), new Float32Array(col), blocchi, 3);
   };
   r.togliParapetti = function (chiave) { r.campi.parapetti.togli("pezzo " + chiave); };
   return r;

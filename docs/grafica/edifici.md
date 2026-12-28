@@ -31,12 +31,12 @@
 
 | | Bassa | Media | Alta | Ultra | Cosa |
 |---|---|---|---|---|---|
-| `ricco` | - | 20 | 36 | 60 | persiane a stecche (oltre: anta liscia) |
-| `ombra` | - | 30 | 45 | 65 | fin dove davanzali, solette e cornicioni fanno ombra |
-| `ringhiere` | - | 30 | 55 | 90 | bacchette (oltre: pannello) |
-| `vicino` | - | 42 | 80 | 130 | cornici, stipiti, travetti, modiglioni, gerani; archi x 0,85 |
-| `medio` | - | 105 | 190 | 300 | davanzali, marcapiani, zoccoli, persiane; pluviali x 0,6, gronde x 0,75, porte x 0,7 |
-| `costruisci` | - | 150 | 250 | 370 | case preparate in anticipo (deve superare `medio`) |
+| `ricco` | - | 20 | 32 | 60 | persiane a stecche (oltre: anta liscia) |
+| `ombra` | - | 30 | 42 | 65 | fin dove davanzali, solette e cornicioni fanno ombra |
+| `ringhiere` | - | 30 | 50 | 90 | bacchette (oltre: pannello) |
+| `vicino` | - | 42 | 70 | 130 | cornici, stipiti, travetti, modiglioni, gerani; archi x 0,85 |
+| `medio` | - | 105 | 165 | 300 | davanzali, marcapiani, zoccoli, persiane; pluviali x 0,6, gronde x 0,75, porte x 0,7 |
+| `costruisci` | - | 150 | 225 | 370 | case preparate in anticipo (deve superare `medio`) |
 | `ms` | - | 1 | 1,2 | 1,6 | lavoro per fotogramma |
 
 Oltre `medio` resta la facciata dipinta di prima. Tra un livello e l'altro sfuma la dissolvenza a puntini dei campi di istanze.
