@@ -544,8 +544,8 @@ fn striscia(a: &Atlante, q: &Quadro, tela: &mut PixmapMut, y0: u32) {
     }
     if l(Livello::Zone) && q.scala < 0.4 * f64::from(q.punto) {
         let mut b = PathBuilder::new();
-        for f in &a.zone {
-            aggiungi(&mut b, &f.contorno, q, dy, true);
+        for l in a.zone.iter().flat_map(|z| &z.confini) {
+            aggiungi(&mut b, l, q, dy, false);
         }
         if let Some(p) = b.finish() {
             let t = tratto(1.5 * q.punto, Some([7.0 * q.punto, 6.0 * q.punto]));

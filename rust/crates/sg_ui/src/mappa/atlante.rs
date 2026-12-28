@@ -77,7 +77,8 @@ pub struct NomeZona {
     pub nome: String,
     pub posto: [f32; 2],
     pub verticale: bool,
-    pub contorno: Vec<[f32; 2]>,
+    /// Pezzi di confine: quelli tagliati dal bordo dei dati non sono confini veri e mancano.
+    pub confini: Vec<Vec<[f32; 2]>>,
 }
 
 /// Case di un tassello, già in metri del gioco.
@@ -431,7 +432,7 @@ impl Atlante {
                     nome: if gia { String::new() } else { z.nome.clone() },
                     posto: [e[0] as f32, e[1] as f32],
                     verticale: z.verticale,
-                    contorno: piatti(&z.contorno),
+                    confini: confini_veri(&piatti(&z.contorno), &g.area.map(|v| v as f32), mio),
                 });
             }
             a.quartieri.push((g.cuore, g.urbano.clone()));
@@ -577,6 +578,32 @@ pub fn punto_interno(c: &[[f32; 2]], r: &Riquadro) -> Option<[f32; 2]> {
     migliore.map(|m| m.0)
 }
 
+/// Toglie da un contorno chiuso i lati che corrono lungo il bordo dell'area e quelli che disegna un'altra regione.
+fn confini_veri(
+    c: &[[f32; 2]],
+    area: &Riquadro,
+    mio: impl Fn(f32, f32) -> bool,
+) -> Vec<Vec<[f32; 2]>> {
+    let sul_bordo = |a: [f32; 2], b: [f32; 2]| {
+        (0..4).any(|i| (a[i / 2] - area[i]).abs() < 40.0 && (b[i / 2] - area[i]).abs() < 40.0)
+    };
+    let mut v: Vec<Vec<[f32; 2]>> = Vec::new();
+    let mut attaccato = false;
+    for i in 0..c.len() {
+        let (a, b) = (c[i], c[(i + 1) % c.len()]);
+        if sul_bordo(a, b) || !mio((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0) {
+            attaccato = false;
+            continue;
+        }
+        match v.last_mut() {
+            Some(l) if attaccato => l.push(b),
+            _ => v.push(vec![a, b]),
+        }
+        attaccato = true;
+    }
+    v
+}
+
 /// Distanza di un punto da una linea spezzata.
 pub fn distanza(p: &[[f32; 2]], x: f32, z: f32) -> f32 {
     p.windows(2)
@@ -621,6 +648,23 @@ mod prove {
         ];
         let p = punto_interno(&u, &riquadro(&u)).unwrap();
         assert!(p[1] > 40.0 || p[0] < 10.0 || p[0] > 30.0, "{p:?}");
+    }
+
+    #[test]
+    fn il_taglio_dei_dati_non_e_un_confine() {
+        // il lato a x = 100 è solo il bordo dell'area
+        let c = [
+            [0.0, 0.0],
+            [50.0, 20.0],
+            [100.0, 0.0],
+            [100.0, 90.0],
+            [0.0, 90.0],
+        ];
+        let v = confini_veri(&c, &[-500.0, 100.0, -500.0, 500.0], |_, _| true);
+        assert_eq!(v.len(), 2);
+        assert_eq!(v[0], [[0.0, 0.0], [50.0, 20.0], [100.0, 0.0]]);
+        assert_eq!(v[1], [[100.0, 90.0], [0.0, 90.0], [0.0, 0.0]]);
+        assert!(confini_veri(&c, &[-500.0, 100.0, -500.0, 500.0], |_, _| false).is_empty());
     }
 
     #[test]

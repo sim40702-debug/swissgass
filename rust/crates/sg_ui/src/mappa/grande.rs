@@ -770,12 +770,20 @@ pub(crate) fn scrivi(
     tela: Res<Tela>,
     sup: Query<&ComputedNode, With<Superficie>>,
     mut s: ResMut<StatoMappa>,
+    mut tenuto: Local<Option<KeyCode>>,
 ) {
     if !aperta(&schermo) || !s.scrive {
         tasti.clear();
+        *tenuto = None;
         return;
     }
     for t in tasti.read().filter(|t| t.state == ButtonState::Pressed) {
+        // il tasto che ha aperto la mappa, tenuto premuto, continua a ripetersi: non è testo da cercare
+        if !t.repeat {
+            *tenuto = Some(t.key_code);
+        } else if *tenuto != Some(t.key_code) {
+            continue;
+        }
         match &t.logical_key {
             Key::Backspace => {
                 s.cercato.pop();
