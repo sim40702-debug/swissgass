@@ -10,7 +10,8 @@ use bevy::mesh::{Indices, MeshVertexAttribute, MeshVertexBufferLayoutRef, Primit
 use bevy::pbr::{Material, MaterialPipeline, MaterialPipelineKey, MaterialPlugin};
 use bevy::prelude::*;
 use bevy::render::render_resource::{
-    RenderPipelineDescriptor, SpecializedMeshPipelineError, TextureFormat, TextureUsages, VertexFormat,
+    RenderPipelineDescriptor, SpecializedMeshPipelineError, TextureFormat, TextureUsages,
+    VertexFormat,
 };
 use bevy::render::storage::ShaderBuffer;
 use bevy::shader::ShaderRef;
@@ -30,18 +31,24 @@ pub const CENTRO: MeshVertexAttribute = attributo("CasaCentro", 5, VertexFormat:
 /// Da un gruppo di case alla geometria per la scheda video.
 pub fn a_mesh(g: Guscio) -> Mesh {
     use bevy::mesh::VertexAttributeValues as V;
-    Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, g.posizioni)
-        .with_inserted_attribute(NORMALE, V::Snorm8x4(g.normali))
-        .with_inserted_attribute(UV, g.uv)
-        .with_inserted_attribute(DATI, V::Uint8x4(g.dati))
-        .with_inserted_attribute(EXTRA, V::Uint8x4(g.extra))
-        .with_inserted_attribute(COLORE, V::Unorm8x4(g.colori))
-        .with_inserted_attribute(CENTRO, V::Sint16x2(g.casa))
-        .with_inserted_indices(Indices::U32(g.indici))
+    Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::RENDER_WORLD,
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, g.posizioni)
+    .with_inserted_attribute(NORMALE, V::Snorm8x4(g.normali))
+    .with_inserted_attribute(UV, g.uv)
+    .with_inserted_attribute(DATI, V::Uint8x4(g.dati))
+    .with_inserted_attribute(EXTRA, V::Uint8x4(g.extra))
+    .with_inserted_attribute(COLORE, V::Unorm8x4(g.colori))
+    .with_inserted_attribute(CENTRO, V::Sint16x2(g.casa))
+    .with_inserted_indices(Indices::U32(g.indici))
 }
 
-fn vertici(d: &mut RenderPipelineDescriptor, forma: &MeshVertexBufferLayoutRef) -> Result<(), SpecializedMeshPipelineError> {
+fn vertici(
+    d: &mut RenderPipelineDescriptor,
+    forma: &MeshVertexBufferLayoutRef,
+) -> Result<(), SpecializedMeshPipelineError> {
     d.vertex.buffers = vec![forma.0.get_layout(&[
         Mesh::ATTRIBUTE_POSITION.at_shader_location(0),
         NORMALE.at_shader_location(1),
@@ -163,7 +170,10 @@ fn tavola() -> Image {
             };
             let naturale = largo(PxScale::from(alto));
             let voluto = v.larghezza() * CASELLA[0] as f32;
-            let scala = PxScale { x: alto * voluto / naturale.max(1.0), y: alto };
+            let scala = PxScale {
+                x: alto * voluto / naturale.max(1.0),
+                y: alto,
+            };
             let s = f.as_scaled(scala);
             let mut x = (CASELLA[0] as f32 - voluto) / 2.0;
             let base = (CASELLA[1] as f32 + s.ascent() * 0.72) / 2.0;
@@ -176,11 +186,14 @@ fn tavola() -> Image {
                 let segno: Glyph = id.with_scale_and_position(scala, point(x, base));
                 x += s.h_advance(id);
                 prima = Some(id);
-                let Some(o) = f.outline_glyph(segno) else { continue };
+                let Some(o) = f.outline_glyph(segno) else {
+                    continue;
+                };
                 let q = o.px_bounds();
                 o.draw(|gx, gy, copre| {
                     let (px, py) = (q.min.x as i32 + gx as i32, q.min.y as i32 + gy as i32);
-                    if (0..CASELLA[0] as i32).contains(&px) && (0..CASELLA[1] as i32).contains(&py) {
+                    if (0..CASELLA[0] as i32).contains(&px) && (0..CASELLA[1] as i32).contains(&py)
+                    {
                         let k = (y0 + py as usize) * l + x0 + px as usize;
                         p[k] = p[k].max((copre * 255.0) as u8);
                     }
@@ -195,7 +208,10 @@ fn tavola() -> Image {
         let mut q = vec![0u8; w2 * h2];
         for y in 0..h2 {
             for x in 0..w2 {
-                let s: u32 = [(0, 0), (1, 0), (0, 1), (1, 1)].iter().map(|(i, j)| p[(y * 2 + j) * w + x * 2 + i] as u32).sum();
+                let s: u32 = [(0, 0), (1, 0), (0, 1), (1, 1)]
+                    .iter()
+                    .map(|(i, j)| p[(y * 2 + j) * w + x * 2 + i] as u32)
+                    .sum();
                 q[y * w2 + x] = (s / 4) as u8;
             }
         }
@@ -203,7 +219,14 @@ fn tavola() -> Image {
         p = q;
         (w, h) = (w2, h2);
     }
-    let mut i = immagine_vuota(l, a, 1, TextureFormat::R8Unorm, false, TextureUsages::empty());
+    let mut i = immagine_vuota(
+        l,
+        a,
+        1,
+        TextureFormat::R8Unorm,
+        false,
+        TextureUsages::empty(),
+    );
     i.texture_descriptor.mip_level_count = LIVELLI;
     i.sampler = campionatore(false, 1);
     i.data = Some(dati);
@@ -234,8 +257,11 @@ impl Plugin for CasePlugin {
         crate::shader!(app, "casa.wesl");
         crate::shader!(app, "vetro.wesl");
         crate::shader!(app, "vetro_prima.wesl");
-        app.add_plugins((MaterialPlugin::<MuroCasa>::default(), MaterialPlugin::<VetroCasa>::default()))
-            .add_systems(PostStartup, prepara);
+        app.add_plugins((
+            MaterialPlugin::<MuroCasa>::default(),
+            MaterialPlugin::<VetroCasa>::default(),
+        ))
+        .add_systems(PostStartup, prepara);
     }
 }
 
@@ -251,7 +277,10 @@ mod prove {
         let d = i.data.unwrap();
         for k in 0..INSEGNE.len() {
             let (x0, y0) = ((k % COLONNE) * CASELLA[0], (k / COLONNE) * CASELLA[1]);
-            let pieni = (0..CASELLA[1]).flat_map(|y| (0..CASELLA[0]).map(move |x| (y0 + y) * l + x0 + x)).filter(|q| d[*q] > 128).count();
+            let pieni = (0..CASELLA[1])
+                .flat_map(|y| (0..CASELLA[0]).map(move |x| (y0 + y) * l + x0 + x))
+                .filter(|q| d[*q] > 128)
+                .count();
             assert!(pieni > 800, "{}: {pieni}", INSEGNE[k].testo);
         }
     }

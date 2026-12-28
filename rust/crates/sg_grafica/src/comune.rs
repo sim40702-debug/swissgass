@@ -372,6 +372,7 @@ fn aggiorna_ambiente(
     mut gpu: ResMut<AmbienteGpu>,
     comune: Res<Comune>,
     coda: Res<CodaScritture>,
+    regole: Res<crate::regole::Regole>,
     mut ultima: Local<u32>,
     mut fotogramma: Local<u32>,
 ) {
@@ -401,6 +402,7 @@ fn aggiorna_ambiente(
     }
     *fotogramma = (*fotogramma + 1) % 4096;
     gpu.sh[6].w = *fotogramma as f32;
+    gpu.regole = regole.per_shader();
     componi(&amb, pronto, &mut gpu);
 }
 
@@ -529,6 +531,7 @@ impl Plugin for ComunePlugin {
         app.insert_resource(compilazione.clone())
             .init_resource::<Ambiente>()
             .init_resource::<Volta>()
+            .init_resource::<crate::regole::Regole>()
             .init_resource::<CodaScritture>()
             .init_resource::<BytePerFotogramma>()
             .init_resource::<AmbienteGpu>()

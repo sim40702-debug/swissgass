@@ -56,6 +56,8 @@ pub struct Guida {
     pub comandi: Comandi,
     /// Falso durante le fotografie e i menu.
     pub attiva: bool,
+    /// Se c'è, guida lui e non la tastiera (benchmark, prove in movimento).
+    pub automatico: Option<sg_mondo::percorso::PilotaAutomatico>,
 }
 
 impl Default for Guida {
@@ -64,6 +66,7 @@ impl Default for Guida {
             sim: Simulatore::new(IdVeicolo::Sm450, 1),
             comandi: Comandi::default(),
             attiva: true,
+            automatico: None,
         }
     }
 }
@@ -84,6 +87,14 @@ pub fn metti_su_strada(guida: &mut Guida, suolo: &mut SuoloVivo, mag: &Magazzino
 }
 
 fn tasti(tasti: Res<ButtonInput<KeyCode>>, mut guida: ResMut<Guida>) {
+    if let Some(a) = &mut guida.bypass_change_detection().automatico {
+        let mut a = std::mem::take(a);
+        let v = guida.sim.veicolo();
+        let c = a.guida(guida.posizione(), v.angolo, v.velocita);
+        guida.automatico = Some(a);
+        guida.comandi = Comandi { gas: c.gas, freno_davanti: c.freno, sterzo: c.sterzo, ..Comandi::default() };
+        return;
+    }
     let p = |k: &[KeyCode]| if k.iter().any(|k| tasti.pressed(*k)) { 1.0 } else { 0.0 };
     guida.comandi = Comandi {
         gas: p(&[KeyCode::ArrowUp, KeyCode::KeyW]),

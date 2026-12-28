@@ -7,6 +7,7 @@ pub mod case;
 pub mod magazzino;
 pub mod mappe;
 pub mod orizzonte;
+pub mod percorso;
 pub mod pezzi;
 pub mod spazio;
 

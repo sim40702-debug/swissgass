@@ -63,12 +63,17 @@ fn area(p: &[Vec2]) -> f32 {
 /// Contorno (positivo) allargato: `fuori[i]` = di quanto esce il lato i → i+1. `None` se si rovina.
 fn allarga(p: &[Vec2], fuori: &[f32]) -> Option<Vec<Vec2>> {
     let n = p.len();
-    let dir: Vec<Vec2> = (0..n).map(|i| (p[(i + 1) % n] - p[i]).normalize_or(Vec2::X)).collect();
+    let dir: Vec<Vec2> = (0..n)
+        .map(|i| (p[(i + 1) % n] - p[i]).normalize_or(Vec2::X))
+        .collect();
     let q: Vec<Vec2> = (0..n)
         .map(|i| {
             let j = (i + n - 1) % n;
             // area positiva: fuori è a destra
-            let (m0, m1) = (Vec2::new(dir[j].y, -dir[j].x), Vec2::new(dir[i].y, -dir[i].x));
+            let (m0, m1) = (
+                Vec2::new(dir[j].y, -dir[j].x),
+                Vec2::new(dir[i].y, -dir[i].x),
+            );
             let det = m0.perp_dot(m1);
             if det.abs() < 0.12 {
                 return p[i] + (m0 * fuori[j] + m1 * fuori[i]) / 2.0;
@@ -107,7 +112,12 @@ impl Tetto {
         }
         self.cime
             .iter()
-            .find(|c| dentro(&c.iter().map(|v| Vec2::new(v.x, v.z)).collect::<Vec<_>>(), p))
+            .find(|c| {
+                dentro(
+                    &c.iter().map(|v| Vec2::new(v.x, v.z)).collect::<Vec<_>>(),
+                    p,
+                )
+            })
             .and_then(|c| c.first().map(|v| v.y))
     }
 
@@ -153,7 +163,9 @@ impl Tetto {
         // i lati della pianta girano al contrario di quelli dello scheletro
         let lato = |k: usize| n - 1 - k;
         let p: Vec<Vec2> = (0..n).map(|k| pianta.lati[lato(k)].b).collect();
-        let vel: Vec<f64> = (0..n).map(|k| if v.timpani[lato(k)] { 0.0 } else { 1.0 }).collect();
+        let vel: Vec<f64> = (0..n)
+            .map(|k| if v.timpani[lato(k)] { 0.0 } else { 1.0 })
+            .collect();
         if vel.iter().all(|v| *v == 0.0) {
             return None;
         }
@@ -200,7 +212,13 @@ impl Tetto {
                 for i in 1..m {
                     let (a, b) = (punti[i], punti[(i + 1) % m]);
                     if a.distance(b) > 0.03 {
-                        t.bordi.push(Bordo { a, b, n: l.n, lato: lato(f.lato), gronda: false });
+                        t.bordi.push(Bordo {
+                            a,
+                            b,
+                            n: l.n,
+                            lato: lato(f.lato),
+                            gronda: false,
+                        });
                     }
                 }
                 continue;
@@ -208,7 +226,13 @@ impl Tetto {
             if punti.len() < 3 {
                 continue;
             }
-            t.bordi.push(Bordo { a: punti[1], b: punti[0], n: l.n, lato: lato(f.lato), gronda: true });
+            t.bordi.push(Bordo {
+                a: punti[1],
+                b: punti[0],
+                n: l.n,
+                lato: lato(f.lato),
+                gronda: true,
+            });
             let sale = -l.n;
             t.falde.push(Falda {
                 pianta: punti.iter().map(|q| Vec2::new(q.x, q.z)).collect(),
@@ -226,7 +250,11 @@ impl Tetto {
         t.cime = s
             .cime
             .iter()
-            .map(|c| c.iter().map(|q| Vec3::new(q.x as f32, y(s.tempo), q.y as f32)).collect())
+            .map(|c| {
+                c.iter()
+                    .map(|q| Vec3::new(q.x as f32, y(s.tempo), q.y as f32))
+                    .collect()
+            })
             .collect();
         t.colmo = y(s.tempo);
         for (p, lati) in &s.spigoli {
@@ -278,9 +306,16 @@ impl Tetto {
             }
             let sale = -w * segno;
             t.falde.push(Falda {
-                punti: meta.iter().map(|q| Vec3::new(q.x, quota(*q), q.y)).collect(),
+                punti: meta
+                    .iter()
+                    .map(|q| Vec3::new(q.x, quota(*q), q.y))
+                    .collect(),
                 pianta: meta,
-                piano: [sale.x * pend, sale.y * pend, v.cima + alzata - pend * sale.dot(c)],
+                piano: [
+                    sale.x * pend,
+                    sale.y * pend,
+                    v.cima + alzata - pend * sale.dot(c),
+                ],
                 asse: u,
                 sale,
                 pendenza: pend,
@@ -297,7 +332,13 @@ impl Tetto {
             for k in tagli.windows(2) {
                 let f = |q: Vec2| Vec3::new(q.x, quota(q), q.y);
                 let (a, b) = (f(k[0]), f(k[1]));
-                t.bordi.push(Bordo { a, b, n: l.n, lato: n - 1 - i, gronda: (a.y - b.y).abs() < 0.02 * a.distance(b) });
+                t.bordi.push(Bordo {
+                    a,
+                    b,
+                    n: l.n,
+                    lato: n - 1 - i,
+                    gronda: (a.y - b.y).abs() < 0.02 * a.distance(b),
+                });
             }
         }
         t
@@ -347,7 +388,9 @@ pub fn disegna(g: &mut Guscio, t: &Tetto, c: &Copertura, liv: Livello) {
     }
     for cima in &t.cime {
         let sopra: Vec<Vec3> = cima.iter().map(|p| *p + su).collect();
-        let v = Vernice::nuova(Strato::TettoPiatto).esa(0x7c7871).modo(Modo::Tetto);
+        let v = Vernice::nuova(Strato::TettoPiatto)
+            .esa(0x7c7871)
+            .modo(Modo::Tetto);
         g.poligono(&sopra, true, Vec2::X, &v, 1.0);
     }
     if liv == Livello::Lontano {
@@ -361,9 +404,19 @@ pub fn disegna(g: &mut Guscio, t: &Tetto, c: &Copertura, liv: Livello) {
         return;
     }
     if let Some(can) = &c.canale {
-        for b in t.bordi.iter().filter(|b| b.gronda && b.a.distance(b.b) > 0.8) {
+        for b in t
+            .bordi
+            .iter()
+            .filter(|b| b.gronda && b.a.distance(b.b) > 0.8)
+        {
             let n = Vec3::new(b.n.x, 0.0, b.n.y);
-            canale(g, b.a + n * 0.01 + Vec3::Y * 0.1, b.b + n * 0.01 + Vec3::Y * 0.1, n, can);
+            canale(
+                g,
+                b.a + n * 0.01 + Vec3::Y * 0.1,
+                b.b + n * 0.01 + Vec3::Y * 0.1,
+                n,
+                can,
+            );
         }
     }
     if c.colmi {
@@ -383,10 +436,23 @@ fn canale(g: &mut Guscio, a: Vec3, b: Vec3, n: Vec3, v: &Vernice) {
     };
     for k in 0..LATI {
         // da sotto si vede il fuori; da sopra, dentro, basta un fondo solo
-        g.quadro([c(a, k + 1), c(b, k + 1), c(b, k), c(a, k)].map(|p| p), &v.per(0.9), 0.8);
+        g.quadro(
+            [c(a, k + 1), c(b, k + 1), c(b, k), c(a, k)].map(|p| p),
+            &v.per(0.9),
+            0.8,
+        );
     }
     let fondo = Vec3::Y * -0.04;
-    g.quadro([a + n * (2.0 * R) + fondo, b + n * (2.0 * R) + fondo, b + fondo, a + fondo], &v.per(0.35), 0.4);
+    g.quadro(
+        [
+            a + n * (2.0 * R) + fondo,
+            b + n * (2.0 * R) + fondo,
+            b + fondo,
+            a + fondo,
+        ],
+        &v.per(0.35),
+        0.4,
+    );
 }
 
 /// Tegole di colmo: mezzo tubo appoggiato sullo spigolo.
@@ -408,7 +474,12 @@ fn colmo(g: &mut Guscio, a: Vec3, b: Vec3, v: &Vernice) {
         let (v0, v1) = (k as f32 * 0.12, (k + 1) as f32 * 0.12);
         g.quattro(
             p,
-            [Vec2::new(v0, 0.0), Vec2::new(v0, l), Vec2::new(v1, l), Vec2::new(v1, 0.0)],
+            [
+                Vec2::new(v0, 0.0),
+                Vec2::new(v0, l),
+                Vec2::new(v1, l),
+                Vec2::new(v1, 0.0),
+            ],
             v,
             [0.0; 4],
             [1.0; 4],
@@ -433,7 +504,16 @@ pub fn rientra(pianta: &Pianta, quanto: f32) -> Vec<Vec2> {
 }
 
 /// Tetto piatto: superficie di ghiaia dentro un parapetto spesso, con la copertina di lamiera.
-pub fn piatto(g: &mut Guscio, pianta: &Pianta, cima: f32, sotto: f32, muro: &Vernice, sopra: &Vernice, copertina: &Vernice, liv: Livello) -> f32 {
+pub fn piatto(
+    g: &mut Guscio,
+    pianta: &Pianta,
+    cima: f32,
+    sotto: f32,
+    muro: &Vernice,
+    sopra: &Vernice,
+    copertina: &Vernice,
+    liv: Livello,
+) -> f32 {
     let n = pianta.lati.len();
     if liv == Livello::Lontano {
         let p: Vec<Vec3> = pianta.punti().map(|p| Vec3::new(p.x, cima, p.y)).collect();
@@ -451,9 +531,31 @@ pub fn piatto(g: &mut Guscio, pianta: &Pianta, cima: f32, sotto: f32, muro: &Ver
         let (e, f) = (esterno[i], esterno[j]);
         let (a, b) = (interno[i], interno[j]);
         // sopra e fronte della copertina, poi il parapetto visto da dentro
-        g.quadro([v(e, cima + 0.03), v(f, cima + 0.03), v(b, cima + 0.03), v(a, cima + 0.03)], copertina, 1.0);
-        g.quadro([v(e, cima - 0.05), v(f, cima - 0.05), v(f, cima + 0.03), v(e, cima + 0.03)], copertina, 1.0);
-        g.quadro([v(b, q), v(a, q), v(a, cima + 0.03), v(b, cima + 0.03)], muro, 0.75);
+        g.quadro(
+            [
+                v(e, cima + 0.03),
+                v(f, cima + 0.03),
+                v(b, cima + 0.03),
+                v(a, cima + 0.03),
+            ],
+            copertina,
+            1.0,
+        );
+        g.quadro(
+            [
+                v(e, cima - 0.05),
+                v(f, cima - 0.05),
+                v(f, cima + 0.03),
+                v(e, cima + 0.03),
+            ],
+            copertina,
+            1.0,
+        );
+        g.quadro(
+            [v(b, q), v(a, q), v(a, cima + 0.03), v(b, cima + 0.03)],
+            muro,
+            0.75,
+        );
     }
     q
 }
@@ -468,7 +570,15 @@ mod prove {
         Pianta::nuova(&c, &[], &[], &deserto(), 0.0).unwrap()
     }
     fn voluto(n: usize) -> Voluto {
-        Voluto { timpani: vec![false; n], cima: 6.0, pendenza: 0.5, alzata: None, massima: 5.0, gronda: 0.6, sporto: 0.3 }
+        Voluto {
+            timpani: vec![false; n],
+            cima: 6.0,
+            pendenza: 0.5,
+            alzata: None,
+            massima: 5.0,
+            gronda: 0.6,
+            sporto: 0.3,
+        }
     }
 
     #[test]
@@ -496,7 +606,13 @@ mod prove {
     #[test]
     fn alzata_vera_e_tetto_largo() {
         let p = casa(&[(0.0, 0.0), (12.0, 0.0), (12.0, 8.0), (0.0, 8.0)]);
-        let t = Tetto::a_falde(&p, &Voluto { alzata: Some(3.0), ..voluto(4) });
+        let t = Tetto::a_falde(
+            &p,
+            &Voluto {
+                alzata: Some(3.0),
+                ..voluto(4)
+            },
+        );
         assert!((t.colmo - 9.0).abs() < 0.05);
         let p = casa(&[(0.0, 0.0), (50.0, 0.0), (50.0, 40.0), (0.0, 40.0)]);
         let t = Tetto::a_falde(&p, &voluto(4));
@@ -506,11 +622,23 @@ mod prove {
 
     #[test]
     fn il_disegno_e_valido() {
-        let p = casa(&[(0.0, 0.0), (20.0, 0.0), (20.0, 8.0), (8.0, 8.0), (8.0, 18.0), (0.0, 18.0)]);
+        let p = casa(&[
+            (0.0, 0.0),
+            (20.0, 0.0),
+            (20.0, 8.0),
+            (8.0, 8.0),
+            (8.0, 18.0),
+            (0.0, 18.0),
+        ]);
         let t = Tetto::a_falde(&p, &voluto(6));
         let v = Vernice::nuova(Strato::Bianco);
         let mut g = Guscio::default();
-        disegna(&mut g, &t, &Copertura::nuova(Strato::Coppi, [0.4, 0.2, 0.1], v, v), Livello::Vicino);
+        disegna(
+            &mut g,
+            &t,
+            &Copertura::nuova(Strato::Coppi, [0.4, 0.2, 0.1], v, v),
+            Livello::Vicino,
+        );
         piatto(&mut g, &p, 6.0, 0.5, &v, &v, &v, Livello::Vicino);
         assert!(g.controlla().is_ok());
         // cinque spigoli in fuori e un colmo ad angolo (due pezzi); la conversa non ha tegole di colmo

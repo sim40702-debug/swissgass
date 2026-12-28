@@ -448,6 +448,9 @@ pub struct AmbienteGpu {
     pub faro_dir: Vec4,
     /// Come `vicina`, per lo strato di prima (durante il passaggio ce ne sono due con centri diversi).
     pub vicina_prima: Vec4,
+    /// Regole di qualità: x campioni dell'occlusione, y passi dell'ombra di contatto, z passi dei riflessi sullo
+    /// schermo, w stanze dietro i vetri (0 o 1).
+    pub regole: Vec4,
 }
 
 impl Default for AmbienteGpu {
@@ -619,7 +622,8 @@ pub fn componi(amb: &Ambiente, volta: &CieloPronto, gpu: &mut AmbienteGpu) {
         amb.neve,
         gpu.sh[6].w,
         gpu.sh[7].w,
-        0.0,
+        // giro del cielo stellato: ora e giorno dell'anno
+        ((amb.ora - 12.0) / 24.0 + amb.giorno / 365.25) * std::f32::consts::TAU,
     ];
     gpu.luce = (luce * espo3).extend(amb.notte);
     for k in 0..9 {

@@ -1,0 +1,268 @@
+//! Le impostazioni diventano regole, e le regole vanno a chi disegna. Qui anche il limite di FPS e la risoluzione
+//! dinamica: se i fotogrammi sono lenti si abbassa la risoluzione interna, mai sotto il minimo del profilo.
+
+use crate::occhio::LuceDelCielo;
+use bevy::camera::Camera;
+use bevy::light::{CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLightShadowMap};
+use bevy::post_process::bloom::Bloom;
+use bevy::prelude::*;
+use bevy::window::{MonitorSelection, PresentMode, PrimaryWindow, WindowMode};
+use sg_dati::impostazioni::{Impostazioni, Scala};
+use sg_grafica::ambiente::{Ambiente, Meteo};
+use sg_grafica::effetti::EffettiAccesi;
+use sg_grafica::finale::Finale;
+use sg_grafica::nuvole::Nuvole;
+use sg_grafica::regole::Regole;
+use sg_grafica::temporale::Temporale;
+use sg_mondo::luci::LuciVere;
+use std::time::{Duration, Instant};
+
+/// Le scelte di chi gioca. Chi le cambia non deve fare altro: qui si vede che sono cambiate e si applicano.
+#[derive(Resource, Clone, Debug, Default)]
+pub struct Scelte(pub Impostazioni);
+
+/// Vero nelle fotografie: niente risoluzione dinamica, niente salvataggi.
+#[derive(Resource, Default)]
+pub struct Prova(pub bool);
+
+fn applica(
+    scelte: Res<Scelte>,
+    mut commands: Commands,
+    mut regole: ResMut<Regole>,
+    mut nuvole: ResMut<Nuvole>,
+    mut effetti: ResMut<EffettiAccesi>,
+    mut luci: ResMut<LuciVere>,
+    mut mappa: ResMut<DirectionalLightShadowMap>,
+    mut sole: Query<(&mut DirectionalLight, &mut CascadeShadowConfig), With<LuceDelCielo>>,
+    mut occhi: Query<(Entity, &mut Finale, Has<Bloom>), With<Camera>>,
+    mut amb: ResMut<Ambiente>,
+) {
+    let nuove = Regole::di(&scelte.0.grafica);
+    let prima = !scelte.is_changed() && *regole == nuove;
+    if prima {
+        return;
+    }
+    let r = nuove;
+    regole.set_if_neq(r);
+    nuvole.attive = r.nuvole;
+    nuvole.passi = r.nuvole_passi;
+    nuvole.riquadri = r.nuvole_riquadri;
+    *effetti = EffettiAccesi {
+        particelle: r.particelle,
+        caduta: r.caduta,
+        segni: r.segni,
+    };
+    luci.quante = r.luci;
+    luci.raggio = r.luci_raggio;
+    if mappa.size != r.ombre_lato {
+        mappa.size = r.ombre_lato;
+    }
+    for (mut l, mut c) in &mut sole {
+        l.shadow_maps_enabled = r.ombre;
+        *c = CascadeShadowConfigBuilder {
+            num_cascades: r.cascate,
+            maximum_distance: r.ombre_lontane,
+            first_cascade_far_bound: r.ombre_lontane * 0.085,
+            overlap_proportion: 0.15,
+            ..default()
+        }
+        .build();
+    }
+    for (e, mut f, ha) in &mut occhi {
+        f.nitidezza = if r.nitidezza { 0.35 } else { 0.0 };
+        f.grana = if r.grana { 1.0 } else { 0.0 };
+        match (r.bagliore, ha) {
+            (true, false) => {
+                commands.entity(e).insert(crate::occhio::bagliore());
+            }
+            (false, true) => {
+                commands.entity(e).remove::<Bloom>();
+            }
+            _ => {}
+        }
+    }
+    amb.correzione_ev = scelte.0.grafica.luminosita;
+}
+
+/// Ora, meteo e stagione scelti (solo quando cambiano nelle impostazioni).
+fn momento(scelte: Res<Scelte>, prova: Res<Prova>, mut amb: ResMut<Ambiente>, mut prima: Local<Option<(f32, String, bool, bool, u32)>>) {
+    if prova.0 {
+        return;
+    }
+    let p = &scelte.0.partita;
+    let ora = (p.ora, p.meteo.clone(), p.ciclo, p.realistico, p.mese);
+    if prima.as_ref() == Some(&ora) {
+        return;
+    }
+    if prima.as_ref().is_none_or(|v| v.0 != p.ora) {
+        amb.ora = p.ora;
+    }
+    amb.meteo = Meteo::da_chiave(&p.meteo).unwrap_or_default();
+    amb.ciclo = p.ciclo;
+    amb.realistico = p.realistico;
+    amb.giorno = if p.mese == 8 { 235.0 } else { (p.mese as f32 - 0.5) * 30.44 };
+    let all_inizio = prima.is_none();
+    *prima = Some(ora);
+    if all_inizio {
+        amb.a_regime();
+    }
+}
+
+/// Finestra, sincronia, schermo intero.
+fn finestra(scelte: Res<Scelte>, mut f: Query<&mut Window, With<PrimaryWindow>>) {
+    if !scelte.is_changed() {
+        return;
+    }
+    let g = &scelte.0.grafica;
+    for mut w in &mut f {
+        let modo = if g.schermo_intero {
+            WindowMode::BorderlessFullscreen(MonitorSelection::Current)
+        } else {
+            WindowMode::Windowed
+        };
+        if w.mode != modo {
+            w.mode = modo;
+        }
+        let p = if g.sincronia { PresentMode::AutoVsync } else { PresentMode::AutoNoVsync };
+        if w.present_mode != p {
+            w.present_mode = p;
+        }
+    }
+}
+
+/// Risoluzione interna di adesso.
+#[derive(Resource, Clone, Copy, Debug)]
+pub struct Dinamica {
+    pub scala: f32,
+    media: f32,
+    da_quando: f32,
+}
+
+impl Default for Dinamica {
+    fn default() -> Self {
+        Self {
+            scala: 0.6,
+            media: 0.0,
+            da_quando: 0.0,
+        }
+    }
+}
+
+fn dinamica(
+    tempo: Res<Time<Real>>,
+    scelte: Res<Scelte>,
+    regole: Res<Regole>,
+    prova: Res<Prova>,
+    mut d: ResMut<Dinamica>,
+    mut occhi: Query<(&mut Temporale, &Camera)>,
+) {
+    if prova.0 {
+        return;
+    }
+    let dt = tempo.delta_secs();
+    if dt <= 0.0 || dt > 0.5 {
+        return;
+    }
+    d.media = if d.media == 0.0 { dt } else { d.media + (dt - d.media) * (dt * 3.0).min(0.5) };
+    d.da_quando += dt;
+    for (mut t, cam) in &mut occhi {
+        let Some(m) = cam.physical_viewport_size() else { continue };
+        let righe = m.y.max(1) as f32;
+        let (voluta, minima) = ((regole.righe / righe).clamp(0.3, 1.0), (regole.righe_minime / righe).clamp(0.3, 1.0));
+        let scala = match scelte.0.grafica.scala {
+            Scala::Fissa(s) => s.clamp(0.3, 1.0),
+            Scala::Dinamica => {
+                if d.scala < minima || d.scala > 1.0 {
+                    d.scala = voluta;
+                }
+                let limite = scelte.0.grafica.limite_fps;
+                let fps = if limite > 0 { regole.fps.min(limite as f32) } else { regole.fps };
+                let obiettivo = 1.0 / fps;
+                // si cambia poco e di rado: un cambio di risoluzione non si deve vedere
+                if d.da_quando > 0.6 {
+                    let rapporto = d.media / obiettivo;
+                    let nuova = if rapporto > 1.06 {
+                        d.scala * (1.0 / rapporto).sqrt().max(0.9)
+                    } else if rapporto < 0.82 {
+                        // sale fino al voluto; oltre, solo se c'è molto margine
+                        let tetto = if rapporto < 0.6 { 1.0 } else { voluta };
+                        (d.scala * 1.04).min(tetto.max(d.scala))
+                    } else {
+                        d.scala
+                    }
+                    .clamp(minima, 1.0);
+                    if (nuova - d.scala).abs() > 0.004 {
+                        d.scala = nuova;
+                        d.da_quando = 0.0;
+                    }
+                }
+                d.scala
+            }
+        };
+        if (t.scala - scala).abs() > 0.002 {
+            t.scala = scala;
+        }
+    }
+}
+
+/// Limite di FPS: si aspetta alla fine del fotogramma. Dormire scalda meno che girare a vuoto; l'ultimo millisecondo si
+/// aspetta sveglio, perché il sonno del sistema non è preciso.
+fn limita(scelte: Res<Scelte>, prova: Res<Prova>, mut prossimo: Local<Option<Instant>>) {
+    let l = scelte.0.grafica.limite_fps;
+    if l == 0 || prova.0 {
+        *prossimo = None;
+        return;
+    }
+    let passo = Duration::from_secs_f64(1.0 / f64::from(l));
+    let adesso = Instant::now();
+    let fine = prossimo.unwrap_or(adesso);
+    if fine > adesso {
+        let resta = fine - adesso;
+        if resta > Duration::from_micros(1500) {
+            std::thread::sleep(resta - Duration::from_micros(1200));
+        }
+        while Instant::now() < fine {
+            std::hint::spin_loop();
+        }
+        *prossimo = Some(fine + passo);
+    } else {
+        // in ritardo: non si recupera, si riparte da adesso
+        *prossimo = Some(adesso + passo);
+    }
+}
+
+/// Salva poco dopo l'ultimo cambio, non a ogni scatto di un cursore.
+fn salva(tempo: Res<Time<Real>>, scelte: Res<Scelte>, prova: Res<Prova>, mut attesa: Local<Option<f32>>) {
+    if prova.0 {
+        return;
+    }
+    if scelte.is_changed() && !scelte.is_added() {
+        *attesa = Some(1.0);
+    }
+    if let Some(a) = &mut *attesa {
+        *a -= tempo.delta_secs();
+        if *a <= 0.0 {
+            *attesa = None;
+            let i = scelte.0.clone();
+            bevy::tasks::IoTaskPool::get()
+                .spawn(async move {
+                    if let Err(e) = i.scrivi(&sg_dati::impostazioni::file()) {
+                        warn!("impostazioni non salvate: {e}");
+                    }
+                })
+                .detach();
+        }
+    }
+}
+
+pub struct QualitaPlugin;
+
+impl Plugin for QualitaPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Scelte>()
+            .init_resource::<Prova>()
+            .init_resource::<Dinamica>()
+            .add_systems(PreUpdate, (applica, momento, finestra))
+            .add_systems(Last, (dinamica, salva, limita).chain());
+    }
+}

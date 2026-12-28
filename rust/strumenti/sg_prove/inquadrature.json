@@ -1,0 +1,223 @@
+{
+ "nota": "Inquadrature nuove della versione Rust: stesso formato di tools/grafica/inquadrature.json.",
+ "inquadrature": [
+  {
+   "id": "portici",
+   "nome": "Piazza Grande verso i portici",
+   "x": 820,
+   "z": -45,
+   "ora": 11.5,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": -6,
+    "dy": 1.8,
+    "dz": 9,
+    "gx": 6,
+    "gy": 4.2,
+    "gz": -14
+   }
+  },
+  {
+   "id": "portici_dentro",
+   "nome": "Sotto i portici di Piazza Grande",
+   "x": 820,
+   "z": -45,
+   "ora": 11.5,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": -22,
+    "dy": 2.0,
+    "dz": -1.0,
+    "gx": 0,
+    "gy": 2.4,
+    "gz": -10
+   }
+  },
+  {
+   "id": "portici_notte",
+   "nome": "Piazza Grande verso i portici, notte",
+   "x": 820,
+   "z": -45,
+   "ora": 22.0,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": -6,
+    "dy": 1.8,
+    "dz": 9,
+    "gx": 6,
+    "gy": 4.2,
+    "gz": -14
+   }
+  },
+  {
+   "id": "citta_vecchia",
+   "nome": "Città Vecchia di Locarno, un vicolo",
+   "x": 770,
+   "z": -100,
+   "ora": 12.5,
+   "meteo": "sereno",
+   "cam": {
+    "dist": 6,
+    "alt": 1.8,
+    "ang": 8,
+    "guardaAvanti": 18,
+    "guardaAlt": 4.5
+   }
+  },
+  {
+   "id": "citta_vecchia_alto",
+   "nome": "Tetti della Città Vecchia",
+   "x": 770,
+   "z": -100,
+   "ora": 15,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": -60,
+    "dy": 45,
+    "dz": 70,
+    "gx": 20,
+    "gy": 4,
+    "gz": -10
+   }
+  },
+  {
+   "id": "quartiere",
+   "nome": "Quartiere residenziale di Minusio",
+   "x": 2150,
+   "z": -800,
+   "ora": 10.5,
+   "meteo": "sereno",
+   "cam": {
+    "dist": 8,
+    "alt": 2.4,
+    "ang": 10,
+    "guardaAvanti": 22,
+    "guardaAlt": 3.2
+   }
+  },
+  {
+   "id": "quartiere_notte",
+   "nome": "Quartiere residenziale di Minusio, notte",
+   "x": 2150,
+   "z": -800,
+   "ora": 21.5,
+   "meteo": "sereno",
+   "cam": {
+    "dist": 8,
+    "alt": 2.4,
+    "ang": 10,
+    "guardaAvanti": 22,
+    "guardaAlt": 3.2
+   }
+  },
+  {
+   "id": "orselina",
+   "nome": "Orselina, ville sulla collina",
+   "x": 786,
+   "z": -944,
+   "ora": 16,
+   "meteo": "sereno",
+   "cam": {
+    "dist": 8,
+    "alt": 3,
+    "ang": -15,
+    "guardaAvanti": 20,
+    "guardaAlt": 3
+   }
+  },
+  {
+   "id": "solduno",
+   "nome": "Solduno, case e condomini",
+   "x": 437,
+   "z": 253,
+   "ora": 9.5,
+   "meteo": "sereno",
+   "cam": {
+    "dist": 8,
+    "alt": 2.4,
+    "ang": -20,
+    "guardaAvanti": 20,
+    "guardaAlt": 4
+   }
+  },
+  {
+   "id": "rustici",
+   "nome": "Rustici di Lavertezzo",
+   "x": 3939,
+   "z": -10048,
+   "ora": 11,
+   "meteo": "sereno",
+   "cam": {
+    "dist": 8,
+    "alt": 2.4,
+    "ang": 30,
+    "guardaAvanti": 16,
+    "guardaAlt": 3
+   }
+  },
+  {
+   "id": "corippo",
+   "nome": "Corippo, il nucleo in sasso",
+   "x": 4174,
+   "z": -7456,
+   "ora": 12,
+   "meteo": "sereno",
+   "cam": {
+    "dist": 9,
+    "alt": 3,
+    "ang": 0,
+    "guardaAvanti": 25,
+    "guardaAlt": 6
+   }
+  },
+  {
+   "id": "losone",
+   "nome": "Losone, capannoni e case",
+   "x": -1689,
+   "z": 191,
+   "ora": 14,
+   "meteo": "sereno",
+   "cam": {
+    "dist": 8,
+    "alt": 2.4,
+    "ang": 0,
+    "guardaAvanti": 22,
+    "guardaAlt": 3
+   }
+  },
+  {
+   "id": "paese",
+   "nome": "Verscio, casa di paese",
+   "x": -4205,
+   "z": -1769,
+   "ora": 10,
+   "meteo": "sereno",
+   "cam": {
+    "dist": 8,
+    "alt": 2.2,
+    "ang": 0,
+    "guardaAvanti": 18,
+    "guardaAlt": 3
+   }
+  },
+  {
+   "id": "chiesa",
+   "nome": "Chiesa vicino alla strada",
+   "x": 0,
+   "z": 0,
+   "ora": 11,
+   "meteo": "sereno",
+   "cam": {
+    "dist": 8,
+    "alt": 2.2,
+    "ang": 0,
+    "guardaAvanti": 18,
+    "guardaAlt": 3
+   }
+  }
+ ]
+}
