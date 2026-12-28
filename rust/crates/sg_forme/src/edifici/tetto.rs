@@ -406,10 +406,10 @@ pub fn disegna(g: &mut Guscio, t: &Tetto, c: &Copertura, liv: Livello) {
         return;
     }
     if c.travetti {
-        // le teste dei travetti, una ogni 65 cm: da sotto la gronda si legge la struttura
+        // le teste dei travetti, una ogni 85 cm: da sotto la gronda si legge la struttura
         for b in t.bordi.iter().filter(|b| b.gronda) {
             let l = b.a.distance(b.b);
-            let n = ((l - 1.4) / 0.65).floor().max(0.0) as usize;
+            let n = ((l - 1.4) / 0.85).floor().max(0.0) as usize;
             let u = (b.b - b.a) / l.max(1e-3);
             let dentro_ = -Vec3::new(b.n.x, 0.0, b.n.y);
             let pend = t.falde.first().map_or(0.4, |f| f.pendenza);
@@ -417,7 +417,7 @@ pub fn disegna(g: &mut Guscio, t: &Tetto, c: &Copertura, liv: Livello) {
             let giu = u.cross(sale);
             let giu = if giu.y > 0.0 { -giu } else { giu };
             for k in 0..n {
-                let s = (l - (n - 1) as f32 * 0.65) / 2.0 + k as f32 * 0.65;
+                let s = (l - (n - 1) as f32 * 0.85) / 2.0 + k as f32 * 0.85;
                 let m = b.a + u * s + sale * 0.4 + giu * 0.06;
                 // terna destrorsa: u, giù, il resto
                 let z = u.cross(giu);

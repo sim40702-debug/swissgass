@@ -25,8 +25,8 @@ Per aggiungerne una: `Famiglia` e un ramo in `Stile::di`; se le finestre seguono
 
 | Livello | Fino a | Gruppi | Che cosa c'è |
 |---|---|---|---|
-| Vicino | 64 m × qualità | 62,5 m | fori veri, spallette, ante, cornici, ringhiere, gronde |
-| Medio | 200 m × qualità | 125 m | muri piani, vetri e ante negli stessi posti, balconi semplici |
+| Vicino | 60 m × qualità | 62,5 m | fori veri, spallette, ante, cornici, ringhiere, gronde |
+| Medio | 185 m × qualità | 125 m | muri piani, vetri e ante negli stessi posti, balconi semplici |
 | Lontano | 2400 m | 1 km | volume e tetto, finestre nello shader |
 | Sagoma | 8200 m | 4 km | scatola e tetto, solo case oltre 110 m² |
 
@@ -37,6 +37,8 @@ pronti: un dettaglio in ritardo non lascia buchi. Le distanze stanno in due post
 
 La luce delle vetrine a terra sta nel canale `a` della mappa della luce (`sg_mondo::luci::mappa`). Le `PointLight` vere sono al massimo 12, entro 70 m.
 
+La neve sulle sporgenze (`Uscita::neve`) va alla scheda video solo quando nevica o molto in alto.
+
 Le stanze accese vengono da un numero per finestra (`seme_finestra`, uguale in Rust e in WESL).
 
 ## Costi misurati
@@ -46,13 +48,13 @@ escluse); comprendono le case nascoste perché di un altro livello, che la sched
 
 | Inquadratura | Vicino | Medio | Lontano | Sagome | Triangoli | Disegni |
 |---|---|---|---|---|---|---|
-| Piazza Grande (`piazza_giorno`) | 266 000 | 229 000 | 81 000 | 126 000 | 702 000 | 68 |
+| Piazza Grande (`piazza_giorno`) | 279 000 | 231 000 | 90 000 | 130 000 | 731 000 | 64 |
 | Portici interi (`portici_notte`) | 348 000 | 171 000 | 166 000 | 112 000 | 796 000 | 75 |
 | Panorama | 247 000 | 160 000 | 172 000 | 155 000 | 733 000 | 76 |
 | Quartiere di Minusio | 195 000 | 232 000 | 45 000 | 125 000 | 597 000 | 64 |
 | Rustici in valle | 8 000 | 17 000 | 5 000 | 14 000 | 45 000 | 41 |
 
-L'obiettivo era meno di 700 000 triangoli e meno di 60 disegni in Piazza Grande: i triangoli sono al limite, i disegni lo superano. Con i profili
+L'obiettivo era meno di 700 000 triangoli e meno di 60 disegni in Piazza Grande: tutti e due sono un po' sopra. Le altre righe sono del primo giro, prima dei dettagli di vita (panni, tende, travetti): oggi sono più alte. Viste peggiori misurate: `torre_comune` 1 334 000 e 95. Con i profili
 Alta e Ultra le distanze crescono e con loro i costi (Alta: 955 000 triangoli e 88 disegni in Piazza Grande).
 
 Costruzione su un processore, 800 m attorno a Piazza Grande (`cargo run --release -p sg_forme --example case_conta`): 1,4-1,6 ms per casa
@@ -62,5 +64,5 @@ vicina, 0,5 ms media, meno di 0,1 ms lontana. Il gruppo peggiore: 24 ms vicino, 
 
 - Gli FPS non sono misurati: su questa macchina non c'è una scheda video.
 - Dal medio al lontano le finestre passano da posizioni vere a campate regolari: il numero è lo stesso, la posizione può spostarsi di circa un metro.
-- Gli edifici speciali di Locarno (Castello Visconteo, santuario della Madonna del Sasso) non hanno un modello proprio.
+- I monumenti (`monumenti.rs`) hanno forme generali, non rilevate. Quale edificio sia il teatro è una supposizione dalla posizione. Sant'Antonio non era nei dati del gioco: la pianta viene da quelli di partenza, accorciata verso Via Borghese.
 - I nomi dei negozi sono inventati; un nome uguale a quello di un negozio vero sarebbe un caso.
