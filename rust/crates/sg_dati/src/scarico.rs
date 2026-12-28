@@ -10,7 +10,7 @@ use crate::pacchetto::{Errore, Pacchetto};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs::{File, OpenOptions};
-use std::io::{ErrorKind, Read, Write};
+use std::io::{ErrorKind, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -162,6 +162,12 @@ fn esadecimale(h: Sha256) -> String {
     h.finalize().iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// Accorcia il file e continua a scrivere da lì.
+fn taglia(file: &mut File, lungo: u64) -> std::io::Result<()> {
+    file.set_len(lungo)?;
+    file.seek(SeekFrom::Start(lungo)).map(|_| ())
+}
+
 /// Lunghezza e impronta di tutto quello che si legge.
 fn conta(mut da: impl Read) -> std::io::Result<(u64, Sha256)> {
     let (mut h, mut n) = (Sha256::new(), 0);
@@ -218,12 +224,14 @@ pub fn scarica(
     let mut file = OpenOptions::new()
         .create(true)
         .read(true)
-        .append(true)
+        // non `append`: su Windows un file aperto così non si può accorciare
+        .write(true)
+        .truncate(false)
         .open(&parte)
         .map_err(|e| disco(&parte, e))?;
     let (mut fatti, mut impronta) = conta(&mut file).map_err(|e| disco(&parte, e))?;
     if fatti > voce.byte {
-        file.set_len(0).map_err(|e| disco(&parte, e))?;
+        taglia(&mut file, 0).map_err(|e| disco(&parte, e))?;
         (fatti, impronta) = (0, Sha256::new());
     }
     let serve = voce.byte - fatti + RESPIRO;
@@ -359,7 +367,7 @@ fn pezzo(
         }
         // un sito che non sa mandare pezzi: arriva tutto dall'inizio
         200 => {
-            file.set_len(0).map_err(|e| disco(parte, e))?;
+            taglia(file, 0).map_err(|e| disco(parte, e))?;
             (*fatti, *impronta) = (0, Sha256::new());
             massimo = voce.byte;
         }
@@ -381,7 +389,7 @@ fn pezzo(
             Ok(k) => {
                 file.write_all(&byte[..k]).map_err(|e| {
                     // una scrittura a metà si taglia: il file resta uguale a ciò che è stato contato
-                    let _ = file.set_len(*fatti);
+                    let _ = taglia(file, *fatti);
                     disco(parte, e)
                 })?;
                 impronta.update(&byte[..k]);

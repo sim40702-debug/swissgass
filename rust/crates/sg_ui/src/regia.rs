@@ -276,6 +276,7 @@ fn pausa(
     attende: Res<Attende>,
     mappa: Res<StatoMappa>,
     foto: Res<StatoFoto>,
+    carico: Res<Avanzamento>,
     mut pausa: ResMut<Pausa>,
     mut digitando: ResMut<Digitando>,
     mut finestre: Query<&mut CursorOptions, With<PrimaryWindow>>,
@@ -284,7 +285,8 @@ fn pausa(
     pausa.set_if_neq(Pausa(fermo));
     let in_mappa = matches!(schermo.pagina(), Pagina::Mappa | Pagina::Cantone);
     digitando.set_if_neq(Digitando(attende.0.is_some() || (in_mappa && mappa.scrive)));
-    let si_vede = fermo && schermo.pagina() != Pagina::Caricamento && !foto.nascosto;
+    let carica = schermo.pagina() == Pagina::Caricamento && carico.errore.is_none();
+    let si_vede = fermo && !carica && !foto.nascosto;
     for mut c in &mut finestre {
         if c.visible != si_vede {
             c.visible = si_vede;
@@ -292,36 +294,34 @@ fn pausa(
     }
 }
 
-/// Tasto Muto e ora: un avviso dice com'è andata.
+/// Tasto Muto, ora e meteo: un avviso dice com'è andata.
 fn racconta_scelte(
     scelte: Res<Scelte>,
     schermo: Res<Schermo>,
     mut avvisi: ResMut<Avvisi>,
-    mut prima: Local<Option<(f32, f32)>>,
+    mut prima: Local<Option<[f32; 3]>>,
     mut in_foto: Local<bool>,
 ) {
+    let v = [Voce::Muto, Voce::Ora, Voce::Meteo].map(|v| v.leggi(&scelte.0));
     // uscendo dalla modalità foto torna l'ora di prima: non è una novità da raccontare
-    if schermo.pagina() == Pagina::Foto || std::mem::take(&mut *in_foto) {
-        *in_foto = schermo.pagina() == Pagina::Foto;
-        *prima = Some((Voce::Muto.leggi(&scelte.0), Voce::Ora.leggi(&scelte.0)));
+    let foto = std::mem::replace(&mut *in_foto, schermo.pagina() == Pagina::Foto);
+    let p = prima.replace(v).unwrap_or(v);
+    if foto || !schermo.in_guida() {
         return;
     }
-    let v = (Voce::Muto.leggi(&scelte.0), Voce::Ora.leggi(&scelte.0));
-    if let Some(p) = *prima
-        && schermo.in_guida()
-    {
-        if p.0 != v.0 {
-            avvisi.di(if v.0 > 0.5 {
-                "Suono spento"
-            } else {
-                "Suono acceso"
-            });
-        }
-        if p.1 != v.1 {
-            avvisi.di(format!("Ore {}", crate::voci::testo_ora(v.1)));
-        }
+    if p[0] != v[0] {
+        avvisi.di(if v[0] > 0.5 {
+            "Suono spento"
+        } else {
+            "Suono acceso"
+        });
     }
-    *prima = Some(v);
+    if p[1] != v[1] {
+        avvisi.di(format!("Ore {}", crate::voci::testo_ora(v[1])));
+    }
+    if p[2] != v[2] {
+        avvisi.di(Voce::Meteo.testo(v[2]));
+    }
 }
 
 impl Plugin for InterfacciaPlugin {
@@ -346,7 +346,8 @@ impl Plugin for InterfacciaPlugin {
             .init_resource::<Tastiera>()
             .init_resource::<Etichette>()
             .init_resource::<Attende>()
-            .init_resource::<pagine::Collegati>()
+            .init_resource::<Aggiornamento>()
+            .init_resource::<Regioni>()
             .init_resource::<tocco::Puntatore>()
             .init_resource::<tocco::PuntatoreFinto>()
             .init_resource::<tocco::Fuoco>()
@@ -412,6 +413,7 @@ impl Plugin for InterfacciaPlugin {
                     pagine::aggiorna_garage,
                     foto::aggiorna.after(elementi::aggiorna_valori),
                     pagine::mostra_tasti,
+                    pagine::aggiorna_aggiornamenti,
                     (
                         elementi::aggiorna_valori,
                         elementi::muovi_levette,

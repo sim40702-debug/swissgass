@@ -10,7 +10,7 @@ use crate::pagine::Attrezzi;
 use crate::tema::Peso;
 use bevy::prelude::{Commands, Vec2};
 use serde::Deserialize;
-use sg_dati::coord::da_lv95;
+use sg_dati::coord::{IdTassello, da_lv95};
 use sg_dati::formato::Orizzonte;
 use sg_mondo::Magazzino;
 use std::path::Path as Cartella;
@@ -629,10 +629,11 @@ impl Carta for Cantone {
         }
         righe.push(format!("LV95: {}", super::testo_lv95(x, z)));
         let in_ticino = dentro(&self.confine, x as f32, z as f32);
-        let pronta = in_ticino && self.mag.regione_qui(x, z).is_some();
+        let pronta = in_ticino && self.mag.esiste(IdTassello::che_contiene(x, z));
         let nota = match (in_ticino, pronta) {
             (false, _) => "Fuori dal Canton Ticino.",
-            (true, false) => "Questa regione non è ancora su questo computer.",
+            // cosa si può fare lo dice il pannello, che sa a che punto è lo scaricamento
+            (true, false) => "",
             (true, true) => "",
         };
         SchedaPunto {
@@ -640,6 +641,9 @@ impl Carta for Cantone {
             righe,
             nota: nota.into(),
             si_parte: pronta,
+            manca: (in_ticino && !pronta)
+                .then(|| self.regione(x, z).map(|r| r.id.clone()))
+                .flatten(),
         }
     }
     fn sotto(&self, x: f64, z: f64, _scala: f64) -> String {
@@ -657,9 +661,7 @@ impl Carta for Cantone {
         } else {
             format!("{quante} regioni")
         };
-        format!(
-            "{ci_sono} su {tutte} su questo computer (bordo blu). Le altre si potranno scaricare più avanti."
-        )
+        format!("{ci_sono} su {tutte} su questo computer (bordo blu).")
     }
 }
 

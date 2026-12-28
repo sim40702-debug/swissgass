@@ -687,12 +687,32 @@ pub fn cabina(b: &mut Banco, liv: u8) {
     let (w, l, y0, y1) = (1.15, 1.9, -6.6, -4.2);
     b.cassa(v(-w, y0, -l), v(w, y0 + 1.0, l), 0.12, &r);
     b.cassa(v(-w, y1 - 0.25, -l), v(w, y1, l), 0.1, &r);
-    b.cassa(
-        v(-w + 0.03, y0 + 0.9, -l + 0.03),
-        v(w - 0.03, y1 - 0.2, l - 0.03),
-        0.05,
-        &vetro_scuro(),
-    );
+    // finestrini con la luce dentro: lo shader vuole la quota come in una carrozza (pavimento a 0,35 m)
+    let (basso, alto) = (y0 + 0.9, y1 - 0.2);
+    for s in [-1.0f32, 1.0] {
+        let (x, z) = (s * (w - 0.03), s * (l - 0.03));
+        for (a, c) in [
+            (v(x, 0.0, s * l), v(x, 0.0, -s * l)),
+            (v(-s * w, 0.0, z), v(s * w, 0.0, z)),
+        ] {
+            let n = b.f.uv.len();
+            b.quadro(
+                [
+                    a.with_y(basso),
+                    c.with_y(basso),
+                    c.with_y(alto),
+                    a.with_y(alto),
+                ],
+                &finestrini(),
+            );
+            for (k, p) in [(a, basso), (c, basso), (c, alto), (a, alto)]
+                .iter()
+                .enumerate()
+            {
+                b.f.uv[n + k] = [p.0.x + p.0.z, p.1 - y0 + 0.35];
+            }
+        }
+    }
     for x in [-w + 0.05, w - 0.05] {
         for z in [-l + 0.06, -0.65, 0.65, l - 0.06] {
             b.cassa(

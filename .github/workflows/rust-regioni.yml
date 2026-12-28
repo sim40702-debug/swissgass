@@ -91,3 +91,66 @@ jobs:
             ${{ matrix.id }}.txt
           retention-days: 5
           compression-level: 0
+
+  # Tutte insieme: cuciture ai confini, controlli, orizzonte, pacchetto per l'installatore, pacchetti da scaricare e loro elenco.
+  # Parte solo se le 19 regioni sono riuscite. Le regioni ci sono gia', quindi lo script salta le conversioni e fa il resto.
+  insieme:
+    needs: regione
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/download-artifact@v4
+        with:
+          name: sg_converti
+          path: strumento
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: R_*
+          path: arrivate
+      - name: Mette le regioni al loro posto
+        run: |
+          chmod +x strumento/sg_converti
+          mkdir -p tutte/interi
+          find arrivate -name 'R_*.sgr' -exec mv -t tutte/interi {} +
+          quante=$(find tutte/interi -name 'R_*.sgr' | wc -l)
+          echo "Regioni arrivate: $quante"
+          test "$quante" -eq 19
+          df -h .
+      - name: Unisce, controlla, riduce
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SG_CONVERTI: ${{ github.workspace }}/strumento/sg_converti
+          USCITA: ${{ github.workspace }}/tutte
+        run: rust/strumenti/converti_tutte.sh --davvero
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rapporto
+          path: |
+            tutte/rapporto.txt
+            tutte/*.log
+          retention-days: 14
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installatore
+          path: tutte/installatore
+          retention-days: 14
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scaricamento
+          path: tutte/scaricamento
+          retention-days: 14
+          compression-level: 0
+      # interi e gia' uniti: da qui si rifanno gli altri senza riconvertire
+      - uses: actions/upload-artifact@v4
+        with:
+          name: interi
+          path: tutte/interi
+          retention-days: 14
+          compression-level: 0

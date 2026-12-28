@@ -40,6 +40,9 @@ pub struct Opzioni {
 struct Cam {
     #[serde(default)]
     assoluto: bool,
+    /// Come `assoluto`, ma dal centro del mondo invece che dalla moto.
+    #[serde(default)]
+    mondo: bool,
     #[serde(default)]
     dist: f64,
     #[serde(default)]
@@ -296,7 +299,8 @@ pub fn gira(
         let m = DVec3::from(q.posizione);
         let ang = guida.sim.veicolo().angolo;
         let c = &s.cam;
-        if c.assoluto {
+        if c.assoluto || c.mondo {
+            let m = if c.mondo { DVec3::ZERO } else { m };
             inq.occhio = m + DVec3::new(c.dx, c.dy, c.dz);
             inq.guarda = m + DVec3::new(c.gx, c.gy, c.gz);
         } else {

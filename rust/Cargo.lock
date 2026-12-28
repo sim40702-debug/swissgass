@@ -4824,6 +4824,7 @@ name = "sg_gioco"
 version = "0.19.0"
 dependencies = [
  "anyhow",
+ "arboard",
  "bevy",
  "big_space",
  "glam 0.33.12",
@@ -4837,6 +4838,7 @@ dependencies = [
  "sg_mondo",
  "sg_ui",
  "sg_vita",
+ "ureq",
  "winresource",
 ]
 

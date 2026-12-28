@@ -114,6 +114,20 @@ struct Viaggio<'w> {
     meta: ResMut<'w, Meta>,
     schermo: ResMut<'w, Schermo>,
     avanzamento: ResMut<'w, Avanzamento>,
+    risultato: Res<'w, Risultato>,
+}
+
+/// Mette un testo negli appunti. Su Linux restano pieni solo finché il gioco è aperto: per questo non si butta via mai.
+fn copia(testo: &str) -> Result<(), arboard::Error> {
+    static APPUNTI: std::sync::Mutex<Option<arboard::Clipboard>> = std::sync::Mutex::new(None);
+    let mut a = APPUNTI
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let c = match a.take() {
+        Some(c) => c,
+        None => arboard::Clipboard::new()?,
+    };
+    a.insert(c).set_text(testo)
 }
 
 fn esegui(
@@ -135,7 +149,7 @@ fn esegui(
         if m.esiste(IdTassello::che_contiene(x, z))
             && metti_su_strada(&mut guida, &mut suolo, m, x, z).is_some()
         {
-            inq.occhio = DVec3::ZERO;
+            inq.riparti = true;
         } else {
             avvisi.di("Qui vicino non ci sono strade");
         }
@@ -172,8 +186,21 @@ fn esegui(
             Richiesta::MisuraScheda => bench.richiesto = Some(Tipo::Misura),
             // lo fa `foto.rs`
             Richiesta::Scatta => {}
-            // finché nessuno l'accende in `Collegati` il menu non la può mandare
-            Richiesta::Aggiorna => warn!("{r:?}: non ancora collegata"),
+            // li fanno `aggiornamenti.rs` e `regioni.rs`
+            Richiesta::CercaAggiornamenti
+            | Richiesta::ScaricaAggiornamento
+            | Richiesta::InstallaAggiornamento
+            | Richiesta::PaginaVersioni
+            | Richiesta::ElencoRegioni
+            | Richiesta::ScaricaRegione(_)
+            | Richiesta::FermaRegione(_) => {}
+            Richiesta::CopiaRisultato => avvisi.di(match copia(&viaggio.risultato.testo) {
+                Ok(()) => "Copiato: incollalo dove vuoi",
+                Err(e) => {
+                    warn!("appunti: {e}");
+                    "Non riesco a copiare: il testo sta nel file"
+                }
+            }),
             Richiesta::Esci => {
                 esci.write(AppExit::Success);
             }
@@ -192,8 +219,9 @@ fn risultato(
     if *prima
         && !gira
         && !bench.poi_esci
-        && let Some((file, esiti)) = &bench.ultimo
+        && let Some((file, testo, esiti)) = &bench.ultimo
     {
+        r.testo.clone_from(testo);
         r.file = file.display().to_string();
         r.righe = esiti
             .iter()
@@ -208,6 +236,25 @@ fn risultato(
         schermo.apri(Pagina::Esito);
     }
     *prima = gira;
+}
+
+/// Pacchetti che non si sono potuti aprire all'avvio.
+#[derive(Resource, Default)]
+pub struct DatiRovinati(pub Vec<String>);
+
+/// Se manca solo qualcosa si gioca lo stesso, ma lo si dice.
+fn dati_rovinati(
+    r: Option<Res<DatiRovinati>>,
+    mag: Option<Res<Magazzino>>,
+    mut a: ResMut<Avanzamento>,
+) {
+    let (Some(r), Some(m)) = (r, mag) else { return };
+    if !r.0.is_empty() && !m.vuoto() {
+        a.errore = Some(format!(
+            "Una parte dei dati del mondo è rovinata o manca ({}). Scarica di nuovo il gioco; se vai avanti, lì non troverai niente.",
+            r.0.join(", ")
+        ));
+    }
 }
 
 /// Attesa più lunga del caricamento: dopo si guida lo stesso, il resto arriva intanto.
@@ -240,13 +287,19 @@ fn caricamento(
     mut raggi: ResMut<Raggi>,
     mut byte: ResMut<BytePerFotogramma>,
     mut a: ResMut<Avanzamento>,
-    mut avvisi: ResMut<Avvisi>,
     mut c: Local<Conto>,
     meta: Res<Meta>,
 ) {
-    if a.finito || schermo.pagina() != Pagina::Caricamento {
+    if a.finito {
         return;
     }
+    if schermo.pagina() != Pagina::Caricamento {
+        // chi gioca ha scelto di andare avanti lo stesso
+        a.finito = a.errore.is_some();
+        return;
+    }
+    a.secondi += tempo.delta_secs();
+
     if meta.0.is_some() {
         // si sta andando altrove: quello che c'è qui non conta. Il conto ricomincia quando si arriva
         let ritmo = c.ritmo.take();
@@ -261,9 +314,19 @@ fn caricamento(
         a.finito = true;
         return;
     }
+    if a.errore.is_some() {
+        return;
+    }
     if mag.is_none_or(|m| m.vuoto()) {
-        a.finito = true;
-        avvisi.di("Mancano i dati del mondo: la cartella \"dati\" è vuota");
+        a.errore = Some(
+            "Mancano i dati del mondo. Scarica di nuovo il gioco e installalo da capo: le tue impostazioni restano.".into(),
+        );
+        return;
+    }
+    if compila.rotti() {
+        a.errore = Some(
+            "La scheda video non accetta un pezzo del gioco. Aggiorna i driver della scheda video e riprova.".into(),
+        );
         return;
     }
     // finché non si guida si può lavorare in fretta: nessuno vede gli scatti
@@ -449,6 +512,7 @@ impl Plugin for PontePlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(sg_ui::mappa::CartellaRisorse(crate::percorsi::risorse()))
             .add_plugins((InterfacciaPlugin, crate::foto::FotoPlugin))
+            .add_systems(Startup, dati_rovinati)
             .configure_sets(
                 Update,
                 Ponte

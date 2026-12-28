@@ -49,14 +49,9 @@ facce! {
     DirOrselina = 512, 512, 512, 128;
     DirBellinzona = 1024, 512, 512, 128;
     DirPosteggi = 1536, 512, 512, 128;
-    PaeseLocarno = 0, 640, 256, 128;
-    PaeseMuralto = 256, 640, 256, 128;
-    PaeseMinusio = 512, 640, 256, 128;
-    PaeseOrselina = 768, 640, 256, 128;
-    PaeseLosone = 1024, 640, 256, 128;
-    PaeseAscona = 1280, 640, 256, 128;
-    PaeseTenero = 1536, 640, 256, 128;
-    PaeseBrione = 1792, 640, 256, 128;
+    Paese = 0, 640, 256, 128;
+    // Le lettere dei nomi dei paesi: ognuna sta in [`lettera`].
+    Alfabeto = 256, 640, 1792, 128;
     Manifesto0 = 0, 768, 256, 366;
     Manifesto1 = 256, 768, 256, 366;
     Manifesto2 = 512, 768, 256, 366;
@@ -115,6 +110,41 @@ facce! {
     Stelo = 128, 1776, 128, 128;
 }
 
+/// Lettere dei cartelli dei paesi e quanto avanza ognuna, in punti (le misura una prova di `sg_grafica::tavola`).
+#[rustfmt::skip]
+pub const LETTERE: &[(char, usize)] = &[
+    ('A', 35), ('B', 32), ('C', 36), ('D', 34), ('E', 30), ('F', 29), ('G', 36), ('H', 35), ('I', 13), ('J', 28),
+    ('K', 34), ('L', 27), ('M', 44), ('N', 36), ('O', 37), ('P', 31), ('Q', 37), ('R', 32), ('S', 32), ('T', 31),
+    ('U', 35), ('V', 35), ('W', 49), ('X', 34), ('Y', 34), ('Z', 31), ('a', 27), ('b', 29), ('c', 27), ('d', 29),
+    ('e', 28), ('f', 18), ('g', 29), ('h', 29), ('i', 12), ('j', 12), ('k', 27), ('l', 12), ('m', 43), ('n', 29),
+    ('o', 29), ('p', 29), ('q', 29), ('r', 18), ('s', 26), ('t', 18), ('u', 29), ('v', 27), ('w', 40), ('x', 26),
+    ('y', 27), ('z', 26), ('à', 27), ('è', 28), ('é', 28), ('ì', 12), ('ò', 29), ('ù', 29), ('ô', 29), ('ü', 29),
+    ('\'', 13), ('(', 16), (')', 16), ('-', 22), ('.', 12),
+];
+/// Altezza di una riga di lettere e di una maiuscola, in punti.
+pub const RIGA_LETTERE: usize = 64;
+pub const MAIUSCOLA: f32 = 40.0;
+/// Bordo attorno a ogni lettera: da lontano le vicine non si mescolano.
+pub const BORDO_LETTERE: usize = 4;
+
+/// Dove sta una lettera: x, y, larghezza, altezza in punti, bordo compreso.
+pub fn lettera(c: char) -> Option<[usize; 4]> {
+    let [x0, y0, l, _] = Faccia::Alfabeto.riquadro();
+    let (mut x, mut y) = (x0, y0);
+    for (k, largo) in LETTERE {
+        let w = largo + 2 * BORDO_LETTERE;
+        if x + w > x0 + l {
+            x = x0;
+            y += RIGA_LETTERE;
+        }
+        if *k == c {
+            return Some([x, y, w, RIGA_LETTERE]);
+        }
+        x += w;
+    }
+    None
+}
+
 impl Faccia {
     /// Rettangolo in 0-1 (u0, v0 in alto a sinistra), un punto dentro il bordo.
     pub fn uv(self) -> [f32; 4] {
@@ -132,6 +162,16 @@ impl Faccia {
 #[cfg(test)]
 mod prove {
     use super::*;
+
+    #[test]
+    fn lettere_dentro_l_alfabeto() {
+        let [x, y, l, h] = Faccia::Alfabeto.riquadro();
+        for (c, _) in LETTERE {
+            let r = lettera(*c).unwrap();
+            assert!(r[0] >= x && r[0] + r[2] <= x + l, "{c}");
+            assert!(r[1] >= y && r[1] + r[3] <= y + h, "{c}");
+        }
+    }
 
     #[test]
     fn riquadri_dentro_e_senza_sovrapposizioni() {

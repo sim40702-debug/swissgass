@@ -456,6 +456,7 @@ fn aggiorna_ambiente(
     gpu.sh[6].w = *fotogramma as f32;
     gpu.regole = regole.per_shader();
     componi(&amb, pronto, &mut gpu);
+    gpu.luogo.z = if regole.ombre_monti { 0.0 } else { 1.0 };
 }
 
 #[derive(Resource)]

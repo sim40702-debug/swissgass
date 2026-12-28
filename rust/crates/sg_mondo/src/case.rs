@@ -162,6 +162,16 @@ fn lavora(mag: &Magazzino, k: Chiave) -> Uscita {
     costruisci(&m, o, lato, dettaglio)
 }
 
+/// Il gruppo di case (62,5 m, dettaglio pieno) che contiene il punto, con la sua origine: per gli esempi.
+pub fn gruppo_vicino(mag: &Magazzino, x: f64, z: f64) -> (DVec2, Uscita) {
+    let k = (
+        0,
+        (x / LATI[0]).floor() as i32,
+        (z / LATI[0]).floor() as i32,
+    );
+    (origine(k), lavora(mag, k))
+}
+
 /// I gruppi che servono, con la loro urgenza. Quelli di una regione non ancora caricata arriveranno con lei.
 fn elenca(mag: &Magazzino, case: &Case, o: DVec3) -> Vec<(Chiave, f64)> {
     let mut v = Vec::new();

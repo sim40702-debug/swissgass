@@ -173,7 +173,10 @@ fn main() {
             .map(|t| format!("{:.1} ms a {:.0} s", t.0, t.1))
             .collect::<Vec<_>>()
     );
-    println!("fermo ad aspettare altri fili: al massimo {:.1} ms (a {:.0} s), {fermi} fotogrammi oltre 8 ms", peggio_fermo.0, peggio_fermo.1);
+    println!(
+        "fermo ad aspettare altri fili: al massimo {:.1} ms (a {:.0} s), {fermi} fotogrammi oltre 8 ms",
+        peggio_fermo.0, peggio_fermo.1
+    );
     indietro.sort_unstable();
     println!(
         "pezzi di mondo ancora da finire: mediana {}, 99 % {}, massimo {}",

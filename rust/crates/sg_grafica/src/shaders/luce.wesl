@@ -54,6 +54,24 @@ fn ombra_nuvole(p: vec3<f32>) -> f32 {
     return 1.0 - 0.78 * smoothstep(soglia - 0.03, soglia + 0.14, forma);
 }
 
+/// Sotto questa distanza (le braccia e il manubrio dal casco) un punto della mappa d'ombra è grande come molti pixel.
+const VICINISSIMO: f32 = 2.2;
+
+/// Media su un dischetto largo un paio di punti della mappa: il bordo diventa una penombra invece di una scala.
+fn ombra_vicina(p: vec3<f32>, ng: vec3<f32>, vista: f32, pixel: vec2<f32>) -> f32 {
+    let t = normalize(cross(ng, select(vec3(0.0, 1.0, 0.0), vec3(1.0, 0.0, 0.0), abs(ng.y) > 0.9)));
+    let b = cross(ng, t);
+    let largo = 0.020 * smoothstep(VICINISSIMO, 1.2, vista);
+    let giro = puntini(pixel) * 6.2831853;
+    var somma = 0.0;
+    for (var i = 0; i < 8; i++) {
+        let a = giro + f32(i) * 2.3999632;
+        let r = largo * sqrt((f32(i) + 0.5) / 8.0);
+        somma += fetch_directional_shadow(0u, vec4(p + (t * cos(a) + b * sin(a)) * r, 1.0), ng, -vista, pixel);
+    }
+    return somma / 8.0;
+}
+
 /// Quanto sole e quanto cielo arrivano in un punto.
 fn visibilita(p: vec3<f32>, ng: vec3<f32>, pixel: vec4<f32>, sole_serve: bool) -> Visibile {
     var r: Visibile;
@@ -66,7 +84,8 @@ fn visibilita(p: vec3<f32>, ng: vec3<f32>, pixel: vec4<f32>, sole_serve: bool) -
     r.sole = 0.0;
     if sole_serve {
         // monti: ombra larga con penombra
-        r.sole = smoothstep(l.x - 6.0, l.x + 14.0, y + 4.0);
+        let lontane = amb.luogo.z < 0.5;
+        r.sole = select(1.0, smoothstep(l.x - 6.0, l.x + 14.0, y + 4.0), lontane);
         if r.sole > 0.0 {
             r.sole *= ombra_nuvole(p);
             let n_cascate = vb::lights.directional_lights[0].num_cascades;
@@ -74,9 +93,15 @@ fn visibilita(p: vec3<f32>, ng: vec3<f32>, pixel: vec4<f32>, sole_serve: bool) -
             let f = satura((vista - fine * 0.8) / (fine * 0.2));
             var ombra = 1.0;
             if f < 1.0 && n_cascate > 0u {
-                ombra = fetch_directional_shadow(0u, vec4(p, 1.0), ng, -vista, pixel.xy);
+                if vista < VICINISSIMO {
+                    ombra = ombra_vicina(p, ng, vista, pixel.xy);
+                } else {
+                    ombra = fetch_directional_shadow(0u, vec4(p, 1.0), ng, -vista, pixel.xy);
+                }
             }
-            if f > 0.0 {
+            if f > 0.0 && !lontane {
+                ombra = mix(ombra, 1.0, f);
+            } else if f > 0.0 {
                 let larga = smoothstep(v.x - 0.6, v.x + 1.4, y + 0.6);
                 ombra = mix(ombra, larga, f);
             }
@@ -354,6 +379,12 @@ fn riflesso_schermo(p: vec3<f32>, r: vec3<f32>, base: vec3<f32>, pixel: vec2<f32
     return base;
 }
 
+/// Quanto un punto è terreno verde (0-1). Tra i fili d'erba il cielo arriva comunque: lì il buio preso dallo schermo ha un
+/// minimo, altrimenti alla base dei fili restano macchie nere. Muri, asfalto e legno restano a 0.
+fn prato(ng: vec3<f32>, colore: vec3<f32>) -> f32 {
+    return smoothstep(0.35, 0.6, ng.y) * smoothstep(1.0, 1.25, colore.g / max(max(colore.r, colore.b), 1e-3));
+}
+
 /// Tutta la luce che un punto manda verso l'occhio, senza l'aria in mezzo.
 fn illumina(s_in: Punto) -> vec3<f32> {
     var s = s_in;
@@ -364,10 +395,11 @@ fn illumina(s_in: Punto) -> vec3<f32> {
     var vis = visibilita(s.p, s.ng, s.pixel, nl > 0.0 || trasp > 0.0);
 
     let vista = -(view.view_from_world * vec4(s.p, 1.0)).z;
-    let ao = s.ao * occlusione_vicina(s.p, s.ng, s.pixel.xy, vista);
+    let verde = prato(s.ng, s.colore);
+    let ao = s.ao * max(occlusione_vicina(s.p, s.ng, s.pixel.xy, vista), 0.55 * verde);
     // nemmeno sotto un bosco fitto o in fondo a un cortile il buio è completo
-    let cielo = max(vis.cielo, 0.11) * ao;
-    if vis.sole > 0.02 && nl > 0.0 { vis.sole *= ombra_contatto(s.p, s.ng, amb.luce_dir.xyz, s.pixel.xy, vista); }
+    let cielo = max(vis.cielo, 0.24) * ao;
+    if vis.sole > 0.02 && nl > 0.0 { vis.sole *= max(ombra_contatto(s.p, s.ng, amb.luce_dir.xyz, s.pixel.xy, vista), 0.4 * verde); }
 
     // diretta
     var c = una_luce(s, f0, diffuso, amb.luce_dir.xyz, amb.luce.rgb * vis.sole * mix(1.0, ao, 0.35), 0.0002);

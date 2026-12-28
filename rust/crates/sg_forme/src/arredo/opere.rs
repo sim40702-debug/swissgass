@@ -4,7 +4,7 @@
 use super::mezzi::porta_tinta;
 use super::officina::*;
 use super::stazione::{Opera, rotaie, traverse};
-use super::tavola::Faccia;
+use super::tavola::{BORDO_LETTERE, Faccia, MAIUSCOLA, RIGA_LETTERE, lettera};
 use super::{Modello, Oggetto, verso};
 use crate::forma::Pennello;
 use crate::rete::{Rete, sul_segmento};
@@ -830,6 +830,221 @@ fn muri(q: &Qui, out: &mut Vec<Opera>) {
     out.extend(Opera::nuova(b, g, 0.0, 700.0, true));
 }
 
+/// Muro delle dighe, dal coronamento fino alla roccia, con parapetto e camminamento. Lo costruisce tutto il tassello che
+/// ne contiene il centro.
+fn dighe(q: &Qui, out: &mut Vec<Opera>) {
+    for diga in &q.rete.regione.dighe {
+        let c: Vec<DVec2> = diga.contorno.iter().map(|p| DVec2::from(*p)).collect();
+        if centro_diga(diga) != Some(q.id) {
+            continue;
+        }
+        let cima = diga.cima;
+        let area: f64 = (0..c.len())
+            .map(|k| c[k].perp_dot(c[(k + 1) % c.len()]))
+            .sum();
+        let verso = if area < 0.0 { -1.0 } else { 1.0 };
+        let (mut b, g) = (Banco::grande(), Banco::grande());
+        // un punto almeno ogni 4 m: per ognuno la quota della roccia ai piedi del muro
+        let mut giro: Vec<(DVec2, DVec2, f64, f64)> = Vec::new();
+        let mut fatta = 0.0;
+        for k in 0..c.len() {
+            let (a, d) = (c[k], c[(k + 1) % c.len()]);
+            let lungo = a.distance(d);
+            if lungo < 0.05 {
+                continue;
+            }
+            let t = (d - a) / lungo;
+            let fuori = DVec2::new(t.y, -t.x) * verso;
+            let passi = (lungo / 4.0).ceil().max(1.0) as usize;
+            for i in 0..=passi {
+                let s = lungo * i as f64 / passi as f64;
+                let p = a + t * s;
+                let roccia = [0.0, 4.0, 9.0, 16.0, 24.0]
+                    .iter()
+                    .map(|m| {
+                        let e = p + fuori * *m;
+                        (q.terreno)(e.x, e.y)
+                    })
+                    .fold(f64::MAX, f64::min);
+                giro.push((p, fuori, fatta + s, (roccia - 6.0).min(cima - 2.0)));
+            }
+            fatta += lungo;
+        }
+        let cemento = di(Strato::Cemento);
+        for w in giro.windows(2) {
+            let (a, d) = (&w[0], &w[1]);
+            if d.2 - a.2 < 1e-6 {
+                continue; // lo stesso spigolo visto dai due lati
+            }
+            let n = Vec3::new(a.1.x as f32, 0.0, a.1.y as f32);
+            let mut faccia =
+                |p0: DVec2, p1: DVec2, giu: [f64; 2], su: [f64; 2], n: Vec3, pen: &Pennello| {
+                    let i = [
+                        (p0, giu[0], a.2),
+                        (p1, giu[1], d.2),
+                        (p1, su[1], d.2),
+                        (p0, su[0], a.2),
+                    ]
+                    .map(|(p, y, u)| b.v(q.p(p, y), n, Vec2::new(u as f32, -y as f32), pen, 1.0));
+                    let k = q.p(p1, 0.0) - q.p(p0, 0.0);
+                    // antiorario visto da fuori
+                    if k.cross(Vec3::Y).dot(n) > 0.0 {
+                        b.tri(i[0], i[1], i[2]);
+                        b.tri(i[0], i[2], i[3]);
+                    } else {
+                        b.tri(i[0], i[2], i[1]);
+                        b.tri(i[0], i[3], i[2]);
+                    }
+                };
+            // riprese di getto ogni 12 m, un poco diverse; sotto è più scuro per l'umidità; giunti verticali ogni 16 m
+            let blocco = (a.2 / 16.0).floor();
+            let scuro = |fascia: usize| {
+                let caso = ((blocco * 7.13 + fascia as f64 * 3.71).sin() * 43758.5).rem_euclid(1.0);
+                (0.98 - 0.13 * caso as f32) * (1.0 - 0.018 * fascia as f32).max(0.72)
+            };
+            let fasce = ((cima - a.3.min(d.3)) / 12.0).ceil() as usize;
+            for f in 0..fasce {
+                let su = cima - 12.0 * f as f64;
+                let (g0, g1) = ((su - 12.0).max(a.3), (su - 12.0).max(d.3));
+                faccia(
+                    a.0,
+                    d.0,
+                    [g0.min(su), g1.min(su)],
+                    [su.max(a.3), su.max(d.3)],
+                    n,
+                    &cemento.tinto([scuro(f); 3]),
+                );
+            }
+            let (p0, p1) = (a.0 - a.1 * 0.25, d.0 - d.1 * 0.25);
+            let parapetto = [cima, cima];
+            let alto = [cima + 1.1, cima + 1.1];
+            faccia(a.0, d.0, parapetto, alto, n, &cemento);
+            faccia(p0, p1, parapetto, alto, -n, &cemento);
+            // sopra il parapetto
+            let i = [(a.0, a.2), (d.0, d.2), (p1, d.2), (p0, a.2)].map(|(p, u)| {
+                let v = if p == a.0 || p == d.0 { 0.0 } else { 0.25 };
+                b.v(
+                    q.p(p, cima + 1.1),
+                    Vec3::Y,
+                    Vec2::new(u as f32, v),
+                    &cemento,
+                    1.0,
+                )
+            });
+            let k = q.p(d.0, 0.0) - q.p(a.0, 0.0);
+            if k.cross(-n).y > 0.0 {
+                b.tri(i[0], i[1], i[2]);
+                b.tri(i[0], i[2], i[3]);
+            } else {
+                b.tri(i[0], i[2], i[1]);
+                b.tri(i[0], i[3], i[2]);
+            }
+        }
+        // camminamento
+        let piano: Vec<Vec2> = c
+            .iter()
+            .map(|p| Vec2::new((p.x - q.ox) as f32, (p.y - q.oz) as f32))
+            .collect();
+        let base: Vec<u32> = piano
+            .iter()
+            .map(|p| b.v(Vec3::new(p.x, cima as f32, p.y), Vec3::Y, *p, &cemento, 1.0))
+            .collect();
+        for t in crate::forma::triangola(&piano) {
+            let [x, y, z] = t.map(|k| piano[k]);
+            let [i, j, k] = t.map(|k| base[k]);
+            if (y - x).perp_dot(z - x) < 0.0 {
+                b.tri(i, j, k);
+            } else {
+                b.tri(i, k, j);
+            }
+        }
+        out.extend(Opera::nuova(b, g, 0.0, 12_000.0, true));
+    }
+}
+
+/// Il tassello che costruisce una diga.
+pub fn centro_diga(d: &sg_dati::formato::Diga) -> Option<IdTassello> {
+    if d.contorno.len() < 3 {
+        return None;
+    }
+    let s: DVec2 = d.contorno.iter().map(|p| DVec2::from(*p)).sum();
+    let m = s / d.contorno.len() as f64;
+    Some(IdTassello::che_contiene(m.x, m.y))
+}
+
+/// I nomi sui cartelli d'ingresso dei paesi, lettera per lettera, su una riga o due.
+pub fn nomi(rete: &Rete, id: IdTassello, oggetti: &[Oggetto]) -> Option<Opera> {
+    let (ox, oz) = id.angolo();
+    let mut b = Banco::grande();
+    for o in oggetti.iter().filter(|o| o.modello == Modello::Paese) {
+        let Some(l) = rete.regione.localita.get(o.tinta as usize) else {
+            continue;
+        };
+        let dove = Vec3::new((o.p.x - ox) as f32, o.p.y as f32, (o.p.z - oz) as f32);
+        b.posa(dove, o.angolo, |b| nome(b, &l.nome));
+    }
+    Opera::nuova(b, Banco::grande(), 0.0, 280.0, false)
+}
+
+/// Quanto è lunga una scritta, in altezze di maiuscola.
+fn lunga(t: &str) -> f32 {
+    t.chars().map(avanza).sum()
+}
+fn avanza(c: char) -> f32 {
+    match lettera(c) {
+        Some(r) => (r[2] - 2 * BORDO_LETTERE) as f32 / MAIUSCOLA,
+        None => 0.36,
+    }
+}
+
+/// Scrive un nome sul pannello di `strada::paese` (centro a 2,2 m, 1,3 x 0,65).
+fn nome(b: &mut Banco, t: &str) {
+    const LARGO: f32 = 1.14;
+    let mut righe = vec![t.to_string()];
+    if lunga(t) * 0.19 > LARGO * 1.15 {
+        // si spezza allo spazio (o dopo il trattino) che lascia le due righe più simili
+        let taglio = t
+            .char_indices()
+            .filter(|(_, c)| matches!(c, ' ' | '-'))
+            .map(|(i, c)| (i, i + usize::from(c == '-')))
+            .min_by(|a, c| {
+                let k = |q: &(usize, usize)| lunga(&t[..q.1]).max(lunga(&t[q.0 + 1..]));
+                k(a).total_cmp(&k(c))
+            });
+        if let Some((i, fine)) = taglio {
+            righe = vec![t[..fine].to_string(), t[i + 1..].to_string()];
+        }
+    }
+    let larga = righe.iter().map(|r| lunga(r)).fold(0.1, f32::max);
+    let alta = (LARGO / larga).min(if righe.len() > 1 { 0.155 } else { 0.19 });
+    let n = righe.len() as f32;
+    for (k, r) in righe.iter().enumerate() {
+        let y = 2.2 + ((n - 1.0) / 2.0 - k as f32) * alta * 1.62;
+        // chi legge guarda verso +z: la sinistra è +x
+        let mut x = lunga(r) * alta / 2.0;
+        for c in r.chars() {
+            let w = avanza(c) * alta;
+            if let Some(q) = lettera(c) {
+                let q = q.map(|v| v as f32);
+                let m = BORDO_LETTERE as f32;
+                let mezza = RIGA_LETTERE as f32 / MAIUSCOLA * alta / 2.0;
+                let z = -0.0615;
+                b.punti(
+                    [
+                        Vec3::new(x, y - mezza, z),
+                        Vec3::new(x - w, y - mezza, z),
+                        Vec3::new(x - w, y + mezza, z),
+                        Vec3::new(x, y + mezza, z),
+                    ],
+                    [q[0] + m, q[1] + 0.5, q[0] + q[2] - m, q[1] + q[3] - 0.5],
+                    modo::SEGNALE,
+                );
+            }
+            x -= w;
+        }
+    }
+}
+
 /// Punti raddrizzati: nei dati sono arrotondati a 10 cm e le rotaie verrebbero a zig-zag.
 fn raddrizza(punti: &[[f64; 3]]) -> Vec<DVec3> {
     let veri: Vec<DVec3> = punti.iter().map(|p| DVec3::from(*p)).collect();
@@ -1401,6 +1616,7 @@ pub fn opere(
         }
     }
     muri(&q, &mut out);
+    dighe(&q, &mut out);
     ferrovie(&q, &mut out);
     funivie(&q, &mut out);
     fili(&q, linee, &mut out);
