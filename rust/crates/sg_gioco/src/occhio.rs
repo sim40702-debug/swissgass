@@ -80,9 +80,9 @@ pub fn crea(mut commands: Commands, radice: Res<Radice>, scala: Res<ScalaInterna
             ..Bloom::NATURAL
         },
         Finale::default(),
-        // l'acqua legge ciò che ha dietro
+        // l'acqua legge ciò che ha dietro; la copia la fa `sg_grafica::dietro`
         bevy::pbr::ScreenSpaceTransmission {
-            steps: 1,
+            steps: 0,
             quality: bevy::pbr::ScreenSpaceTransmissionQuality::Low,
         },
     ));

@@ -135,8 +135,8 @@ fn principale(@builtin(global_invocation_id) id: vec3<u32>) {
         let p = (occhio.xz + d.xz * tc + amb.nuvole.yz * 2.0);
         let r = vec2(p.x * 0.8 + p.y * 0.6, -p.x * 0.6 + p.y * 0.8);
         let storta = textureSampleLevel(rumore, camp, r / 60000.0, 0.0).xy - 0.5;
-        let fibra = textureSampleLevel(rumore, camp, vec2(r.x / 52000.0, r.y / 11000.0) + storta * 0.35, 0.0).y;
-        let grana = textureSampleLevel(rumore, camp, vec2(r.x / 14000.0, r.y / 3000.0) + storta * 0.8, 0.0).y;
+        let fibra = textureSampleLevel(rumore, camp, vec2(r.x / 52000.0, r.y / 11000.0) + storta * 0.10, 0.0).y;
+        let grana = textureSampleLevel(rumore, camp, vec2(r.x / 14000.0, r.y / 3000.0) + storta * 0.22, 0.0).y;
         let zona = smoothstep(0.42, 0.75, textureSampleLevel(rumore, camp, r / 90000.0 + 0.21, 0.0).x);
         var a = smoothstep(0.42, 0.95, fibra * 0.7 + grana * 0.4) * zona * 0.5 * (1.0 - amb.nuvole.x * 0.5);
         a *= exp(-tc / 38000.0);

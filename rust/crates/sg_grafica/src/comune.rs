@@ -36,11 +36,13 @@ pub struct Comune {
     pub mat_colore: Handle<Image>,
     pub mat_rilievo: Handle<Image>,
     pub rumore: Handle<Image>,
+    /// Luce dei lampioni a terra (lux / 40), stessa finestra della mappa vicina: per i lampioni lontani.
+    pub luci: Handle<Image>,
     /// Rumore in tre dimensioni, solo per le nuvole.
     pub rumore3: Handle<Image>,
 }
 
-/// Definisce un materiale del mondo: i legami 0-9 sono quelli comuni (vedi `shaders/mondo.wesl`), poi i suoi.
+/// Definisce un materiale del mondo: i legami 0-9 e 15 sono quelli comuni (vedi `shaders/mondo.wesl`), poi i suoi.
 #[macro_export]
 macro_rules! materiale_mondo {
     ($(#[$m:meta])* $nome:ident { $($(#[$a:meta])* $campo:ident : $tipo:ty),* $(,)? }) => {
@@ -65,6 +67,8 @@ macro_rules! materiale_mondo {
             pub mat_rilievo: Handle<Image>,
             #[texture(7)]
             pub rumore: Handle<Image>,
+            #[texture(15, dimension = "2d_array")]
+            pub luci: Handle<Image>,
             $($(#[$a])* pub $campo: $tipo),*
         }
         impl $nome {
@@ -79,6 +83,7 @@ macro_rules! materiale_mondo {
                     mat_colore: c.mat_colore.clone(),
                     mat_rilievo: c.mat_rilievo.clone(),
                     rumore: c.rumore.clone(),
+                    luci: c.luci.clone(),
                     $($campo),*
                 }
             }
@@ -354,6 +359,7 @@ fn prepara_comune(
         mat_rilievo,
         rumore: immagini.add(crea_rumore()),
         rumore3: immagini.add(crea_rumore3()),
+        luci: immagini.add(immagine_vuota(LATO_MAPPA, LATO_MAPPA, 2, TextureFormat::Rgba8Unorm, false, usi)),
     });
     commands.insert_resource(AmbienteGpu::default());
 }

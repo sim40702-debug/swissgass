@@ -35,7 +35,7 @@ fn agx(c_in: vec3<f32>) -> vec3<f32> {
     // carattere: neri un po' più profondi, colori pieni
     c = pow(max(c, vec3(0.0)), vec3(1.22 * f.contrasto));
     let l2 = luma(c);
-    c = vec3(l2) + (c - vec3(l2)) * (1.28 * f.saturazione);
+    c = vec3(l2) + (c - vec3(l2)) * (1.16 * f.saturazione);
     c = fuori * c;
     return pow(max(c, vec3(0.0)), vec3(2.2));
 }

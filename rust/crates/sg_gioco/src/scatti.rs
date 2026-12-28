@@ -172,8 +172,9 @@ pub fn gira(
     (mappe, acque, veicolo): (Res<MappeVive>, Res<sg_mondo::acque::Acque>, Res<crate::veicolo::VeicoloPronto>),
     mut tmp: Query<(&mut Temporale, &mut Camera)>,
     mut detto: Local<f32>,
-    compila: Res<sg_grafica::comune::InCompilazione>,
+    (compila, scala): (Res<sg_grafica::comune::InCompilazione>, Res<crate::occhio::ScalaInterna>),
     mut esci: MessageWriter<AppExit>,
+
 ) {
     if r.in_corso {
         return;
@@ -214,7 +215,10 @@ pub fn gira(
         nuvole.subito = 3;
         for (mut t, mut c) in &mut tmp {
             t.taglio += 1;
-            c.is_active = false;
+            // finché manca qualcosa si disegna piccolissimo: si fa prima. (Spegnere la telecamera no: Bevy perderebbe
+            // i cambi di visibilità avvenuti nel frattempo.)
+            t.scala = 0.08;
+            c.is_active = true;
         }
         r.contati = 1;
         return;
@@ -223,7 +227,6 @@ pub fn gira(
     // il mondo e le mappe devono essere pronti, poi l'upscaling si riempie
     let pronto = mondo.pronto() && mappe.pronte() && acque.pronte() && veicolo.0;
     if !pronto && r.contati < 20_000 {
-        // finché manca qualcosa non si disegna: si fa prima
         r.contati = 2;
         nuvole.subito = 2;
         let ora = r.inizio.elapsed().as_secs_f32();
@@ -237,9 +240,10 @@ pub fn gira(
     if std::env::var("SG_TEMPI").is_ok() {
         println!("fotogramma {} a {:.1} s", r.contati, r.inizio.elapsed().as_secs_f32());
     }
-    for (_, mut c) in &mut tmp {
-        if !c.is_active {
-            c.is_active = true;
+    for (mut t, _) in &mut tmp {
+        if t.scala != scala.0 {
+            t.scala = scala.0;
+            t.taglio += 1;
         }
     }
     // i programmi della scheda video si compilano la prima volta che servono: finché mancano la foto sarebbe bucata

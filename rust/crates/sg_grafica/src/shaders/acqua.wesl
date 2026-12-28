@@ -4,7 +4,7 @@ import package::shaders::mondo::{amb, satura, quota, rumore4, rumore4_livello, a
 import package::shaders::luce::{visibilita, riflesso, riflesso_monti, ggx, smith, faro_moto, Punto, punto_nuovo, lampade};
 import bevy_pbr::render::{
     mesh_functions, mesh_view_bindings as vb, mesh_view_bindings::view,
-    view_transformations::{position_world_to_clip, position_ndc_to_world, frag_coord_to_uv, uv_to_ndc, position_world_to_ndc},
+    view_transformations::{position_world_to_clip, position_ndc_to_world, uv_to_ndc, position_world_to_ndc},
 };
 
 struct Entra {
@@ -98,7 +98,7 @@ fn fragment(in: Esce) -> @location(0) vec4<f32> {
     let n = normalize(vec3(-s.x, 1.0, -s.y));
 
     // --- che cosa c'è sotto
-    let uv = frag_coord_to_uv(in.clip.xy);
+    let uv = in.clip.xy / view.main_pass_viewport.zw;
     let sotto0 = lunghezza_a(uv);
     let spessa0 = distance(sotto0, p);
     var spinta = n.xz * 0.06 * satura(spessa0 * 0.35) / (1.0 + d * 0.04);
@@ -106,18 +106,20 @@ fn fragment(in: Esce) -> @location(0) vec4<f32> {
     var sotto = lunghezza_a(uv2);
     // non si pesca un oggetto che sta davanti all'acqua
     if distance(sotto, view.world_position) < d { uv2 = uv; sotto = sotto0; }
-    let spessa = distance(sotto, p);
-    let profonda = max(p.y - sotto.y, 0.0);
+    // lontano il fondale non c'è (maglia larga a pelo d'acqua): lì il lago è profondo
+    let largo = select(0.0, smoothstep(350.0, 700.0, d), lago);
+    let spessa = distance(sotto, p) + largo * 60.0;
+    let profonda = max(p.y - sotto.y, 0.0) + largo * 30.0;
     let scala_tex = view.main_pass_viewport.zw / view.viewport.zw;
     let fondo = textureSampleLevel(vb::view_transmission_texture, vb::view_transmission_sampler, uv2 * scala_tex, 0.0).rgb;
 
     // lago: blu-verde profondo; torrenti della Verzasca: verde trasparente
-    let assorbe = select(vec3(0.42, 0.095, 0.07), vec3(0.36, 0.055, 0.075), !lago);
-    let diffonde = select(vec3(0.0016, 0.0062, 0.0072), vec3(0.002, 0.0105, 0.0078), !lago);
+    let assorbe = select(vec3(0.62, 0.21, 0.25), vec3(0.36, 0.055, 0.075), !lago);
+    let diffonde = select(vec3(0.0016, 0.0062, 0.0058), vec3(0.002, 0.0098, 0.0068), !lago);
     let passa = exp(-assorbe * spessa);
     let vis = visibilita(p, vec3(0.0, 1.0, 0.0), in.clip, true);
     let entra = luce_volta(vec3(0.0, 1.0, 0.0)) * vis.cielo + amb.luce.rgb * vis.sole * max(amb.luce_dir.y, 0.0) / PI;
-    let corpo = entra * diffonde / (assorbe + 0.02) * 2.6;
+    let corpo = entra * diffonde / (assorbe + 0.03) * 1.7;
     var dentro = fondo * passa + corpo * (vec3(1.0) - passa);
 
     // --- riflesso
@@ -172,8 +174,8 @@ fn fragment(in: Esce) -> @location(0) vec4<f32> {
 
     // --- schiuma: a riva va e viene, nei torrenti dove l'acqua corre
     var sch = 0.0;
-    let gr = rumore4(m / 2.9 + vec2(t * 0.02, -t * 0.013));
-    let gf = rumore4(m / 0.9 - vec2(t * 0.03, t * 0.021));
+    let gr = rumore4(m / 37.0 + vec2(t * 0.002, -t * 0.0013));
+    let gf = rumore4(m / 11.3 - vec2(t * 0.003, t * 0.0021));
     if lago {
         let onda = sin(t * 0.7 + gr.x * 6.0 + m.x * 0.13) * 0.05;
         sch = smoothstep(0.16 + onda, 0.02, profonda) * smoothstep(0.42, 0.62, gr.y * 0.5 + gf.y * 0.5) * 0.6;
@@ -183,7 +185,7 @@ fn fragment(in: Esce) -> @location(0) vec4<f32> {
     }
     colore = mix(colore, entra * 0.82, satura(sch));
     // bordo dell'acqua: sfuma nella riva invece di tagliarla
-    let bordo = smoothstep(0.0, 0.07, spessa0);
+    let bordo = max(smoothstep(0.0, 0.07, spessa0), largo);
     colore = mix(fondo, colore, bordo);
     return vec4(min(aria(colore, p), vec3(600.0)), 1.0);
 }

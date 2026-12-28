@@ -385,15 +385,15 @@ const EV_GALLERIA: f32 = 6.2;
 /// Esposizione (EV a ISO 100) secondo l'altezza del sole in gradi, a cielo sereno.
 pub fn ev_da_elevazione(el: f32) -> f32 {
     const PUNTI: [(f32, f32); 9] = [
-        (-18.0, 3.4),
-        (-8.0, 3.9),
+        (-18.0, 3.1),
+        (-8.0, 3.6),
         (-4.0, 6.2),
         (-1.0, 8.9),
         (3.0, 10.9),
-        (8.0, 12.2),
-        (15.0, 13.2),
-        (35.0, 14.1),
-        (60.0, 14.4),
+        (8.0, 11.9),
+        (15.0, 12.9),
+        (35.0, 13.7),
+        (60.0, 13.9),
     ];
     curva(&PUNTI, el)
 }
@@ -469,7 +469,7 @@ pub struct CieloPronto {
 }
 
 /// Luna piena: 0,25 lux veri; di notte l'occhio si abitua più di una macchina fotografica, quindi un po' di più.
-const LUNA_LUX: f32 = 1.6;
+const LUNA_LUX: f32 = 7.0;
 
 /// Rifà le tabelle in secondo piano quando il sole si muove.
 #[derive(Resource, Default)]
@@ -489,7 +489,7 @@ fn calcola_volta(atm: Arc<Atmosfera>, sole: Vec3, luna: Vec3) -> (Arc<Atmosfera>
         let d = cielo::direzione_pixel(i % cielo::CIELO_L, i / cielo::CIELO_L);
         // chiarore del cielo notturno (aria che brilla e luci dei paesi verso l'orizzonte)
         let basso = (1.0 - d.y.abs()).powi(4);
-        let chiarore = Vec3::new(0.0022, 0.0030, 0.0052) + Vec3::new(0.011, 0.0085, 0.0062) * basso;
+        let chiarore = Vec3::new(0.016, 0.022, 0.040) + Vec3::new(0.085, 0.066, 0.050) * basso;
         *s = *s * SOLE_LUX + *l * (LUNA_LUX * quanto_luna) + chiarore;
     }
     let diretta = atm.luce_diretta(sole) * SOLE_LUX;
@@ -591,13 +591,25 @@ pub fn componi(amb: &Ambiente, volta: &CieloPronto, gpu: &mut AmbienteGpu) {
         (amb.luna, volta.diretta_luna * c.sole)
     };
     gpu.luce_dir = dir.extend(amb.sole.y);
-    gpu.luce = (luce * espo).extend(amb.notte);
+    
     // cielo coperto: la luce persa dal sole torna diffusa e grigia dalle nuvole
     let sopra = volta.diretta * amb.sole.y.max(0.02);
     let coperto = sopra * (0.33 * c.grigio) + volta.sh[0] * 0.28 * c.grigio * 0.3;
     let grigio = Vec3::splat(coperto.dot(Vec3::new(0.2126, 0.7152, 0.0722)))
         * Vec3::new(0.97, 1.0, 1.05);
     let spento = 1.0 - 0.62 * c.grigio;
+    // Bilanciamento del bianco come in una macchina fotografica: toglie una parte della dominante della luce,
+    // così all'alba e al crepuscolo i colori delle cose restano riconoscibili.
+    let su: Vec3 = crate::cielo::base_sh(Vec3::Y)
+        .iter()
+        .zip(&volta.sh)
+        .map(|(b, c)| *c * *b)
+        .sum::<Vec3>()
+        * std::f32::consts::PI
+        + luce * dir.y.max(0.15);
+    let media = su.dot(Vec3::new(0.2126, 0.7152, 0.0722)).max(1e-6);
+    let bianco = Vec3::ONE.lerp(Vec3::splat(media) / su.max(Vec3::splat(media * 0.2)), 0.38);
+    let espo3 = bianco * espo;
     let altri = [
         amb.vento,
         amb.tempo,
@@ -609,6 +621,7 @@ pub fn componi(amb: &Ambiente, volta: &CieloPronto, gpu: &mut AmbienteGpu) {
         gpu.sh[7].w,
         0.0,
     ];
+    gpu.luce = (luce * espo3).extend(amb.notte);
     for k in 0..9 {
         let mut v = volta.sh[k] * spento;
         if k == 0 {
@@ -618,7 +631,7 @@ pub fn componi(amb: &Ambiente, volta: &CieloPronto, gpu: &mut AmbienteGpu) {
             // la volta coperta è più chiara in alto
             v += grigio / 0.488603 * 0.35 / std::f32::consts::PI;
         }
-        gpu.sh[k] = (v * espo).extend(altri[k]);
+        gpu.sh[k] = (v * espo3).extend(altri[k]);
     }
     gpu.origine.w = c.grigio;
     // aria limpida: azzurra (Rayleigh) più il velo del meteo
@@ -640,7 +653,7 @@ pub fn componi(amb: &Ambiente, volta: &CieloPronto, gpu: &mut AmbienteGpu) {
     );
     gpu.sole_vero = amb.sole.extend(0.00465);
     let stelle = ((amb.notte - 0.55) / 0.45).clamp(0.0, 1.0) * (1.0 - c.grigio);
-    gpu.cielo = (Vec3::splat(espo) * spento).extend(stelle * espo);
+    gpu.cielo = (espo3 * spento).extend(stelle * espo);
 }
 
 /// Quando si accendono lampioni e finestre: appena dopo il tramonto, un po' prima col brutto tempo.

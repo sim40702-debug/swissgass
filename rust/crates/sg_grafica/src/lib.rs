@@ -3,6 +3,7 @@
 pub mod ambiente;
 pub mod cielo;
 pub mod comune;
+pub mod dietro;
 pub mod finale;
 pub mod libreria;
 pub mod mappe;
@@ -24,6 +25,7 @@ impl Plugin for GraficaPlugin {
             materiali::MaterialiPlugin,
             temporale::TemporalePlugin,
             finale::FinalePlugin,
+            dietro::DietroPlugin,
         ));
     }
 }

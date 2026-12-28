@@ -3,7 +3,7 @@
 
 import package::shaders::mondo::{
     amb, PI, satura, quota, leggi_vicina, leggi_lontana, luce_volta, cielo_con_nuvole, cielo_sereno, grigio,
-    rumore4_livello, aria, esposizione, qualita, luci_accese,
+    rumore4_livello, aria, esposizione, qualita, luci_accese, luce_a_terra,
 };
 import bevy_pbr::render::mesh_view_bindings as vb;
 import bevy_pbr::render::mesh_view_bindings::view;
@@ -186,7 +186,7 @@ fn faro_moto(s: Punto, f0: vec3<f32>, diffuso: vec3<f32>) -> vec3<f32> {
     let y = dot(-l, alto) / c;
     let largo = exp(-x * x * 3.2) * 0.35 + exp(-x * x * 22.0) * 0.9;
     let taglio = smoothstep(0.045 + abs(x) * 0.05, -0.035, y);
-    let sotto = exp(-max(-y - 0.02, 0.0) * 5.5);
+    let sotto = exp(-max(-y - 0.03, 0.0) * 8.0);
     let forza = largo * taglio * sotto + 0.012 * smoothstep(0.55, 0.95, c);
     let e = vec3(1.0, 0.95, 0.86) * (amb.faro_pos.w * forza / max(d2, 1.0));
     return una_luce(s, f0, diffuso, l, e, 0.0);
@@ -195,7 +195,7 @@ fn faro_moto(s: Punto, f0: vec3<f32>, diffuso: vec3<f32>) -> vec3<f32> {
 fn lampade(s: Punto, f0: vec3<f32>, diffuso: vec3<f32>) -> vec3<f32> {
     var ris = vec3(0.0);
     let vista = (view.view_from_world * vec4(s.p, 1.0)).z;
-    let indice = cluster::view_fragment_cluster_index(s.pixel.xy, vista, false);
+    let indice = cluster::view_fragment_cluster_index(s.pixel.xy * view.viewport.zw / view.main_pass_viewport.zw, vista, false);
     let gruppi = cluster::unpack_clusterable_object_index_ranges(indice);
     for (var i = gruppi.first_point_light_index_offset; i < gruppi.first_reflection_probe_index_offset; i++) {
         let id = cluster::get_clusterable_object_id(i);
@@ -258,7 +258,15 @@ fn illumina(s_in: Punto) -> vec3<f32> {
         var lucido = riflesso(s.p, reflect(-s.v, s.ng), 0.05);
         c = c * (1.0 - fc) + lucido * fc * mix(chiuso, 1.0, 0.3);
     }
-    if luci_accese() > 0.0 { c += lampade(s, f0, diffuso); }
+    if luci_accese() > 0.0 {
+        c += lampade(s, f0, diffuso);
+        // i lampioni oltre una settantina di metri non sono luci vere: resta la loro macchia di luce a terra
+        let lontano = smoothstep(55.0, 85.0, distance(s.p, view.world_position));
+        if lontano > 0.0 {
+            let e = luce_a_terra(s.p.xz) * esposizione() * luci_accese() * lontano;
+            c += diffuso / PI * e * (0.35 + 0.65 * satura(s.n.y));
+        }
+    }
     c += faro_moto(s, f0, diffuso);
     return c + s.luce_propria;
 }

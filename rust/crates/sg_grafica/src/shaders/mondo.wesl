@@ -30,6 +30,7 @@ struct Ambiente {
 @group(3) @binding(5) var mat_colore: texture_2d_array<f32>;
 @group(3) @binding(6) var mat_rilievo: texture_2d_array<f32>;
 @group(3) @binding(7) var tab_rumore: texture_2d<f32>;
+@group(3) @binding(15) var mappa_luci: texture_2d_array<f32>;
 @group(3) @binding(8) var ripeti: sampler;
 @group(3) @binding(9) var fermo: sampler;
 
@@ -90,6 +91,13 @@ fn leggi_vicina(p: vec3<f32>) -> vec4<f32> {
     let a = uno_strato(p.xz, amb.vicina, i32(amb.strati.x));
     if amb.strati.z >= 1.0 { return a; }
     return mix(uno_strato(p.xz, amb.vicina_prima, i32(amb.strati.y)), a, amb.strati.z);
+}
+
+/// Luce dei lampioni a terra (rgb, lux) nel punto.
+fn luce_a_terra(p: vec2<f32>) -> vec3<f32> {
+    let uv = (p - amb.vicina.xy) * amb.vicina.z;
+    if any(uv < vec2(0.0)) || any(uv > vec2(1.0)) { return vec3(0.0); }
+    return textureSampleLevel(mappa_luci, fermo, uv, i32(amb.strati.x), 0.0).rgb * 40.0;
 }
 
 /// Lontano (24 m): x = quota d'ombra dei monti, y = cielo visibile, z = quota del terreno, w = sole attorno.
