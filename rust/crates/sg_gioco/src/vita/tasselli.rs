@@ -249,11 +249,12 @@ fn stazione(
     let (Some(mag), Some(vetro), Some(vita), Some(forme)) = (mag, vetro, vita, forme) else {
         return;
     };
-    if fatto.is_some_and(|p| p.distance(inq.occhio) < 1.5) {
+    let nuove = auto.0 != Some(mag.generazione());
+    if !nuove && fatto.is_some_and(|p| p.distance(inq.occhio) < 1.5) {
         return;
     }
     *fatto = Some(inq.occhio);
-    if auto.0 != Some(mag.generazione()) {
+    if nuove {
         let tutte = mag.regioni();
         *auto = (
             Some(mag.generazione()),
