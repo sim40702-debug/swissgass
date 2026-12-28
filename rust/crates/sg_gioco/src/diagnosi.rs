@@ -43,6 +43,7 @@ fn raccogli(tempo: Res<Time<Real>>, mut t: ResMut<Tempi>) {
 }
 
 /// Memoria del processo in MB, letta dal sistema; `None` dove non si sa.
+#[allow(unsafe_code)]
 pub fn memoria() -> Option<f32> {
     #[cfg(target_os = "linux")]
     {

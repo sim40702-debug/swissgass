@@ -1,0 +1,20 @@
+SWISSGASS - versione nuova (in costruzione)
+
+Per giocare: apri Swissgass.
+Per misurare il tuo computer: apri il menu con Esc e premi "Benchmark", oppure trascina questa cartella nel terminale e scrivi
+    Swissgass --benchmark
+Alla fine compare il nome di un file di testo: è quello da mandare.
+
+COMANDI
+  Frecce / WASD   guida (S: freno davanti)
+  Spazio          freno dietro, derapata
+  Shift           peso dietro (impennata)
+  E               peso avanti (stoppie)
+  I               mappa impennate
+  C               telecamera (dietro, alta, casco, ruota)
+  R               torna sulla strada
+  T               ora del giorno
+  M               suono
+  F               pannello con FPS e tempi
+  F11             schermo intero
+  Esc             menu

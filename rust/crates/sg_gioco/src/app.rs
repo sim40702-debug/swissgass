@@ -1,7 +1,7 @@
 //! Montaggio del gioco: con finestra oppure senza (fotografie e prove).
 
 use crate::{guida, occhio, percorsi, scatti};
-use bevy::app::{PluginGroupBuilder, ScheduleRunnerPlugin};
+use bevy::app::{PluginGroupBuilder, ScheduleRunnerPlugin, TaskPoolOptions, TaskPoolPlugin, TaskPoolThreadAssignmentPolicy};
 use bevy::prelude::*;
 use bevy::transform::TransformPlugin;
 use bevy::window::ExitCondition;
@@ -21,6 +21,19 @@ fn base(finestra: Option<Window>) -> PluginGroupBuilder {
                 .to_string_lossy()
                 .into_owned(),
             ..default()
+        })
+        .set(TaskPoolPlugin {
+            task_pool_options: TaskPoolOptions {
+                // almeno due per costruire il mondo in secondo piano, anche sui processori piccoli
+                async_compute: TaskPoolThreadAssignmentPolicy {
+                    min_threads: if senza { 4 } else { 2 },
+                    max_threads: 6,
+                    percent: 0.35,
+                    on_thread_spawn: None,
+                    on_thread_destroy: None,
+                },
+                ..default()
+            },
         })
         .set(WindowPlugin {
             primary_window: finestra,
@@ -49,6 +62,7 @@ fn comune(app: &mut App) {
         crate::qualita::QualitaPlugin,
         crate::sbuffi::SbuffiPlugin,
         crate::diagnosi::DiagnosiPlugin,
+        crate::benchmark::BenchmarkPlugin,
     ))
     .insert_resource(magazzino);
 }
@@ -73,7 +87,7 @@ fn carica_materiali(app: &mut App) {
 }
 
 /// Il gioco vero, con la finestra.
-pub fn gioca() {
+pub fn gioca(prova: Option<crate::benchmark::Tipo>) {
     let mut app = App::new();
     app.add_plugins(base(Some(Window {
         title: "Swissgass".into(),
@@ -83,6 +97,11 @@ pub fn gioca() {
     .insert_resource(crate::qualita::Scelte(Impostazioni::leggi(&sg_dati::impostazioni::file())));
     comune(&mut app);
     app.add_plugins((crate::suono::SuonoPlugin, crate::tasti::TastiPlugin))
+        .insert_resource(crate::benchmark::Benchmark {
+            richiesto: prova,
+            poi_esci: prova.is_some(),
+            ..default()
+        })
         .add_systems(PostStartup, partenza)
         .run();
 }
@@ -120,6 +139,7 @@ pub fn fotografa(o: scatti::Opzioni) -> anyhow::Result<()> {
     .insert_resource(sg_grafica::comune::BytePerFotogramma(400_000_000))
     .insert_resource(rullino)
     .insert_resource(crate::qualita::Prova(true))
+    .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::from_nanos(33_333_333)))
     .insert_resource(crate::qualita::Scelte(o.scelte.clone()))
         .add_systems(PreStartup, scatti::prepara_pellicola)
         .add_systems(First, scatti::gira)

@@ -2,13 +2,15 @@
 //!
 //! ```text
 //! swissgass                                   gioca
+//! swissgass --benchmark                       giro di Locarno misurato, poi si chiude
+//! swissgass --misura                          quanto costa ogni effetto su questa scheda video, poi si chiude
 //! swissgass --foto CARTELLA [ID,ID…] [--misura 960x540] [--scala 0.67] [--attesa 24]
 //!                 [--profilo bassa|media|ultra_portatile|alta|ultra] [--senza effetto,effetto]
 //! ```
 use anyhow::Context;
 use bevy::math::UVec2;
 use sg_dati::impostazioni::{Effetto, Impostazioni, Profilo};
-use sg_gioco::{app, scatti::Opzioni};
+use sg_gioco::{app, benchmark::Tipo, scatti::Opzioni};
 use std::path::PathBuf;
 
 fn main() -> anyhow::Result<()> {
@@ -49,6 +51,11 @@ fn main() -> anyhow::Result<()> {
             scelte,
         });
     }
-    app::gioca();
+    let prova = if arg.iter().any(|a| a == "--benchmark") {
+        Some(Tipo::Percorso)
+    } else {
+        arg.iter().any(|a| a == "--misura").then_some(Tipo::Misura)
+    };
+    app::gioca(prova);
     Ok(())
 }

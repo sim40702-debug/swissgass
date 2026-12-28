@@ -1,5 +1,6 @@
 //! Swissgass: costruzione dell'applicazione.
 pub mod app;
+pub mod benchmark;
 pub mod diagnosi;
 pub mod guida;
 pub mod occhio;

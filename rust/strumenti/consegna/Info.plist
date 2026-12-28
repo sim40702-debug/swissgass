@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>Swissgass</string>
+  <key>CFBundleDisplayName</key><string>Swissgass</string>
+  <key>CFBundleIdentifier</key><string>ch.swissgass.rs</string>
+  <key>CFBundleExecutable</key><string>Swissgass</string>
+  <key>CFBundleIconFile</key><string>icon</string>
+  <key>CFBundleVersion</key><string>VERSIONE</string>
+  <key>CFBundleShortVersionString</key><string>VERSIONE</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>LSMinimumSystemVersion</key><string>12.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>LSApplicationCategoryType</key><string>public.app-category.racing-games</string>
+</dict>
+</plist>

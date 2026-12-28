@@ -1,0 +1,141 @@
+# Versione Rust (cartella rust/): prove e programma da scaricare come artefatto di GitHub Actions.
+#
+# NON pubblica niente: il token ha solo permessi di lettura, non si creano tag, release o pre-release.
+# I dati del mondo si leggono dalla pre-release "ticino-completo-dati" (sola lettura) e si convertono qui.
+name: Rust (prove e programma, nessuna pubblicazione)
+
+on:
+  push:
+    branches: ["claude/**"]
+    paths: ["rust/**", ".github/workflows/rust.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  prove:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - name: Librerie di Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mold clang libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev libx11-dev
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - name: Stile
+        if: runner.os == 'Linux'
+        run: |
+          rustup component add rustfmt clippy
+          cargo fmt --all --check
+      - name: Clippy
+        run: |
+          rustup component add clippy
+          cargo clippy --workspace --all-targets -- -D warnings
+      - name: Prove
+        run: cargo test --workspace
+
+  dati:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - id: salvati
+        uses: actions/cache@v4
+        with:
+          path: |
+            rust/dati
+            rust/risorse/materiali.sgm
+          key: mondo-${{ hashFiles('rust/crates/sg_dati/src/**', 'rust/strumenti/sg_converti/src/**', 'rust/strumenti/estrai/**', 'rust/strumenti/converti_regione.sh', 'rust/strumenti/sg_materiali/**', 'rust/crates/sg_forme/src/strato.rs') }}
+      - uses: actions/setup-node@v4
+        if: steps.salvati.outputs.cache-hit != 'true'
+        with:
+          node-version: "22"
+      - name: Librerie
+        if: steps.salvati.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mold clang
+          pip install --break-system-packages numpy pillow
+      - name: Locarno e orizzonte
+        if: steps.salvati.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rust/strumenti/converti_regione.sh R_2696_1106
+          cd rust && cargo run --release -p sg_converti -- orizzonte ../anteprima/cantone dati/orizzonte.sgo dati
+      - name: Materiali
+        if: steps.salvati.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p /tmp/mat
+          python3 rust/strumenti/sg_materiali/scarica.py /tmp/mat
+          cd rust && cargo run --release -p sg_materiali -- /tmp/mat/pronti risorse/materiali.sgm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mondo
+          path: |
+            rust/dati/*.sgr
+            rust/dati/*.sgo
+            rust/risorse/materiali.sgm
+          retention-days: 7
+          compression-level: 0
+
+  programma:
+    needs: dati
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, nome: Windows, bersaglio: x86_64-pc-windows-msvc }
+          - { os: macos-latest, nome: Mac-arm64, bersaglio: aarch64-apple-darwin }
+          - { os: macos-latest, nome: Mac-x64, bersaglio: x86_64-apple-darwin }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: mondo
+          path: rust
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          key: ${{ matrix.bersaglio }}
+      - name: Compila
+        run: |
+          rustup target add ${{ matrix.bersaglio }}
+          cargo build --release -p sg_gioco --target ${{ matrix.bersaglio }}
+      - name: Prepara
+        run: strumenti/consegna/prepara.sh ${{ matrix.nome }} target/${{ matrix.bersaglio }}/release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Swissgass-rs-${{ matrix.nome }}
+          path: rust/uscite/consegna/*
+          retention-days: 14

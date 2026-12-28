@@ -57,6 +57,8 @@ pub struct Guida {
     /// Falso durante le fotografie e i menu.
     pub attiva: bool,
     /// Se c'è, guida lui e non la tastiera (benchmark, prove in movimento).
+    /// Comandi tenuti fissi dalle prove.
+    pub fissi: Option<Comandi>,
     pub automatico: Option<sg_mondo::percorso::PilotaAutomatico>,
 }
 
@@ -67,6 +69,7 @@ impl Default for Guida {
             comandi: Comandi::default(),
             attiva: true,
             automatico: None,
+            fissi: None,
         }
     }
 }
@@ -87,6 +90,10 @@ pub fn metti_su_strada(guida: &mut Guida, suolo: &mut SuoloVivo, mag: &Magazzino
 }
 
 fn tasti(tasti: Res<ButtonInput<KeyCode>>, mut guida: ResMut<Guida>) {
+    if let Some(c) = guida.fissi {
+        guida.comandi = c;
+        return;
+    }
     if let Some(a) = &mut guida.bypass_change_detection().automatico {
         let mut a = std::mem::take(a);
         let v = guida.sim.veicolo();
