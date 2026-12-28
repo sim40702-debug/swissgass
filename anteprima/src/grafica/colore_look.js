@@ -16,7 +16,7 @@ export const LOOK = {
   giorno:   { espo: 1.0,  bianco: [1.03, 0.99, 0.985], ombre: 0.45, contrasto: 0.25, satura: 1.14, scure: [0.98, 0.995, 1.02],  chiare: [1.01, 1.0, 0.985],  grana: 1.2 },
   tramonto: { espo: 1.0,  bianco: [1.05, 0.995, 0.95], ombre: 0.45, contrasto: 0.2,  satura: 1.1,  scure: [0.98, 0.995, 1.02],  chiare: [1.02, 1.0, 0.97],   grana: 1.6 },
   notte:    { espo: 1.0,  bianco: [0.99, 1.0, 1.01],   ombre: 0.9,  contrasto: 0.12, satura: 1.05, scure: [0.95, 1.0, 1.06],    chiare: [1.01, 1.0, 0.98],   grana: 2.6 },
-  brutto:   { espo: 0.92, bianco: [1.0, 1.0, 1.0],     ombre: 0.2,  contrasto: 0.24, satura: 0.92, scure: [0.98, 1.0, 1.02],    chiare: [1.0, 1.0, 1.0],     grana: 1.6 },
+  brutto:   { espo: 0.92, bianco: [1.03, 0.99, 1.0],   ombre: 0.2,  contrasto: 0.24, satura: 0.92, scure: [0.98, 1.0, 1.02],    chiare: [1.0, 1.0, 1.0],     grana: 1.6 },
   galleria: { espo: 0.58, bianco: [1.02, 0.985, 1.02], ombre: 0.3,  contrasto: 0.35, satura: 1.0,  scure: [0.98, 1.0, 1.02],    chiare: [1.0, 1.0, 1.0],     grana: 2.0 }
 };
 
