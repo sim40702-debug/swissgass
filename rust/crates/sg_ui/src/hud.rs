@@ -3,7 +3,7 @@
 
 use crate::mappa::mini::{MiniViva, RAGGI};
 use crate::quadranti::{Mini, Quadrante};
-use crate::stato::{Avvisi, Pagina, Schermo, Scelte, Strumenti};
+use crate::stato::{Avvisi, Pagina, Scelte, Schermo, Strumenti};
 use crate::tasti::{Azione, Etichette, Tastiera};
 use crate::tema::*;
 use bevy::prelude::*;
@@ -62,7 +62,12 @@ pub(crate) struct ColonnaAvvisi;
 #[derive(Component)]
 pub(crate) struct ProvaInCorso;
 
-pub(crate) fn crea(mut commands: Commands, c: Res<Caratteri>, mut q: ResMut<Assets<Quadrante>>, mut m: ResMut<Assets<Mini>>) {
+pub(crate) fn crea(
+    mut commands: Commands,
+    c: Res<Caratteri>,
+    mut q: ResMut<Assets<Quadrante>>,
+    mut m: ResMut<Assets<Mini>>,
+) {
     let assoluto = |n: Node| Node {
         position_type: PositionType::Absolute,
         ..n
@@ -145,7 +150,10 @@ pub(crate) fn crea(mut commands: Commands, c: Res<Caratteri>, mut q: ResMut<Asse
                     },
                     BackgroundColor(VELO),
                 ))
-                .with_child((c.testo("MAPPA IMPENNATE", Peso::Forte, 14.0, GIALLO), TextLayout::no_wrap()));
+                .with_child((
+                    c.testo("MAPPA IMPENNATE", Peso::Forte, 14.0, GIALLO),
+                    TextLayout::no_wrap(),
+                ));
             });
 
             // versione essenziale: solo numeri
@@ -165,7 +173,11 @@ pub(crate) fn crea(mut commands: Commands, c: Res<Caratteri>, mut q: ResMut<Asse
             ))
             .with_children(|p| {
                 p.spawn((Marcia, c.testo("1", Peso::Forte, 28.0, TESTO_TENUE)));
-                p.spawn((Kmh, c.testo("0", Peso::Forte, 40.0, TESTO), TextLayout::no_wrap()));
+                p.spawn((
+                    Kmh,
+                    c.testo("0", Peso::Forte, 40.0, TESTO),
+                    TextLayout::no_wrap(),
+                ));
                 p.spawn(c.testo("km/h", Peso::Medio, 15.0, TESTO_TENUE));
             });
 
@@ -318,7 +330,13 @@ pub(crate) fn chi_si_vede(
         Query<&mut Node, With<Via>>,
     )>,
 ) {
-    let v = |si: bool| if si { Visibility::Inherited } else { Visibility::Hidden };
+    let v = |si: bool| {
+        if si {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        }
+    };
     let h = &scelte.0.schermata;
     let prova = s.prova.is_some();
     // con un menu aperto gli strumenti si tolgono di mezzo
@@ -371,7 +389,10 @@ pub(crate) fn numeri(
     let limitatore = if s.giri > 0.985 { 1.0 } else { 0.0 };
     for m in &tondi {
         let nuovo = Vec4::new(*giri, ZONA_ROSSA, 1.0, limitatore);
-        if quadranti.get(&m.0).is_some_and(|q| q.dati.a.abs_diff_eq(nuovo, 5e-4)) {
+        if quadranti
+            .get(&m.0)
+            .is_some_and(|q| q.dati.a.abs_diff_eq(nuovo, 5e-4))
+        {
             continue;
         }
         if let Some(mut q) = quadranti.get_mut(&m.0) {
@@ -417,12 +438,18 @@ pub(crate) fn gira_mappa(
         return;
     }
     let ang = s.angolo as f32;
-    let (mappa, freccia) = if h.mappa_ruota { (ang, 0.0) } else { (0.0, -ang) };
+    let (mappa, freccia) = if h.mappa_ruota {
+        (ang, 0.0)
+    } else {
+        (0.0, -ang)
+    };
     let raggio = RAGGI[usize::from(h.mappa_zoom).min(RAGGI.len() - 1)];
     for m in &cerchi {
-        let Some(mut m) = mini.get_mut(&m.0) else { continue };
-        let colore = |c: Color| c.to_linear().to_vec4();
-        m.dati.fondo = colore(crate::mappa::tavolozza::Tavolozza::di(s.notte > 0.5).terra_colore());
+        let Some(mut m) = mini.get_mut(&m.0) else {
+            continue;
+        };
+        let terra = crate::mappa::tavolozza::Tavolozza::di(s.notte > 0.5).terra_colore();
+        m.dati.fondo = terra.to_linear().to_vec4();
         m.dati.freccia = Vec4::new(0.03, 0.16, 0.85, 1.0);
         m.dati.b = Vec4::new(freccia, 1.0, 0.0, 0.0);
         if let Some(v) = &viva.pronta {
@@ -463,7 +490,9 @@ pub fn dentro(c: &[[f64; 2]], x: f64, z: f64) -> bool {
 }
 
 pub fn zona_qui(zone: &[Zona], x: f64, z: f64) -> Option<&str> {
-    zone.iter().find(|q| dentro(&q.contorno, x, z)).map(|q| q.nome.as_str())
+    zone.iter()
+        .find(|q| dentro(&q.contorno, x, z))
+        .map(|q| q.nome.as_str())
 }
 
 /// La città o il paese che "comanda" in un punto: il più vicino in rapporto alla sua grandezza.
@@ -512,7 +541,11 @@ pub(crate) fn annuncia(
         return;
     }
     let dt = tempo.delta_secs();
-    let nome = if !s.su_strada { "Fuori strada" } else { s.strada.as_str() };
+    let nome = if !s.su_strada {
+        "Fuori strada"
+    } else {
+        s.strada.as_str()
+    };
     if a.candidata.0 != nome {
         a.candidata = (nome.into(), 0.0);
     }
@@ -539,7 +572,9 @@ pub(crate) fn annuncia(
     a.attesa = 0.25;
     let Some(mag) = mag else { return };
     let [x, _, z] = s.posizione;
-    let Some(r) = mag.regione_qui(x, z) else { return };
+    let Some(r) = mag.regione_qui(x, z) else {
+        return;
+    };
     let luogo = localita_qui(&r.regione.localita, x, z).unwrap_or_default();
     let zona = zona_qui(&r.regione.zone, x, z).unwrap_or_default();
     let nuovo_luogo = luogo != a.luogo && !luogo.is_empty() && a.fermo > 6.0;
@@ -550,7 +585,11 @@ pub(crate) fn annuncia(
     a.fermo = 0.0;
     a.zona = zona.into();
     a.luogo = luogo.into();
-    let (titolo, sopra) = if luogo.is_empty() { (zona, "") } else { (luogo, zona) };
+    let (titolo, sopra) = if luogo.is_empty() {
+        (zona, "")
+    } else {
+        (luogo, zona)
+    };
     for mut v in &mut cartello {
         v.resta = 3.6;
     }
@@ -562,7 +601,12 @@ pub(crate) fn annuncia(
 /// Fa comparire e svanire le scritte con il loro fondo.
 pub(crate) fn svanisci(
     tempo: Res<Time<Real>>,
-    mut scritte: Query<(&mut Svanisce, &mut BackgroundColor, &Children, Has<LuogoRadice>)>,
+    mut scritte: Query<(
+        &mut Svanisce,
+        &mut BackgroundColor,
+        &Children,
+        Has<LuogoRadice>,
+    )>,
     mut colori: Query<&mut TextColor>,
     mut colonna: Query<&mut Node, With<ColonnaAvvisi>>,
 ) {
@@ -606,7 +650,10 @@ pub fn testo_caduta(c: &crate::stato::Caduta) -> (String, String) {
             c.motivo.clone(),
             format!("{:.0} km/h: sei ferito, la vista è annebbiata", c.kmh),
         ),
-        Gravita::Morto => ("Sei morto".into(), format!("{}, a {:.0} km/h", c.motivo, c.kmh)),
+        Gravita::Morto => (
+            "Sei morto".into(),
+            format!("{}, a {:.0} km/h", c.motivo, c.kmh),
+        ),
     }
 }
 
@@ -617,11 +664,22 @@ pub(crate) fn cadute(
     mut titolo: Query<&mut Text, (With<CadutaTitolo>, Without<CadutaSotto>)>,
     mut sotto: Query<(&mut Text, &mut Node), (With<CadutaSotto>, Without<CadutaTitolo>)>,
 ) {
-    let c = s.caduta.as_ref().filter(|_| schermo.in_guida() && s.prova.is_none());
+    let c = s
+        .caduta
+        .as_ref()
+        .filter(|_| schermo.in_guida() && s.prova.is_none());
     for (mut v, mut b) in &mut radice {
-        v.set_if_neq(if c.is_some() { Visibility::Inherited } else { Visibility::Hidden });
+        v.set_if_neq(if c.is_some() {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        });
         let morto = c.is_some_and(|c| c.gravita == Gravita::Morto);
-        b.set_if_neq(BackgroundColor(Color::BLACK.with_alpha(if morto { 0.97 } else { 0.0 })));
+        b.set_if_neq(BackgroundColor(Color::BLACK.with_alpha(if morto {
+            0.97
+        } else {
+            0.0
+        })));
     }
     if let Some(c) = c {
         let (a, b) = testo_caduta(c);
@@ -630,7 +688,11 @@ pub(crate) fn cadute(
         }
         for (mut t, mut n) in &mut sotto {
             scrivi(&mut t, &b);
-            n.display = if b.is_empty() { Display::None } else { Display::Flex };
+            n.display = if b.is_empty() {
+                Display::None
+            } else {
+                Display::Flex
+            };
         }
     }
 }
@@ -656,7 +718,9 @@ pub(crate) fn avvisi(
     for v in &mut a.bypass_change_detection().coda {
         v.1 += dt;
     }
-    a.bypass_change_detection().coda.retain(|v| v.1 < DURATA_AVVISO);
+    a.bypass_change_detection()
+        .coda
+        .retain(|v| v.1 < DURATA_AVVISO);
     for (e, v) in &vivi {
         if !a.coda.iter().any(|x| x.0 == v.0) {
             commands.entity(e).despawn();
@@ -672,10 +736,13 @@ pub(crate) fn avvisi(
                 Avviso(t.clone()),
                 Node {
                     padding: UiRect::axes(px(18), px(9)),
+                    border: UiRect::all(px(1.3)),
                     border_radius: BorderRadius::all(px(RAGGIO)),
                     ..default()
                 },
                 BackgroundColor(VELO),
+                // sopra i menu, scuri come lui, il bordo lo stacca
+                BorderColor::all(LINEA),
                 crate::elementi::Entra::da(0.0, -18.0),
             ))
             .with_child(c.testo(t.clone(), Peso::Medio, NORMALE, TESTO));
@@ -695,7 +762,10 @@ pub(crate) fn benvenuto(
     if !*fatto && schermo.pagina() == Pagina::Guida && s.veicolo.is_some() {
         *fatto = true;
         if s.prova.is_none() {
-            a.di(format!("Esc: menu    {}: comandi", e.nome_primo(&t, Azione::Comandi)));
+            a.di(format!(
+                "Esc: menu    {}: comandi",
+                e.nome_primo(&t, Azione::Comandi)
+            ));
         }
     }
 }
@@ -716,8 +786,16 @@ mod prove {
 
     #[test]
     fn comanda_il_posto_piu_grande() {
-        let v = [l("Locarno", "city", 0.0), l("Solduno", "suburb", 900.0), l("Losone", "village", 3000.0)];
-        assert_eq!(localita_qui(&v, 1000.0, 0.0), Some("Locarno"), "i quartieri non contano");
+        let v = [
+            l("Locarno", "city", 0.0),
+            l("Solduno", "suburb", 900.0),
+            l("Losone", "village", 3000.0),
+        ];
+        assert_eq!(
+            localita_qui(&v, 1000.0, 0.0),
+            Some("Locarno"),
+            "i quartieri non contano"
+        );
         assert_eq!(localita_qui(&v, 2500.0, 0.0), Some("Losone"));
         assert_eq!(localita_qui(&v, 9000.0, 0.0), None);
     }
@@ -738,7 +816,11 @@ mod prove {
             gravita,
         };
         assert_eq!(testo_caduta(&c(20.0, Gravita::Leggera)).1, "");
-        assert!(testo_caduta(&c(52.4, Gravita::Ferito)).1.starts_with("52 km/h"));
+        assert!(
+            testo_caduta(&c(52.4, Gravita::Ferito))
+                .1
+                .starts_with("52 km/h")
+        );
         assert_eq!(testo_caduta(&c(92.0, Gravita::Morto)).0, "Sei morto");
     }
 }

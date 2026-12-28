@@ -16,6 +16,6 @@ pub mod voci;
 
 mod regia;
 
-pub use regia::{InterfacciaPlugin, Interfaccia};
+pub use regia::{Interfaccia, InterfacciaPlugin};
 pub use stato::*;
 pub use tasti::{Azione, Tastiera};

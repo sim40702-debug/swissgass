@@ -7,7 +7,12 @@ use bevy::prelude::*;
 use bevy::text::{FontFeatureTag, FontFeatures, FontSmoothing};
 
 const fn grigio(r: u8, g: u8, b: u8, a: f32) -> Color {
-    Color::Srgba(Srgba::new(r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0, a))
+    Color::Srgba(Srgba::new(
+        r as f32 / 255.0,
+        g as f32 / 255.0,
+        b as f32 / 255.0,
+        a,
+    ))
 }
 
 // I colori trasparenti si mescolano alla scena in luce lineare: sopra la neve serve più copertura di quanto si pensi.
@@ -51,7 +56,8 @@ pub struct Caratteri {
 }
 
 pub(crate) static INTER_MEDIO: &[u8] = include_bytes!("../caratteri/InterDisplay-Medium.otf");
-pub(crate) static INTER_FORTE: &[u8] = include_bytes!("../../sg_grafica/caratteri/InterDisplay-Bold.otf");
+pub(crate) static INTER_FORTE: &[u8] =
+    include_bytes!("../../sg_grafica/caratteri/InterDisplay-Bold.otf");
 
 impl FromWorld for Caratteri {
     fn from_world(w: &mut World) -> Self {
@@ -130,7 +136,10 @@ pub(crate) fn scala(
         return;
     };
     let s = ingrandimento(m.x as f32, m.y as f32, scelte.0.schermata.scritte);
-    tela.set_if_neq(Tela { misura: m, scala: s });
+    tela.set_if_neq(Tela {
+        misura: m,
+        scala: s,
+    });
     // Bevy moltiplica già per la scala del sistema: qui si toglie, comanda lo schermo vero
     let nuovo = s / c.target_scaling_factor().unwrap_or(1.0).max(0.1);
     if (ui.0 - nuovo).abs() > 1e-4 {

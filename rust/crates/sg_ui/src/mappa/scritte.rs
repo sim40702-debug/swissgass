@@ -31,11 +31,22 @@ impl Penna {
         let Some(f) = self.di(p) else { return 0.0 };
         let k = misura / f.units_per_em().unwrap_or(1000.0);
         let n = t.chars().count().saturating_sub(1) as f32;
-        t.chars().map(|c| f.h_advance_unscaled(f.glyph_id(c)) * k).sum::<f32>() + n * spazio
+        t.chars()
+            .map(|c| f.h_advance_unscaled(f.glyph_id(c)) * k)
+            .sum::<f32>()
+            + n * spazio
     }
 
     /// Il percorso della scritta centrata in (x, y) e girata di `giro` radianti (in senso orario).
-    pub fn percorso(&self, t: &str, p: Peso, misura: f32, spazio: f32, posto: [f32; 2], giro: f32) -> Option<Path> {
+    pub fn percorso(
+        &self,
+        t: &str,
+        p: Peso,
+        misura: f32,
+        spazio: f32,
+        posto: [f32; 2],
+        giro: f32,
+    ) -> Option<Path> {
         let f = self.di(p)?;
         let k = misura / f.units_per_em().unwrap_or(1000.0);
         let mut b = PathBuilder::new();
@@ -49,7 +60,9 @@ impl Penna {
                 let mut ultimo = None;
                 for curva in &o.curves {
                     let da = match curva {
-                        OutlineCurve::Line(a, _) | OutlineCurve::Quad(a, ..) | OutlineCurve::Cubic(a, ..) => *a,
+                        OutlineCurve::Line(a, _)
+                        | OutlineCurve::Quad(a, ..)
+                        | OutlineCurve::Cubic(a, ..) => *a,
                     };
                     if ultimo != Some(da) {
                         if ultimo.is_some() {
@@ -104,7 +117,14 @@ mod prove {
         assert!((r.width() - l).abs() < 4.0);
         // girata di un quarto è alta quanto era larga
         let v = p
-            .percorso("Locarno", Peso::Forte, 20.0, 0.0, [0.0, 0.0], std::f32::consts::FRAC_PI_2)
+            .percorso(
+                "Locarno",
+                Peso::Forte,
+                20.0,
+                0.0,
+                [0.0, 0.0],
+                std::f32::consts::FRAC_PI_2,
+            )
             .unwrap()
             .bounds();
         assert!((v.height() - r.width()).abs() < 0.5);

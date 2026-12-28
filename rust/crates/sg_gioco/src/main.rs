@@ -9,6 +9,7 @@
 //!                 [--strumenti]
 //! swissgass --schermate CARTELLA [NOME,NOME…] [--misura 1920x1080] [--sfondo FILE.png]
 //!                                             fotografa menu, mappe e strumenti senza caricare il mondo 3D
+//! swissgass --interfaccia                     menu e mappe in una finestra, senza il mondo 3D (sviluppo)
 //! ```
 use anyhow::Context;
 use bevy::math::UVec2;
@@ -67,6 +68,10 @@ fn main() -> anyhow::Result<()> {
             scelte,
             strumenti: arg.iter().any(|a| a == "--strumenti"),
         });
+    }
+    if arg.iter().any(|a| a == "--interfaccia") {
+        sg_gioco::schermate::a_mano();
+        return Ok(());
     }
     let prova = if arg.iter().any(|a| a == "--benchmark") {
         Some(Tipo::Percorso)

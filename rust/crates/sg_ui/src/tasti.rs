@@ -103,7 +103,9 @@ impl Azione {
             Self::Gas => "Accelera.",
             Self::Freno => "Da fermi, tenuto premuto, va in retromarcia.",
             Self::Sinistra | Self::Destra => "Più vai forte, più la moto si piega.",
-            Self::FrenoDietro => "Blocca la ruota dietro per derapare. In macchina è il freno a mano.",
+            Self::FrenoDietro => {
+                "Blocca la ruota dietro per derapare. In macchina è il freno a mano."
+            }
             Self::PesoDietro => "Con il gas alza la ruota davanti. Il freno dietro la fa scendere.",
             Self::PesoAvanti => "Con il freno davanti alza la ruota dietro.",
             Self::Impennate => "Con il gas la moto impenna e resta su da sola; senza gas scende.",
@@ -261,7 +263,12 @@ pub struct Tastiera(BTreeMap<Azione, [Option<KeyCode>; 2]>);
 
 impl Default for Tastiera {
     fn default() -> Self {
-        Self(Azione::TUTTE.into_iter().map(|a| (a, a.di_solito())).collect())
+        Self(
+            Azione::TUTTE
+                .into_iter()
+                .map(|a| (a, a.di_solito()))
+                .collect(),
+        )
     }
 }
 
@@ -296,11 +303,17 @@ impl Tastiera {
 
     /// Tenuto premuto.
     pub fn premuto(&self, tasti: &ButtonInput<KeyCode>, a: Azione) -> bool {
-        self.tasti(a).into_iter().flatten().any(|k| tasti.pressed(k))
+        self.tasti(a)
+            .into_iter()
+            .flatten()
+            .any(|k| tasti.pressed(k))
     }
     /// Premuto in questo momento.
     pub fn appena(&self, tasti: &ButtonInput<KeyCode>, a: Azione) -> bool {
-        self.tasti(a).into_iter().flatten().any(|k| tasti.just_pressed(k))
+        self.tasti(a)
+            .into_iter()
+            .flatten()
+            .any(|k| tasti.just_pressed(k))
     }
 
     /// Mette un tasto a un'azione (posto 0 o 1). Se lo usava un'altra azione, a quella si toglie e si ritorna qual è.
@@ -360,8 +373,17 @@ impl Etichette {
     }
     /// Per esempio "W o Freccia su"; "nessuno" se l'azione non ha tasti.
     pub fn di(&self, t: &Tastiera, a: Azione) -> String {
-        let v: Vec<String> = t.tasti(a).into_iter().flatten().map(|k| self.nome(k)).collect();
-        if v.is_empty() { "nessuno".into() } else { v.join(" o ") }
+        let v: Vec<String> = t
+            .tasti(a)
+            .into_iter()
+            .flatten()
+            .map(|k| self.nome(k))
+            .collect();
+        if v.is_empty() {
+            "nessuno".into()
+        } else {
+            v.join(" o ")
+        }
     }
 }
 
@@ -384,7 +406,10 @@ mod prove {
     #[test]
     fn andata_e_ritorno() {
         let mut t = Tastiera::default();
-        assert!(t.in_impostazioni().is_empty(), "si salvano solo le differenze");
+        assert!(
+            t.in_impostazioni().is_empty(),
+            "si salvano solo le differenze"
+        );
         assert_eq!(t.assegna(Azione::Gas, 0, K::KeyK), Some(Azione::Cantone));
         assert_eq!(t.tasti(Azione::Gas), [Some(K::KeyK), Some(K::ArrowUp)]);
         assert_eq!(t.tasti(Azione::Cantone), [None, None]);

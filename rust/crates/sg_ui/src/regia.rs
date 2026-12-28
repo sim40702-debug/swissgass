@@ -62,7 +62,10 @@ fn riassegna(
         tasti.clear();
         return;
     }
-    for k in tasti.read().filter(|k| k.state == ButtonState::Pressed && !k.repeat) {
+    for k in tasti
+        .read()
+        .filter(|k| k.state == ButtonState::Pressed && !k.repeat)
+    {
         if k.key_code == KeyCode::Escape {
             attende.0 = None;
             break;
@@ -126,8 +129,13 @@ fn tasti_ovunque(
         if t.appena(&tasti, a) {
             if schermo.pagina() == p {
                 schermo.apri(Pagina::Guida);
-            } else if schermo.in_guida() || matches!(schermo.pagina(), Pagina::Menu | Pagina::Mappa | Pagina::Cantone | Pagina::Garage | Pagina::Comandi) {
+            } else if matches!(schermo.pagina(), Pagina::Guida | Pagina::Menu) {
                 schermo.apri(p);
+            } else if matches!(
+                schermo.pagina(),
+                Pagina::Mappa | Pagina::Cantone | Pagina::Garage | Pagina::Comandi
+            ) {
+                schermo.scambia(p);
             }
         }
     }
@@ -136,7 +144,9 @@ fn tasti_ovunque(
     {
         let n = Scheda::TUTTE.len() as i32;
         let i = Scheda::TUTTE.iter().position(|x| *x == s).unwrap_or(0) as i32;
-        schermo.apri(Pagina::Impostazioni(Scheda::TUTTE[(i + scheda).rem_euclid(n) as usize]));
+        schermo.apri(Pagina::Impostazioni(
+            Scheda::TUTTE[(i + scheda).rem_euclid(n) as usize],
+        ));
     }
 }
 
@@ -202,13 +212,22 @@ fn pausa(
 }
 
 /// Tasto Muto e ora: un avviso dice com'è andata.
-fn racconta_scelte(scelte: Res<Scelte>, schermo: Res<Schermo>, mut avvisi: ResMut<Avvisi>, mut prima: Local<Option<(f32, f32)>>) {
+fn racconta_scelte(
+    scelte: Res<Scelte>,
+    schermo: Res<Schermo>,
+    mut avvisi: ResMut<Avvisi>,
+    mut prima: Local<Option<(f32, f32)>>,
+) {
     let v = (Voce::Muto.leggi(&scelte.0), Voce::Ora.leggi(&scelte.0));
     if let Some(p) = *prima
         && schermo.in_guida()
     {
         if p.0 != v.0 {
-            avvisi.di(if v.0 > 0.5 { "Suono spento" } else { "Suono acceso" });
+            avvisi.di(if v.0 > 0.5 {
+                "Suono spento"
+            } else {
+                "Suono acceso"
+            });
         }
         if p.1 != v.1 {
             avvisi.di(format!("Ore {}", crate::voci::testo_ora(v.1)));
@@ -250,7 +269,10 @@ impl Plugin for InterfacciaPlugin {
             .add_message::<Richiesta>()
             .configure_sets(Update, (Interfaccia::Comandi, Interfaccia::Disegno).chain())
             .add_systems(Startup, hud::crea)
-            .add_systems(PreUpdate, (tema::scala, segui_tasti).after(bevy::input::InputSystems))
+            .add_systems(
+                PreUpdate,
+                (tema::scala, segui_tasti).after(bevy::input::InputSystems),
+            )
             .add_systems(
                 Update,
                 (
@@ -280,13 +302,28 @@ impl Plugin for InterfacciaPlugin {
                     (hud::benvenuto, racconta_scelte, hud::avvisi).chain(),
                     hud::chi_si_vede,
                     hud::numeri,
-                    (mappa::grande::prepara_carte, mappa::mini::disegna_mini, hud::gira_mappa).chain(),
+                    (
+                        mappa::grande::prepara_carte,
+                        mappa::mini::disegna_mini,
+                        hud::gira_mappa,
+                    )
+                        .chain(),
                     (hud::annuncia, hud::svanisci).chain(),
                     hud::cadute,
-                    (mappa::grande::pannello, mappa::grande::disegna_mappa, mappa::grande::sopra_la_mappa).chain(),
+                    (
+                        mappa::grande::pannello,
+                        mappa::grande::disegna_mappa,
+                        mappa::grande::sopra_la_mappa,
+                    )
+                        .chain(),
                     pagine::aggiorna_garage,
                     pagine::mostra_tasti,
-                    (elementi::aggiorna_valori, elementi::muovi_levette, elementi::vesti).chain(),
+                    (
+                        elementi::aggiorna_valori,
+                        elementi::muovi_levette,
+                        elementi::vesti,
+                    )
+                        .chain(),
                     elementi::spiega,
                     elementi::entra,
                     (tocco::scorri, tocco::barre).chain(),

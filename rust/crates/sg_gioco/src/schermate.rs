@@ -12,7 +12,9 @@ use sg_dati::impostazioni::Impostazioni;
 use sg_fisica::{Gravita, IdVeicolo};
 use sg_mondo::Magazzino;
 use sg_ui::mappa::grande::{Carte, StatoMappa};
-use sg_ui::{Avanzamento, Avvisi, Caduta, Pagina, RigaEsito, Risultato, Scheda, Schermo, Scelte, Strumenti};
+use sg_ui::{
+    Avanzamento, Avvisi, Caduta, Pagina, RigaEsito, Risultato, Scelte, Scheda, Schermo, Strumenti,
+};
 use std::path::PathBuf;
 
 pub struct Opzioni {
@@ -94,20 +96,34 @@ fn prove() -> Vec<Prova> {
             b.i.schermata.mappa_ruota = false;
             b.i.schermata.mappa_zoom = 3;
         }),
-        su("hud_essenziale", Scena::Neve, |b| b.i.schermata.essenziale = true),
-        su("hud_senza_mappa", Scena::Giorno, |b| b.i.schermata.nascondi_mappa = true),
-        su("caduta", Scena::Neve, |b| caduta(b, "Hai perso aderenza in curva", 22.0, Gravita::Leggera)),
-        su("ferito", Scena::Giorno, |b| caduta(b, "Derapata troppo veloce: highside", 54.0, Gravita::Ferito)),
-        su("morto", Scena::Giorno, |b| caduta(b, "Sei finito contro un edificio", 97.0, Gravita::Morto)),
+        su("hud_essenziale", Scena::Neve, |b| {
+            b.i.schermata.essenziale = true
+        }),
+        su("hud_senza_mappa", Scena::Giorno, |b| {
+            b.i.schermata.nascondi_mappa = true
+        }),
+        su("caduta", Scena::Neve, |b| {
+            caduta(b, "Hai perso aderenza in curva", 22.0, Gravita::Leggera)
+        }),
+        su("ferito", Scena::Giorno, |b| {
+            caduta(b, "Derapata troppo veloce: highside", 54.0, Gravita::Ferito)
+        }),
+        su("morto", Scena::Giorno, |b| {
+            caduta(b, "Sei finito contro un edificio", 97.0, Gravita::Morto)
+        }),
         p("caricamento", P::Caricamento, niente),
         p("menu", P::Menu, niente),
         p("grafica", P::Impostazioni(Scheda::Grafica), niente),
         p("suono", P::Impostazioni(Scheda::Suono), niente),
         p("telecamera", P::Impostazioni(Scheda::Telecamera), niente),
-        p("meteo", P::Impostazioni(Scheda::Meteo), |b| b.i.partita.meteo = "neve_leggera".into()),
+        p("meteo", P::Impostazioni(Scheda::Meteo), |b| {
+            b.i.partita.meteo = "neve_leggera".into()
+        }),
         p("strumenti", P::Impostazioni(Scheda::Schermo), niente),
         p("tasti", P::Impostazioni(Scheda::Tasti), niente),
-        p("scritte_grandi", P::Impostazioni(Scheda::Suono), |b| b.i.schermata.scritte = 1.0),
+        p("scritte_grandi", P::Impostazioni(Scheda::Suono), |b| {
+            b.i.schermata.scritte = 1.0
+        }),
         p("comandi", P::Comandi, niente),
         p("attribuzioni", P::Attribuzioni, niente),
         p("garage", P::Garage, niente),
@@ -128,7 +144,7 @@ fn prove() -> Vec<Prova> {
             b.poi.push(Poi::Livelli);
         }),
         p("mappa_lontana", P::Mappa, |b| {
-            b.poi.push(Poi::Vai([4000.0, -2000.0], 0.0));
+            b.poi.push(Poi::Vai([2000.0, 2000.0], 0.06));
         }),
         p("cantone", P::Cantone, niente),
         p("cantone_vicino", P::Cantone, |b| {
@@ -156,14 +172,26 @@ struct Fondale;
 fn tinta(s: Scena) -> Image {
     // cielo, monti e strada ridotti a tre fasce sfumate
     let [alto, mezzo, basso]: [[f32; 3]; 3] = match s {
-        Scena::Giorno => [[112.0, 158.0, 214.0], [156.0, 176.0, 152.0], [104.0, 104.0, 104.0]],
-        Scena::Neve => [[222.0, 228.0, 236.0], [240.0, 243.0, 247.0], [250.0, 251.0, 253.0]],
+        Scena::Giorno => [
+            [112.0, 158.0, 214.0],
+            [156.0, 176.0, 152.0],
+            [104.0, 104.0, 104.0],
+        ],
+        Scena::Neve => [
+            [222.0, 228.0, 236.0],
+            [240.0, 243.0, 247.0],
+            [250.0, 251.0, 253.0],
+        ],
         Scena::Notte => [[6.0, 9.0, 18.0], [16.0, 20.0, 26.0], [34.0, 30.0, 24.0]],
     };
     let dati: Vec<u8> = (0..64)
         .flat_map(|i| {
             let t = i as f32 / 63.0;
-            let (a, b, k) = if t < 0.5 { (alto, mezzo, t * 2.0) } else { (mezzo, basso, t * 2.0 - 1.0) };
+            let (a, b, k) = if t < 0.5 {
+                (alto, mezzo, t * 2.0)
+            } else {
+                (mezzo, basso, t * 2.0 - 1.0)
+            };
             let c = [0, 1, 2].map(|n| (a[n] + (b[n] - a[n]) * k) as u8);
             [c[0], c[1], c[2], 255]
         })
@@ -182,7 +210,11 @@ fn tinta(s: Scena) -> Image {
 }
 
 fn prepara(mut commands: Commands, r: Res<Rullino>) {
-    commands.spawn((Camera2d, IsDefaultUiCamera, RenderTarget::Image(r.pellicola.clone().into())));
+    commands.spawn((
+        Camera2d,
+        IsDefaultUiCamera,
+        RenderTarget::Image(r.pellicola.clone().into()),
+    ));
     commands.spawn((
         Fondale,
         Node {
@@ -295,27 +327,99 @@ fn gira(
     let file = r.cartella.join(format!("{nome}.png"));
     commands
         .spawn(Screenshot::image(r.pellicola.clone()))
-        .observe(move |foto: On<ScreenshotCaptured>, mut r: ResMut<Rullino>| {
-            match foto.image.clone().try_into_dynamic() {
-                Ok(i) => {
-                    if let Err(e) = i.to_rgb8().save(&file) {
-                        error!("non riesco a salvare {}: {e}", file.display());
+        .observe(
+            move |foto: On<ScreenshotCaptured>, mut r: ResMut<Rullino>| {
+                match foto.image.clone().try_into_dynamic() {
+                    Ok(i) => {
+                        if let Err(e) = i.to_rgb8().save(&file) {
+                            error!("non riesco a salvare {}: {e}", file.display());
+                        }
                     }
+                    Err(e) => error!("fotografia non leggibile: {e}"),
                 }
-                Err(e) => error!("fotografia non leggibile: {e}"),
+                println!(
+                    "{} fatta a {:.1} s",
+                    file.display(),
+                    r.inizio.elapsed().as_secs_f32()
+                );
+                r.in_corso = false;
+                r.quale += 1;
+                r.fotogrammi = 0;
+            },
+        );
+}
+
+/// Quello che il gioco farebbe, ridotto a pochi numeri: la velocità segue il gas, la partenza sposta il punto.
+fn gioco_finto(
+    tempo: Res<Time<Real>>,
+    tasti: Res<ButtonInput<KeyCode>>,
+    t: Res<sg_ui::Tastiera>,
+    pausa: Res<sg_ui::Pausa>,
+    mut richieste: MessageReader<sg_ui::Richiesta>,
+    mut s: ResMut<Strumenti>,
+    mut esci: MessageWriter<AppExit>,
+) {
+    for r in richieste.read() {
+        info!("{r:?}");
+        match r {
+            sg_ui::Richiesta::Parti { x, z } => s.posizione = [*x, 200.0, *z],
+            sg_ui::Richiesta::CambiaVeicolo(id) => s.veicolo = Some(*id),
+            sg_ui::Richiesta::Esci => {
+                esci.write(AppExit::Success);
             }
-            println!("{} fatta a {:.1} s", file.display(), r.inizio.elapsed().as_secs_f32());
-            r.in_corso = false;
-            r.quale += 1;
-            r.fotogrammi = 0;
-        });
+            _ => {}
+        }
+    }
+    if pausa.0 {
+        return;
+    }
+    let dt = tempo.delta_secs().min(0.1);
+    let gas = if t.premuto(&tasti, sg_ui::Azione::Gas) {
+        1.0
+    } else {
+        -0.5
+    };
+    s.kmh = (s.kmh + gas * dt * 25.0).clamp(0.0, 180.0);
+    s.giri = (s.kmh / 180.0).min(1.0);
+    let v = f64::from(s.kmh / 3.6 * dt);
+    let (sin, cos) = s.angolo.sin_cos();
+    s.posizione[0] -= sin * v;
+    s.posizione[2] -= cos * v;
+}
+
+/// L'interfaccia vera in una finestra, senza il mondo 3D: per provare mouse e tasti in fretta.
+pub fn a_mano() {
+    let mut app = App::new();
+    app.add_plugins(crate::app::base(Some(Window {
+        title: "Swissgass: prova dell'interfaccia".into(),
+        ..default()
+    })));
+    let (magazzino, _) = Magazzino::apri(&percorsi::dati());
+    app.insert_resource(magazzino)
+        .insert_resource(sg_ui::mappa::CartellaRisorse(percorsi::risorse()))
+        .add_plugins(sg_ui::InterfacciaPlugin)
+        .insert_resource(normali())
+        .add_systems(Startup, |mut c: Commands| {
+            c.spawn((Camera2d, IsDefaultUiCamera));
+        })
+        .add_systems(
+            Update,
+            gioco_finto
+                .after(sg_ui::Interfaccia::Comandi)
+                .before(sg_ui::Interfaccia::Disegno),
+        )
+        .run();
 }
 
 pub fn fotografa(o: Opzioni) -> anyhow::Result<()> {
     std::fs::create_dir_all(&o.cartella)?;
     let mut scelte = prove();
     if !o.quali.is_empty() {
-        if let Some(q) = o.quali.iter().find(|q| !scelte.iter().any(|p| p.nome == **q)) {
+        if let Some(q) = o
+            .quali
+            .iter()
+            .find(|q| !scelte.iter().any(|p| p.nome == **q))
+        {
             anyhow::bail!("schermata sconosciuta: {q}");
         }
         scelte.retain(|p| o.quali.iter().any(|q| q == p.nome));
@@ -323,14 +427,20 @@ pub fn fotografa(o: Opzioni) -> anyhow::Result<()> {
     let mut app = App::new();
     app.add_plugins(crate::app::base(None))
         .add_plugins(ScheduleRunnerPlugin::run_loop(std::time::Duration::ZERO))
-        .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::from_millis(33)));
+        .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
+            std::time::Duration::from_millis(33),
+        ));
     let (magazzino, errori) = Magazzino::apri(&percorsi::dati());
     for e in &errori {
         error!("{e}");
     }
     let sfondo = o.sfondo.map(|f| -> anyhow::Result<Image> {
         let dati = std::fs::read(&f).map_err(|e| anyhow::anyhow!("{}: {e}", f.display()))?;
-        let tipo = f.extension().and_then(|e| e.to_str()).unwrap_or("png").to_string();
+        let tipo = f
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("png")
+            .to_string();
         Ok(Image::from_buffer(
             &dati,
             ImageType::Extension(&tipo),

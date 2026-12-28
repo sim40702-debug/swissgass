@@ -119,10 +119,25 @@ fn premi(c: Comando, veste: Veste, premibile: Premibile, nodo: Node) -> impl Bun
 }
 
 /// Pulsante con una scritta. Spento se `attivo` è falso.
-pub fn pulsante(p: &mut Figli, c: &Caratteri, testo: &str, comando: Comando, veste: Veste, attivo: bool) -> Entity {
+pub fn pulsante(
+    p: &mut Figli,
+    c: &Caratteri,
+    testo: &str,
+    comando: Comando,
+    veste: Veste,
+    attivo: bool,
+) -> Entity {
     let colore = if attivo { TESTO } else { TESTO_SPENTO };
-    let premibile = if attivo { Premibile::default() } else { Premibile::spento() };
-    let peso = if veste == Veste::Primaria { Peso::Forte } else { Peso::Medio };
+    let premibile = if attivo {
+        Premibile::default()
+    } else {
+        Premibile::spento()
+    };
+    let peso = if veste == Veste::Primaria {
+        Peso::Forte
+    } else {
+        Peso::Medio
+    };
     let nodo = Node {
         padding: UiRect::axes(px(20), px(10)),
         justify_content: JustifyContent::Center,
@@ -134,8 +149,19 @@ pub fn pulsante(p: &mut Figli, c: &Caratteri, testo: &str, comando: Comando, ves
 }
 
 /// Riga di un menu, larga quanto l'elenco, con una nota piccola a destra (per esempio il tasto).
-pub fn voce_menu(p: &mut Figli, c: &Caratteri, testo: &str, nota: &str, comando: Comando, attivo: bool) -> Entity {
-    let premibile = if attivo { Premibile::default() } else { Premibile::spento() };
+pub fn voce_menu(
+    p: &mut Figli,
+    c: &Caratteri,
+    testo: &str,
+    nota: &str,
+    comando: Comando,
+    attivo: bool,
+) -> Entity {
+    let premibile = if attivo {
+        Premibile::default()
+    } else {
+        Premibile::spento()
+    };
     let nodo = Node {
         width: percent(100),
         padding: UiRect::axes(px(16), px(9)),
@@ -145,9 +171,19 @@ pub fn voce_menu(p: &mut Figli, c: &Caratteri, testo: &str, nota: &str, comando:
     };
     p.spawn(premi(comando, Veste::Voce, premibile, nodo))
         .with_children(|p| {
-            p.spawn(c.testo(testo, Peso::Medio, 21.0, if attivo { TESTO } else { TESTO_SPENTO }));
+            p.spawn(c.testo(
+                testo,
+                Peso::Medio,
+                21.0,
+                if attivo { TESTO } else { TESTO_SPENTO },
+            ));
             if !nota.is_empty() {
-                p.spawn(c.testo(nota, Peso::Medio, PICCOLO, if attivo { TESTO_TENUE } else { TESTO_SPENTO }));
+                p.spawn(c.testo(
+                    nota,
+                    Peso::Medio,
+                    PICCOLO,
+                    if attivo { TESTO_TENUE } else { TESTO_SPENTO },
+                ));
             }
         })
         .id()
@@ -157,9 +193,13 @@ pub fn voce_menu(p: &mut Figli, c: &Caratteri, testo: &str, nota: &str, comando:
 pub fn attiva(v: Voce, i: &Impostazioni) -> bool {
     match v {
         Voce::ScalaFissa => Voce::ScalaDinamica.leggi(i) < 0.5,
-        Voce::MappaRuota | Voce::MappaZoom => !i.schermata.essenziale && !i.schermata.nascondi_mappa,
+        Voce::MappaRuota | Voce::MappaZoom => {
+            !i.schermata.essenziale && !i.schermata.nascondi_mappa
+        }
         Voce::Minimappa => !i.schermata.essenziale,
-        Voce::Sfocatura => i.grafica.acceso(sg_dati::impostazioni::Effetto::SfocaturaMovimento),
+        Voce::Sfocatura => i
+            .grafica
+            .acceso(sg_dati::impostazioni::Effetto::SfocaturaMovimento),
         _ => true,
     }
 }
@@ -175,11 +215,14 @@ pub fn voce(p: &mut Figli, c: &Caratteri, v: Voce) {
                 column_gap: px(24),
                 ..default()
             };
-            p.spawn((premi(Comando::Cambia(v), Veste::Voce, Premibile::default(), nodo), Mostra(v, None)))
-                .with_children(|p| {
-                    nome_e_spiegazione(p, c, v);
-                    interruttore(p, v);
-                });
+            p.spawn((
+                premi(Comando::Cambia(v), Veste::Voce, Premibile::default(), nodo),
+                Mostra(v, None),
+            ))
+            .with_children(|p| {
+                nome_e_spiegazione(p, c, v);
+                interruttore(p, v);
+            });
         }
         Tipo::Cursore { .. } => {
             p.spawn(Node {
@@ -217,7 +260,12 @@ pub fn voce(p: &mut Figli, c: &Caratteri, v: Voce) {
                             ..default()
                         };
                         p.spawn((
-                            premi(Comando::Scegli(v, i), Veste::Secondaria, Premibile::default(), nodo),
+                            premi(
+                                Comando::Scegli(v, i),
+                                Veste::Secondaria,
+                                Premibile::default(),
+                                nodo,
+                            ),
                             Mostra(v, Some(i)),
                             Scelto::default(),
                         ))
@@ -236,7 +284,10 @@ fn nome_e_spiegazione(p: &mut Figli, c: &Caratteri, v: Voce) {
         ..colonna(3.0)
     })
     .with_children(|p| {
-        p.spawn((c.testo(v.nome(), Peso::Medio, NORMALE, TESTO), Mostra(v, None)));
+        p.spawn((
+            c.testo(v.nome(), Peso::Medio, NORMALE, TESTO),
+            Mostra(v, None),
+        ));
         p.spawn(c.testo(v.spiegazione(), Peso::Medio, PICCOLO, TESTO_TENUE));
     });
 }
@@ -376,7 +427,10 @@ pub fn tasto(p: &mut Figli, c: &Caratteri, nome: &str) {
         BackgroundColor(SUPERFICIE_VIVA),
         BorderColor::all(LINEA),
     ))
-    .with_child((c.testo(nome, Peso::Medio, PICCOLO, TESTO), TextLayout::no_wrap()));
+    .with_child((
+        c.testo(nome, Peso::Medio, PICCOLO, TESTO),
+        TextLayout::no_wrap(),
+    ));
 }
 
 /// Titolo di un gruppo.
@@ -407,14 +461,28 @@ pub fn linea(p: &mut Figli) {
 
 fn verso(a: Color, b: Color, k: f32) -> Color {
     let (x, y) = (a.to_srgba(), b.to_srgba());
-    let d = (x - y).to_f32_array().iter().fold(0f32, |m, v| m.max(v.abs()));
-    if d < 0.004 { b } else { Color::Srgba(x + (y - x) * k) }
+    let d = (x - y)
+        .to_f32_array()
+        .iter()
+        .fold(0f32, |m, v| m.max(v.abs()));
+    if d < 0.004 {
+        b
+    } else {
+        Color::Srgba(x + (y - x) * k)
+    }
 }
 
 /// Colori di fondo e bordo secondo come il nodo è toccato: cambiano in un decimo di secondo.
 pub(crate) fn vesti(
     tempo: Res<Time<Real>>,
-    mut nodi: Query<(&Tatto, &Premibile, Option<&Veste>, Option<&Scelto>, Option<&mut BackgroundColor>, &mut BorderColor)>,
+    mut nodi: Query<(
+        &Tatto,
+        &Premibile,
+        Option<&Veste>,
+        Option<&Scelto>,
+        Option<&mut BackgroundColor>,
+        &mut BorderColor,
+    )>,
 ) {
     let k = 1.0 - (-tempo.delta_secs() * 22.0).exp();
     for (t, p, veste, scelto, fondo, mut bordo) in &mut nodi {
@@ -422,7 +490,13 @@ pub(crate) fn vesti(
         if let (Some(veste), Some(mut fondo)) = (veste, fondo) {
             let scelto = scelto.is_some_and(|s| s.0);
             let voluto = match (veste, vivo) {
-                _ if scelto => if vivo { ROSSO_VIVO } else { ROSSO },
+                _ if scelto => {
+                    if vivo {
+                        ROSSO_VIVO
+                    } else {
+                        ROSSO
+                    }
+                }
                 (Veste::Voce, false) => NIENTE,
                 (Veste::Voce, true) => SUPERFICIE_VIVA,
                 (Veste::Primaria, _) if !p.attivo => SUPERFICIE,
@@ -432,7 +506,11 @@ pub(crate) fn vesti(
                 (Veste::Secondaria | Veste::Riga, true) => SUPERFICIE_VIVA,
             };
             // premuto: subito, così si sente la risposta
-            let c = if t.giu { voluto } else { verso(fondo.0, voluto, k) };
+            let c = if t.giu {
+                voluto
+            } else {
+                verso(fondo.0, voluto, k)
+            };
             fondo.set_if_neq(BackgroundColor(c));
         }
         let b = if t.fuoco { TESTO } else { NIENTE };
@@ -444,7 +522,12 @@ pub(crate) fn vesti(
 pub(crate) fn aggiorna_valori(
     scelte: Res<Scelte>,
     nuovi: Query<(), Added<Mostra>>,
-    mut mostra: Query<(&Mostra, Option<&mut Scelto>, Option<&mut Premibile>, Option<&mut TextColor>)>,
+    mut mostra: Query<(
+        &Mostra,
+        Option<&mut Scelto>,
+        Option<&mut Premibile>,
+        Option<&mut TextColor>,
+    )>,
     mut pieni: Query<(&Pieno, &mut Node), Without<Manico>>,
     mut manici: Query<(&Manico, &mut Node, &mut BackgroundColor), Without<Pieno>>,
     mut valori: Query<(&Valore, &mut Text)>,
@@ -498,7 +581,11 @@ pub(crate) fn muovi_levette(
         if p.1 == voluto {
             continue;
         }
-        let t = if p.1 < 0.0 || (voluto - p.1).abs() < 0.01 { voluto } else { p.1 + (voluto - p.1) * k };
+        let t = if p.1 < 0.0 || (voluto - p.1).abs() < 0.01 {
+            voluto
+        } else {
+            p.1 + (voluto - p.1) * k
+        };
         p.1 = t;
         c.0 = verso(LEVA_SPENTA, TESTO, t);
         for f in figli {
@@ -525,7 +612,11 @@ pub(crate) fn trascina(
         && vivo.attivo
         && let Tipo::Cursore { min, max, .. } = c.0.tipo()
     {
-        let dentro = n.size().x - n.padding.min_inset.x - n.padding.max_inset.x - n.border.min_inset.x - n.border.max_inset.x;
+        let dentro = n.size().x
+            - n.padding.min_inset.x
+            - n.padding.max_inset.x
+            - n.border.min_inset.x
+            - n.border.max_inset.x;
         let x = (q.x - t.translation.x) / dentro.max(1.0) + 0.5;
         nuovo = Some((c.0, min + (max - min) * x.clamp(0.0, 1.0)));
     }

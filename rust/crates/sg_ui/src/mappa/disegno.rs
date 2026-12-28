@@ -1,7 +1,9 @@
 //! Disegna una vista dell'atlante su un'immagine, con il processore. L'immagine si divide in strisce che si disegnano
 //! insieme; le scritte si decidono prima, tutte in una volta, così non si sovrappongono e non si spezzano.
 
-use super::atlante::{Atlante, Interesse, Percorso, Poligono, Rilievo, Riquadro, StradaMappa, Verde, si_toccano};
+use super::atlante::{
+    Atlante, Interesse, Percorso, Poligono, Rilievo, Riquadro, StradaMappa, Verde, si_toccano,
+};
 use super::scritte::Penna;
 use super::tavolozza::{Rgb, Tavolozza};
 use super::{Livelli, Livello};
@@ -13,8 +15,8 @@ use rayon::prelude::*;
 use sg_dati::coord::IdTassello;
 use std::sync::LazyLock;
 use tiny_skia::{
-    Color, FillRule, LineCap, LineJoin, Paint, Path, PathBuilder, Pixmap, PixmapMut, PremultipliedColorU8, Rect, Stroke,
-    StrokeDash, Transform,
+    Color, FillRule, LineCap, LineJoin, Paint, Path, PathBuilder, Pixmap, PixmapMut,
+    PremultipliedColorU8, Rect, Stroke, StrokeDash, Transform,
 };
 
 /// Cosa si guarda.
@@ -32,6 +34,8 @@ pub struct Quadro {
     pub livelli: Livelli,
     /// Con le scritte.
     pub nomi: bool,
+    /// Dove sta il veicolo: lì sopra non si scrive.
+    pub evita: Option<[f32; 2]>,
 }
 
 impl Quadro {
@@ -41,7 +45,12 @@ impl Quadro {
             f64::from(self.alto) / 2.0 / self.scala,
         );
         let [x, z] = self.centro;
-        [(x - mx) as f32, (x + mx) as f32, (z - mz) as f32, (z + mz) as f32]
+        [
+            (x - mx) as f32,
+            (x + mx) as f32,
+            (z - mz) as f32,
+            (z + mz) as f32,
+        ]
     }
     /// Da metri a punti dell'immagine. La differenza si fa in f64: niente tremolii lontano dall'origine.
     pub fn punto_di(&self, p: [f32; 2]) -> [f32; 2] {
@@ -61,6 +70,21 @@ pub(super) fn tinta(c: Rgb, a: f32) -> Paint<'static> {
     };
     p.set_color(Color::from_rgba8(c[0], c[1], c[2], (a * 255.0) as u8));
     p
+}
+
+/// Come `fill_path`, ma le forme schiacciate su una linea si saltano in silenzio (tiny-skia avvisa ogni volta).
+pub(super) fn colma(
+    tela: &mut PixmapMut,
+    p: &Path,
+    c: &Paint,
+    regola: FillRule,
+    t: Transform,
+    m: Option<&tiny_skia::Mask>,
+) {
+    let b = p.bounds();
+    if b.width() > 1e-3 && b.height() > 1e-3 {
+        tela.fill_path(p, c, regola, t, m);
+    }
 }
 
 fn mescola(a: [f32; 3], b: Rgb, k: f32) -> [f32; 3] {
@@ -91,7 +115,11 @@ impl Posti {
     /// Prende il posto (centro e misure) se è libero.
     pub fn prendi(&mut self, x: f32, y: f32, l: f32, a: f32) -> bool {
         let r = [x - l / 2.0, x + l / 2.0, y - a / 2.0, y + a / 2.0];
-        if self.0.iter().any(|q| r[0] < q[1] && r[1] > q[0] && r[2] < q[3] && r[3] > q[2]) {
+        if self
+            .0
+            .iter()
+            .any(|q| r[0] < q[1] && r[1] > q[0] && r[2] < q[3] && r[3] > q[2])
+        {
             return false;
         }
         self.0.push(r);
@@ -101,7 +129,11 @@ impl Posti {
 
 /// Disegna e ritorna i punti RGBA. `insieme` usa tutti i processori: solo a gioco fermo.
 pub fn disegna(a: &Atlante, q: &Quadro, insieme: bool) -> Vec<u8> {
-    let (scritte, simboli) = if q.nomi { nomi(a, q) } else { (Vec::new(), Vec::new()) };
+    let (scritte, simboli) = if q.nomi {
+        nomi(a, q)
+    } else {
+        (Vec::new(), Vec::new())
+    };
     strisce(q, insieme, |tela, y0| {
         striscia(a, q, tela, y0);
         let t = Transform::from_translate(0.0, -(y0 as f32));
@@ -113,10 +145,18 @@ pub fn disegna(a: &Atlante, q: &Quadro, insieme: bool) -> Vec<u8> {
 }
 
 /// Divide l'immagine in strisce, le disegna e le unisce.
-pub(super) fn strisce(q: &Quadro, insieme: bool, f: impl Fn(&mut PixmapMut, u32) + Sync) -> Vec<u8> {
+pub(super) fn strisce(
+    q: &Quadro,
+    insieme: bool,
+    f: impl Fn(&mut PixmapMut, u32) + Sync,
+) -> Vec<u8> {
     let riga = q.largo as usize * 4;
     let mut dati = vec![0u8; riga * q.alto as usize];
-    let alte = if insieme { (q.alto / 12).max(64) } else { q.alto.max(1) };
+    let alte = if insieme {
+        (q.alto / 12).max(64)
+    } else {
+        q.alto.max(1)
+    };
     let una = |(i, d): (usize, &mut [u8])| {
         let h = (d.len() / riga) as u32;
         if let Some(mut t) = PixmapMut::from_bytes(d, q.largo, h) {
@@ -124,9 +164,13 @@ pub(super) fn strisce(q: &Quadro, insieme: bool, f: impl Fn(&mut PixmapMut, u32)
         }
     };
     if insieme {
-        dati.par_chunks_mut(riga * alte as usize).enumerate().for_each(una);
+        dati.par_chunks_mut(riga * alte as usize)
+            .enumerate()
+            .for_each(una);
     } else {
-        dati.chunks_mut(riga * alte as usize).enumerate().for_each(una);
+        dati.chunks_mut(riga * alte as usize)
+            .enumerate()
+            .for_each(una);
     }
     dati
 }
@@ -145,7 +189,14 @@ pub(super) fn metti_scritte(tela: &mut PixmapMut, scritte: &[Scritta], t: Transf
             ..Stroke::default()
         };
         tela.stroke_path(&s.percorso, &tinta(s.alone, s.velo), &bordo, t, None);
-        tela.fill_path(&s.percorso, &tinta(s.colore, 1.0), FillRule::Winding, t, None);
+        colma(
+            tela,
+            &s.percorso,
+            &tinta(s.colore, 1.0),
+            FillRule::Winding,
+            t,
+            None,
+        );
     }
 }
 
@@ -173,7 +224,9 @@ fn fondo(a: &Atlante, q: &Quadro, tela: &mut PixmapMut, y0: u32) {
         q.livelli.acceso(Livello::Quartieri) && q.scala < 0.9,
     );
     let largo = q.largo as usize;
-    let mondo = |p: usize, meta: u32, centro: f64| (p as f64 + 0.5 - f64::from(meta) / 2.0) / q.scala + centro;
+    let mondo = |p: usize, meta: u32, centro: f64| {
+        (p as f64 + 0.5 - f64::from(meta) / 2.0) / q.scala + centro
+    };
     let colonne: Vec<(usize, f32, f64)> = (0..largo)
         .map(|c| {
             let x = mondo(c, q.largo, q.centro[0]);
@@ -235,7 +288,8 @@ fn fondo(a: &Atlante, q: &Quadro, tela: &mut PixmapMut, y0: u32) {
             }
             if ombra {
                 let l = (campiona(r, &r.luce, *c, j, *fx, fz) - 128.0) / 127.0;
-                let k = 1.0 + l * tav.rilievo * if l < 0.0 { 1.6 } else { 0.8 };
+                // in ombra si scurisce molto, al sole si schiarisce poco: se no i pendii chiari diventano bianchi
+                let k = 1.0 + l * tav.rilievo * if l < 0.0 { 1.5 } else { 0.22 };
                 colore = colore.map(|v| v * k);
             }
             let [cr, cg, cb] = colore.map(|v| v.clamp(0.0, 255.0) as u8);
@@ -264,7 +318,14 @@ fn aggiungi(b: &mut PathBuilder, punti: &[[f32; 2]], q: &Quadro, dy: f32, chiudi
     }
 }
 
-fn riempi<'a>(tela: &mut PixmapMut, forme: impl Iterator<Item = &'a Poligono>, q: &Quadro, dy: f32, c: Rgb, vista: &Riquadro) {
+fn riempi<'a>(
+    tela: &mut PixmapMut,
+    forme: impl Iterator<Item = &'a Poligono>,
+    q: &Quadro,
+    dy: f32,
+    c: Rgb,
+    vista: &Riquadro,
+) {
     // uno per uno: due poligoni che si toccano non si bucano a vicenda
     let p = tinta(c, 1.0);
     for f in forme.filter(|f| si_toccano(&f.r, vista)) {
@@ -273,7 +334,14 @@ fn riempi<'a>(tela: &mut PixmapMut, forme: impl Iterator<Item = &'a Poligono>, q
             aggiungi(&mut b, a, q, dy, true);
         }
         if let Some(path) = b.finish() {
-            tela.fill_path(&path, &p, FillRule::EvenOdd, Transform::identity(), None);
+            colma(
+                tela,
+                &path,
+                &p,
+                FillRule::EvenOdd,
+                Transform::identity(),
+                None,
+            );
         }
     }
 }
@@ -281,14 +349,25 @@ fn riempi<'a>(tela: &mut PixmapMut, forme: impl Iterator<Item = &'a Poligono>, q
 fn tratto(largo: f32, tratteggio: Option<[f32; 2]>) -> Stroke {
     Stroke {
         width: largo,
-        line_cap: if tratteggio.is_some() { LineCap::Butt } else { LineCap::Round },
+        line_cap: if tratteggio.is_some() {
+            LineCap::Butt
+        } else {
+            LineCap::Round
+        },
         line_join: LineJoin::Round,
         dash: tratteggio.and_then(|d| StrokeDash::new(d.to_vec(), 0.0)),
         ..Stroke::default()
     }
 }
 
-fn traccia<'a>(tela: &mut PixmapMut, linee: impl Iterator<Item = &'a [[f32; 2]]>, q: &Quadro, dy: f32, c: Rgb, t: &Stroke) {
+fn traccia<'a>(
+    tela: &mut PixmapMut,
+    linee: impl Iterator<Item = &'a [[f32; 2]]>,
+    q: &Quadro,
+    dy: f32,
+    c: Rgb,
+    t: &Stroke,
+) {
     let mut b = PathBuilder::new();
     for l in linee {
         aggiungi(&mut b, l, q, dy, false);
@@ -316,8 +395,12 @@ fn larghezza(classe: u8, q: &Quadro) -> f32 {
 
 fn strade(tela: &mut PixmapMut, vis: &[&StradaMappa], q: &Quadro, dy: f32) {
     let tav = Tavolozza::di(q.notte);
-    let vede = |s: &&&StradaMappa| q.scala * f64::from(1.0 / q.punto) >= CLASSI[usize::from(s.classe)].3;
-    let gallerie = vis.iter().filter(vede).filter(|s| s.galleria && s.classe >= 2);
+    let vede =
+        |s: &&&StradaMappa| q.scala * f64::from(1.0 / q.punto) >= CLASSI[usize::from(s.classe)].3;
+    let gallerie = vis
+        .iter()
+        .filter(vede)
+        .filter(|s| s.galleria && s.classe >= 2);
     let d = [5.0 * q.punto, 4.0 * q.punto];
     traccia(
         tela,
@@ -330,7 +413,11 @@ fn strade(tela: &mut PixmapMut, vis: &[&StradaMappa], q: &Quadro, dy: f32) {
     // da lontano il bordo delle strade piccole le farebbe diventare una macchia grigia
     let bordo = |c: u8| {
         let largo = larghezza(c, q);
-        if largo < 2.0 * q.punto { 0.9 * q.punto } else { 1.7 * CLASSI[usize::from(c)].2 * q.punto }
+        if largo < 2.0 * q.punto {
+            0.9 * q.punto
+        } else {
+            1.7 * CLASSI[usize::from(c)].2 * q.punto
+        }
     };
     let di = |classe: u8, ponti: bool| {
         vis.iter()
@@ -339,14 +426,42 @@ fn strade(tela: &mut PixmapMut, vis: &[&StradaMappa], q: &Quadro, dy: f32) {
             .map(|s| s.punti.as_slice())
     };
     for c in 0..7u8 {
-        traccia(tela, di(c, false), q, dy, tav.bordi[usize::from(c)], &tratto(larghezza(c, q) + bordo(c), None));
-        traccia(tela, di(c, false), q, dy, tav.strade[usize::from(c)], &tratto(larghezza(c, q), None));
+        traccia(
+            tela,
+            di(c, false),
+            q,
+            dy,
+            tav.bordi[usize::from(c)],
+            &tratto(larghezza(c, q) + bordo(c), None),
+        );
+        traccia(
+            tela,
+            di(c, false),
+            q,
+            dy,
+            tav.strade[usize::from(c)],
+            &tratto(larghezza(c, q), None),
+        );
     }
     // i ponti passano sopra: bordo scuro ai lati
     if q.scala > 0.12 {
         for c in 1..7u8 {
-            traccia(tela, di(c, true), q, dy, tav.ponte, &tratto(larghezza(c, q) + bordo(c) * 1.3, None));
-            traccia(tela, di(c, true), q, dy, tav.strade[usize::from(c)], &tratto(larghezza(c, q), None));
+            traccia(
+                tela,
+                di(c, true),
+                q,
+                dy,
+                tav.ponte,
+                &tratto(larghezza(c, q) + bordo(c) * 1.3, None),
+            );
+            traccia(
+                tela,
+                di(c, true),
+                q,
+                dy,
+                tav.strade[usize::from(c)],
+                &tratto(larghezza(c, q), None),
+            );
         }
     }
 }
@@ -373,20 +488,38 @@ fn striscia(a: &Atlante, q: &Quadro, tela: &mut PixmapMut, y0: u32) {
             (Verde::Cimitero, tav.cimitero),
             (Verde::Sport, tav.sport),
         ] {
-            riempi(tela, a.verdi.iter().filter(|v| v.0 == tipo).map(|v| &v.1), q, dy, c, &vista);
+            riempi(
+                tela,
+                a.verdi.iter().filter(|v| v.0 == tipo).map(|v| &v.1),
+                q,
+                dy,
+                c,
+                &vista,
+            );
         }
     }
     if l(Livello::Acque) {
         riempi(tela, a.acque.iter(), q, dy, tav.acqua, &vista);
         for f in a.fiumi.iter().filter(|f| si_toccano(&f.r, &vista)) {
             let largo = (1.1 * q.punto).max(f.largo * q.scala as f32);
-            traccia(tela, std::iter::once(f.punti.as_slice()), q, dy, tav.acqua, &tratto(largo, None));
+            traccia(
+                tela,
+                std::iter::once(f.punti.as_slice()),
+                q,
+                dy,
+                tav.acqua,
+                &tratto(largo, None),
+            );
         }
     }
     if l(Livello::Edifici) && q.scala > 0.22 {
         edifici(a, tela, q, dy, &vista);
     }
-    let vis = if l(Livello::Strade) { a.strade_in(&vista) } else { Vec::new() };
+    let vis = if l(Livello::Strade) {
+        a.strade_in(&vista)
+    } else {
+        Vec::new()
+    };
     strade(tela, &vis, q, dy);
     if l(Livello::Ferrovie) {
         let v = |p: &&Percorso| si_toccano(&p.r, &vista);
@@ -400,12 +533,19 @@ fn striscia(a: &Atlante, q: &Quadro, tela: &mut PixmapMut, y0: u32) {
         }
         let d = [5.0 * q.punto, 3.0 * q.punto];
         let funi = a.funivie.iter().filter(v).map(|f| f.punti.as_slice());
-        traccia(tela, funi, q, dy, tav.funivia, &tratto(1.6 * q.punto, Some(d)));
+        traccia(
+            tela,
+            funi,
+            q,
+            dy,
+            tav.funivia,
+            &tratto(1.6 * q.punto, Some(d)),
+        );
     }
     if l(Livello::Zone) && q.scala < 0.4 * f64::from(q.punto) {
         let mut b = PathBuilder::new();
-        for f in &a.zone {
-            aggiungi(&mut b, &f.contorno, q, dy, true);
+        for l in a.zone.iter().flat_map(|z| &z.confini) {
+            aggiungi(&mut b, l, q, dy, false);
         }
         if let Some(p) = b.finish() {
             let t = tratto(1.5 * q.punto, Some([7.0 * q.punto, 6.0 * q.punto]));
@@ -431,7 +571,9 @@ fn edifici(a: &Atlante, tela: &mut PixmapMut, q: &Quadro, dy: f32, vista: &Riqua
                 let lato = (r[1] - r[0]).max(r[3] - r[2]) * q.scala as f32;
                 if piccole && lato < 7.0 {
                     let ([x0, y0], [x1, y1]) = (q.punto_di([r[0], r[2]]), q.punto_di([r[1], r[3]]));
-                    if let Some(k) = Rect::from_xywh(x0, y0 - dy, (x1 - x0).max(0.8), (y1 - y0).max(0.8)) {
+                    if let Some(k) =
+                        Rect::from_xywh(x0, y0 - dy, (x1 - x0).max(0.8), (y1 - y0).max(0.8))
+                    {
                         b.push_rect(k);
                     }
                 } else {
@@ -442,13 +584,33 @@ fn edifici(a: &Atlante, tela: &mut PixmapMut, q: &Quadro, dy: f32, vista: &Riqua
     }
     let t = Transform::identity();
     if let Some(p) = case.finish() {
-        tela.fill_path(&p, &tinta(tav.edificio, 1.0), FillRule::Winding, t, None);
+        colma(
+            tela,
+            &p,
+            &tinta(tav.edificio, 1.0),
+            FillRule::Winding,
+            t,
+            None,
+        );
         if q.scala > 1.2 {
-            tela.stroke_path(&p, &tinta(tav.edificio_bordo, 1.0), &tratto(0.8 * q.punto, None), t, None);
+            tela.stroke_path(
+                &p,
+                &tinta(tav.edificio_bordo, 1.0),
+                &tratto(0.8 * q.punto, None),
+                t,
+                None,
+            );
         }
     }
     if let Some(p) = chiese.finish() {
-        tela.fill_path(&p, &tinta(tav.chiesa, 1.0), FillRule::Winding, t, None);
+        colma(
+            tela,
+            &p,
+            &tinta(tav.chiesa, 1.0),
+            FillRule::Winding,
+            t,
+            None,
+        );
     }
 }
 
@@ -464,26 +626,31 @@ fn nomi(a: &Atlante, q: &Quadro) -> (Vec<Scritta>, Vec<Simbolo>) {
     let mut posti = Posti::default();
     let mut scritte = Vec::new();
     let mut simboli = Vec::new();
-    let mut metti = |posti: &mut Posti, t: &str, peso, misura: f32, [x, y]: [f32; 2], colore: Rgb| -> bool {
-        let misura = misura * k;
-        let largo = PENNA.larga(t, peso, misura, 0.0);
-        if x + largo / 2.0 < 0.0 || x - largo / 2.0 > l || y < 0.0 || y > h {
-            return false;
-        }
-        if !posti.prendi(x, y, largo + 8.0 * k, misura * 1.25) {
-            return false;
-        }
-        if let Some(percorso) = PENNA.percorso(t, peso, misura, 0.0, [x, y], 0.0) {
-            scritte.push(Scritta {
-                percorso,
-                colore,
-                alone: tav.alone,
-                bordo: 1.7 * k,
-                velo: 0.88,
-            });
-        }
-        true
-    };
+    if let Some(p) = q.evita {
+        let [x, y] = q.punto_di(p);
+        posti.prendi(x, y, 34.0 * k, 34.0 * k);
+    }
+    let mut metti =
+        |posti: &mut Posti, t: &str, peso, misura: f32, [x, y]: [f32; 2], colore: Rgb| -> bool {
+            let misura = misura * k;
+            let largo = PENNA.larga(t, peso, misura, 0.0);
+            if x + largo / 2.0 < 0.0 || x - largo / 2.0 > l || y < 0.0 || y > h {
+                return false;
+            }
+            if !posti.prendi(x, y, largo + 8.0 * k, misura * 1.25) {
+                return false;
+            }
+            if let Some(percorso) = PENNA.percorso(t, peso, misura, 0.0, [x, y], 0.0) {
+                scritte.push(Scritta {
+                    percorso,
+                    colore,
+                    alone: tav.alone,
+                    bordo: 1.7 * k,
+                    velo: 0.88,
+                });
+            }
+            true
+        };
     if q.livelli.acceso(Livello::Luoghi) {
         let mut v: Vec<_> = a.luoghi.iter().collect();
         v.sort_by_key(|x| x.ordine);
@@ -497,17 +664,36 @@ fn nomi(a: &Atlante, q: &Quadro) -> (Vec<Scritta>, Vec<Simbolo>) {
                 2 => (Peso::Forte, 14.5),
                 _ => (Peso::Medio, 13.0),
             };
-            metti(&mut posti, &x.nome, peso, misura, q.punto_di(x.posto), tav.luogo);
+            // se il posto è preso si prova appena sopra, poi appena sotto
+            let [px, py] = q.punto_di(x.posto);
+            let salto = (misura * 0.7 + 18.0) * k;
+            let _ = [0.0, -salto, salto]
+                .into_iter()
+                .any(|d| metti(&mut posti, &x.nome, peso, misura, [px, py + d], tav.luogo));
         }
     }
     if q.livelli.acceso(Livello::Acque) && scala < 0.4 {
         for (p, nome) in &a.laghi {
-            metti(&mut posti, nome, Peso::Medio, 16.0, q.punto_di(*p), tav.testo_acqua);
+            metti(
+                &mut posti,
+                nome,
+                Peso::Medio,
+                16.0,
+                q.punto_di(*p),
+                tav.testo_acqua,
+            );
         }
     }
     if q.livelli.acceso(Livello::Interesse) && scala > 0.12 {
-        let chiese = (scala > 0.45).then(|| chiese(a, &vista)).unwrap_or_default();
-        let altri = a.interesse.iter().map(|p| (p.tipo, p.posto, p.nome.as_str()));
+        let chiese = if scala > 0.45 {
+            chiese(a, &vista)
+        } else {
+            Vec::new()
+        };
+        let altri = a
+            .interesse
+            .iter()
+            .map(|p| (p.tipo, p.posto, p.nome.as_str()));
         for (tipo, posto, nome) in altri.chain(chiese.iter().map(|p| (Interesse::Chiesa, *p, ""))) {
             if matches!(tipo, Interesse::Galleria | Interesse::Ponte) && scala < 0.35 {
                 continue;
@@ -516,9 +702,19 @@ fn nomi(a: &Atlante, q: &Quadro) -> (Vec<Scritta>, Vec<Simbolo>) {
             if x < 0.0 || x > l || y < 0.0 || y > h || !posti.prendi(x, y, 18.0 * k, 18.0 * k) {
                 continue;
             }
-            simboli.push(Simbolo { tipo, posto: [x, y] });
+            simboli.push(Simbolo {
+                tipo,
+                posto: [x, y],
+            });
             if scala > 0.8 && !nome.is_empty() {
-                metti(&mut posti, nome, Peso::Medio, 12.0, [x, y + 17.0 * k], tav.testo);
+                metti(
+                    &mut posti,
+                    nome,
+                    Peso::Medio,
+                    12.0,
+                    [x, y + 17.0 * k],
+                    tav.testo,
+                );
             }
         }
     }
@@ -527,9 +723,20 @@ fn nomi(a: &Atlante, q: &Quadro) -> (Vec<Scritta>, Vec<Simbolo>) {
         for z in a.zone.iter().filter(|z| !z.nome.is_empty()) {
             let misura = if scala < 0.05 { 17.0 } else { 22.0 } * k;
             let t = z.nome.to_uppercase();
-            let giro = if z.verticale { -std::f32::consts::FRAC_PI_2 } else { 0.0 };
+            let giro = if z.verticale {
+                -std::f32::consts::FRAC_PI_2
+            } else {
+                0.0
+            };
             // non occupa posto e non lo chiede: è sotto a tutto, chiaro e spaziato
-            if let Some(percorso) = PENNA.percorso(&t, Peso::Medio, misura, misura * 0.22, q.punto_di(z.posto), giro) {
+            if let Some(percorso) = PENNA.percorso(
+                &t,
+                Peso::Medio,
+                misura,
+                misura * 0.22,
+                q.punto_di(z.posto),
+                giro,
+            ) {
                 scritte.insert(
                     0,
                     Scritta {
@@ -556,7 +763,12 @@ fn chiese(a: &Atlante, vista: &Riquadro) -> Vec<[f32; 2]> {
     for iz in da.iz..=al.iz {
         for ix in da.ix..=al.ix {
             let c = a.case_di(IdTassello::new(ix, iz));
-            v.extend(c.case.iter().filter(|c| c.1).map(|(r, ..)| [(r[0] + r[1]) / 2.0, (r[2] + r[3]) / 2.0]));
+            v.extend(
+                c.case
+                    .iter()
+                    .filter(|c| c.1)
+                    .map(|(r, ..)| [(r[0] + r[1]) / 2.0, (r[2] + r[3]) / 2.0]),
+            );
         }
     }
     v
@@ -580,13 +792,17 @@ fn vie(a: &Atlante, q: &Quadro, posti: &mut Posti, scritte: &mut Vec<Scritta>) {
         }
         let largo = PENNA.larga(&s.nome, Peso::Medio, misura, 0.0);
         let mut migliore: Option<([f32; 2], f32, f32)> = None;
-        for (p, giro, lungo) in tratti_dritti(&s.punti.iter().map(|p| q.punto_di(*p)).collect::<Vec<_>>()) {
+        for (p, giro, lungo) in
+            tratti_dritti(&s.punti.iter().map(|p| q.punto_di(*p)).collect::<Vec<_>>())
+        {
             let dentro = p[0] > 0.0 && p[0] < l && p[1] > 0.0 && p[1] < h;
             if dentro && lungo > largo * 0.95 && migliore.is_none_or(|m| lungo > m.2) {
                 migliore = Some((p, giro, lungo));
             }
         }
-        let Some((p, giro, _)) = migliore else { continue };
+        let Some((p, giro, _)) = migliore else {
+            continue;
+        };
         // lo stesso nome si ripete solo lontano
         if let Some(v) = fatte.get(&*s.nome)
             && (v[0] - p[0]).hypot(v[1] - p[1]) < 520.0 * k
@@ -594,7 +810,12 @@ fn vie(a: &Atlante, q: &Quadro, posti: &mut Posti, scritte: &mut Vec<Scritta>) {
             continue;
         }
         let (c, n) = (giro.cos().abs(), giro.sin().abs());
-        if !posti.prendi(p[0], p[1], largo * c + misura * n + 4.0, largo * n + misura * c + 4.0) {
+        if !posti.prendi(
+            p[0],
+            p[1],
+            largo * c + misura * n + 4.0,
+            largo * n + misura * c + 4.0,
+        ) {
             continue;
         }
         if let Some(percorso) = PENNA.percorso(&s.nome, Peso::Medio, misura, 0.0, p, giro) {
@@ -620,7 +841,8 @@ fn tratti_dritti(p: &[[f32; 2]]) -> Vec<([f32; 2], f32, f32)> {
         let ultimo = i + 1 == p.len();
         let gira = !ultimo && {
             let d = dir(p[i], p[i + 1]) - dir(p[inizio], p[i]);
-            let d = (d + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+            let d =
+                (d + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
             d.abs() > 0.22
         };
         if gira || ultimo {
@@ -631,7 +853,11 @@ fn tratti_dritti(p: &[[f32; 2]]) -> Vec<([f32; 2], f32, f32)> {
             } else if g <= -std::f32::consts::FRAC_PI_2 {
                 g += std::f32::consts::PI;
             }
-            v.push(([(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0], g, (b[0] - a[0]).hypot(b[1] - a[1])));
+            v.push((
+                [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0],
+                g,
+                (b[0] - a[0]).hypot(b[1] - a[1]),
+            ));
             inizio = i;
         }
     }
@@ -650,15 +876,28 @@ fn simbolo(tela: &mut PixmapMut, s: &Simbolo, q: &Quadro, t: Transform) {
         Interesse::Stazione => tav.funivia,
         Interesse::Galleria | Interesse::Ponte => tav.ferrovia,
     };
-    let Some(tondo) = PathBuilder::from_circle(x, y, 7.5 * k) else { return };
-    tela.fill_path(&tondo, &tinta(if q.notte { tav.edificio } else { tav.alone }, 1.0), FillRule::Winding, t, None);
+    let Some(tondo) = PathBuilder::from_circle(x, y, 7.5 * k) else {
+        return;
+    };
+    colma(
+        tela,
+        &tondo,
+        &tinta(if q.notte { tav.edificio } else { tav.alone }, 1.0),
+        FillRule::Winding,
+        t,
+        None,
+    );
     tela.stroke_path(&tondo, &tinta(colore, 1.0), &tratto(1.4 * k, None), t, None);
     let mut b = PathBuilder::new();
     let p = |dx: f32, dy: f32| (x + dx * k, y + dy * k);
     let vai = |b: &mut PathBuilder, v: &[(f32, f32)]| {
         for (i, (dx, dy)) in v.iter().enumerate() {
             let (a, c) = p(*dx, *dy);
-            if i == 0 { b.move_to(a, c) } else { b.line_to(a, c) }
+            if i == 0 {
+                b.move_to(a, c)
+            } else {
+                b.line_to(a, c)
+            }
         }
     };
     match s.tipo {
@@ -722,16 +961,29 @@ fn icona(lato: u32, f: impl Fn(&mut PixmapMut)) -> Image {
 fn disegna_icona(t: &mut PixmapMut, p: Option<Path>, dentro: Rgb, bordo: f32) {
     let Some(p) = p else { return };
     let i = Transform::identity();
-    t.stroke_path(&p, &tinta([255; 3], 1.0), &tratto(bordo * 2.0, None), i, None);
-    t.fill_path(&p, &tinta(dentro, 1.0), FillRule::Winding, i, None);
+    t.stroke_path(
+        &p,
+        &tinta([255; 3], 1.0),
+        &tratto(bordo * 2.0, None),
+        i,
+        None,
+    );
+    colma(t, &p, &tinta(dentro, 1.0), FillRule::Winding, i, None);
 }
 
 /// Freccia del veicolo, punta in alto.
 pub fn freccia() -> Image {
     icona(96, |t| {
         let mut b = PathBuilder::new();
-        for (i, (x, y)) in [(48.0, 14.0), (76.0, 80.0), (48.0, 65.0), (20.0, 80.0)].into_iter().enumerate() {
-            if i == 0 { b.move_to(x, y) } else { b.line_to(x, y) }
+        for (i, (x, y)) in [(48.0, 14.0), (76.0, 80.0), (48.0, 65.0), (20.0, 80.0)]
+            .into_iter()
+            .enumerate()
+        {
+            if i == 0 {
+                b.move_to(x, y)
+            } else {
+                b.line_to(x, y)
+            }
         }
         b.close();
         disegna_icona(t, b.finish(), [28, 104, 232], 6.0);
@@ -748,7 +1000,14 @@ pub fn segnaposto() -> Image {
         b.close();
         disegna_icona(t, b.finish(), [230, 48, 60], 4.5);
         if let Some(c) = PathBuilder::from_circle(48.0, 36.0, 10.0) {
-            t.fill_path(&c, &tinta([255; 3], 1.0), FillRule::Winding, Transform::identity(), None);
+            colma(
+                t,
+                &c,
+                &tinta([255; 3], 1.0),
+                FillRule::Winding,
+                Transform::identity(),
+                None,
+            );
         }
     })
 }
@@ -780,7 +1039,9 @@ pub fn monti(l: u32, a: u32) -> Image {
         (1420.0, 340.0),
         (1600.0, 290.0),
     ];
-    let Some(mut t) = Pixmap::new(l, a) else { return Image::default() };
+    let Some(mut t) = Pixmap::new(l, a) else {
+        return Image::default();
+    };
     let s = Transform::from_scale(l as f32 / 1600.0, a as f32 / 420.0);
     for (linea, c) in [(&DIETRO[..], [22, 30, 42]), (&DAVANTI[..], [17, 23, 32])] {
         let mut b = PathBuilder::new();
@@ -791,7 +1052,14 @@ pub fn monti(l: u32, a: u32) -> Image {
         b.line_to(1600.0, 420.0);
         b.close();
         if let Some(p) = b.finish() {
-            t.as_mut().fill_path(&p, &tinta(c, 1.0), FillRule::Winding, s, None);
+            colma(
+                &mut t.as_mut(),
+                &p,
+                &tinta(c, 1.0),
+                FillRule::Winding,
+                s,
+                None,
+            );
         }
     }
     immagine(l, a, sciogli(&t))
@@ -812,6 +1080,7 @@ mod prove {
             punto: 1.0,
             livelli: Livelli::default(),
             nomi: true,
+            evita: None,
         };
         assert_eq!(q.punto_di([1000.0, -500.0]), [400.0, 300.0]);
         assert_eq!(q.punto_di([1100.0, -700.0]), [450.0, 200.0]);

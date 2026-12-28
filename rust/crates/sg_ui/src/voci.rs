@@ -112,7 +112,9 @@ impl Voce {
             Self::Effetto(e) => match e {
                 Effetto::Ombre => "Ombre nitide vicino a te. Spegnerle dà molti FPS.",
                 Effetto::OmbreMonti => "La sera i monti fanno ombra sulle valli, come dal vero.",
-                Effetto::Occlusione => "Scurisce gli angoli e sotto le macchine: tutto sembra più appoggiato a terra.",
+                Effetto::Occlusione => {
+                    "Scurisce gli angoli e sotto le macchine: tutto sembra più appoggiato a terra."
+                }
                 Effetto::Riflessi => "Le luci e le case si specchiano nelle pozze e nel lago.",
                 Effetto::Nuvole => "Nuvole vere nel cielo. Spente resta il colore del cielo.",
                 Effetto::Foschia => "Raggi di sole e di lampioni che si vedono nella nebbia.",
@@ -124,13 +126,17 @@ impl Voce {
                 Effetto::Gocce => "Quando piove, le gocce sulla visiera nella vista casco.",
                 Effetto::SfocaturaMovimento => "I bordi si sfocano quando vai forte.",
                 Effetto::Grana => "Un po' di grana, come al cinema. È questione di gusti.",
-                Effetto::Nitidezza => "Rende più netta l'immagine quando la risoluzione interna è bassa.",
+                Effetto::Nitidezza => {
+                    "Rende più netta l'immagine quando la risoluzione interna è bassa."
+                }
             },
             Self::ScalaDinamica => {
                 "Il gioco abbassa da solo la risoluzione della scena quando serve per restare fluido. Le scritte restano sempre \
                  nitide."
             }
-            Self::ScalaFissa => "Risoluzione della scena rispetto allo schermo, sempre la stessa. Vale se la dinamica è spenta.",
+            Self::ScalaFissa => {
+                "Risoluzione della scena rispetto allo schermo, sempre la stessa. Vale se la dinamica è spenta."
+            }
             Self::LimiteFps => "Meno FPS: meno calore, meno rumore, batteria più lunga.",
             Self::Sincronia => "Toglie le righe che spezzano l'immagine nei movimenti veloci.",
             Self::SchermoIntero => "Spento, il gioco sta in una finestra.",
@@ -144,14 +150,22 @@ impl Voce {
                 "La voce normale è quella di oggi. La voce ricca è una versione più piena, con più bassi e scoppi: provala e tieni \
                  quella che ti piace."
             }
-            Self::CampoBase => "Quanto si vede ai lati. Più largo: più senso di velocità, ma tutto sembra più lontano.",
-            Self::Campo => "Quanto la vista si allarga quando vai forte. A zero resta sempre uguale.",
+            Self::CampoBase => {
+                "Quanto si vede ai lati. Più largo: più senso di velocità, ma tutto sembra più lontano."
+            }
+            Self::Campo => {
+                "Quanto la vista si allarga quando vai forte. A zero resta sempre uguale."
+            }
             Self::Vibrazione => "Quanto trema la telecamera ad alta velocità. A zero sta ferma.",
-            Self::Sfocatura => "Quanto si sfoca il movimento. L'effetto si accende nella scheda Grafica.",
+            Self::Sfocatura => {
+                "Quanto si sfoca il movimento. L'effetto si accende nella scheda Grafica."
+            }
             Self::Meteo => "Automatico cambia da solo ogni 10 minuti, seguendo il mese.",
             Self::Ora => "Puoi cambiarla anche guidando, con il tasto di «Cambia ora del giorno».",
             Self::Ciclo => "Un giorno intero dura 8 minuti.",
-            Self::Realistico => "La neve cade e resta solo dove fa abbastanza freddo, secondo la quota e il mese.",
+            Self::Realistico => {
+                "La neve cade e resta solo dove fa abbastanza freddo, secondo la quota e il mese."
+            }
             Self::Mese => "Cambia l'altezza del sole e la quota della neve.",
             Self::Essenziale => "Solo velocità e marcia, piccole. Il resto sparisce.",
             Self::Minimappa => "La piccola mappa rotonda in basso a sinistra.",
@@ -191,9 +205,18 @@ impl Voce {
     }
 
     pub fn leggi(self, i: &Impostazioni) -> f32 {
-        let (g, s, t, p, h) = (&i.grafica, &i.suono, &i.telecamera, &i.partita, &i.schermata);
+        let (g, s, t, p, h) = (
+            &i.grafica,
+            &i.suono,
+            &i.telecamera,
+            &i.partita,
+            &i.schermata,
+        );
         match self {
-            Self::Profilo => Profilo::TUTTI.iter().position(|x| *x == g.profilo()).unwrap_or(0) as f32,
+            Self::Profilo => Profilo::TUTTI
+                .iter()
+                .position(|x| *x == g.profilo())
+                .unwrap_or(0) as f32,
             Self::Effetto(e) => da_uno(g.acceso(e)),
             Self::ScalaDinamica => da_uno(g.scala == Scala::Dinamica),
             Self::ScalaFissa => match g.scala {
@@ -214,7 +237,10 @@ impl Voce {
             Self::Campo => t.campo,
             Self::Vibrazione => t.vibrazione,
             Self::Sfocatura => t.sfocatura,
-            Self::Meteo => Meteo::TUTTI.iter().position(|m| m.chiave() == p.meteo).unwrap_or(0) as f32,
+            Self::Meteo => Meteo::TUTTI
+                .iter()
+                .position(|m| m.chiave() == p.meteo)
+                .unwrap_or(0) as f32,
             Self::Ora => p.ora,
             Self::Ciclo => da_uno(p.ciclo),
             Self::Realistico => da_uno(p.realistico),
@@ -243,7 +269,13 @@ impl Voce {
         match self {
             Self::Profilo => i.grafica.profilo = Some(Profilo::TUTTI[posto]),
             Self::Effetto(e) => i.grafica.imposta(e, si),
-            Self::ScalaDinamica => i.grafica.scala = if si { Scala::Dinamica } else { Scala::Fissa(0.7) },
+            Self::ScalaDinamica => {
+                i.grafica.scala = if si {
+                    Scala::Dinamica
+                } else {
+                    Scala::Fissa(0.7)
+                }
+            }
             Self::ScalaFissa => i.grafica.scala = Scala::Fissa(v),
             Self::LimiteFps => i.grafica.limite_fps = LIMITI[posto],
             Self::Sincronia => i.grafica.sincronia = si,
@@ -318,21 +350,49 @@ pub fn gruppi(s: crate::stato::Scheda) -> Vec<Gruppo> {
                 voci: Effetto::TUTTI.map(Voce::Effetto).to_vec(),
                 fitto: true,
             },
-            g("Fluidità", &[Voce::ScalaDinamica, Voce::ScalaFissa, Voce::LimiteFps, Voce::Sincronia]),
+            g(
+                "Fluidità",
+                &[
+                    Voce::ScalaDinamica,
+                    Voce::ScalaFissa,
+                    Voce::LimiteFps,
+                    Voce::Sincronia,
+                ],
+            ),
             g("Schermo", &[Voce::SchermoIntero, Voce::Luminosita]),
         ],
         S::Suono => vec![
-            g("Volumi", &[Voce::Muto, Voce::Generale, Voce::Motore, Voce::Ambiente, Voce::Interfaccia]),
+            g(
+                "Volumi",
+                &[
+                    Voce::Muto,
+                    Voce::Generale,
+                    Voce::Motore,
+                    Voce::Ambiente,
+                    Voce::Interfaccia,
+                ],
+            ),
             g("Motore", &[Voce::VoceRicca]),
         ],
-        S::Telecamera => vec![g("Vista", &[Voce::CampoBase, Voce::Campo, Voce::Vibrazione, Voce::Sfocatura])],
+        S::Telecamera => vec![g(
+            "Vista",
+            &[
+                Voce::CampoBase,
+                Voce::Campo,
+                Voce::Vibrazione,
+                Voce::Sfocatura,
+            ],
+        )],
         S::Meteo => vec![
             g("Adesso", &[Voce::Meteo, Voce::Ora, Voce::Ciclo]),
             g("Stagione", &[Voce::Mese, Voce::Realistico]),
         ],
         S::Schermo => vec![
             g("Strumenti", &[Voce::Essenziale, Voce::Scritte]),
-            g("Minimappa", &[Voce::Minimappa, Voce::MappaRuota, Voce::MappaZoom]),
+            g(
+                "Minimappa",
+                &[Voce::Minimappa, Voce::MappaRuota, Voce::MappaZoom],
+            ),
         ],
         S::Tasti => Vec::new(),
     }
@@ -344,7 +404,11 @@ mod prove {
     use crate::stato::Scheda;
 
     fn tutte() -> Vec<Voce> {
-        Scheda::TUTTE.into_iter().flat_map(gruppi).flat_map(|g| g.voci).collect()
+        Scheda::TUTTE
+            .into_iter()
+            .flat_map(gruppi)
+            .flat_map(|g| g.voci)
+            .collect()
     }
 
     #[test]
@@ -358,7 +422,11 @@ mod prove {
             for x in valori {
                 let mut i = Impostazioni::default();
                 v.scrivi(&mut i, x);
-                assert!((v.leggi(&i) - x).abs() < 1e-3, "{v:?}: {x} diventa {}", v.leggi(&i));
+                assert!(
+                    (v.leggi(&i) - x).abs() < 1e-3,
+                    "{v:?}: {x} diventa {}",
+                    v.leggi(&i)
+                );
                 assert!(!v.testo(x).is_empty());
             }
             assert!(!v.nome().is_empty() && !v.spiegazione().is_empty());
@@ -380,7 +448,11 @@ mod prove {
     fn nomi_del_meteo_nell_ordine_giusto() {
         assert_eq!(METEO.len(), Meteo::TUTTI.len());
         for (n, m) in METEO.iter().zip(Meteo::TUTTI) {
-            assert!(n.split(' ').next_back() == m.nome().split(' ').next_back(), "{n} / {}", m.nome());
+            assert!(
+                n.split(' ').next_back() == m.nome().split(' ').next_back(),
+                "{n} / {}",
+                m.nome()
+            );
         }
     }
 

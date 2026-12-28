@@ -5,7 +5,7 @@ use super::Livelli;
 use super::disegno::{Quadro, disegna, immagine};
 use super::grande::Carte;
 use crate::hud::LATO;
-use crate::stato::{Pagina, Schermo, Scelte, Strumenti};
+use crate::stato::{Pagina, Scelte, Schermo, Strumenti};
 use crate::tema::Tela;
 use bevy::prelude::*;
 use bevy::tasks::{AsyncComputeTaskPool, Task, block_on, poll_once};
@@ -45,7 +45,9 @@ pub(crate) fn disegna_mini(
         return;
     }
     if let Some((_, l)) = &mut viva.lavoro {
-        let Some(dati) = block_on(poll_once(l)) else { return };
+        let Some(dati) = block_on(poll_once(l)) else {
+            return;
+        };
         if let Some((quadro, _)) = viva.lavoro.take() {
             viva.pronta = Some(VistaMini {
                 immagine: immagini.add(immagine(quadro.largo, quadro.alto, dati)),
@@ -67,14 +69,30 @@ pub(crate) fn disegna_mini(
         livelli: Livelli::default(),
         // le scritte girerebbero con la mappa: qui servono solo le strade
         nomi: false,
+        evita: None,
     };
     let buona = viva.pronta.as_ref().is_some_and(|v| {
         let d = (v.centro[0] - q.centro[0]).hypot(v.centro[1] - q.centro[1]);
-        v.quadro.scala == q.scala && v.quadro.notte == q.notte && v.quadro.largo == q.largo && d < raggio * (LARGA - 1.0) * 0.5
+        v.quadro.scala == q.scala
+            && v.quadro.notte == q.notte
+            && v.quadro.largo == q.largo
+            && d < raggio * (LARGA - 1.0) * 0.5
     });
     if !buona {
         let (a, k) = (a.clone(), q.clone());
         // un solo processore: intanto si guida
-        viva.lavoro = Some((q, AsyncComputeTaskPool::get().spawn(async move { disegna(&a, &k, false) })));
+        viva.lavoro = Some((
+            q,
+            AsyncComputeTaskPool::get().spawn(async move {
+                let inizio = std::time::Instant::now();
+                let dati = disegna(&a, &k, false);
+                debug!(
+                    "minimappa {} punti in {:.0} ms",
+                    k.largo,
+                    inizio.elapsed().as_secs_f32() * 1000.0
+                );
+                dati
+            }),
+        ));
     }
 }

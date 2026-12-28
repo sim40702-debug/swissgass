@@ -213,10 +213,20 @@ fn dinamica(
     scelte: Res<Scelte>,
     regole: Res<Regole>,
     prova: Res<Prova>,
+    carico: Option<Res<sg_ui::Avanzamento>>,
     mut d: ResMut<Dinamica>,
     mut occhi: Query<(&mut Temporale, &Camera)>,
 ) {
     if prova.0 {
+        return;
+    }
+    if carico.is_some_and(|c| !c.finito) {
+        // la scena è coperta dal caricamento: si disegna piccolissima e il mondo arriva prima
+        for (mut t, _) in &mut occhi {
+            if t.scala != 0.1 {
+                t.scala = 0.1;
+            }
+        }
         return;
     }
     let dt = tempo.delta_secs();
