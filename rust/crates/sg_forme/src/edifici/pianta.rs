@@ -21,7 +21,13 @@ impl Vicina {
             min = min.min(*p);
             max = max.max(*p);
         }
-        Self { contorno, min, max, base, cima }
+        Self {
+            contorno,
+            min,
+            max,
+            base,
+            cima,
+        }
     }
     pub fn contiene(&self, p: Vec2) -> bool {
         p.cmpge(self.min).all() && p.cmple(self.max).all() && dentro(&self.contorno, p)
@@ -150,7 +156,12 @@ fn pulisci(p: &[Vec2], tieni: &[bool]) -> (Vec<Vec2>, Vec<usize>) {
         // il punto che cambia meno la forma
         let peggiore = (0..n)
             .filter(|i| !tieni[q[*i].1] && !tieni[q[(i + n - 1) % n].1])
-            .map(|i| (i, dal_segmento(q[i].0, q[(i + n - 1) % n].0, q[(i + 1) % n].0)))
+            .map(|i| {
+                (
+                    i,
+                    dal_segmento(q[i].0, q[(i + n - 1) % n].0, q[(i + 1) % n].0),
+                )
+            })
             .min_by(|a, b| a.1.total_cmp(&b.1));
         match peggiore {
             Some((i, d)) if d < 0.07 => {
@@ -159,7 +170,10 @@ fn pulisci(p: &[Vec2], tieni: &[bool]) -> (Vec<Vec2>, Vec<usize>) {
             _ => break,
         }
     }
-    (q.iter().map(|v| v.0).collect(), q.iter().map(|v| v.1).collect())
+    (
+        q.iter().map(|v| v.0).collect(),
+        q.iter().map(|v| v.1).collect(),
+    )
 }
 
 /// Rettangolo più piccolo attorno ai punti: asse lungo, mezzi lati, centro.
@@ -188,13 +202,23 @@ pub fn rettangolo(p: &[Vec2]) -> (Vec2, Vec2, Vec2) {
     match m {
         Some((_, u, d, c)) if d.x >= d.y => (u, d, c),
         Some((_, u, d, c)) => (Vec2::new(-u.y, u.x), Vec2::new(d.y, d.x), c),
-        None => (Vec2::X, Vec2::splat(1.0), p.first().copied().unwrap_or_default()),
+        None => (
+            Vec2::X,
+            Vec2::splat(1.0),
+            p.first().copied().unwrap_or_default(),
+        ),
     }
 }
 
 impl Pianta {
     /// `portici` = (lato del contorno originale, quota del pavimento). `altre` = le case vicine, esclusa questa.
-    pub fn nuova(contorno: &[Vec2], portici: &[(u16, f32)], altre: &[&Vicina], din: &Dintorni, quota: f32) -> Option<Self> {
+    pub fn nuova(
+        contorno: &[Vec2],
+        portici: &[(u16, f32)],
+        altre: &[&Vicina],
+        din: &Dintorni,
+        quota: f32,
+    ) -> Option<Self> {
         let n = contorno.len();
         if n < 3 {
             return None;
@@ -219,7 +243,9 @@ impl Pianta {
         if n < 3 || grande < 1.0 {
             return None;
         }
-        let dir: Vec<Vec2> = (0..n).map(|i| (p[(i + 1) % n] - p[i]).normalize_or(Vec2::X)).collect();
+        let dir: Vec<Vec2> = (0..n)
+            .map(|i| (p[(i + 1) % n] - p[i]).normalize_or(Vec2::X))
+            .collect();
         let mut lati = Vec::with_capacity(n);
         for i in 0..n {
             let (a, b, u) = (p[i], p[(i + 1) % n], dir[i]);
@@ -245,7 +271,10 @@ impl Pianta {
             let meta = a + u * (l / 2.0) + nn * 0.5;
             let strada = (din.strada)(meta, quota).unwrap_or(f32::MAX);
             let piazza = (din.piazza)(a + u * (l / 2.0) + nn * 1.5, quota).is_some();
-            let (g0, g1) = (dir[(i + n - 1) % n].perp_dot(u), u.perp_dot(dir[(i + 1) % n]));
+            let (g0, g1) = (
+                dir[(i + n - 1) % n].perp_dot(u),
+                u.perp_dot(dir[(i + 1) % n]),
+            );
             lati.push(Lato {
                 a,
                 b,
@@ -327,8 +356,22 @@ pub(super) mod prove {
 
     #[test]
     fn muro_in_comune() {
-        let c = vec![Vec2::new(0.0, 0.0), Vec2::new(10.0, 0.0), Vec2::new(10.0, 8.0), Vec2::new(0.0, 8.0)];
-        let v = Vicina::nuova(vec![Vec2::new(10.0, 2.0), Vec2::new(16.0, 2.0), Vec2::new(16.0, 8.0), Vec2::new(10.0, 8.0)], 0.0, 9.0);
+        let c = vec![
+            Vec2::new(0.0, 0.0),
+            Vec2::new(10.0, 0.0),
+            Vec2::new(10.0, 8.0),
+            Vec2::new(0.0, 8.0),
+        ];
+        let v = Vicina::nuova(
+            vec![
+                Vec2::new(10.0, 2.0),
+                Vec2::new(16.0, 2.0),
+                Vec2::new(16.0, 8.0),
+                Vec2::new(10.0, 8.0),
+            ],
+            0.0,
+            9.0,
+        );
         let p = Pianta::nuova(&c, &[], &[&v], &deserto(), 0.0).unwrap();
         let est = p.lati.iter().find(|l| l.n.x > 0.9).unwrap();
         assert!(est.attaccato(5.0) > 0.6 && est.attaccato(5.0) < 0.95);

@@ -21,7 +21,11 @@ pub fn attacco(casa: &Casa, liv: Livello, s: &Sito, out: &mut Uscita) {
             if l.portico.is_none() {
                 marciapiedino(casa, l, &t, s, g);
             }
-            for a in f.aperture.iter().filter(|a| matches!(a.tipo, Tipo::Portone | Tipo::PortaVetro)) {
+            for a in f
+                .aperture
+                .iter()
+                .filter(|a| matches!(a.tipo, Tipo::Portone | Tipo::PortaVetro))
+            {
                 gradini(a.s, a.y[0], l, &t, s, g);
             }
         }
@@ -35,14 +39,46 @@ pub fn attacco(casa: &Casa, liv: Livello, s: &Sito, out: &mut Uscita) {
 fn marciapiedino(casa: &Casa, l: &Lato, t: &Telaio, s: &Sito, g: &mut Guscio) {
     let c = Caso::nuovo(casa.id() ^ 0x31).intero(3);
     let (larga, v) = match casa.stile.famiglia {
-        Famiglia::Rustico | Famiglia::Paese => (0.55, Vernice::nuova(if c == 0 { Strato::Piode } else { Strato::Ciottoli }).per(0.9)),
-        Famiglia::Villa => (0.8, Vernice::nuova(if c == 0 { Strato::Ghiaia } else { Strato::Lastre }).per(0.95)),
+        Famiglia::Rustico | Famiglia::Paese => (
+            0.55,
+            Vernice::nuova(if c == 0 {
+                Strato::Piode
+            } else {
+                Strato::Ciottoli
+            })
+            .per(0.9),
+        ),
+        Famiglia::Villa => (
+            0.8,
+            Vernice::nuova(if c == 0 {
+                Strato::Ghiaia
+            } else {
+                Strato::Lastre
+            })
+            .per(0.95),
+        ),
         Famiglia::Capannone => (1.4, Vernice::nuova(Strato::Cemento).per(0.7)),
-        _ => (0.9, Vernice::nuova(if c == 0 { Strato::Cemento } else { Strato::Lastre }).per(0.85)),
+        _ => (
+            0.9,
+            Vernice::nuova(if c == 0 {
+                Strato::Cemento
+            } else {
+                Strato::Lastre
+            })
+            .per(0.85),
+        ),
     };
     let n = (l.l / 1.3).ceil().max(1.0) as usize;
-    let e0 = if l.convesso[0] && l.giro[0] > 0.5 { larga } else { 0.0 };
-    let e1 = if l.convesso[1] && l.giro[1] > 0.5 { larga } else { 0.0 };
+    let e0 = if l.convesso[0] && l.giro[0] > 0.5 {
+        larga
+    } else {
+        0.0
+    };
+    let e1 = if l.convesso[1] && l.giro[1] > 0.5 {
+        larga
+    } else {
+        0.0
+    };
     let punto = |k: usize| -e0 + (l.l + e0 + e1) * k as f32 / n as f32;
     let suolo = |x: f32, d: f32| {
         let q = t.p(x, 0.0, d);
@@ -52,22 +88,43 @@ fn marciapiedino(casa: &Casa, l: &Lato, t: &Telaio, s: &Sito, g: &mut Guscio) {
         let (a, b) = (punto(k), punto(k + 1));
         let m = (a + b) / 2.0;
         let q = l.a + l.u * m + l.n * larga;
-        if l.copertura(m - 0.3, m + 0.3) > l.terra(m) || s.altre.iter().any(|v| v.distanza(q) < 0.25) {
+        if l.copertura(m - 0.3, m + 0.3) > l.terra(m)
+            || s.altre.iter().any(|v| v.distanza(q) < 0.25)
+        {
             continue;
         }
         // un po' in fuori rispetto al muro, mai sopra il manto della strada
         let y = |x: f32, d: f32| suolo(x, d) + 0.05;
-        if (s.din.occupato)(q, y(m, larga), 0.15) || (s.din.occupato)(l.a + l.u * m + l.n * 0.3, y(m, 0.3), 0.1) {
+        if (s.din.occupato)(q, y(m, larga), 0.15)
+            || (s.din.occupato)(l.a + l.u * m + l.n * 0.3, y(m, 0.3), 0.1)
+        {
             continue;
         }
         if (suolo(m, 0.05) - suolo(m, larga)).abs() > larga * 0.6 {
             continue;
         }
-        let (i0, i1) = (y(a, 0.05).max(y(a, larga / 2.0)), y(b, 0.05).max(y(b, larga / 2.0)));
-        let p = [t.p(a, y(a, larga), larga), t.p(b, y(b, larga), larga), t.p(b, i1, 0.0), t.p(a, i0, 0.0)];
-        let uv = [Vec2::new(a, larga), Vec2::new(b, larga), Vec2::new(b, 0.0), Vec2::new(a, 0.0)];
+        let (i0, i1) = (
+            y(a, 0.05).max(y(a, larga / 2.0)),
+            y(b, 0.05).max(y(b, larga / 2.0)),
+        );
+        let p = [
+            t.p(a, y(a, larga), larga),
+            t.p(b, y(b, larga), larga),
+            t.p(b, i1, 0.0),
+            t.p(a, i0, 0.0),
+        ];
+        let uv = [
+            Vec2::new(a, larga),
+            Vec2::new(b, larga),
+            Vec2::new(b, 0.0),
+            Vec2::new(a, 0.0),
+        ];
         g.quattro(p, uv, &v, [0.2, 0.2, 0.5, 0.5], [0.95, 0.95, 0.6, 0.6]);
-        g.quadro([p[0] - Vec3::Y * 0.3, p[1] - Vec3::Y * 0.3, p[1], p[0]], &v, 0.8);
+        g.quadro(
+            [p[0] - Vec3::Y * 0.3, p[1] - Vec3::Y * 0.3, p[1], p[0]],
+            &v,
+            0.8,
+        );
     }
 }
 
@@ -86,7 +143,15 @@ fn gradini(porta: [f32; 2], soglia: f32, l: &Lato, t: &Telaio, s: &Sito, g: &mut
             break;
         }
         let e = 0.2 + 0.12 * k as f32;
-        t.blocco(g, [porta[0] - e, porta[1] + e], [terra - 0.4, y], [0.0, d], &v, SENZA_DIETRO, 0.9);
+        t.blocco(
+            g,
+            [porta[0] - e, porta[1] + e],
+            [terra - 0.4, y],
+            [0.0, d],
+            &v,
+            SENZA_DIETRO,
+            0.9,
+        );
     }
 }
 
@@ -104,9 +169,23 @@ enum Chiusura {
 fn recinto(casa: &Casa, vicino: bool, s: &Sito, g: &mut Guscio) {
     let c = &mut Caso::nuovo(casa.id() ^ 0x9e1);
     let genere = match casa.stile.famiglia {
-        Famiglia::Paese => *c.scegli(&[Chiusura::MuroSasso, Chiusura::MuroSasso, Chiusura::Legno, Chiusura::Siepe]),
-        Famiglia::Condominio => *c.scegli(&[Chiusura::Siepe, Chiusura::Muretto, Chiusura::MurettoFerro]),
-        _ => *c.scegli(&[Chiusura::Siepe, Chiusura::Siepe, Chiusura::MurettoFerro, Chiusura::MurettoFerro, Chiusura::Rete, Chiusura::Muretto]),
+        Famiglia::Paese => *c.scegli(&[
+            Chiusura::MuroSasso,
+            Chiusura::MuroSasso,
+            Chiusura::Legno,
+            Chiusura::Siepe,
+        ]),
+        Famiglia::Condominio => {
+            *c.scegli(&[Chiusura::Siepe, Chiusura::Muretto, Chiusura::MurettoFerro])
+        }
+        _ => *c.scegli(&[
+            Chiusura::Siepe,
+            Chiusura::Siepe,
+            Chiusura::MurettoFerro,
+            Chiusura::MurettoFerro,
+            Chiusura::Rete,
+            Chiusura::Muretto,
+        ]),
     };
     let voluta = c.tra(4.5, 9.0);
     // un punto ogni metro e mezzo circa su un contorno allargato e arrotondato
@@ -137,7 +216,11 @@ fn recinto(casa: &Casa, vicino: bool, s: &Sito, g: &mut Guscio) {
             while r <= voluta {
                 let q = *p + *d * r;
                 let y = quota(q);
-                let largo = s.altre.iter().map(|v| v.distanza(q)).fold(f32::MAX, f32::min);
+                let largo = s
+                    .altre
+                    .iter()
+                    .map(|v| v.distanza(q))
+                    .fold(f32::MAX, f32::min);
                 if largo < r + 0.4 || (s.din.occupato)(q, y, 1.0) || (y - base).abs() > 3.0 {
                     break;
                 }
@@ -156,10 +239,15 @@ fn recinto(casa: &Casa, vicino: bool, s: &Sito, g: &mut Guscio) {
     let pietra = Vernice::nuova(Strato::Cemento).esa(0xa9a598);
     let sasso = Vernice::nuova(Strato::MuroSasso).modo(Modo::Muro);
     let ferro = Vernice::nuova(Strato::Metallo).esa(*c.scegli(&[0x2b3230, 0x3d4a42, 0x55585a]));
-    let verde = Vernice::nuova(Strato::Muschio).esa(*c.scegli(&[0x3c5228, 0x46602c, 0x344a2a])).modo(Modo::Siepe).seme(c.u32() as u8);
+    let verde = Vernice::nuova(Strato::Muschio)
+        .esa(*c.scegli(&[0x3c5228, 0x46602c, 0x344a2a]))
+        .modo(Modo::Siepe)
+        .seme(c.u32() as u8);
     let legno = Vernice::nuova(Strato::Legno).per(0.85);
     for i in 0..m {
-        let (Some(a), Some(b)) = (fuori[i], fuori[(i + 1) % m]) else { continue };
+        let (Some(a), Some(b)) = (fuori[i], fuori[(i + 1) % m]) else {
+            continue;
+        };
         let l = a.distance(b);
         if !(0.25..5.5).contains(&l) {
             continue;
@@ -185,7 +273,18 @@ fn recinto(casa: &Casa, vicino: bool, s: &Sito, g: &mut Guscio) {
                 let l = p[0].distance(p[1]);
                 let h = p[1].distance(p[2]);
                 let s = i as f32 * 1.6;
-                g.quattro(p, [Vec2::new(s, h), Vec2::new(s + l, h), Vec2::new(s + l, 0.0), Vec2::new(s, 0.0)], v, [0.8, 0.8, 0.2, 0.2], [ao * 0.65, ao * 0.65, ao, ao]);
+                g.quattro(
+                    p,
+                    [
+                        Vec2::new(s, h),
+                        Vec2::new(s + l, h),
+                        Vec2::new(s + l, 0.0),
+                        Vec2::new(s, 0.0),
+                    ],
+                    v,
+                    [0.8, 0.8, 0.2, 0.2],
+                    [ao * 0.65, ao * 0.65, ao, ao],
+                );
             };
             if facce & 1 != 0 {
                 q([pa + k + h0, pb + k + h0, pb + k + h1, pa + k + h1], 1.0);
@@ -201,11 +300,25 @@ fn recinto(casa: &Casa, vicino: bool, s: &Sito, g: &mut Guscio) {
         };
         if aperto {
             // pilastrini e cancello di ferro
-            asse(0.02, 0.12, 1.25, &ferro.modo(Modo::Rada).extra([95, 0, 0, 0]), 1);
+            asse(
+                0.02,
+                0.12,
+                1.25,
+                &ferro.modo(Modo::Rada).extra([95, 0, 0, 0]),
+                1,
+            );
             asse(0.03, 1.2, 1.27, &ferro, 3);
             for p in [a, b] {
                 let y = quota(p);
-                g.scatola(Vec3::new(p.x, y + 0.6, p.y), Vec3::new(u.x, 0.0, u.y) * 0.16, Vec3::Y * 0.85, Vec3::new(d.x, 0.0, d.y) * 0.16, &pietra, 0b01_1111, 0.95);
+                g.scatola(
+                    Vec3::new(p.x, y + 0.6, p.y),
+                    Vec3::new(u.x, 0.0, u.y) * 0.16,
+                    Vec3::Y * 0.85,
+                    Vec3::new(d.x, 0.0, d.y) * 0.16,
+                    &pietra,
+                    0b01_1111,
+                    0.95,
+                );
             }
             continue;
         }
@@ -217,33 +330,71 @@ fn recinto(casa: &Casa, vicino: bool, s: &Sito, g: &mut Guscio) {
             }
             Chiusura::MuroSasso => asse(0.22, -0.4, 0.85, &sasso, 7),
             Chiusura::MurettoFerro | Chiusura::Rete | Chiusura::Legno => {
-                let zoccolo = if genere == Chiusura::MurettoFerro { 0.45 } else { 0.08 };
+                let zoccolo = if genere == Chiusura::MurettoFerro {
+                    0.45
+                } else {
+                    0.08
+                };
                 if genere != Chiusura::Legno {
                     asse(0.1, -0.4, zoccolo, &pietra, 7);
                 }
-                let v = if genere == Chiusura::Legno { legno } else { ferro };
+                let v = if genere == Chiusura::Legno {
+                    legno
+                } else {
+                    ferro
+                };
                 let (alto, copre) = match genere {
                     Chiusura::Legno => (1.0, 150),
                     Chiusura::Rete => (1.3, 45),
                     _ => (1.25, 85),
                 };
                 if vicino && genere != Chiusura::Rete {
-                    let passo = if genere == Chiusura::Legno { 0.16 } else { 0.12 };
+                    let passo = if genere == Chiusura::Legno {
+                        0.16
+                    } else {
+                        0.12
+                    };
                     let k = (l / passo).round().max(1.0) as usize;
-                    let r = if genere == Chiusura::Legno { 0.045 } else { 0.008 };
+                    let r = if genere == Chiusura::Legno {
+                        0.045
+                    } else {
+                        0.008
+                    };
                     asse(0.018, alto - 0.12, alto - 0.08, &v, 3);
                     asse(0.018, zoccolo + 0.1, zoccolo + 0.14, &v, 3);
                     for j in 0..k {
                         let p = a.lerp(b, (j as f32 + 0.5) / k as f32);
                         let y = ya + (yb - ya) * (j as f32 + 0.5) / k as f32;
                         let h = (alto - zoccolo) / 2.0;
-                        g.scatola(Vec3::new(p.x, y + zoccolo + h, p.y), Vec3::new(u.x, 0.0, u.y) * r, Vec3::Y * h, Vec3::new(d.x, 0.0, d.y) * 0.01, &v, 0b01_1111, 0.95);
+                        g.scatola(
+                            Vec3::new(p.x, y + zoccolo + h, p.y),
+                            Vec3::new(u.x, 0.0, u.y) * r,
+                            Vec3::Y * h,
+                            Vec3::new(d.x, 0.0, d.y) * 0.01,
+                            &v,
+                            0b01_1111,
+                            0.95,
+                        );
                     }
                 } else {
-                    asse(0.01, zoccolo, alto, &v.modo(Modo::Rada).extra([copre, 0, 0, 0]), 1);
+                    asse(
+                        0.01,
+                        zoccolo,
+                        alto,
+                        &v.modo(Modo::Rada).extra([copre, 0, 0, 0]),
+                        1,
+                    );
                 }
                 let p = a;
-                g.scatola(Vec3::new(p.x, ya + alto / 2.0, p.y), Vec3::new(u.x, 0.0, u.y) * 0.03, Vec3::Y * (alto / 2.0 + 0.03), Vec3::new(d.x, 0.0, d.y) * 0.03, &v, 0b01_1111, 0.95);
+                g.scatola(
+                    Vec3::new(p.x, ya + alto / 2.0, p.y),
+                    Vec3::new(u.x, 0.0, u.y) * 0.03,
+                    Vec3::Y * (alto / 2.0 + 0.03),
+                    Vec3::new(d.x, 0.0, d.y) * 0.03,
+                    &v,
+                    0b01_1111,
+                    0.95,
+                );
             }
         }
     }

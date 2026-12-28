@@ -139,7 +139,12 @@ fn sceglie_famiglia(e: &Edificio, i: &Indizi, p: &Paese, c: &mut Caso) -> Famigl
         _ => {}
     }
     if e.stile != 0 {
-        return Rustico;
+        // alta come un palazzo e intonacata: non è una stalla
+        return if e.stile == 2 && i.alta > 7.5 {
+            Paese
+        } else {
+            Rustico
+        };
     }
     if !e.portici.is_empty() {
         return Palazzo;
@@ -149,16 +154,26 @@ fn sceglie_famiglia(e: &Edificio, i: &Indizi, p: &Paese, c: &mut Caso) -> Famigl
     }
     let grande = i.area > 700.0 && !e.tegole && i.alta < 16.0;
     if i.zona == 4 && (i.area > 260.0 || i.alta < 5.0) || grande && !e.misurato && i.zona != 3 {
-        return if i.alta > 9.5 && a < 0.5 { Uffici } else { Capannone };
+        return if i.alta > 9.5 && a < 0.5 {
+            Uffici
+        } else {
+            Capannone
+        };
     }
+    // un quartiere fittissimo è centro, comunque sia segnato
+    let zona = if i.densita > 0.36 && i.zona != 3 {
+        2
+    } else {
+        i.zona
+    };
     // un misto che viene dal paese: i pesi sono persiane, finestre semplici, moderno, storico, pietra
     let moderno = p.pesi[1] * 0.6 + p.pesi[2];
     let storico = p.pesi[3] + p.pesi[4] * 0.3;
-    match i.zona {
+    match zona {
         2 if i.alta >= 8.0 => {
             if a < 0.3 + storico * 0.9 {
                 Palazzo
-            } else if a > 0.95 && i.alta > 11.0 {
+            } else if a > 0.97 && i.alta > 11.0 && !e.tegole {
                 Condominio
             } else {
                 Popolare
@@ -189,16 +204,23 @@ fn sceglie_famiglia(e: &Edificio, i: &Indizi, p: &Paese, c: &mut Caso) -> Famigl
             }
         }
         _ => {
-            let vecchia = if e.tegole { 0.35 } else { 0.0 } + p.pesi[4] * 0.6 + p.pesi[3] * 0.5 + (i.densita - 0.12).max(0.0);
+            let vecchia = if e.tegole { 0.35 } else { 0.0 }
+                + p.pesi[4] * 0.6
+                + p.pesi[3] * 0.5
+                + (i.densita - 0.12).max(0.0);
             if a < vecchia.min(0.8) { Paese } else { Villa }
         }
     }
 }
 
-const OSCURI_VARI: [u32; 6] = [0x3f6b4a, 0x5a3b28, 0x4c5a48, 0x7d3f30, 0x8c8a80, 0x2f4a3c];
+const OSCURI_VARI: [u32; 8] = [
+    0x4f8a5c, 0x7a5236, 0x6a7c60, 0x9a5040, 0xa8a698, 0x3f6e54, 0x86a08c, 0x5c7c94,
+];
 
 /// Tinte dei fronti con il portico, alternate come attorno a Piazza Grande (plausibili, non rilevate casa per casa).
-const TINTE_PIAZZA: [u32; 8] = [0xf0d38e, 0xe9b7a0, 0xf4efe2, 0xc9d8dc, 0xe6c27a, 0xf2ddc0, 0xd9a688, 0xdfe2c8];
+const TINTE_PIAZZA: [u32; 8] = [
+    0xf0d38e, 0xe9b7a0, 0xf4efe2, 0xc9d8dc, 0xe6c27a, 0xf2ddc0, 0xd9a688, 0xdfe2c8,
+];
 
 impl Stile {
     pub fn di(e: &Edificio, i: &Indizi, p: &Paese) -> Self {
@@ -213,36 +235,76 @@ impl Stile {
             _ => c.tra(0.15, 0.65),
         };
         let tinta = |c: &mut Caso, t: u32, spento: f32| {
-            varia(t, p.sfumatura * 0.6 + c.tra(-0.008, 0.008), c.tra(-0.05, 0.03) - spento * 0.2, c.tra(-0.05, 0.03) - spento * 0.06)
+            varia(
+                t,
+                p.sfumatura * 0.6 + c.tra(-0.008, 0.008),
+                c.tra(-0.05, 0.03) - spento * 0.2,
+                c.tra(-0.05, 0.03) - spento * 0.06,
+            )
         };
         let colore = if !e.portici.is_empty() {
             let t = TINTE_PIAZZA[(e.id >> 7) as usize % TINTE_PIAZZA.len()];
             tinta(c, t, eta * 0.25)
         } else {
-            let t = if c.capita(0.72) { *c.scegli(p.colori.muri()) } else { *c.scegli(&[0xf2ecdd, 0xe9e2d2, 0xf3e2b9, 0xe8c79f, 0xdcd8cc]) };
+            let t = if c.capita(0.72) {
+                *c.scegli(p.colori.muri())
+            } else {
+                *c.scegli(&[0xf2ecdd, 0xe9e2d2, 0xf3e2b9, 0xe8c79f, 0xdcd8cc])
+            };
             tinta(c, t, eta * 0.4)
         };
+        // l'intonaco sul sasso, tutto gobbe, è solo delle case vecchie dei paesi
         let intonaco = |c: &mut Caso| match () {
-            _ if eta > 0.75 => Strato::IntonacoVecchio,
+            _ if eta > 0.8 && famiglia == Famiglia::Paese => Strato::IntonacoVecchio,
             _ if c.capita(0.5) => Strato::IntonacoRuvido,
             _ => Strato::IntonacoLiscio,
         };
-        let muro = Vernice::nuova(intonaco(c)).colore(colore).modo(Modo::Muro).seme(seme).extra([(eta * 255.0) as u8, 0, 0, 0]);
-        let pietra = Vernice::nuova(Strato::Cemento).colore(varia(0xb5b0a4, 0.0, 0.0, c.tra(-0.08, 0.05)));
+        let muro = Vernice::nuova(intonaco(c))
+            .colore(colore)
+            .modo(Modo::Muro)
+            .seme(seme)
+            .extra([(eta * 255.0) as u8, 0, 0, 0]);
+        let pietra =
+            Vernice::nuova(Strato::Cemento).colore(varia(0xb5b0a4, 0.0, 0.0, c.tra(-0.08, 0.05)));
         let chiaro = Vernice::nuova(Strato::IntonacoLiscio).colore([
             colore[0] * 0.45 + 0.45,
             colore[1] * 0.45 + 0.43,
             colore[2] * 0.45 + 0.39,
         ]);
-        let oscuri = if c.capita(0.65) { p.persiane[c.intero(2)] } else { *c.scegli(&OSCURI_VARI) };
+        let oscuri = if c.capita(0.65) {
+            p.persiane[c.intero(2)]
+        } else {
+            *c.scegli(&OSCURI_VARI)
+        };
         let coppi = || varia(0x9a5a40, 0.0, 0.0, 0.0);
-        let tegole = *c.scegli(p.colori.tetti());
+        // tetti invecchiati: metà con la tinta del paese, metà coppi scuriti dal tempo
+        let vecchi = [0x8d6550, 0x7e5a48, 0x9a6e54, 0x86685a, 0x74594c, 0xa07458];
+        let tegole = if c.capita(0.45) {
+            *c.scegli(p.colori.tetti())
+        } else {
+            *c.scegli(&vecchi)
+        };
         let mut s = Self {
             famiglia,
             muro,
             terra: None,
-            zoccolo: Vernice::nuova(Strato::Cemento).colore(varia(0x8d887d, 0.0, 0.0, c.tra(-0.08, 0.06))).modo(Modo::Muro).seme(seme).extra([(eta * 255.0) as u8, 0, 0, 0]),
-            zoccolo_alto: c.tra(0.45, 0.7),
+            zoccolo: {
+                let v = match c.intero(3) {
+                    // lastre di granito, intonaco rustico più scuro, cemento chiaro
+                    0 => Vernice::nuova(Strato::Granito).per(0.85),
+                    1 => Vernice::nuova(Strato::IntonacoRuvido).colore(colore.map(|v| v * 0.6)),
+                    _ => Vernice::nuova(Strato::Cemento).colore(varia(
+                        0xa9a497,
+                        0.0,
+                        0.0,
+                        c.tra(-0.08, 0.06),
+                    )),
+                };
+                v.modo(Modo::Muro)
+                    .seme(seme)
+                    .extra([(eta * 255.0) as u8, 0, 0, 0])
+            },
+            zoccolo_alto: c.tra(0.35, 0.6),
             cornici: None,
             rilievi: chiaro,
             marcapiano: false,
@@ -258,17 +320,27 @@ impl Stile {
             quanti_balconi: 0.0,
             tetto: FormaTetto::Padiglione,
             coperto: Strato::Coppi,
-            colore_tetto: varia(tegole, 0.0, -0.05, c.tra(-0.06, 0.05)),
+            colore_tetto: varia(
+                tegole,
+                c.tra(-0.008, 0.012),
+                c.tra(-0.2, -0.08),
+                c.tra(-0.07, 0.03),
+            ),
             pendenza: c.tra(0.36, 0.46),
             gronda: 0.55,
             sporto: 0.3,
             telaio: lineare(*c.scegli(&[0xf0eee8, 0xe8e4da, 0x6b4a32, 0xf4f3ef])),
-            porta: lineare(*c.scegli(&[0x4a3324, 0x5b3c28, 0x2f4638, 0x6a4a30, 0x3a3f44])),
+            porta: lineare(
+                *c.scegli(&[0x7a5638, 0x8a5e3c, 0x4a6a54, 0x96693f, 0x5a4636, 0x6e4a34]),
+            ),
             negozi: false,
             disordine: 0.15,
             eta,
         };
-        let citta = i.zona == 2 || i.zona == 3 || p.portici && i.zona == 1 && i.densita > 0.25;
+        let citta = i.zona == 2
+            || i.zona == 3
+            || i.densita > 0.36
+            || p.portici && i.zona == 1 && i.densita > 0.25;
         match famiglia {
             Famiglia::Palazzo => {
                 s.cornici = Some((c.tra(0.13, 0.2), c.tra(0.03, 0.06)));
@@ -284,7 +356,12 @@ impl Stile {
                 s.negozi = citta;
                 s.terra = match c.intero(5) {
                     0 | 1 => Some(pietra.per(1.05).modo(Modo::Bugnato).seme(seme)),
-                    2 => Some(Vernice::nuova(Strato::IntonacoLiscio).colore(colore.map(|v| v * 0.82)).modo(Modo::Bugnato).seme(seme)),
+                    2 => Some(
+                        Vernice::nuova(Strato::IntonacoLiscio)
+                            .colore(colore.map(|v| v * 0.82))
+                            .modo(Modo::Bugnato)
+                            .seme(seme),
+                    ),
                     _ => None,
                 };
                 s.gronda = c.tra(0.6, 0.85);
@@ -295,14 +372,20 @@ impl Stile {
                 }
             }
             Famiglia::Popolare => {
-                s.cornici = c.capita(0.55).then(|| (c.tra(0.1, 0.15), c.tra(0.02, 0.035)));
+                s.cornici = c
+                    .capita(0.55)
+                    .then(|| (c.tra(0.1, 0.15), c.tra(0.02, 0.035)));
                 s.marcapiano = c.capita(0.4);
                 s.cornicione = c.capita(0.35);
                 s.finestra = [c.tra(0.92, 1.05), c.tra(1.45, 1.65), 0.92];
                 s.passo = c.tra(2.7, 3.3);
                 s.alto_terra = if citta { c.tra(3.4, 3.8) } else { 3.1 };
                 s.alto_piano = c.tra(2.9, 3.2);
-                s.balconi = if c.capita(0.65) { Balconi::Ferro } else { Balconi::Ringhiera };
+                s.balconi = if c.capita(0.65) {
+                    Balconi::Ferro
+                } else {
+                    Balconi::Ringhiera
+                };
                 s.quanti_balconi = p.balconi * c.tra(0.3, 1.0);
                 s.negozi = citta;
                 s.gronda = c.tra(0.5, 0.8);
@@ -315,13 +398,23 @@ impl Stile {
                 s.finestra = [c.tra(0.8, 1.0), c.tra(1.15, 1.45), 0.95];
                 s.passo = c.tra(2.7, 3.6);
                 s.alto_terra = c.tra(2.7, 3.0);
-                s.alto_piano = c.tra(2.65, 2.9);
-                s.balconi = if c.capita(0.5) { Balconi::Legno } else { Balconi::Ferro };
+                s.alto_piano = c.tra(2.7, 2.95);
+                s.balconi = if c.capita(0.5) {
+                    Balconi::Legno
+                } else {
+                    Balconi::Ferro
+                };
                 s.quanti_balconi = p.balconi * 0.8;
-                s.tetto = if c.capita(0.75) { FormaTetto::DueFalde } else { FormaTetto::Padiglione };
+                s.tetto = if c.capita(0.75) {
+                    FormaTetto::DueFalde
+                } else {
+                    FormaTetto::Padiglione
+                };
                 s.disordine = c.tra(0.25, 0.55);
                 s.negozi = i.zona == 2;
-                s.zoccolo = Vernice::nuova(Strato::MuroSasso).tinta([0.95; 3]).modo(Modo::Muro);
+                s.zoccolo = Vernice::nuova(Strato::MuroSasso)
+                    .tinta([0.95; 3])
+                    .modo(Modo::Muro);
                 if c.capita(0.35) {
                     s.cornici = Some((0.12, 0.015));
                 }
@@ -344,15 +437,28 @@ impl Stile {
                     1 => Oscuri::Persiane,
                     _ => Oscuri::Tapparelle,
                 };
-                s.balconi = if c.capita(0.6) { Balconi::Ringhiera } else { Balconi::Pieno };
+                s.balconi = if c.capita(0.6) {
+                    Balconi::Ringhiera
+                } else {
+                    Balconi::Pieno
+                };
                 s.quanti_balconi = 0.4 + p.balconi * 0.5;
                 s.tetto = match c.intero(10) {
                     0..=4 => FormaTetto::DueFalde,
                     5..=7 => FormaTetto::Padiglione,
                     _ => FormaTetto::Piatto,
                 };
-                s.coperto = if c.capita(0.7) { Strato::TegolePiane } else { Strato::Coppi };
-                s.colore_tetto = varia(*c.scegli(&[0x8a4a34, 0x6d5248, 0x9c5a40, 0x5c5552, 0x7c4636]), 0.0, 0.0, c.tra(-0.04, 0.04));
+                s.coperto = if c.capita(0.7) {
+                    Strato::TegolePiane
+                } else {
+                    Strato::Coppi
+                };
+                s.colore_tetto = varia(
+                    *c.scegli(&[0x865244, 0x6d5248, 0x94604c, 0x5c5552, 0x744c40, 0x57585a]),
+                    0.0,
+                    -0.05,
+                    c.tra(-0.04, 0.04),
+                );
                 s.pendenza = c.tra(0.32, 0.45);
                 s.gronda = c.tra(0.7, 1.0);
                 s.sporto = c.tra(0.5, 0.9);
@@ -361,7 +467,11 @@ impl Stile {
                 if s.tetto == FormaTetto::Piatto {
                     // casa bianca recente
                     let t = *c.scegli(&[0xf0efea, 0xe4e2dc, 0xd2cdc3, 0xf2ece0]);
-                    s.muro = Vernice::nuova(Strato::IntonacoLiscio).colore(varia(t, 0.0, 0.0, c.tra(-0.03, 0.02))).modo(Modo::Muro).seme(seme).extra([60, 0, 0, 0]);
+                    s.muro = Vernice::nuova(Strato::IntonacoLiscio)
+                        .colore(varia(t, 0.0, 0.0, c.tra(-0.03, 0.02)))
+                        .modo(Modo::Muro)
+                        .seme(seme)
+                        .extra([60, 0, 0, 0]);
                     s.finestra = [c.tra(2.0, 2.8), 1.7, 0.6];
                     s.oscuri = Oscuri::Tapparelle;
                     s.eta = 0.2;
@@ -371,9 +481,22 @@ impl Stile {
                 }
             }
             Famiglia::Condominio => {
-                let t = if c.capita(0.5) { *c.scegli(&[0xefece4, 0xe3ddd0, 0xd8cfbf, 0xe9dcc0, 0xcfd3d2, 0xe6cfae]) } else { *c.scegli(p.colori.muri()) };
-                s.muro = Vernice::nuova(intonaco(c)).colore(tinta(c, t, eta * 0.4)).modo(Modo::Muro).seme(seme).extra([(eta * 255.0) as u8, 0, 0, 0]);
-                s.rilievi = Vernice::nuova(Strato::Cemento).colore(varia(0xc9c5bb, 0.0, 0.0, c.tra(-0.08, 0.05)));
+                let t = if c.capita(0.5) {
+                    *c.scegli(&[0xefece4, 0xe3ddd0, 0xd8cfbf, 0xe9dcc0, 0xcfd3d2, 0xe6cfae])
+                } else {
+                    *c.scegli(p.colori.muri())
+                };
+                s.muro = Vernice::nuova(intonaco(c))
+                    .colore(tinta(c, t, eta * 0.4))
+                    .modo(Modo::Muro)
+                    .seme(seme)
+                    .extra([(eta * 255.0) as u8, 0, 0, 0]);
+                s.rilievi = Vernice::nuova(Strato::Cemento).colore(varia(
+                    0xc9c5bb,
+                    0.0,
+                    0.0,
+                    c.tra(-0.08, 0.05),
+                ));
                 s.finestra = [c.tra(1.3, 1.7), 1.4, 0.92];
                 s.passo = c.tra(3.6, 4.4);
                 s.alto_terra = c.tra(2.9, 3.4);
@@ -385,7 +508,11 @@ impl Stile {
                     _ => Balconi::Logge,
                 };
                 s.quanti_balconi = c.tra(0.6, 1.0);
-                s.tetto = if e.tegole { FormaTetto::Padiglione } else { FormaTetto::Piatto };
+                s.tetto = if e.tegole {
+                    FormaTetto::Padiglione
+                } else {
+                    FormaTetto::Piatto
+                };
                 s.coperto = Strato::TegolePiane;
                 s.telaio = lineare(*c.scegli(&[0xf0efeb, 0x4a4d50, 0x6a5442, 0xe6e6e2]));
                 s.negozi = i.zona == 3 || i.zona == 2;
@@ -394,7 +521,15 @@ impl Stile {
             }
             Famiglia::Uffici => {
                 let t = *c.scegli(&[0xd3d8da, 0xe3e1d8, 0xb9bfc2, 0xe8e6e0, 0xa8a49a]);
-                s.muro = Vernice::nuova(if c.capita(0.6) { Strato::Cemento } else { Strato::IntonacoLiscio }).colore(varia(t, 0.0, 0.0, c.tra(-0.04, 0.03))).modo(Modo::Muro).seme(seme).extra([50, 0, 0, 0]);
+                s.muro = Vernice::nuova(if c.capita(0.6) {
+                    Strato::Cemento
+                } else {
+                    Strato::IntonacoLiscio
+                })
+                .colore(varia(t, 0.0, 0.0, c.tra(-0.04, 0.03)))
+                .modo(Modo::Muro)
+                .seme(seme)
+                .extra([50, 0, 0, 0]);
                 s.finestra = [c.tra(2.4, 3.4), 1.75, 0.85];
                 s.passo = s.finestra[0] + c.tra(0.25, 0.9);
                 s.alto_terra = 3.8;
@@ -408,7 +543,15 @@ impl Stile {
             }
             Famiglia::Capannone => {
                 let t = *c.scegli(&[0xe2e3df, 0xc6cccf, 0xb4c0c6, 0xdadccf, 0xddd0bb, 0x9fa8ab]);
-                s.muro = Vernice::nuova(if c.capita(0.6) { Strato::Lamiera } else { Strato::Cemento }).colore(varia(t, 0.0, 0.0, c.tra(-0.05, 0.02))).modo(Modo::Muro).seme(seme).extra([110, 0, 0, 0]);
+                s.muro = Vernice::nuova(if c.capita(0.6) {
+                    Strato::Lamiera
+                } else {
+                    Strato::Cemento
+                })
+                .colore(varia(t, 0.0, 0.0, c.tra(-0.05, 0.02)))
+                .modo(Modo::Muro)
+                .seme(seme)
+                .extra([110, 0, 0, 0]);
                 s.finestra = [c.tra(2.2, 3.6), 1.1, 0.0];
                 s.passo = c.tra(4.5, 6.0);
                 s.alto_terra = i.alta.max(3.5);
@@ -425,26 +568,55 @@ impl Stile {
                 s.muro = if sasso {
                     let l = c.tra(0.86, 1.12);
                     let k = c.tra(-0.03, 0.04);
-                    Vernice::nuova(if c.capita(0.7) { Strato::MuroRustico } else { Strato::MuroSasso }).tinta([l + k, l, l - k]).modo(Modo::Muro).seme(seme).extra([255, 0, 0, 0])
+                    Vernice::nuova(if c.capita(0.7) {
+                        Strato::MuroRustico
+                    } else {
+                        Strato::MuroSasso
+                    })
+                    .tinta([l + k, l, l - k])
+                    .modo(Modo::Muro)
+                    .seme(seme)
+                    .extra([255, 0, 0, 0])
                 } else {
-                    let t = *c.scegli(&[0xf1ead8, 0xe9e2d0, 0xf3efe6, 0xe6d9bd, 0xddd3bf, 0xefe3c6]);
-                    Vernice::nuova(Strato::IntonacoVecchio).colore(tinta(c, t, eta * 0.6)).modo(Modo::Muro).seme(seme).extra([(eta * 255.0) as u8, 0, 0, 0])
+                    let t =
+                        *c.scegli(&[0xf1ead8, 0xe9e2d0, 0xf3efe6, 0xe6d9bd, 0xddd3bf, 0xefe3c6]);
+                    Vernice::nuova(Strato::IntonacoVecchio)
+                        .colore(tinta(c, t, eta * 0.6))
+                        .modo(Modo::Muro)
+                        .seme(seme)
+                        .extra([(eta * 255.0) as u8, 0, 0, 0])
                 };
                 s.zoccolo = Vernice::nuova(Strato::MuroSasso).modo(Modo::Muro);
                 s.zoccolo_alto = if sasso { 0.0 } else { c.tra(0.4, 0.9) };
                 // il bordo bianco di calce attorno alle finestre
                 s.cornici = (!sasso || c.capita(0.55)).then_some((0.14, 0.012));
                 s.rilievi = Vernice::nuova(Strato::IntonacoVecchio).esa(0xeeeae0);
-                s.finestra = if sasso { [0.62, 0.8, 1.0] } else { [0.8, 1.1, 0.95] };
+                s.finestra = if sasso {
+                    [0.62, 0.8, 1.0]
+                } else {
+                    [0.8, 1.1, 0.95]
+                };
                 s.passo = c.tra(2.4, 3.4);
                 s.alto_terra = 2.4;
                 s.alto_piano = 2.4;
-                s.oscuri = if !sasso || c.capita(0.3) { Oscuri::Persiane } else { Oscuri::Nessuno };
+                s.oscuri = if !sasso || c.capita(0.3) {
+                    Oscuri::Persiane
+                } else {
+                    Oscuri::Nessuno
+                };
                 s.colore_oscuri = lineare(*c.scegli(&[0x5a3b28, 0x6b4a32, 0x3f5a42, 0x4a3426]));
                 s.balconi = Balconi::Legno;
                 s.quanti_balconi = if sasso { 0.12 } else { 0.35 };
-                s.tetto = if e.forma_tetto == 4 { FormaTetto::UnaFalda } else { FormaTetto::DueFalde };
-                s.coperto = if !sasso && c.capita(0.12) { Strato::Coppi } else { Strato::Piode };
+                s.tetto = if e.forma_tetto == 4 {
+                    FormaTetto::UnaFalda
+                } else {
+                    FormaTetto::DueFalde
+                };
+                s.coperto = if !sasso && c.capita(0.12) {
+                    Strato::Coppi
+                } else {
+                    Strato::Piode
+                };
                 s.colore_tetto = varia(0x77746e, 0.0, 0.0, c.tra(-0.06, 0.06));
                 s.pendenza = c.tra(0.56, 0.76);
                 s.gronda = 0.35;
@@ -453,7 +625,10 @@ impl Stile {
                 s.disordine = 0.6;
             }
             Famiglia::Rudere => {
-                s.muro = Vernice::nuova(Strato::MuroRustico).modo(Modo::Muro).seme(seme).extra([255, 0, 0, 0]);
+                s.muro = Vernice::nuova(Strato::MuroRustico)
+                    .modo(Modo::Muro)
+                    .seme(seme)
+                    .extra([255, 0, 0, 0]);
                 s.zoccolo_alto = 0.0;
                 s.oscuri = Oscuri::Nessuno;
             }
@@ -461,9 +636,16 @@ impl Stile {
                 let rustica = i.quota > 500.0 || famiglia == Famiglia::Campanile && c.capita(0.4);
                 let t = *c.scegli(&[0xf0e8d6, 0xe9dcc0, 0xf3eee2, 0xe8d2a8]);
                 s.muro = if rustica && famiglia == Famiglia::Campanile {
-                    Vernice::nuova(Strato::MuroSasso).modo(Modo::Muro).seme(seme).extra([220, 0, 0, 0])
+                    Vernice::nuova(Strato::MuroSasso)
+                        .modo(Modo::Muro)
+                        .seme(seme)
+                        .extra([220, 0, 0, 0])
                 } else {
-                    Vernice::nuova(Strato::IntonacoVecchio).colore(tinta(c, t, eta * 0.3)).modo(Modo::Muro).seme(seme).extra([(eta * 255.0) as u8, 0, 0, 0])
+                    Vernice::nuova(Strato::IntonacoVecchio)
+                        .colore(tinta(c, t, eta * 0.3))
+                        .modo(Modo::Muro)
+                        .seme(seme)
+                        .extra([(eta * 255.0) as u8, 0, 0, 0])
                 };
                 s.zoccolo = pietra.modo(Modo::Muro);
                 s.zoccolo_alto = 0.9;
@@ -471,8 +653,16 @@ impl Stile {
                 s.cornicione = true;
                 s.oscuri = Oscuri::Nessuno;
                 s.tetto = FormaTetto::DueFalde;
-                s.coperto = if i.quota > 500.0 { Strato::Piode } else { Strato::Coppi };
-                s.colore_tetto = if i.quota > 500.0 { varia(0x77746e, 0.0, 0.0, 0.0) } else { coppi() };
+                s.coperto = if i.quota > 500.0 {
+                    Strato::Piode
+                } else {
+                    Strato::Coppi
+                };
+                s.colore_tetto = if i.quota > 500.0 {
+                    varia(0x77746e, 0.0, 0.0, 0.0)
+                } else {
+                    coppi()
+                };
                 s.pendenza = 0.5;
                 s.gronda = 0.45;
             }
@@ -480,7 +670,11 @@ impl Stile {
                 s.finestra = [0.7, 0.6, 1.4];
                 s.passo = 3.2;
                 s.oscuri = Oscuri::Nessuno;
-                s.tetto = if e.tegole || c.capita(0.55) { FormaTetto::DueFalde } else { FormaTetto::Piatto };
+                s.tetto = if e.tegole || c.capita(0.55) {
+                    FormaTetto::DueFalde
+                } else {
+                    FormaTetto::Piatto
+                };
                 s.gronda = 0.3;
                 s.sporto = 0.2;
                 s.pendenza = 0.35;
@@ -489,7 +683,9 @@ impl Stile {
             }
         }
         // in alto e nelle valli di pietra i tetti sono di piode
-        if matches!(famiglia, Famiglia::Paese) && (i.quota > 600.0 || p.colori == Colori::Pietra && c.capita(0.4)) {
+        if matches!(famiglia, Famiglia::Paese)
+            && (i.quota > 600.0 || p.colori == Colori::Pietra && c.capita(0.4))
+        {
             s.coperto = Strato::Piode;
             s.colore_tetto = varia(0x77746e, 0.0, 0.0, c.tra(-0.06, 0.06));
             s.pendenza = c.tra(0.55, 0.7);
@@ -516,10 +712,17 @@ impl Stile {
             let v = lineare(e.colore_tetto);
             let l = v[0] * 0.3 + v[1] * 0.6 + v[2] * 0.1;
             let voluta = (l * 0.75).clamp(0.09, 0.24);
-            s.colore_tetto = v.map(|x| x * voluta / l.max(0.02));
+            // un po' meno saturo della foto, che ha i colori forzati
+            s.colore_tetto = v.map(|x| (x * 0.8 + l * 0.2) * voluta / l.max(0.02));
             let rosso = v[0] > v[2] * 1.25;
             if s.tetto != FormaTetto::Piatto {
-                s.coperto = if rosso { Strato::Coppi } else if famiglia == Famiglia::Palazzo && l < 0.2 { Strato::Piode } else { Strato::TegolePiane };
+                s.coperto = if rosso {
+                    Strato::Coppi
+                } else if famiglia == Famiglia::Palazzo && l < 0.2 {
+                    Strato::Piode
+                } else {
+                    Strato::TegolePiane
+                };
             }
         }
         s
@@ -537,8 +740,18 @@ mod prove {
         let p = paesi.qui(0.0, 0.0);
         let mut trovate = std::collections::HashSet::new();
         for id in 0..600u64 {
-            let e = Edificio { id, tegole: id % 3 == 0, ..Default::default() };
-            let i = Indizi { area: 60.0 + (id % 9) as f32 * 90.0, alta: 4.0 + (id % 7) as f32 * 2.5, densita: 0.2, zona: (id % 5) as u8, quota: 220.0 };
+            let e = Edificio {
+                id,
+                tegole: id.is_multiple_of(3),
+                ..Default::default()
+            };
+            let i = Indizi {
+                area: 60.0 + (id % 9) as f32 * 90.0,
+                alta: 4.0 + (id % 7) as f32 * 2.5,
+                densita: 0.2,
+                zona: (id % 5) as u8,
+                quota: 220.0,
+            };
             let (a, b) = (Stile::di(&e, &i, p), Stile::di(&e, &i, p));
             assert_eq!(format!("{a:?}"), format!("{b:?}"));
             trovate.insert(a.famiglia);

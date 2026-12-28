@@ -26,10 +26,16 @@ impl Colori {
     ];
     pub fn muri(self) -> &'static [u32] {
         match self {
-            Colori::Ocra => &[0xe9d3a4, 0xdcb98a, 0xe8c9a0, 0xf0e2bc, 0xd9a878, 0xefd9ac, 0xe6bf8e],
-            Colori::Pastello => &[0xf2cfc2, 0xf6e4a6, 0xcfe0d2, 0xf3e6d6, 0xe9b8b0, 0xd6e2ec, 0xf0d9b5],
+            Colori::Ocra => &[
+                0xe9d3a4, 0xdcb98a, 0xe8c9a0, 0xf0e2bc, 0xd9a878, 0xefd9ac, 0xe6bf8e,
+            ],
+            Colori::Pastello => &[
+                0xf2cfc2, 0xf6e4a6, 0xcfe0d2, 0xf3e6d6, 0xe9b8b0, 0xd6e2ec, 0xf0d9b5,
+            ],
             Colori::Pietra => &[0xcfcbc2, 0xb9b4a8, 0xdcd6c8, 0xa9a396, 0xe6e0d2, 0xc4bcae],
-            Colori::Mediterraneo => &[0xf4ead2, 0xe8b99a, 0xf1d28a, 0xd9916e, 0xf0e0c0, 0xefc9a0, 0xdca98a],
+            Colori::Mediterraneo => &[
+                0xf4ead2, 0xe8b99a, 0xf1d28a, 0xd9916e, 0xf0e0c0, 0xefc9a0, 0xdca98a,
+            ],
             Colori::Alpino => &[0xf1ead8, 0xe5dcc4, 0xd9cfb5, 0xefe3c6, 0xcfc4a8, 0xe2d6b8],
             Colori::Moderno => &[0xf0f0ec, 0xdcdcd8, 0xc8cbcc, 0xe8e4dc, 0xb7bcbe, 0xf3f1ea],
         }
@@ -112,8 +118,9 @@ pub struct Paese {
 
 fn impronta(t: &str) -> u32 {
     // la versione JavaScript lavora sulle unità UTF-16
-    t.encode_utf16()
-        .fold(2_166_136_261, |h: u32, c| (h ^ c as u32).wrapping_mul(16_777_619))
+    t.encode_utf16().fold(2_166_136_261, |h: u32, c| {
+        (h ^ c as u32).wrapping_mul(16_777_619)
+    })
 }
 
 fn profilo(nome: &str) -> Paese {
@@ -128,7 +135,13 @@ fn profilo(nome: &str) -> Paese {
         Some(n) => (n.1, n.2, n.3, n.4),
         None => {
             let c = Colori::TUTTI[h as usize % 6];
-            let casuali = [caso() + 0.2, caso() + 0.2, caso() * 0.6, caso() * 0.5, caso() * 0.3];
+            let casuali = [
+                caso() + 0.2,
+                caso() + 0.2,
+                caso() * 0.6,
+                caso() * 0.5,
+                caso() * 0.3,
+            ];
             let p = match c {
                 Colori::Pietra => [0.12, 0.08, 0.04, 0.12, 0.64],
                 Colori::Moderno => [0.12, 0.4, 0.38, 0.04, 0.06],
@@ -203,7 +216,11 @@ pub fn varia(esadecimale: u32, tono: f32, satura: f32, luce: f32) -> [f32; 3] {
     let (alto, basso) = (c[0].max(c[1]).max(c[2]), c[0].min(c[1]).min(c[2]));
     let d = alto - basso;
     let l = (alto + basso) / 2.0;
-    let s = if d < 1e-5 { 0.0 } else { d / (1.0 - (2.0 * l - 1.0).abs()).max(1e-3) };
+    let s = if d < 1e-5 {
+        0.0
+    } else {
+        d / (1.0 - (2.0 * l - 1.0).abs()).max(1e-3)
+    };
     let h = if d < 1e-5 {
         0.0
     } else if alto == c[0] {
@@ -213,7 +230,11 @@ pub fn varia(esadecimale: u32, tono: f32, satura: f32, luce: f32) -> [f32; 3] {
     } else {
         (c[0] - c[1]) / d + 4.0
     } / 6.0;
-    let (h, s, l) = ((h + tono).rem_euclid(1.0), (s + satura).clamp(0.0, 1.0), (l + luce).clamp(0.0, 1.0));
+    let (h, s, l) = (
+        (h + tono).rem_euclid(1.0),
+        (s + satura).clamp(0.0, 1.0),
+        (l + luce).clamp(0.0, 1.0),
+    );
     let q = (1.0 - (2.0 * l - 1.0).abs()) * s;
     let m = l - q / 2.0;
     let k = |n: f32| {
@@ -222,7 +243,13 @@ pub fn varia(esadecimale: u32, tono: f32, satura: f32, luce: f32) -> [f32; 3] {
     };
     // rosso al centro di v = 3: si gira di mezzo cerchio
     let rgb = [k(3.0), k(1.0), k(5.0)];
-    rgb.map(|v| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) })
+    rgb.map(|v| {
+        if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    })
 }
 
 #[cfg(test)]
@@ -232,7 +259,9 @@ mod prove {
 
     #[test]
     fn varia_senza_spostare_non_cambia_colore() {
-        for c in [0xe9d3a4, 0x4f7a55, 0x4a5f7a, 0x8a4a3a, 0xffffff, 0x101010, 0xf2cfc2] {
+        for c in [
+            0xe9d3a4, 0x4f7a55, 0x4a5f7a, 0x8a4a3a, 0xffffff, 0x101010, 0xf2cfc2,
+        ] {
             let (a, b) = (varia(c, 0.0, 0.0, 0.0), lineare(c));
             for i in 0..3 {
                 assert!((a[i] - b[i]).abs() < 0.01, "{c:06x} {a:?} {b:?}");
@@ -242,8 +271,16 @@ mod prove {
 
     #[test]
     fn paesi_vicini() {
-        let l = |n: &str, t: &str, x, z| Localita { nome: n.into(), tipo: t.into(), x, z };
-        let p = Paesi::nuovi(&[l("Locarno", "town", 789.0, -28.0), l("Orselina", "village", 786.0, -944.0)]);
+        let l = |n: &str, t: &str, x, z| Localita {
+            nome: n.into(),
+            tipo: t.into(),
+            x,
+            z,
+        };
+        let p = Paesi::nuovi(&[
+            l("Locarno", "town", 789.0, -28.0),
+            l("Orselina", "village", 786.0, -944.0),
+        ]);
         assert_eq!(p.qui(804.0, -18.0).nome, "Locarno");
         assert_eq!(p.qui(800.0, -1000.0).nome, "Orselina");
         assert_eq!(p.qui(9000.0, 9000.0).nome, "campagna");

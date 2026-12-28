@@ -30,6 +30,13 @@ struct Stanza {
     propria: f32,        // superficie che fa luce (lampada, schermo)
 }
 
+/// Colori delle cose in vendita: quasi tutti spenti, qualcuno vivo.
+fn tinta_merce(k: f32, seme: f32) -> vec3<f32> {
+    let tono = 0.5 + 0.5 * cos(6.28 * (k * 0.3 + seme * 0.13 + vec3(0.0, 0.2, 0.42)));
+    let vivo = fract(k * 7.3);
+    return mix(vec3(0.5, 0.44, 0.36) * (0.35 + 0.9 * fract(k * 13.7)), tono * 0.6 + 0.04, vivo * vivo * 0.8);
+}
+
 /// Merce sugli scaffali: scatole, barattoli, libri.
 fn scaffale(q: vec2<f32>, seme: u32, px: f32) -> vec3<f32> {
     let riga = floor(q.y / 0.42);
@@ -38,8 +45,7 @@ fn scaffale(q: vec2<f32>, seme: u32, px: f32) -> vec3<f32> {
     let k = floor(q.x / largo);
     let n = u32(k + 60.0) * 37u + u32(riga + 9.0) * 101u + seme;
     let h = 0.14 + 0.2 * caso1(n);
-    let tinta = 0.5 + 0.5 * cos(6.28 * (caso1(n + 3u) * 0.35 + f32(seme) * 0.13 + vec3(0.0, 0.33, 0.67)));
-    let merce = mix(vec3(0.62), tinta * 0.7 + 0.08, 0.75) * step(caso1(n + 5u), 0.93);
+    let merce = tinta_merce(caso1(n + 3u), f32(seme)) * step(caso1(n + 5u), 0.93);
     let dentro = riquadro(vec2(q.x - k * largo, f), vec2(0.012, 0.03), vec2(largo - 0.012, 0.03 + h), px);
     let asse = 1.0 - smoothstep(0.02, 0.03, f);
     var c = mix(vec3(0.16, 0.13, 0.1), merce, dentro);
@@ -57,12 +63,17 @@ fn stanza(o: vec3<f32>, d: vec3<f32>, lati: vec3<f32>, seme: u32, tipo: u32, sil
     let h1 = caso(seme, 1u);
     let h2 = caso(seme, 2u);
     var muro = mix(vec3(0.72, 0.68, 0.6), vec3(0.62, 0.66, 0.66), h1);
-    if h2 > 0.72 { muro = 0.42 + 0.3 * cos(6.28 * (h1 + vec3(0.0, 0.2, 0.45))); }
+    if h2 > 0.72 { muro = mix(vec3(0.62, 0.48, 0.34), vec3(0.42, 0.5, 0.52), h1); }
     if t == k.z {
         // parete di fondo: quadro, porta, armadio o scaffali
         r.colore = muro;
         if negozio {
-            r.colore = scaffale(p.xy, seme >> 1u, px);
+            // metà parete a scaffali, metà intonaco con un manifesto
+            let taglio = lati.x * (0.35 + 0.4 * h1);
+            let q = p.xy - vec2(taglio + 0.4, 1.1);
+            let manifesto = riquadro(q, vec2(0.0), vec2(0.7, 1.0), px);
+            r.colore = mix(muro, tinta_merce(h2, f32(seme)) * 1.3, manifesto);
+            if p.x < taglio && p.y < 2.2 { r.colore = scaffale(p.xy, seme >> 1u, px); }
         } else {
             let porta = lati.x * (0.15 + 0.6 * h2);
             r.colore = mix(r.colore, vec3(0.42, 0.32, 0.22), riquadro(p.xy, vec2(porta, 0.0), vec2(porta + 0.85, 2.05), px));
@@ -90,7 +101,7 @@ fn stanza(o: vec3<f32>, d: vec3<f32>, lati: vec3<f32>, seme: u32, tipo: u32, sil
         }
     } else {
         r.colore = muro * 0.92;
-        if negozio { r.colore = scaffale(vec2(p.z, p.y), seme * 3u, px); }
+        if negozio && p.z > 0.9 && p.y < 2.0 && h2 > 0.4 { r.colore = scaffale(vec2(p.z, p.y), seme * 3u, px); }
     }
     // luce del giorno: forte vicino alla finestra, poca in fondo
     let prof = p.z;
@@ -114,7 +125,7 @@ fn stanza(o: vec3<f32>, d: vec3<f32>, lati: vec3<f32>, seme: u32, tipo: u32, sil
             a = riquadro(vec2(x, q.y), vec2(0.06, 0.0), vec2(0.49, hh), px);
             c = vec3(0.6, 0.58, 0.54);
             let b = riquadro(vec2(x, q.y), vec2(0.14, hh), vec2(0.41, hh + 0.16 + 0.22 * caso1(n + 1u)), px);
-            c = mix(c, 0.45 + 0.4 * cos(6.28 * (caso1(n + 2u) + vec3(0.0, 0.33, 0.67))), b);
+            c = mix(c, tinta_merce(caso1(n + 2u), f32(seme)), b);
             a = max(a, b);
         } else {
             let x0 = lati.x * (0.08 + 0.4 * caso(seme, 5u));
@@ -136,8 +147,11 @@ fn stanza(o: vec3<f32>, d: vec3<f32>, lati: vec3<f32>, seme: u32, tipo: u32, sil
                 // libreria con una pianta
                 a = riquadro(q, vec2(x0, 0.0), vec2(x0 + 0.9, 1.9), px);
                 c = scaffale(q - vec2(x0, 0.0), seme, px) * 0.8;
-                let l = distance(q, vec2(x0 + 1.25, 0.85 + 0.12 * sin(q.x * 40.0)));
-                if l < 0.34 { a = 1.0; c = vec3(0.06, 0.13, 0.04); }
+                // pianta: foglie a ciuffo dentro un vaso
+                let w = q - vec2(x0 + 1.35, 0.95);
+                let g = atan2(w.y, w.x);
+                if length(w * vec2(1.25, 0.8)) < 0.3 + 0.13 * sin(g * 9.0 + f32(seme)) { a = 1.0; c = vec3(0.07, 0.12, 0.05); }
+                if abs(w.x) < 0.14 && w.y < -0.4 && w.y > -0.95 { a = 1.0; c = vec3(0.4, 0.22, 0.14); }
             }
         }
         if a > 0.01 {
@@ -197,7 +211,7 @@ fn fragment(in: Passa) -> @location(0) vec4<f32> {
         }
         let l = lettera(in.dati.y, in.uv, dx, dy);
         if in.dati.z == 1u {
-            if fuori_lettera(in.uv, in.dati, dx, dy) { discard; }
+            if fuori_lettera(in.uv, in.dati, dx, dy, in.position.xy) { discard; }
             // lettere staccate: metallo dipinto, di notte retroilluminate
             s.colore = fondo;
             s.ruvido = 0.35;
@@ -274,7 +288,7 @@ fn fragment(in: Passa) -> @location(0) vec4<f32> {
     var dentro = vec3(0.0);
     let u = normalize(cross(vec3(0.0, 1.0, 0.0), ng + vec3(0.0, 0.0, 1e-5)));
     // --- la stanza
-    let accesa = select(luce_stanza(seme, tempo()), vec3(1.0, 0.86, 0.68) * 260.0, tipo == VETRINA) * luci;
+    let accesa = select(luce_stanza(seme, tempo()), vec3(1.0, 0.86, 0.68) * 135.0, tipo == VETRINA) * luci;
     let cielo_fuori = luce_volta(ng) * leggi_vicina(in.p).y;
     let e_giorno = (cielo_fuori * 2.2 + amb.luce.rgb * max(dot(ng, amb.luce_dir.xyz), 0.0) * 0.1);
     if piatta && tipo < 7u {

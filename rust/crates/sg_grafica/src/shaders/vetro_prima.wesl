@@ -13,7 +13,7 @@ struct Colori { @location(1) moto: vec2<f32> }
 fn fragment(in: Fuori) -> Colori {
     let dx = dpdx(in.uv);
     let dy = dpdy(in.uv);
-    if !resta(in.position.xy, in.sfuma) || fuori_lettera(in.uv, in.dati, dx, dy) { discard; }
+    if !resta(in.position.xy, in.sfuma) || fuori_lettera(in.uv, in.dati, dx, dy, in.position.xy) { discard; }
     var o: Colori;
     let a = view.unjittered_clip_from_world * in.p;
     let b = previous_view_uniforms.unjittered_clip_from_world * in.prima;

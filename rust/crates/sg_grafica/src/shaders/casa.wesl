@@ -104,12 +104,14 @@ fn fragment(in: Passa) -> @location(0) vec4<f32> {
         // intonaco: macchie larghe, colature verticali e terra schizzata dove il vertice dice che è sporco
         let eta = f32(in.extra.x) / 255.0;
         let r = rumore4(in.uv / vec2(11.0, 7.0) + seme * 0.17);
-        let cola = rumore4(vec2(in.uv.x / 1.9 + seme * 0.31, in.uv.y / 16.0));
+        // colature: strisce sottili e lunghe
+        let cola = rumore4(vec2(in.uv.x / 2.6 + seme * 0.31, in.uv.y / 38.0));
         let fino = rumore4(in.uv / 1.7 + seme * 0.07);
         tinta *= 1.0 + (r.x - 0.5) * mix(0.1, 0.26, eta) + (r.y - 0.5) * 0.08;
         tinta = mix(tinta, tinta * vec3(1.03, 0.99, 0.93), r.z * eta);
-        let quanto = satura(sporco * (0.35 + 1.5 * cola.y * cola.x + 0.45 * fino.y) * (0.45 + 0.75 * eta));
-        tinta = mix(tinta, tinta * vec3(0.46, 0.43, 0.38), quanto);
+        let strisce = smoothstep(0.42, 0.74, cola.z * 0.6 + cola.y * 0.4);
+        let quanto = satura(sporco * sporco * (0.25 + 0.95 * strisce + 0.5 * (fino.y - 0.3)) * (0.5 + 0.75 * eta));
+        tinta = mix(tinta, tinta * vec3(0.5, 0.46, 0.41), quanto);
         if modo == 6u {
             // giunti orizzontali ogni 40 cm e verticali sfalsati
             let riga = in.uv.y / 0.4;
@@ -131,11 +133,11 @@ fn fragment(in: Passa) -> @location(0) vec4<f32> {
         // la stecca sporge in basso e lascia una fessura scura
         tinta *= mix(1.0, mix(0.72, mix(0.28, 1.08, smoothstep(0.05, 0.4, f)), vedo), campo);
         m.n = normalize(vec3(0.0, mix(0.0, -0.55, campo * vedo), 1.0));
-        m.colore = vec3(0.52);
+        m.colore = vec3(0.578);
         m.ruvido = 0.62;
         let consumo = rumore4(in.uv * vec2(0.9, 0.35) + seme * 0.11);
         tinta *= 0.84 + 0.32 * consumo.y;
-        tinta = mix(tinta, vec3(dot(tinta, vec3(0.33))) * 1.25, consumo.x * 0.22);
+        tinta = mix(tinta, vec3(dot(tinta, vec3(0.33))) * 1.25, consumo.x * 0.3);
         uv = in.uv;
     } else if modo == 8u {
         // porta di legno a due ante con riquadri
@@ -190,7 +192,12 @@ fn fragment(in: Passa) -> @location(0) vec4<f32> {
         let r = rumore4(in.uv / 5.3 + seme);
         let verde = smoothstep(0.55, 0.8, r.x * 0.6 + r.y * 0.4 + max(-ng.z, 0.0) * 0.22);
         s.colore = mix(s.colore, vec3(0.085, 0.09, 0.045), verde * 0.4);
-        s.colore *= 0.86 + 0.28 * r.z;
+        // coppi cambiati negli anni: file più chiare e più scure, chiazze
+        let fila = caso2(vec2<i32>(floor(vec2(in.uv.x / 0.21, in.uv.y / 0.36))) + vec2<i32>(i32(seme)));
+        let vedo = 1.0 - smoothstep(0.06, 0.22, max(px.x, px.y));
+        s.colore *= (0.84 + 0.3 * r.z) * mix(1.0, 0.72 + 0.56 * fila, vedo * 0.8);
+        let grigio = dot(s.colore, vec3(0.3, 0.6, 0.1));
+        s.colore = mix(s.colore, vec3(grigio) * vec3(1.05, 1.0, 0.92), 0.12 + 0.3 * r.y);
     }
     if vetro > 0.0 {
         // finestre lontane: scure, un po' di cielo

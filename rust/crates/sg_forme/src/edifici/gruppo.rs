@@ -40,9 +40,13 @@ pub enum Dettaglio {
 /// numeri interi, così ogni livello trova lo stesso centro.
 fn centro_in_passi(e: &Edificio, scarto: DVec2) -> [i16; 2] {
     std::array::from_fn(|k| {
-        let (min, max) = e.contorno.iter().fold((i64::MAX, i64::MIN), |a, p| (a.0.min(p[k] as i64), a.1.max(p[k] as i64)));
+        let (min, max) = e.contorno.iter().fold((i64::MAX, i64::MIN), |a, p| {
+            (a.0.min(p[k] as i64), a.1.max(p[k] as i64))
+        });
         let due = min + max + 2 * (scarto[k] * 100.0).round() as i64;
-        (due + 10).div_euclid(20).clamp(i16::MIN as i64, i16::MAX as i64) as i16
+        (due + 10)
+            .div_euclid(20)
+            .clamp(i16::MIN as i64, i16::MAX as i64) as i16
     })
 }
 
@@ -69,12 +73,17 @@ pub fn costruisci(m: &Mondo, origine: DVec2, lato: f64, dettaglio: Dettaglio) ->
             }
             let c = locale(f, e);
             let v = Vicina::nuova(c, e.base, e.cima);
-            if v.max.x < -margine || v.max.y < -margine || v.min.x > largo + margine || v.min.y > largo + margine {
+            if v.max.x < -margine
+                || v.max.y < -margine
+                || v.min.x > largo + margine
+                || v.min.y > largo + margine
+            {
                 continue;
             }
             let (ax, az) = f.id.angolo();
             let q = centro_in_passi(e, DVec2::new(ax, az) - origine);
-            let dentro = |v: i16| v as f32 * PASSO_CENTRO >= 0.0 && (v as f32 * PASSO_CENTRO) < largo;
+            let dentro =
+                |v: i16| v as f32 * PASSO_CENTRO >= 0.0 && (v as f32 * PASSO_CENTRO) < largo;
             if dentro(q[0]) && dentro(q[1]) {
                 mie.push((e, vicine.len(), q));
             }
@@ -83,7 +92,14 @@ pub fn costruisci(m: &Mondo, origine: DVec2, lato: f64, dettaglio: Dettaglio) ->
     }
     let terreno = |x: f32, z: f32| (m.terreno)(origine.x + x as f64, origine.y + z as f64) as f32;
     let occupato = |p: Vec2, y: f32, margine: f32| {
-        m.rete.coperto(origine.x + p.x as f64, origine.y + p.y as f64, y as f64, u32::MAX, margine as f64, false)
+        m.rete.coperto(
+            origine.x + p.x as f64,
+            origine.y + p.y as f64,
+            y as f64,
+            u32::MAX,
+            margine as f64,
+            false,
+        )
     };
     let strada = |p: Vec2, y: f32| -> Option<f32> {
         let q = DVec2::new(origine.x + p.x as f64, origine.y + p.y as f64);
@@ -110,7 +126,12 @@ pub fn costruisci(m: &Mondo, origine: DVec2, lato: f64, dettaglio: Dettaglio) ->
             .quota_piazza(origine.x + p.x as f64, origine.y + p.y as f64, y as f64)
             .map(|v| v as f32)
     };
-    let din = Dintorni { terreno: &terreno, occupato: &occupato, strada: &strada, piazza: &piazza };
+    let din = Dintorni {
+        terreno: &terreno,
+        occupato: &occupato,
+        strada: &strada,
+        piazza: &piazza,
+    };
     for (e, i, q) in mie {
         let v = &vicine[i].1;
         let k = (v.min + v.max) / 2.0;
@@ -125,7 +146,13 @@ pub fn costruisci(m: &Mondo, origine: DVec2, lato: f64, dettaglio: Dettaglio) ->
                 continue;
             }
             let terra = terreno(k.x, k.y).clamp(v.base, (v.cima - 2.0).max(v.base));
-            let ind = Indizi { area: grande, alta: v.cima - terra, densita, zona, quota: v.base };
+            let ind = Indizi {
+                area: grande,
+                alta: v.cima - terra,
+                densita,
+                zona,
+                quota: v.base,
+            };
             sagoma(&mut out.muri, e, &v.contorno, &ind, paese, terra);
             continue;
         };
@@ -136,7 +163,15 @@ pub fn costruisci(m: &Mondo, origine: DVec2, lato: f64, dettaglio: Dettaglio) ->
             .filter(|(j, w)| *j != i && w.1.max.cmpgt(min).all() && w.1.min.cmplt(max).all())
             .map(|w| &w.1.1)
             .collect();
-        let s = Sito { dati: e, contorno: &v.contorno, altre: &altre, din: &din, paese, densita, zona };
+        let s = Sito {
+            dati: e,
+            contorno: &v.contorno,
+            altre: &altre,
+            din: &din,
+            paese,
+            densita,
+            zona,
+        };
         if let Some(c) = Casa::progetta(&s) {
             c.disegna(liv, &s, &mut out);
         }

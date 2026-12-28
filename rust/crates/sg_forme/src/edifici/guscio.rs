@@ -122,13 +122,22 @@ impl Guscio {
         self.indici.len() / 3
     }
 
-    pub fn vertice(&mut self, p: Vec3, n: Vec3, uv: Vec2, v: &Vernice, sporco: f32, ao: f32) -> u32 {
+    pub fn vertice(
+        &mut self,
+        p: Vec3,
+        n: Vec3,
+        uv: Vec2,
+        v: &Vernice,
+        sporco: f32,
+        ao: f32,
+    ) -> u32 {
         let i = self.posizioni.len() as u32;
         self.posizioni.push(p.to_array());
         let q = |x: f32| (x.clamp(-1.0, 1.0) * 127.0).round() as i8;
         self.normali.push([q(n.x), q(n.y), q(n.z), 0]);
         self.uv.push(uv.to_array());
-        self.dati.push([v.strato as u8, v.modo as u8, otto(sporco), v.seme]);
+        self.dati
+            .push([v.strato as u8, v.modo as u8, otto(sporco), v.seme]);
         self.extra.push(v.extra);
         let [r, g, b] = chiudi_tinta(v.tinta);
         self.colori.push([r, g, b, otto(ao)]);
@@ -137,13 +146,21 @@ impl Guscio {
     }
 
     /// Quadrilatero qualunque, antiorario visto da davanti.
-    pub fn quattro(&mut self, p: [Vec3; 4], uv: [Vec2; 4], v: &Vernice, sporco: [f32; 4], ao: [f32; 4]) {
+    pub fn quattro(
+        &mut self,
+        p: [Vec3; 4],
+        uv: [Vec2; 4],
+        v: &Vernice,
+        sporco: [f32; 4],
+        ao: [f32; 4],
+    ) {
         let n = (p[2] - p[0]).cross(p[3] - p[1]).normalize_or(Vec3::Y);
         let b = self.posizioni.len() as u32;
         for k in 0..4 {
             self.vertice(p[k], n, uv[k], v, sporco[k], ao[k]);
         }
-        self.indici.extend_from_slice(&[b, b + 1, b + 2, b, b + 2, b + 3]);
+        self.indici
+            .extend_from_slice(&[b, b + 1, b + 2, b, b + 2, b + 3]);
     }
 
     /// Quadrilatero con uv in metri (u lungo a→b, v verso il basso).
@@ -168,12 +185,42 @@ impl Guscio {
     pub fn scatola(&mut self, c: Vec3, x: Vec3, y: Vec3, z: Vec3, v: &Vernice, facce: u8, ao: f32) {
         let q = |a: f32, b: f32, d: f32| c + x * a + y * b + z * d;
         let f = [
-            [q(-1., -1., 1.), q(1., -1., 1.), q(1., 1., 1.), q(-1., 1., 1.)],
-            [q(1., -1., -1.), q(-1., -1., -1.), q(-1., 1., -1.), q(1., 1., -1.)],
-            [q(1., -1., 1.), q(1., -1., -1.), q(1., 1., -1.), q(1., 1., 1.)],
-            [q(-1., -1., -1.), q(-1., -1., 1.), q(-1., 1., 1.), q(-1., 1., -1.)],
-            [q(-1., 1., 1.), q(1., 1., 1.), q(1., 1., -1.), q(-1., 1., -1.)],
-            [q(-1., -1., -1.), q(1., -1., -1.), q(1., -1., 1.), q(-1., -1., 1.)],
+            [
+                q(-1., -1., 1.),
+                q(1., -1., 1.),
+                q(1., 1., 1.),
+                q(-1., 1., 1.),
+            ],
+            [
+                q(1., -1., -1.),
+                q(-1., -1., -1.),
+                q(-1., 1., -1.),
+                q(1., 1., -1.),
+            ],
+            [
+                q(1., -1., 1.),
+                q(1., -1., -1.),
+                q(1., 1., -1.),
+                q(1., 1., 1.),
+            ],
+            [
+                q(-1., -1., -1.),
+                q(-1., -1., 1.),
+                q(-1., 1., 1.),
+                q(-1., 1., -1.),
+            ],
+            [
+                q(-1., 1., 1.),
+                q(1., 1., 1.),
+                q(1., 1., -1.),
+                q(-1., 1., -1.),
+            ],
+            [
+                q(-1., -1., -1.),
+                q(1., -1., -1.),
+                q(1., -1., 1.),
+                q(-1., -1., 1.),
+            ],
         ];
         for (i, p) in f.into_iter().enumerate() {
             if facce & (1 << i) != 0 {
@@ -198,7 +245,12 @@ impl Guscio {
         // la terna (e, f, t) è destrorsa: girando in avanti il davanti è fuori
         let dritta = e.cross(f).dot(t) > 0.0;
         for k in 0..lati {
-            let (p, q, r, s) = (base + k * 2, base + k * 2 + 2, base + k * 2 + 3, base + k * 2 + 1);
+            let (p, q, r, s) = (
+                base + k * 2,
+                base + k * 2 + 2,
+                base + k * 2 + 3,
+                base + k * 2 + 1,
+            );
             if dritta {
                 self.indici.extend_from_slice(&[p, q, r, p, r, s]);
             } else {
@@ -216,7 +268,11 @@ impl Guscio {
         let mut n = Vec3::ZERO;
         for i in 0..p.len() {
             let (a, b) = (p[i], p[(i + 1) % p.len()]);
-            n += Vec3::new((a.y - b.y) * (a.z + b.z), (a.z - b.z) * (a.x + b.x), (a.x - b.x) * (a.y + b.y));
+            n += Vec3::new(
+                (a.y - b.y) * (a.z + b.z),
+                (a.z - b.z) * (a.x + b.x),
+                (a.x - b.x) * (a.y + b.y),
+            );
         }
         let mut n = n.normalize_or(Vec3::Y);
         if n.y < 0.0 {
@@ -241,7 +297,14 @@ impl Guscio {
     }
 
     /// Lastra di vetro o insegna: gli attributi hanno il significato di `vetro.wesl`.
-    pub fn vetro(&mut self, p: [Vec3; 4], uv: [Vec2; 4], dati: [u8; 4], extra: [u8; 4], colore: [u8; 4]) {
+    pub fn vetro(
+        &mut self,
+        p: [Vec3; 4],
+        uv: [Vec2; 4],
+        dati: [u8; 4],
+        extra: [u8; 4],
+        colore: [u8; 4],
+    ) {
         let n = (p[2] - p[0]).cross(p[3] - p[1]).normalize_or(Vec3::Y);
         let q = |x: f32| (x.clamp(-1.0, 1.0) * 127.0).round() as i8;
         let b = self.posizioni.len() as u32;
@@ -254,7 +317,8 @@ impl Guscio {
             self.colori.push(colore);
             self.casa.push(self.centro);
         }
-        self.indici.extend_from_slice(&[b, b + 1, b + 2, b, b + 2, b + 3]);
+        self.indici
+            .extend_from_slice(&[b, b + 1, b + 2, b, b + 2, b + 3]);
     }
 
     pub fn unisci(&mut self, a: &Guscio) {
@@ -317,24 +381,56 @@ impl Telaio {
         self.o + self.u * s + self.n * d + Vec3::Y * y
     }
     /// Rettangolo parallelo al muro, rivolto fuori. `sporco` e `ao` = sotto e sopra.
-    pub fn piano(&self, g: &mut Guscio, s: [f32; 2], y: [f32; 2], d: f32, v: &Vernice, sporco: [f32; 2], ao: [f32; 2]) {
+    pub fn piano(
+        &self,
+        g: &mut Guscio,
+        s: [f32; 2],
+        y: [f32; 2],
+        d: f32,
+        v: &Vernice,
+        sporco: [f32; 2],
+        ao: [f32; 2],
+    ) {
         if s[1] - s[0] < 1e-3 || y[1] - y[0] < 1e-3 {
             return;
         }
         g.quattro(
-            [self.p(s[0], y[0], d), self.p(s[1], y[0], d), self.p(s[1], y[1], d), self.p(s[0], y[1], d)],
-            [Vec2::new(s[0], -y[0]), Vec2::new(s[1], -y[0]), Vec2::new(s[1], -y[1]), Vec2::new(s[0], -y[1])],
+            [
+                self.p(s[0], y[0], d),
+                self.p(s[1], y[0], d),
+                self.p(s[1], y[1], d),
+                self.p(s[0], y[1], d),
+            ],
+            [
+                Vec2::new(s[0], -y[0]),
+                Vec2::new(s[1], -y[0]),
+                Vec2::new(s[1], -y[1]),
+                Vec2::new(s[0], -y[1]),
+            ],
             v,
             [sporco[0], sporco[0], sporco[1], sporco[1]],
             [ao[0], ao[0], ao[1], ao[1]],
         );
     }
     /// Sporgenza a scatola tra le distanze `d` (facce come in [`Guscio::scatola`]: +z è fuori, +x è a destra).
-    pub fn blocco(&self, g: &mut Guscio, s: [f32; 2], y: [f32; 2], d: [f32; 2], v: &Vernice, facce: u8, ao: f32) {
+    pub fn blocco(
+        &self,
+        g: &mut Guscio,
+        s: [f32; 2],
+        y: [f32; 2],
+        d: [f32; 2],
+        v: &Vernice,
+        facce: u8,
+        ao: f32,
+    ) {
         if s[1] - s[0] < 1e-3 || y[1] - y[0] < 1e-3 {
             return;
         }
-        let c = self.p((s[0] + s[1]) / 2.0, (y[0] + y[1]) / 2.0, (d[0] + d[1]) / 2.0);
+        let c = self.p(
+            (s[0] + s[1]) / 2.0,
+            (y[0] + y[1]) / 2.0,
+            (d[0] + d[1]) / 2.0,
+        );
         g.scatola(
             c,
             self.u * ((s[1] - s[0]) / 2.0),
@@ -358,11 +454,38 @@ mod prove {
     #[test]
     fn pareti_e_blocchi_guardano_fuori() {
         // muro verso nord: da est a ovest visto da fuori (u = -x), fuori = -z
-        let t = Telaio::nuovo(Vec2::new(4.0, 0.0), Vec2::new(-1.0, 0.0), Vec2::new(0.0, -1.0));
+        let t = Telaio::nuovo(
+            Vec2::new(4.0, 0.0),
+            Vec2::new(-1.0, 0.0),
+            Vec2::new(0.0, -1.0),
+        );
         let mut g = Guscio::default();
-        t.piano(&mut g, [0.0, 4.0], [0.0, 3.0], 0.0, &Vernice::nuova(Strato::Bianco), [0.0; 2], [1.0; 2]);
-        t.blocco(&mut g, [0.0, 1.0], [0.0, 1.0], [0.0, 0.2], &Vernice::nuova(Strato::Bianco), SENZA_DIETRO, 1.0);
-        g.tubo(Vec3::ZERO, Vec3::Y * 3.0, 0.1, 6, &Vernice::nuova(Strato::Metallo), 1.0);
+        t.piano(
+            &mut g,
+            [0.0, 4.0],
+            [0.0, 3.0],
+            0.0,
+            &Vernice::nuova(Strato::Bianco),
+            [0.0; 2],
+            [1.0; 2],
+        );
+        t.blocco(
+            &mut g,
+            [0.0, 1.0],
+            [0.0, 1.0],
+            [0.0, 0.2],
+            &Vernice::nuova(Strato::Bianco),
+            SENZA_DIETRO,
+            1.0,
+        );
+        g.tubo(
+            Vec3::ZERO,
+            Vec3::Y * 3.0,
+            0.1,
+            6,
+            &Vernice::nuova(Strato::Metallo),
+            1.0,
+        );
         assert!(g.controlla().is_ok());
         assert_eq!(g.normali[0], [0, 0, -127, 0]);
         for t in g.indici.chunks(3) {

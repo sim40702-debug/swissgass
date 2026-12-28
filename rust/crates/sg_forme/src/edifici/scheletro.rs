@@ -86,8 +86,15 @@ fn area(p: &[DVec2]) -> f64 {
 }
 
 enum Evento {
-    Lato { giro: usize, nodo: usize },
-    Taglio { giro: usize, nodo: usize, contro: usize },
+    Lato {
+        giro: usize,
+        nodo: usize,
+    },
+    Taglio {
+        giro: usize,
+        nodo: usize,
+        contro: usize,
+    },
 }
 
 /// `contorno` semplice e in senso positivo (area > 0 in x, z). `vel[i]` = velocità del lato dal punto i al punto i + 1.
@@ -98,8 +105,13 @@ pub fn scheletro(contorno: &[DVec2], vel: &[f64], fermo: f64) -> Option<Scheletr
     }
     let mut c = Caso::nuovo((contorno[0].x * 100.0) as i64 as u64 ^ ((n as u64) << 40));
     let mut trema = || c.tra(-0.0016, 0.0016) as f64;
-    let p: Vec<DVec2> = contorno.iter().map(|q| *q + DVec2::new(trema(), trema())).collect();
-    let dir: Vec<DVec2> = (0..n).map(|i| (p[(i + 1) % n] - p[i]).normalize_or(DVec2::X)).collect();
+    let p: Vec<DVec2> = contorno
+        .iter()
+        .map(|q| *q + DVec2::new(trema(), trema()))
+        .collect();
+    let dir: Vec<DVec2> = (0..n)
+        .map(|i| (p[(i + 1) % n] - p[i]).normalize_or(DVec2::X))
+        .collect();
     let mut k = Conti {
         norm: dir.iter().map(|d| DVec2::new(-d.y, d.x)).collect(),
         dir,
@@ -155,9 +167,17 @@ pub fn scheletro(contorno: &[DVec2], vel: &[f64], fermo: f64) -> Option<Scheletr
                             continue;
                         }
                         let q = qui(a, t);
-                        let (s0, s1) = ((q - qui(x, t)).dot(k.dir[e]), (qui(y, t) - q).dot(k.dir[e]));
+                        let (s0, s1) =
+                            ((q - qui(x, t)).dot(k.dir[e]), (qui(y, t) - q).dot(k.dir[e]));
                         if s0 > -1e-4 && s1 > -1e-4 {
-                            primo = Some((t, Evento::Taglio { giro: gi, nodo: i, contro: j }));
+                            primo = Some((
+                                t,
+                                Evento::Taglio {
+                                    giro: gi,
+                                    nodo: i,
+                                    contro: j,
+                                },
+                            ));
                         }
                     }
                 }
@@ -334,8 +354,24 @@ mod prove {
         for r in [
             v(&[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)]),
             v(&[(0.0, 0.0), (10.0, 0.0), (3.0, 7.0)]),
-            v(&[(0.0, 0.0), (20.0, 0.0), (20.0, 8.0), (8.0, 8.0), (8.0, 18.0), (0.0, 18.0)]),
-            v(&[(0.0, 0.0), (20.0, 0.0), (20.0, 18.0), (13.0, 18.0), (13.0, 7.0), (7.0, 7.0), (7.0, 18.0), (0.0, 18.0)]),
+            v(&[
+                (0.0, 0.0),
+                (20.0, 0.0),
+                (20.0, 8.0),
+                (8.0, 8.0),
+                (8.0, 18.0),
+                (0.0, 18.0),
+            ]),
+            v(&[
+                (0.0, 0.0),
+                (20.0, 0.0),
+                (20.0, 18.0),
+                (13.0, 18.0),
+                (13.0, 7.0),
+                (7.0, 7.0),
+                (7.0, 18.0),
+                (0.0, 18.0),
+            ]),
         ] {
             let s = scheletro(&r, &vec![1.0; r.len()], f64::INFINITY).unwrap();
             assert_eq!(s.falde.len(), r.len());

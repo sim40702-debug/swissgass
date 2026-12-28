@@ -1,5 +1,6 @@
 // Lettura della tavola delle insegne.
 import package::shaders::mondo::fermo;
+import package::shaders::case::soglia;
 
 @group(3) @binding(10) var tavola: texture_2d<f32>;
 
@@ -15,7 +16,7 @@ fn lettera(n: u32, uv: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> f32 {
 }
 
 /// Le insegne a lettere staccate lasciano vedere il muro.
-fn fuori_lettera(uv: vec2<f32>, dati: vec4<u32>, dx: vec2<f32>, dy: vec2<f32>) -> bool {
+fn fuori_lettera(uv: vec2<f32>, dati: vec4<u32>, dx: vec2<f32>, dy: vec2<f32>, pixel: vec2<f32>) -> bool {
     if dati.x != 10u || dati.z == 0u { return false; }
-    return lettera(dati.y, uv, dx, dy) < 0.4;
+    return lettera(dati.y, uv, dx, dy) < mix(0.12, 0.88, soglia(pixel, 31.0));
 }
