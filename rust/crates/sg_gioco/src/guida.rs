@@ -40,12 +40,15 @@ pub struct SuoloVivo {
     pub attese: u32,
 }
 
+/// La regola di appoggio di Locarno (la moto sta sull'asfalto che si vede) anche nelle altre regioni. Nella 0.18.0 non era
+/// così: fuori da Locarno le ruote in salita stanno a scala, con salti fino a due metri. Cambia la guida: si accende solo
+/// con il consenso di chi gioca (vedi `docs/DECISIONI.md`).
+const APPOGGIO_PRECISO_OVUNQUE: bool = false;
+
 impl Default for SuoloVivo {
     fn default() -> Self {
         let mut suolo = SuoloMondo::new();
-        // il mondo è uno solo: la regola di appoggio di Locarno (la moto sta sull'asfalto che si vede) vale dappertutto.
-        // Nella 0.18.0 fuori da Locarno le ruote in salita stavano a scala, con salti fino a due metri.
-        suolo.imposta_appoggio_preciso(true);
+        suolo.imposta_appoggio_preciso(APPOGGIO_PRECISO_OVUNQUE);
         Self {
             suolo,
             caricati: HashSet::new(),
