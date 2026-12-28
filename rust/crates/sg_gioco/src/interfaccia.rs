@@ -124,7 +124,7 @@ fn esegui(
                     .and_then(|m| metti_su_strada(&mut guida, &mut suolo, m, *x, *z));
                 if messo.is_some() {
                     // lontano da prima: la telecamera ci va di colpo
-                    inq.occhio = DVec3::ZERO;
+                    inq.riparti = true;
                 } else {
                     avvisi.di("Qui vicino non ci sono strade");
                 }
@@ -283,7 +283,7 @@ fn telecamera_garage(
         if *prima {
             *prima = false;
             inq.segue = true;
-            inq.occhio = DVec3::ZERO;
+            inq.riparti = true;
         }
         return;
     }

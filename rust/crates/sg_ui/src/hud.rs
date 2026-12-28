@@ -773,7 +773,7 @@ pub(crate) fn avvisi(
     if foto.pulita || a.coda.is_empty() && vivi.is_empty() {
         return;
     }
-    let dt = tempo.delta_secs().min(0.05);
+    let dt = tempo.delta_secs().min(0.25);
     for v in &mut a.bypass_change_detection().coda {
         v.1 += dt;
     }

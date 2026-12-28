@@ -298,7 +298,14 @@ fn racconta_scelte(
     schermo: Res<Schermo>,
     mut avvisi: ResMut<Avvisi>,
     mut prima: Local<Option<(f32, f32)>>,
+    mut in_foto: Local<bool>,
 ) {
+    // uscendo dalla modalità foto torna l'ora di prima: non è una novità da raccontare
+    if schermo.pagina() == Pagina::Foto || std::mem::take(&mut *in_foto) {
+        *in_foto = schermo.pagina() == Pagina::Foto;
+        *prima = Some((Voce::Muto.leggi(&scelte.0), Voce::Ora.leggi(&scelte.0)));
+        return;
+    }
     let v = (Voce::Muto.leggi(&scelte.0), Voce::Ora.leggi(&scelte.0));
     if let Some(p) = *prima
         && schermo.in_guida()

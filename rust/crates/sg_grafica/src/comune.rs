@@ -118,6 +118,13 @@ impl CodaScritture {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .push_back(s);
     }
+    /// Passa davanti a tutte (il cielo: deve arrivare insieme alla sua esposizione) e sostituisce quella uguale non ancora
+    /// partita.
+    pub fn metti_davanti(&self, s: Scrittura) {
+        let mut c = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        c.retain(|v| (v.immagine, v.strato, v.livello) != (s.immagine, s.strato, s.livello));
+        c.push_front(s);
+    }
     pub fn vuota(&self) -> bool {
         self.0
             .lock()
@@ -407,7 +414,7 @@ fn aggiorna_ambiente(
                 dati.extend_from_slice(&f16::from_f32(v.min(60000.0)).to_le_bytes());
             }
         }
-        coda.metti(Scrittura {
+        coda.metti_davanti(Scrittura {
             immagine: comune.cielo.id(),
             strato: 0,
             livello: 0,

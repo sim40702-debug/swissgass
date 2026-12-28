@@ -4,7 +4,7 @@
 use crate::guida::{Guida, SuoloVivo};
 use crate::interfaccia::Ponte;
 use crate::occhio::{Inquadratura, Vista};
-use crate::qualita::QualitaFoto;
+use crate::qualita::{CieloSubito, QualitaFoto};
 use bevy::camera::RenderTarget;
 use bevy::input::gamepad::{Gamepad, GamepadButton};
 use bevy::math::DVec3;
@@ -14,7 +14,7 @@ use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured};
 use bevy::window::{PrimaryWindow, WindowRef};
 use sg_dati::impostazioni::Partita;
 use sg_fisica::Suolo;
-use sg_grafica::ambiente::Volta;
+use sg_grafica::ambiente::{Ambiente, Volta};
 use sg_grafica::comune::InCompilazione;
 use sg_grafica::fuoco::{Fuoco, campo, focale_di};
 use sg_grafica::temporale::Temporale;
@@ -31,6 +31,8 @@ use std::path::{Path, PathBuf};
 pub const FOTOGRAMMI: u32 = 64;
 /// Secondi di quiete prima di cominciare a rifinire.
 const QUIETE: f32 = 0.25;
+/// Secondi al massimo che si aspetta il mondo che arriva.
+const PAZIENZA: f32 = 10.0;
 /// Metri al secondo, e con Maiusc.
 const PASSO: f64 = 3.5;
 const VELOCE: f64 = 28.0;
@@ -64,7 +66,7 @@ struct Chiave {
     guarda: DVec3,
     su: Vec3,
     fov: f32,
-    cielo: u32,
+    cielo: (u32, i32),
     lente: (f32, f32),
 }
 
@@ -79,6 +81,9 @@ struct Studio {
     lavori: usize,
     chiave: Option<Chiave>,
     fermo: f32,
+    quieti: u32,
+    /// Secondi passati ad aspettare che il mondo finisca di arrivare.
+    attesa: f32,
     contati: u32,
     scatto: Scatto,
     misura_attesa: f32,
@@ -201,7 +206,7 @@ fn vola(
     mut raggi: ResMut<Raggi>,
     mut scelte: ResMut<Scelte>,
     mut inq: ResMut<Inquadratura>,
-    mut stato: ResMut<StatoFoto>,
+    (mut stato, mut subito): (ResMut<StatoFoto>, ResMut<CieloSubito>),
     mut s: ResMut<Studio>,
 ) {
     let s = &mut *s;
@@ -229,13 +234,14 @@ fn vola(
             raggi.lavori = s.lavori;
             if let Some((p, l)) = s.prima.take() {
                 // ora e meteo scelti per la foto non restano nella partita
+                subito.0 = scelte.0.partita != p;
                 scelte.0.partita.ora = p.ora;
                 scelte.0.partita.meteo = p.meteo;
                 scelte.0.partita.ciclo = p.ciclo;
                 scelte.0.grafica.luminosita = l;
             }
             inq.segue = true;
-            inq.occhio = DVec3::ZERO;
+            inq.riparti = true;
             *stato = StatoFoto::default();
         }
     }
@@ -348,7 +354,7 @@ fn rifinisci(
     tempo: Res<Time<Real>>,
     scelte: Res<Scelte>,
     inq: Res<Inquadratura>,
-    volta: Res<Volta>,
+    (volta, amb): (Res<Volta>, Res<Ambiente>),
     (mondo, mappe, acque, case, compila): (
         Res<Mondo>,
         Res<sg_mondo::mappe::MappeVive>,
@@ -385,23 +391,31 @@ fn rifinisci(
         guarda: inq.guarda,
         su: inq.su,
         fov: inq.fov,
-        cielo: volta.versione,
+        cielo: (volta.versione, (amb.ev * 200.0) as i32),
         lente: (f.apertura, distanza),
     };
     // il mondo sta ancora arrivando: sommare adesso lascerebbe fantasmi
-    let quieto = mondo.pronto()
+    let quieto = volta.a_posto(&amb)
+        && mondo.pronto()
         && mappe.pronte()
         && acque.pronte()
         && case.pronte()
         && compila.quanti() == 0;
-    if s.chiave.as_ref() != Some(&k) || scelte.is_changed() || !quieto {
+    let dt = tempo.delta_secs().min(0.2);
+    if s.chiave.as_ref() != Some(&k) || scelte.is_changed() {
         s.chiave = Some(k);
         s.fermo = 0.0;
+        s.quieti = 0;
         s.contati = 0;
+        s.attesa = 0.0;
+    } else if quieto || s.attesa > PAZIENZA || s.contati > 0 {
+        // quello che arriva a rifinitura cominciata è lontano: non vale la pena ricominciare
+        s.fermo += dt;
+        s.quieti += 1;
     } else {
-        s.fermo += tempo.delta_secs().min(0.2);
+        s.attesa += dt;
     }
-    let fermo = s.fermo >= QUIETE || matches!(s.scatto, Scatto::Doppia { .. });
+    let fermo = s.fermo >= QUIETE && s.quieti > 4 || matches!(s.scatto, Scatto::Doppia { .. });
     if qualita.0 != fermo {
         qualita.0 = fermo;
     } else if fermo {
@@ -605,7 +619,29 @@ fn scatta(
                     .entity(occhio)
                     .remove::<IsDefaultUiCamera>()
                     .insert(RenderTarget::Image(i.clone().into()));
-                let schermo = commands.spawn((Camera2d, IsDefaultUiCamera)).id();
+                let schermo = commands
+                    .spawn((
+                        Camera2d,
+                        IsDefaultUiCamera,
+                        Camera {
+                            order: 1,
+                            clear_color: ClearColorConfig::Custom(Color::BLACK),
+                            ..default()
+                        },
+                    ))
+                    .id();
+                // intanto sotto il pannello si vede l'immagine che si forma
+                commands.spawn((
+                    Anteprima,
+                    ImageNode::new(i.clone()),
+                    Node {
+                        position_type: PositionType::Absolute,
+                        width: percent(100),
+                        height: percent(100),
+                        ..default()
+                    },
+                    GlobalZIndex(-100),
+                ));
                 s.contati = 0;
                 s.scatto = Scatto::Doppia {
                     immagine: i,
@@ -649,11 +685,15 @@ fn scatta(
     }
 }
 
+/// L'immagine doppia che si forma, mostrata nella finestra.
+#[derive(Component)]
+struct Anteprima;
+
 /// Telecamera da riportare sulla finestra tra qualche fotogramma.
 #[derive(Resource, Default)]
 struct DaRimettere(Option<(Entity, Entity, u8)>);
 
-fn rimetti(mut r: ResMut<DaRimettere>, mut commands: Commands) {
+fn rimetti(mut r: ResMut<DaRimettere>, anteprime: Query<Entity, With<Anteprima>>, mut commands: Commands) {
     let Some((occhio, schermo, n)) = r.0 else {
         return;
     };
@@ -663,9 +703,21 @@ fn rimetti(mut r: ResMut<DaRimettere>, mut commands: Commands) {
     }
     r.0 = None;
     commands.entity(schermo).despawn();
+    for a in &anteprime {
+        commands.entity(a).despawn();
+    }
     commands
         .entity(occhio)
         .insert((RenderTarget::Window(WindowRef::Primary), IsDefaultUiCamera));
+}
+
+/// Il percorso come lo si legge volentieri: dalla cartella personale in giù.
+fn breve(f: &Path) -> String {
+    ["HOME", "USERPROFILE"]
+        .iter()
+        .filter_map(std::env::var_os)
+        .find_map(|c| f.strip_prefix(c).ok().map(|p| p.display().to_string()))
+        .unwrap_or_else(|| f.display().to_string())
 }
 
 /// Dice com'è andata e rimette il pannello.
@@ -685,7 +737,7 @@ fn conferma(
         match r {
             Ok(f) => {
                 info!("fotografia: {}", f.display());
-                avvisi.di(format!("Salvata: {}", f.display()));
+                avvisi.di(format!("Salvata: {}", breve(&f)));
             }
             Err(e) => {
                 error!("fotografia non salvata: {e}");
