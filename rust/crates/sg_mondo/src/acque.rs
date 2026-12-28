@@ -48,6 +48,13 @@ impl Acque {
     }
 }
 
+/// Quanto dura preparare l'acqua di una regione, e quanti triangoli sono (per le prove).
+pub fn misura(mag: &Magazzino, r: &RegioneViva) -> (f32, usize) {
+    let t = std::time::Instant::now();
+    let v = prepara(mag, r);
+    (t.elapsed().as_secs_f32(), v.iter().map(|p| p.acqua.indici.len() / 3).sum())
+}
+
 fn prepara(mag: &Magazzino, r: &RegioneViva) -> Vec<Pronta> {
     let reg = &r.regione;
     let larga = mag.larga();
@@ -123,6 +130,7 @@ fn aggiorna(
     mat: Option<Res<Materiali>>,
     radice: Res<Radice>,
     occhio: Res<PosizioneOcchio>,
+    raggi: Res<crate::pezzi::Raggi>,
     mut acque: ResMut<Acque>,
     mut forme: ResMut<Assets<Mesh>>,
     mut visibili: Query<&mut Visibility>,
@@ -150,7 +158,8 @@ fn aggiorna(
             }
         });
     }
-    let mut posti = PER_FOTOGRAMMA;
+    // al caricamento iniziale e nelle fotografie se ne possono mettere di più
+    let mut posti = PER_FOTOGRAMMA.max(raggi.per_fotogramma);
     for b in acque.regioni.values_mut() {
         if let Some(t) = &mut b.lavoro
             && let Some(v) = block_on(poll_once(t))
