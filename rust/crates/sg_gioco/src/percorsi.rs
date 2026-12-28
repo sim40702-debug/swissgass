@@ -36,6 +36,16 @@ pub fn dati() -> PathBuf {
     cerca("SG_DATI", "dati")
 }
 
+/// Le cartelle da cui si legge il mondo: quella installata, poi quella delle regioni scaricate, che vince. Con `SG_DATI`
+/// (sviluppo, fotografie) vale solo quella.
+pub fn cartelle_dati() -> Vec<PathBuf> {
+    let mut v = vec![dati()];
+    if std::env::var_os("SG_DATI").is_none() {
+        v.push(sg_dati::impostazioni::cartella_scaricate());
+    }
+    v
+}
+
 /// Materiali, modelli, suoni.
 pub fn risorse() -> PathBuf {
     cerca("SG_RISORSE", "risorse")

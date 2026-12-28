@@ -3,7 +3,7 @@
 
 use ab_glyph::{Font, FontRef, Glyph, PxScale, ScaleFont, point};
 use bevy::math::Vec2;
-use sg_forme::arredo::tavola::{Faccia, LATO};
+use sg_forme::arredo::tavola::{Faccia, LATO, LETTERE, MAIUSCOLA, RIGA_LETTERE, lettera};
 use std::f32::consts::{PI, TAU};
 
 type Colore = u32;
@@ -359,12 +359,6 @@ fn disegna(t: &mut Tela, f: Faccia) {
             );
         }
     };
-    let paese = |t: &mut Tela, nome: &str| {
-        t.fondo(BIANCO);
-        t.scheda(0.04, 0.04, l - 0.04, 0.96, 0.06, BLU);
-        t.testo(nome, l / 2.0, 0.42, 0.3, 0, BIANCO, l * 0.86, false);
-        t.testo("TI", l / 2.0, 0.78, 0.15, 0, BIANCO, 1.0, false);
-    };
     let insegna = |t: &mut Tela, sfondo: Colore, testo: Colore, s: &str| {
         t.fondo(sfondo);
         t.scritta(s, l / 2.0, 0.5, 0.44, 0, testo);
@@ -577,14 +571,29 @@ fn disegna(t: &mut Tela, f: Faccia) {
         F::DirOrselina => direzione(t, BIANCO, NERO, &["Orselina", "Cardada"], 0.0),
         F::DirBellinzona => direzione(t, BLU, BIANCO, &["Bellinzona", "Minusio"], 1.0),
         F::DirPosteggi => direzione(t, BLU, BIANCO, &["P  Posteggi"], -1.0),
-        F::PaeseLocarno => paese(t, "Locarno"),
-        F::PaeseMuralto => paese(t, "Muralto"),
-        F::PaeseMinusio => paese(t, "Minusio"),
-        F::PaeseOrselina => paese(t, "Orselina"),
-        F::PaeseLosone => paese(t, "Losone"),
-        F::PaeseAscona => paese(t, "Ascona"),
-        F::PaeseTenero => paese(t, "Tenero"),
-        F::PaeseBrione => paese(t, "Brione"),
+        F::Paese => {
+            t.fondo(BIANCO);
+            t.scheda(0.04, 0.04, l - 0.04, 0.96, 0.06, BLU);
+        }
+        F::Alfabeto => {
+            t.fondo(BLU);
+            for (c, _) in LETTERE {
+                if let Some(r) = lettera(*c) {
+                    t.r = r.map(|k| k as f32);
+                    let alta = MAIUSCOLA / RIGA_LETTERE as f32;
+                    t.testo(
+                        &c.to_string(),
+                        t.r[2] / t.r[3] / 2.0,
+                        0.5,
+                        alta,
+                        0,
+                        BIANCO,
+                        9.0,
+                        false,
+                    );
+                }
+            }
+        }
         F::Manifesto0 => {
             t.sfuma(0.0, 0.55, 0x3f86b8, 0xd8e8ea);
             t.monti(0.56, 0.24, 1.0, 0x5d7f93);
@@ -1291,6 +1300,38 @@ pub fn bc1(p: &[u8], n: usize) -> Vec<u8> {
 #[cfg(test)]
 mod prove {
     use super::*;
+
+    /// Le larghezze scritte in `sg_forme` sono quelle del carattere vero.
+    #[test]
+    fn lettere_larghe_il_giusto() {
+        let testo = " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzàèéìòùôü'()-.";
+        let mut t = Tela {
+            p: vec![0; LATO * LATO * 4],
+            r: [0.0, 0.0, 64.0, 64.0],
+            f: FontRef::try_from_slice(include_bytes!("../caratteri/InterDisplay-Bold.otf"))
+                .unwrap(),
+            s: FontRef::try_from_slice(include_bytes!("../caratteri/LiberationSerif-Bold.ttf"))
+                .unwrap(),
+        };
+        let vere: Vec<(char, usize)> = testo
+            .chars()
+            .skip(1)
+            .map(|c| {
+                let l = t.testo(
+                    &c.to_string(),
+                    0.0,
+                    0.5,
+                    MAIUSCOLA / 64.0,
+                    -1,
+                    BIANCO,
+                    9.0,
+                    false,
+                );
+                (c, (l * RIGA_LETTERE as f32).round() as usize)
+            })
+            .collect();
+        assert_eq!(LETTERE, vere);
+    }
 
     #[test]
     fn ogni_figura_e_disegnata() {

@@ -26,6 +26,8 @@ pub struct MappeVive {
     lavori: Vec<Task<Option<(IdTassello, Vec<Scrittura>)>>>,
     vicina: Finestra,
     lontana: Finestra,
+    /// [`Magazzino::confini`] all'ultimo controllo.
+    confini: u32,
     /// Strato attuale (0 o 1) e avanzamento del passaggio.
     strato: usize,
     miscela: f32,
@@ -343,6 +345,7 @@ fn aggiorna(
     mut gpu: ResMut<AmbienteGpu>,
     mut primo: Local<bool>,
 ) {
+    let _orologio = crate::Orologio::di("mappe");
     let (Some(mag), Some(comune), Some(mappe)) = (mag, comune, mappe) else {
         return;
     };
@@ -359,6 +362,11 @@ fn aggiorna(
     let bacino = AsyncComputeTaskPool::get();
 
     // --- foto e maschere: 8 x 8 tasselli attorno
+    // una regione aggiunta adesso porta tasselli che prima non c'erano: quelli segnati vuoti si riguardano
+    if vive.confini != mag.confini() && vive.lavori.is_empty() {
+        vive.confini = mag.confini();
+        vive.riquadri.retain(|_, q| q.1 || !mag.esiste(q.0));
+    }
     let centro = IdTassello::che_contiene(o.x - 250.0, o.z - 250.0);
     let mezza = RIQUADRI as i32 / 2;
     let mut finiti = Vec::new();

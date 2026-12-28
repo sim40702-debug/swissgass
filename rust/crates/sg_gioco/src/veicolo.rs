@@ -594,14 +594,14 @@ fn posa_pilota(
             nuove.insert(kc, gc);
             let spalla = Vec3::from((gc * br.locale.compute_affine()).translation);
             let mano = gira(Vec3::from(ma.riposo.translation));
-            // gomiti larghi, da supermotard
+            // gomiti sciolti: un poco in fuori e verso il basso
             let (r1, r2) = due_ossa(
                 br,
                 av,
                 ma,
                 spalla,
                 mano,
-                Vec3::new(segno * 0.8, -0.05, 0.35),
+                Vec3::new(segno * 0.55, -0.62, 0.30),
             );
             let a1 = Affine3A::from_rotation_translation(r1, spalla);
             let gomito = Vec3::from((a1 * av.locale.compute_affine()).translation);

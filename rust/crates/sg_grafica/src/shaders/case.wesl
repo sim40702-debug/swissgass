@@ -67,7 +67,8 @@ fn metti(v: Entra) -> Posto {
     o.p = mesh_functions::mesh_position_local_to_world(m, vec4(v.posizione, 1.0)).xyz;
     @if(!PREPASS_PIPELINE || MOTION_VECTOR_PREPASS) {
         // neve sulle sporgenze: cresce con quella caduta, sparisce del tutto quando non c'è
-        if v.dati.y == 11u {
+        // anche lo strato deve essere neve: nei vetri `dati.y` è il numero dell'insegna o la merce, e può valere 11
+        if v.dati.x == 32u && v.dati.y == 11u {
             let y = o.p.y + amb.origine.y;
             let c = max(amb.suolo.z * smoothstep(-90.0, 60.0, y - amb.suolo.w), smoothstep(-60.0, 220.0, y - amb.nuvole.w));
             o.giu = f32(v.extra.x) * 0.01 * (1.0 - c);

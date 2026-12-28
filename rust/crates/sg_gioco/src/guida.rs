@@ -333,6 +333,7 @@ fn avanza(
     mut suolo: ResMut<SuoloVivo>,
     ostacoli: Option<Res<Ostacoli>>,
 ) {
+    let _orologio = sg_mondo::Orologio::di("fisica");
     let Some(mag) = mag else { return };
     if !guida.attiva {
         return;

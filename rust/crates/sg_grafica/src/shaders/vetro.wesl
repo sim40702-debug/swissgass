@@ -312,6 +312,19 @@ fn fragment(in: Passa) -> @location(0) vec4<f32> {
             // il sole che entra: una macchia chiara dove colpisce
         } else {
             dentro = e_giorno * 0.09 + accesa * espo * 0.42;
+            if tipo == VETRINA {
+                // interno piatto: la merce dell'insegna davanti a una parete scura, senza seguire lo sguardo
+                let h = sill + q.y;
+                let parete = mix(vec3(0.3, 0.22, 0.15), vec3(0.42, 0.4, 0.36), caso(seme >> 1u, 1u));
+                var luce_ = 0.25 + 0.35 * smoothstep(0.6, 2.6, h);
+                var c = parete;
+                if vista < 70.0 {
+                    let e = esposto(vec2(sx + q.x, h), merce, seme >> 1u, px);
+                    c = mix(parete, min(e.c, vec3(1.0)), e.a);
+                    luce_ = mix(luce_, 0.75, e.a);
+                }
+                dentro = c * luce_ * (e_giorno * 0.4 + accesa * espo * 1.25);
+            }
         }
         // --- tende: ai lati, o velo intero
         let ct = caso(seme, 11u);

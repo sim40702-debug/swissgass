@@ -11,7 +11,7 @@ versione=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 copia_risorse() {   # $1 = cartella che contiene dati/ e risorse/
   mkdir -p "$1/dati" "$1/risorse"
   cp dati/R_2696_1106.sgr dati/orizzonte.sgo "$1/dati/"
-  cp -R risorse/moto risorse/auto risorse/natura.sgn risorse/cantone.json "$1/risorse/"
+  cp -R risorse/moto risorse/auto risorse/vita risorse/natura.sgn risorse/cantone.json "$1/risorse/"
   # materiali a 512 punti: quelli da 1024 si scaricano a parte
   cp risorse/materiali_base.sgm "$1/risorse/"
   cp ASSET_LICENZE.md "$1/LICENZE.md"

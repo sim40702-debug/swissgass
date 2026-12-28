@@ -537,6 +537,7 @@ pub fn alberi(mag: &Magazzino, id: IdTassello) -> Option<Mazzo> {
     let mut cesto = Cesto::nuovo(ax - ORLO, az - ORLO);
     bosco(&s, &mut cesto, ax, az);
     singoli(&s, &t, &mut cesto, ax, az);
+    cedro(&s, &mut cesto, id);
     paese(&s, &mut cesto, id);
     riva(&s, &mut cesto, id);
     Some(cesto.mazzo(62.5))
@@ -736,6 +737,32 @@ fn riva(s: &Suolo, cesto: &mut Cesto, id: IdTassello) {
 }
 
 /// Alberi mappati uno per uno.
+/// Il cedro accanto al binario 1 della stazione di Locarno: misurato, la cima sta a 234,4 m.
+const CEDRO: (f64, f64, f64) = (1329.4, -331.6, 234.4);
+
+fn cedro(s: &Suolo, cesto: &mut Cesto, id: IdTassello) {
+    let (x, z, cima) = CEDRO;
+    if s.reg().stazione.is_none() || IdTassello::che_contiene(x, z) != id {
+        return;
+    }
+    let Some(y) = s.quota(x, z) else { return };
+    let mut c = Caso::nuovo(30);
+    let alto = Famiglia::tutte()
+        .get(Famiglia::di(Specie::Cedro, 0) as usize)
+        .map_or(29.0, |f| f64::from(f.altezza));
+    let scala = ((cima - y) / alto).clamp(0.7, 1.3) as f32;
+    cesto.gira(
+        Specie::Cedro,
+        0,
+        DVec3::new(x, y - 0.1, z),
+        0.0,
+        scala,
+        1.0,
+        0.4,
+        &mut c,
+    );
+}
+
 fn singoli(s: &Suolo, t: &TasselloVivo, cesto: &mut Cesto, ax: f64, az: f64) {
     for a in &t.dati.alberi {
         let (x, z) = (ax + a.x as f64 / 100.0, az + a.z as f64 / 100.0);

@@ -1317,6 +1317,71 @@ mod prove {
     }
 
     #[test]
+    fn lo_shader_non_scambia_vetri_e_insegne_per_neve() {
+        // muri, neve e vetri usano lo stesso vertice (`case.wesl`): solo la neve si abbassa quando non nevica
+        let neve = |d: &[u8; 4]| d[0] == Strato::Neve as u8 && d[1] == Modo::Neve as u8;
+        let shader = include_str!("../../../sg_grafica/src/shaders/case.wesl");
+        let riga = format!(
+            "if v.dati.x == {}u && v.dati.y == {}u {{",
+            Strato::Neve as u8,
+            Modo::Neve as u8
+        );
+        assert!(
+            shader.contains(&riga),
+            "case.wesl riconosce la neve in un altro modo"
+        );
+        let din = Dintorni {
+            strada: &|_, _| Some(2.0),
+            ..deserto()
+        };
+        let paesi = Paesi::nuovi(&[]);
+        let (mut insegne, mut undici) = (0, 0);
+        for id in 0..400 {
+            let e = Edificio {
+                id,
+                base: -0.5,
+                cima: 13.0,
+                tegole: true,
+                ..Default::default()
+            };
+            let c = quadro(0.0, 0.0, 22.0, 14.0);
+            let s = Sito {
+                dati: &e,
+                contorno: &c,
+                altre: &[],
+                din: &din,
+                paese: paesi.qui(0.0, 0.0),
+                densita: 0.4,
+                zona: 2,
+                monumento: None,
+            };
+            let Some(casa) = Casa::progetta(&s) else {
+                continue;
+            };
+            for liv in [Livello::Vicino, Livello::Medio] {
+                let mut u = Uscita::default();
+                casa.disegna(liv, &s, &mut u);
+                assert!(u.vetri.dati.iter().all(|d| !neve(d)));
+                assert!(u.neve.dati.iter().all(neve));
+                insegne += u
+                    .vetri
+                    .dati
+                    .iter()
+                    .filter(|d| d[0] == insegne::TIPO_INSEGNA)
+                    .count();
+                undici += u
+                    .vetri
+                    .dati
+                    .iter()
+                    .filter(|d| d[1] == Modo::Neve as u8)
+                    .count();
+            }
+        }
+        // la prova conta solo se il caso che sbagliava c'è davvero
+        assert!(insegne > 0 && undici > 0, "{insegne} {undici}");
+    }
+
+    #[test]
     fn sotto_il_portico_si_passa() {
         // lato 2 = sud (z = 12), pavimento a 0,1: gli archi devono lasciare libere le campate della fisica
         let e = Edificio {

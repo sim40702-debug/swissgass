@@ -1,6 +1,23 @@
 {
  "inquadrature": [
   {
+   "id": "bordo_solo",
+   "nome": "Con la sola regione di Locarno: dove finisce il suo bordo da 1 km (x = 9000)",
+   "x": 8700,
+   "z": -900,
+   "ora": 14,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": -160,
+    "dy": 60,
+    "dz": 40,
+    "gx": 500,
+    "gy": -40,
+    "gz": -60
+   }
+  },
+  {
    "id": "confine_strada",
    "nome": "Il confine tra due regioni sulla cantonale (x = 8000)",
    "x": 7990,
@@ -1303,72 +1320,110 @@
    }
   },
   {
-   "id": "marciapiede_giunto",
-   "nome": "Marciapiedi dove due tronconi di strada si toccano, sul lungolago",
-   "x": 1222,
-   "z": 22,
+   "id": "cartello_muralto",
+   "nome": "Ingresso di Muralto",
+   "x": 1187.6,
+   "z": -123.8,
    "ora": 16,
    "meteo": "sereno",
    "cam": {
-    "assoluto": true,
-    "dx": 4,
-    "dy": 5,
-    "dz": 14,
-    "gx": -6,
-    "gy": -1,
-    "gz": -18
+    "mondo": true,
+    "dx": 1187.6,
+    "dy": 198.8,
+    "dz": -123.8,
+    "gx": 1185.2,
+    "gy": 198.9,
+    "gz": -128.9
    }
   },
   {
-   "id": "incrocio_ciseri",
-   "nome": "Lungolago e Via Ciseri: marciapiedi che girano l'angolo e base del palazzo",
-   "x": 1204,
-   "z": -30,
-   "ora": 16,
+   "id": "cartello_lungo",
+   "nome": "Ingresso di un paese con il nome lungo",
+   "x": 4934.3,
+   "z": -1520.7,
+   "ora": 12,
    "meteo": "sereno",
    "cam": {
-    "assoluto": true,
-    "dx": 5,
-    "dy": 5,
-    "dz": 16,
-    "gx": -8,
-    "gy": -1,
-    "gz": -8
+    "mondo": true,
+    "dx": 4934.3,
+    "dy": 266.0,
+    "dz": -1520.7,
+    "gx": 4929.9,
+    "gy": 266.0,
+    "gz": -1518.6
    }
   },
   {
-   "id": "base_palazzo",
-   "nome": "Base del palazzo sul lungolago",
-   "x": 1200,
-   "z": -45,
-   "ora": 16,
+   "id": "diga_valle",
+   "nome": "Diga di Contra dalla valle",
+   "x": 4700,
+   "z": -2600,
+   "ora": 13,
    "meteo": "sereno",
    "cam": {
-    "assoluto": true,
-    "dx": 1,
-    "dy": 2.2,
-    "dz": 6,
-    "gx": -14,
-    "gy": 0,
-    "gz": -22
+    "mondo": true,
+    "dx": 4700,
+    "dy": 400,
+    "dz": -2600,
+    "gx": 4820,
+    "gy": 370,
+    "gz": -3080
    }
   },
   {
-   "id": "rotonda",
-   "nome": "Rotonda con l'isola erbosa, isole spartitraffico e triangoli di precedenza",
-   "x": -1514.5,
-   "z": 502.5,
+   "id": "diga_lago",
+   "nome": "Diga di Contra dal lago",
+   "x": 4640,
+   "z": -3230,
+   "ora": 13,
+   "meteo": "sereno",
+   "cam": {
+    "mondo": true,
+    "dx": 4640,
+    "dy": 520,
+    "dz": -3230,
+    "gx": 4830,
+    "gy": 450,
+    "gz": -3080
+   }
+  },
+  {
+   "id": "cedro_stazione",
+   "nome": "Il cedro accanto al binario 1",
+   "x": 1296,
+   "z": -300,
    "ora": 15,
    "meteo": "sereno",
    "cam": {
-    "assoluto": true,
-    "dx": -14,
-    "dy": 7,
-    "dz": 24,
-    "gx": -11,
-    "gy": 0,
-    "gz": 0
+    "mondo": true,
+    "dx": 1296,
+    "dy": 206.5,
+    "dz": -300,
+    "gx": 1328,
+    "gy": 218,
+    "gz": -331
    }
-  }
+  },
+  {
+   "id": "cabina_notte",
+   "nome": "Cabina della funivia di notte",
+   "x": 520,
+   "z": -745,
+   "ora": 20.3,
+   "meteo": "sereno",
+   "cam": {
+    "mondo": true,
+    "dx": 522,
+    "dy": 386,
+    "dz": -740,
+    "gx": 501,
+    "gy": 393,
+    "gz": -745
+   }
+  },
+  {"id": "marciapiede_giunto", "nome": "Marciapiedi dove due tronconi di strada si toccano, sul lungolago", "x": 1222, "z": 22, "ora": 16, "meteo": "sereno", "cam": {"assoluto": true, "dx": 4, "dy": 5, "dz": 14, "gx": -6, "gy": -1, "gz": -18}},
+  {"id": "incrocio_ciseri", "nome": "Lungolago e Via Ciseri: marciapiedi che girano l'angolo e base del palazzo", "x": 1204, "z": -30, "ora": 16, "meteo": "sereno", "cam": {"assoluto": true, "dx": 5, "dy": 5, "dz": 16, "gx": -8, "gy": -1, "gz": -8}},
+  {"id": "base_palazzo", "nome": "Base del palazzo sul lungolago", "x": 1200, "z": -45, "ora": 16, "meteo": "sereno", "cam": {"assoluto": true, "dx": 1, "dy": 2.2, "dz": 6, "gx": -14, "gy": 0, "gz": -22}},
+  {"id": "rotonda", "nome": "Rotonda con l'isola erbosa, isole spartitraffico e triangoli di precedenza", "x": -1514.5, "z": 502.5, "ora": 15, "meteo": "sereno", "cam": {"assoluto": true, "dx": -14, "dy": 7, "dz": 24, "gx": -11, "gy": 0, "gz": 0}}
  ]
 }

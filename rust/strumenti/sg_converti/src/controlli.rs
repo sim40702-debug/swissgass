@@ -254,10 +254,19 @@ fn controlla_tasselli(r: &mut Rapporto, g: &Regione, tasselli: &[(IdTassello, bo
     let attesi = tasselli_in(g.area);
     let presenti: std::collections::HashSet<_> = tasselli.iter().map(|t| t.0).collect();
     r.conta(
-        "tasselli mancanti",
-        attesi.iter().filter(|id| !presenti.contains(id)).count(),
+        "tasselli del cuore mancanti",
+        attesi
+            .iter()
+            .filter(|id| nel_cuore(**id, g.cuore) && !presenti.contains(id))
+            .count(),
         None,
     );
+    let senza = attesi.iter().filter(|id| !presenti.contains(id)).count();
+    if senza > 0 {
+        r.dico(format!(
+            "pacchetto ridotto: {senza} tasselli di margine non ci sono (li portano le regioni vicine)"
+        ));
+    }
     r.conta(
         "tasselli in più",
         presenti.len().saturating_sub(attesi.len()),
@@ -355,7 +364,10 @@ pub fn verifica(percorso: &Path) -> Result<bool> {
         esempio,
     );
     let buchi = terreno.quote.iter().filter(|&&q| q == IGNOTO).count();
-    r.conta("punti del terreno senza quota", buchi, None);
+    // in un pacchetto ridotto il margine lontano manca apposta
+    if tasselli.len() == tasselli_in(regione.area).len() {
+        r.conta("punti del terreno senza quota", buchi, None);
+    }
     let (min, max) = terreno
         .quote
         .iter()

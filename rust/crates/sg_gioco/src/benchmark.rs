@@ -100,7 +100,8 @@ pub struct Benchmark {
     pub richiesto: Option<Tipo>,
     /// Alla fine si chiude il gioco (avvio da riga di comando).
     pub poi_esci: bool,
-    pub ultimo: Option<(PathBuf, Vec<Esito>)>,
+    /// File, testo completo (da copiare) e numeri dell'ultima misura.
+    pub ultimo: Option<(PathBuf, String, Vec<Esito>)>,
 }
 
 impl Benchmark {
@@ -273,11 +274,11 @@ fn gira(
         match scrivi(&r) {
             Ok(f) => {
                 println!("{}", f.display());
-                b.ultimo = Some((f, c.esiti));
+                b.ultimo = Some((f, in_testo(&r), c.esiti));
             }
             Err(e) => {
                 error!("rapporto non salvato: {e}");
-                b.ultimo = Some((PathBuf::new(), c.esiti));
+                b.ultimo = Some((PathBuf::new(), in_testo(&r), c.esiti));
             }
         }
         if b.poi_esci {

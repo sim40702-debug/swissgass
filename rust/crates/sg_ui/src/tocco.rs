@@ -388,7 +388,17 @@ pub(crate) fn naviga(
                 let r: Vec<_> = altri.iter().map(|x| rett(x)).collect();
                 vicino(rett(n), dir, &r).map_or(Some(n.0), |i| Some(altri[i].0))
             }
-            None => primi.iter().next().or_else(|| v.first().map(|n| n.0)),
+            // senza un primo indicato: quello più in alto, poi quello più a sinistra
+            None => primi.iter().next().or_else(|| {
+                let posto = |n: &Entity| {
+                    let t = v
+                        .iter()
+                        .find(|x| x.0 == *n)
+                        .map_or(Vec2::ZERO, |x| x.2.translation);
+                    (t.y as i32 / 8, t.x as i32)
+                };
+                v.iter().map(|n| n.0).min_by_key(posto)
+            }),
         };
         fuoco.tastiera = true;
     }

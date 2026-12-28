@@ -398,6 +398,7 @@ pub(crate) fn aggiorna(
         Res<crate::orizzonte::Orizzonti>,
     ),
 ) {
+    let _orologio = crate::Orologio::di("pezzi");
     let (Some(mag), Some(mat)) = (mag, mat) else {
         return;
     };

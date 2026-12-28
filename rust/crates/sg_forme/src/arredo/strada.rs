@@ -458,12 +458,12 @@ pub fn direzioni(b: &mut Banco, facce: &[Faccia], liv: u8) {
 }
 
 /// Cartello con il nome del paese e il limite generale sotto.
-pub fn paese(b: &mut Banco, f: Faccia, liv: u8) {
+pub fn paese(b: &mut Banco, liv: u8) {
     for x in [-0.5, 0.5] {
         b.posa(v(x, 0.0, 0.0), 0.0, |b| palo(b, 2.55, 0.03, liv));
     }
     let (c, r) = Sagoma::Rettangolo(1.3, 0.65).contorno(Vec2::new(0.0, 2.2), liv);
-    pannello(b, &c, f, r, -0.058, liv);
+    pannello(b, &c, Faccia::Paese, r, -0.058, liv);
     let (c, r) = Sagoma::Tondo(0.6).contorno(Vec2::new(-0.18, 1.52), liv);
     pannello(b, &c, Faccia::Limite50, r, -0.06, liv);
     let (c, r) = Sagoma::Rettangolo(0.4, 0.3).contorno(Vec2::new(0.36, 1.52), liv);

@@ -30,6 +30,8 @@ use std::collections::HashMap;
 
 /// Fin dove si preparano i tasselli (m).
 const RAGGIO: f64 = 1150.0;
+/// Fin dove si vedono le dighe.
+const RAGGIO_DIGHE: f64 = 8000.0;
 /// Quanti semafori illuminano davvero la strada, e fin dove.
 const LUCI: usize = 8;
 const RAGGIO_LUCI: f64 = 55.0;
@@ -78,6 +80,9 @@ pub struct ArredoVivo {
     aloni: HashMap<Modello, Handle<Mesh>>,
     /// Funivie e funicolari delle regioni caricate, e la generazione con cui si sono contate.
     linee: Vec<Linea>,
+    /// Tasselli con una diga, e di quale generazione di regioni.
+    dighe: Vec<IdTassello>,
+    dighe_di: Option<u32>,
     linee_di: Option<u32>,
     vetture: Vec<Copia>,
     mancanti: Option<usize>,
@@ -171,6 +176,7 @@ fn riempi(l: &posti::Luogo, f: &mut Fatto) {
             }),
     );
     let mut opere = opere::opere(l.rete, id, l.att.terreno, l.att.edificio, &fili);
+    opere.extend(opere::nomi(l.rete, id, &f.oggetti));
     if let Some(s) = &l.rete.regione.stazione
         && stazione::tassello(s) == Some(id)
     {
@@ -367,6 +373,7 @@ fn aggiorna(
     mut dove: Query<(&mut Transform, &mut CellCoord)>,
     mut visibili: Query<&mut Visibility>,
 ) {
+    let _orologio = crate::Orologio::di("arredo");
     let (Some(mag), Some(mat)) = (mag, mat) else {
         return;
     };
@@ -470,6 +477,23 @@ fn aggiorna(
             }
         }
     }
+    // una diga si vede da tutta la valle: il suo tassello si costruisce da molto più lontano
+    if vivo.dighe_di != Some(mag.generazione()) {
+        vivo.dighe_di = Some(mag.generazione());
+        vivo.dighe = mag
+            .regioni()
+            .iter()
+            .flat_map(|r| r.regione.dighe.iter().filter_map(opere::centro_diga))
+            .collect();
+        vivo.dighe.sort_unstable();
+        vivo.dighe.dedup();
+    }
+    for id in &vivo.dighe {
+        let d = distanza(*id, o.x, o.z);
+        if mag.viva(*id) && (RAGGIO..RAGGIO_DIGHE).contains(&d) {
+            voglie.push((d, *id));
+        }
+    }
     voglie.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut mancanti = mag.in_arrivo();
     for (_, id) in &voglie {
@@ -494,8 +518,14 @@ fn aggiorna(
     // la tavola delle figure deve essere arrivata
     let tavola = tavola.is_some_and(|t| t.pronta());
     vivo.mancanti = Some(mancanti + in_corso + usize::from(!tavola));
+    let dighe = std::mem::take(&mut vivo.dighe);
     vivo.tasselli.retain(|id, p| {
-        let tieni = distanza(*id, o.x, o.z) < RAGGIO + 200.0;
+        let raggio = if dighe.contains(id) {
+            RAGGIO_DIGHE
+        } else {
+            RAGGIO
+        };
+        let tieni = distanza(*id, o.x, o.z) < raggio + 200.0;
         if !tieni {
             for e in p
                 .copie
@@ -510,6 +540,7 @@ fn aggiorna(
         }
         tieni
     });
+    vivo.dighe = dighe;
     // 3. livelli
     let k = regole.case;
     let mut b = Bottega {
