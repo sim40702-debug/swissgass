@@ -3,7 +3,7 @@
 
 use crate::caso::Caso;
 use crate::forma::{Forma, Pennello};
-use crate::rete::{Rete, veloce};
+use crate::rete::{Raccordo, Rete, veloce};
 use crate::strato::Strato;
 use glam::{DVec2, DVec3, Vec2, Vec3};
 use sg_dati::coord::IdTassello;
@@ -61,6 +61,11 @@ pub fn codice(s: &Strada, fondo: Fondo, cuc: i8, bordi: bool, continua: bool, se
         | (bordi as u32) << 12
         | (continua as u32) << 13
         | (seme & 63) << 14) as f32
+}
+
+/// Età e rappezzi di una strada: lo stesso numero per tutto il suo asfalto.
+fn seme_di(strada: u32) -> u32 {
+    strada.wrapping_mul(2_654_435_761) >> 20
 }
 
 /// Codici speciali quando `uv1.x` è negativo: pezzi di segnaletica e ghisa.
@@ -185,6 +190,29 @@ pub fn campiona_a(s: &Strada, cum: &[f64], dist: f64) -> Campione {
     campiona(s, cum, i, t)
 }
 
+/// Una sezione di marciapiede: bordo strada, bordo esterno, quota della strada, progressiva.
+type Sezione = (DVec2, DVec2, f64, f64);
+
+/// Un marciapiede continuo, tra due capi.
+struct Tratto {
+    sezioni: Vec<Sezione>,
+    /// Il marciapiede sta a sinistra di chi va dalla prima all'ultima sezione.
+    gira: bool,
+    /// Primo e ultimo capo: prosegue in un altro tratto (se no scende a filo e si chiude).
+    unito: [bool; 2],
+}
+
+/// Metri in cui il marciapiede scende a filo dell'asfalto dove finisce.
+const RAMPA: f64 = 1.6;
+
+/// Sotto questa lunghezza (m) un marciapiede isolato non si fa.
+const CORTO: f64 = 5.0;
+
+/// Altezza del cordolo da 0 (a filo) a 1 (piena).
+fn altezza_cordolo(su: f64) -> f64 {
+    0.015 + (ALTO_CORDOLO - 0.015) * su.clamp(0.0, 1.0)
+}
+
 struct Cantiere<'a> {
     rete: &'a Rete,
     att: &'a Attorno<'a>,
@@ -209,33 +237,53 @@ impl Cantiere<'_> {
         chiuso || (cuc != 0.0 && cuc.signum() == lato)
     }
 
+    /// Il punto sta nel tratto di bordo occupato da un raccordo (lì l'asfalto si allarga e il marciapiede gira l'angolo).
+    fn nel_taglio(&self, indice: u32, c: &Campione, lato: f64) -> bool {
+        let Some(tagli) = self.rete.tagli.get(&indice) else {
+            return false;
+        };
+        let cum = &self.rete.progressive[indice as usize];
+        tagli.iter().any(|g| {
+            let fuori = if g.avanti {
+                c.s - cum[g.punto as usize]
+            } else {
+                cum[g.punto as usize] - c.s
+            };
+            let taglio = if g.avanti == (lato > 0.0) { g.l } else { g.r };
+            taglio > 0.0 && fuori > -0.01 && fuori < taglio - 0.03
+        })
+    }
+
+    /// Da questo lato c'è l'isola di una rotonda, con il suo cordolo.
+    fn isola_qui(&self, indice: u32, lato: f64) -> bool {
+        self.rete.interni.get(&indice) == Some(&lato)
+    }
+
+    /// Zona abitata? Si guarda anche qualche metro prima e dopo: al limite del paese il marciapiede non va a singhiozzo.
+    fn abitato(&self, p: DVec2, lungo: DVec2) -> bool {
+        [0.0, -7.0, 7.0].iter().any(|d| {
+            let q = p + lungo * *d;
+            (self.att.urbano)(q.x, q.y) >= 0.07
+        })
+    }
+
     /// Larghezza del marciapiede sul lato dato, 0 = niente. Regole di `aggiungiMarciapiedi`.
     fn marciapiede(&self, indice: u32, s: &Strada, c: &Campione, lato: f64) -> f64 {
         if !con_marciapiede(s) || s.ponte || s.galleria || s.sotto_piazza {
             return 0.0;
         }
-        if let Some(tagli) = self.rete.tagli.get(&indice) {
-            let cum = &self.rete.progressive[indice as usize];
-            for g in tagli {
-                let fuori = if g.avanti {
-                    c.s - cum[g.punto as usize]
-                } else {
-                    cum[g.punto as usize] - c.s
-                };
-                let taglio = if g.avanti == (lato > 0.0) { g.l } else { g.r };
-                if taglio > 0.0 && fuori > -0.01 && fuori < taglio - 0.03 {
-                    return 0.0;
-                }
-            }
-        }
-        if (self.att.urbano)(c.p.x, c.p.z) < 0.07 && s.marciapiede != 2 {
+        if self.nel_taglio(indice, c, lato)
+            || self.occupato(s, c.seg, lato)
+            || self.isola_qui(indice, lato)
+        {
             return 0.0;
         }
-        if self.occupato(s, c.seg, lato) {
+        let avanti = DVec2::new(c.lato.y, -c.lato.x);
+        if s.marciapiede != 2 && !self.abitato(c.a(0.0), avanti) {
             return 0.0;
         }
         let q = c.a(lato * (c.mezza + 0.9));
-        if self.rete.coperto(q.x, q.y, c.p.y, indice, 1.2, false) {
+        if self.rete.attraversa(q.x, q.y, c.p.y, indice, 1.2) {
             return 0.0;
         }
         let dentro = |d: f64| {
@@ -249,6 +297,51 @@ impl Cantiere<'_> {
         } else {
             1.9
         }
+    }
+
+    /// Campione a tanti metri dall'inizio; ai capi, dove la via prosegue con un altro troncone, i bordi combaciano.
+    fn campione(&self, indice: u32, dist: f64) -> Campione {
+        let s = &self.rete.regione.strade[indice as usize];
+        let cum = &self.rete.progressive[indice as usize];
+        let mut c = campiona_a(s, cum, dist);
+        self.giunta(indice, &mut c);
+        c
+    }
+
+    fn giunta(&self, indice: u32, c: &mut Campione) {
+        let cum = &self.rete.progressive[indice as usize];
+        let tot = cum[cum.len() - 1];
+        for (fine, d) in [(false, c.s), (true, tot - c.s)] {
+            if d < 0.01
+                && let Some(q) = self.rete.seguiti.get(&(indice, fine))
+            {
+                c.lato = q.lato;
+            }
+        }
+    }
+
+    /// Il marciapiede gira quest'angolo?
+    fn raccordo_con_marciapiede(&self, r: &Raccordo) -> bool {
+        let strade = &self.rete.regione.strade;
+        let (s, c) = (&strade[r.strada_a as usize], &strade[r.strada_c as usize]);
+        let o = r.centro;
+        con_marciapiede(s)
+            && con_marciapiede(c)
+            && !s.ponte
+            && !c.ponte
+            && (s.marciapiede == 2
+                || c.marciapiede == 2
+                || self.abitato(o, DVec2::X)
+                || self.abitato(o, DVec2::Y))
+            && !(self.att.edificio)(o.x, o.y, r.angolo.y + 1.0)
+    }
+
+    /// Larghezza del marciapiede della strada subito fuori dal raccordo (`k` = 0 o 1).
+    fn marciapiede_al_capo(&self, r: &Raccordo, k: usize) -> f64 {
+        let q = &r.capi[k];
+        let c = self.campione(q.strada, q.dist + q.verso * 0.1);
+        let s = &self.rete.regione.strade[q.strada as usize];
+        self.marciapiede(q.strada, s, &c, q.lato)
     }
 
     // ---------------------------------------------------------------------------------------------- asfalto
@@ -266,7 +359,11 @@ impl Cantiere<'_> {
         }
         let pezzi = (lunga / 2.6).ceil().max(1.0) as usize;
         let campioni: Vec<Campione> = (0..=pezzi)
-            .map(|k| campiona(s, cum, seg, k as f64 / pezzi as f64))
+            .map(|k| {
+                let mut c = campiona(s, cum, seg, k as f64 / pezzi as f64);
+                self.giunta(indice, &mut c);
+                c
+            })
             .collect();
         let urbano = (self.att.urbano)(campioni[0].p.x, campioni[0].p.z);
         let cuc = match (s.cuciture.get(seg), s.cuciture.get(seg + 1)) {
@@ -292,7 +389,7 @@ impl Cantiere<'_> {
         // in curva stretta la mezzeria è continua
         let piega = direzione(&s.punti, seg).dot(direzione(&s.punti, seg + 1));
         let continua = !veloce(s) && s.senso_unico == 0 && piega < 0.985;
-        let seme = indice.wrapping_mul(2_654_435_761) >> 20;
+        let seme = seme_di(indice);
         let fondo = if s.ponte && !veloce(s) && s.larghezza < 4.6 && s.acciottolata {
             Fondo::Acciottolato
         } else {
@@ -302,13 +399,23 @@ impl Cantiere<'_> {
 
         let mut file: Vec<Vec<(DVec2, f64, f64, bool)>> = Vec::with_capacity(campioni.len());
         let mut luci: Vec<[f32; 3]> = Vec::with_capacity(campioni.len());
+        // 1 = bordo vero, che si sbriciola; 0 = lì comincia altro asfalto (sinistra, destra)
+        let mut bordo_vero: Vec<[f32; 2]> = Vec::with_capacity(campioni.len());
         for c in &campioni {
             let h = c.mezza;
+            bordo_vero.push([-1.0, 1.0].map(|lato: f64| {
+                let q = c.a(lato * (h + 0.15));
+                let aperto = self.nel_taglio(indice, c, lato)
+                    || self.rete.attraversa(q.x, q.y, c.p.y, indice, 0.0);
+                if aperto { 0.0 } else { 1.0 }
+            }));
             let banchina = |lato: f64| -> bool {
                 !s.ponte
                     && !s.galleria
                     && !s.riempimento
                     && !self.occupato(s, seg, lato)
+                    && !self.nel_taglio(indice, c, lato)
+                    && !self.isola_qui(indice, lato)
                     && self.marciapiede(indice, s, c, lato) == 0.0
             };
             let (bs, bd) = (banchina(-1.0), banchina(1.0));
@@ -392,6 +499,16 @@ impl Cantiere<'_> {
                 if q.iter().all(|v| v.3) {
                     continue;
                 }
+                // la banchina di una strada non sale sull'asfalto di un'altra
+                let mezza = campioni[k].mezza;
+                if q.iter().map(|v| v.2.abs()).sum::<f64>() / 4.0 > mezza + 0.1
+                    && q.iter().any(|v| v.3)
+                {
+                    let c = q.iter().map(|v| v.0).sum::<DVec2>() / 4.0;
+                    if rete.coperto(c.x, c.y, q[0].1, indice, 0.0, false) {
+                        continue;
+                    }
+                }
                 let p = q.map(|v| self.locale(v.0, v.1));
                 if (p[1] - p[0]).cross(p[2] - p[0]).length_squared()
                     + (p[2] - p[0]).cross(p[3] - p[0]).length_squared()
@@ -406,11 +523,11 @@ impl Cantiere<'_> {
                     let lu = luci[ck];
                     let f = &mut self.out.strada;
                     f.posizioni.push(p[m].to_array());
-                    f.normali
-                        .push(normale_strada(&campioni, ck, self.att, v.2).to_array());
+                    f.normali.push(normale_strada(&campioni, ck, v).to_array());
                     f.uv.push([v.2 as f32, c.s as f32]);
                     f.uv1.push([c.mezza as f32, cod]);
-                    f.colori.push([lu[0], lu[1], lu[2], 1.0]);
+                    f.colori
+                        .push([lu[0], lu[1], lu[2], bordo_vero[ck][usize::from(v.2 > 0.0)]]);
                 }
                 // j cresce verso destra (-dz, dx): visti dall'alto a, c, b sono antiorari
                 self.out.strada.indici.extend_from_slice(&[
@@ -424,6 +541,49 @@ impl Cantiere<'_> {
             }
         }
         self.usura(indice, s, &campioni, urbano, lunga);
+    }
+
+    /// Quota della vernice in un punto: appena sopra l'asfalto della strada più vicina.
+    fn quota_segno(&self, q: DVec2, y: f64) -> f64 {
+        self.rete
+            .piu_vicina(q.x, q.y, 12.0)
+            .map(|(s, i, t, _)| {
+                let (p, r) = self.rete.segmento(s, i);
+                p.y + (r.y - p.y) * t
+            })
+            .filter(|v| (v - y).abs() < 1.0)
+            .unwrap_or(y)
+            + 0.006
+    }
+
+    /// Dare precedenza: triangoli bianchi con la punta verso chi arriva (`lineaPrecedenza`), da `da` ad `a` metri dalla
+    /// mezzeria verso la destra di chi arriva. `verso` = +1 se si arriva nel verso dei punti.
+    fn denti(&mut self, c: &Campione, verso: f64, da: f64, a: f64) {
+        let avanti = DVec2::new(c.lato.y, -c.lato.x) * verso;
+        let destra = c.lato * verso;
+        let n = ((a - da) / 0.9).floor().max(1.0);
+        let passo = (a - da) / n;
+        for k in 0..n as i32 {
+            let m = c.a(0.0) + destra * (da + passo * (k as f64 + 0.5));
+            let punti = [
+                m - destra * 0.3 + avanti * 0.1,
+                m + destra * 0.3 + avanti * 0.1,
+                m - avanti * 0.6,
+            ];
+            let p = punti.map(|q| self.locale(q, self.quota_segno(q, c.p.y)));
+            let f = &mut self.out.strada;
+            let base = f.posizioni.len() as u32;
+            for q in p {
+                f.posizioni.push(q.to_array());
+                f.normali.push([0.0, 1.0, 0.0]);
+                f.uv.push([0.0, 0.0]);
+                f.uv1.push([-1.0, segno::BIANCO]);
+                f.colori.push([1.0, 1.0, 0.0, 1.0]);
+            }
+            let su = (p[1] - p[0]).cross(p[2] - p[0]).y > 0.0;
+            let (i, j) = if su { (1, 2) } else { (2, 1) };
+            f.indici.extend_from_slice(&[base, base + i, base + j]);
+        }
     }
 
     /// Un pezzo piano di segnaletica o ghisa appena sopra l'asfalto.
@@ -442,16 +602,7 @@ impl Cantiere<'_> {
         for (a, b) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
             // a = lungo la strada, b = di traverso
             let q = centro + avanti * (mezza_lungo * a) + c.lato * (mezza_lat * b);
-            let y = self
-                .rete
-                .piu_vicina(q.x, q.y, 12.0)
-                .map(|(s, i, t, _)| {
-                    let (p, r) = self.rete.segmento(s, i);
-                    p.y + (r.y - p.y) * t
-                })
-                .filter(|y| (y - c.p.y).abs() < 1.0)
-                .unwrap_or(c.p.y);
-            let p = self.locale(q, y + 0.006);
+            let p = self.locale(q, self.quota_segno(q, c.p.y));
             let f = &mut self.out.strada;
             f.posizioni.push(p.to_array());
             f.normali.push([0.0, 1.0, 0.0]);
@@ -497,30 +648,65 @@ impl Cantiere<'_> {
         }
     }
 
-    fn raccordo(&mut self, k: u32) {
-        let r = self.rete.raccordi[k as usize].clone();
-        let s = &self.rete.regione.strade[r.strada_a as usize];
-        let cod = codice(s, fondo_di(s), 0, false, false, k);
+    /// L'arco di un raccordo: punti del bordo con l'angolo verso il centro e la frazione percorsa. Nelle strade in curva
+    /// il punto di tangenza calcolato sulla retta non cade sul bordo vero: lo scarto si spalma lungo l'arco.
+    fn arco(&self, r: &Raccordo) -> Vec<(DVec2, DVec2, f64, f64)> {
         let passi = ((r.df.abs() / (std::f64::consts::PI / 12.0)).ceil() as usize).max(4);
+        let verso = |f: f64| DVec2::new(f.cos(), f.sin());
+        // ai due capi: scarto dal bordo vero e direzione di traverso della strada (il marciapiede combacia)
+        let capi = [(0, r.t1, r.f1), (1, r.t2, r.f1 + r.df)].map(|(k, t, f)| {
+            let q = &r.capi[k];
+            let c = self.campione(q.strada, q.dist);
+            let d = c.a(q.lato * c.mezza) - DVec2::new(t.x, t.z);
+            let gira = -c.lato * q.lato - verso(f);
+            // più di un metro vuol dire che la strada lì è un'altra cosa
+            if d.length() < 1.0 {
+                (d, gira)
+            } else {
+                (DVec2::ZERO, DVec2::ZERO)
+            }
+        });
+        (0..=passi)
+            .map(|i| {
+                let t = i as f64 / passi as f64;
+                let d = verso(r.f1 + r.df * t);
+                let q = r.centro + d * r.raggio + capi[0].0.lerp(capi[1].0, t);
+                // la direzione torna radiale appena si lascia la strada
+                let k = |v: f64| (1.0 - v * 2.5).max(0.0);
+                let d = d + capi[0].1 * k(t) + capi[1].1 * k(1.0 - t);
+                (q, d, r.t1.y + (r.t2.y - r.t1.y) * t, t)
+            })
+            .collect()
+    }
+
+    fn raccordo(&mut self, k: u32) {
+        let rete = self.rete;
+        let r = &rete.raccordi[k as usize];
+        let s = &rete.regione.strade[r.strada_a as usize];
+        // stessa età dell'asfalto della prima strada: l'angolo non sembra un rappezzo
+        let cod = codice(s, fondo_di(s), 0, false, false, seme_di(r.strada_a));
+        let arco = self.arco(r);
+        // il ventaglio entra un poco nelle due carreggiate: niente fessure lungo i bordi
+        const DENTRO: f64 = 0.35;
+        let k = DVec2::new(r.angolo.x, r.angolo.z);
+        let bis = (k - r.centro).normalize_or(DVec2::X);
+        let ultimo = arco[arco.len() - 1];
+        let mut giro = vec![(k + bis * DENTRO, r.angolo.y - 0.012)];
+        giro.push((arco[0].0 + arco[0].1 * DENTRO, arco[0].2 - 0.012));
+        giro.extend(arco.iter().map(|q| (q.0, q.2 - 0.004)));
+        giro.push((ultimo.0 + ultimo.1 * DENTRO, ultimo.2 - 0.012));
         let base = self.out.strada.posizioni.len() as u32;
-        let metti = |cantiere: &mut Self, q: DVec2, y: f64| {
-            let p = cantiere.locale(q, y);
-            let f = &mut cantiere.out.strada;
+        for (q, y) in &giro {
+            let p = self.locale(*q, *y);
+            let f = &mut self.out.strada;
             f.posizioni.push(p.to_array());
             f.normali.push([0.0, 1.0, 0.0]);
             // nessuna riga e nessun bordo: laterale 0 in una strada larghissima
             f.uv.push([0.0, (q.x + q.y) as f32 % 512.0]);
             f.uv1.push([50.0, cod]);
             f.colori.push([0.0, 0.0, 0.0, 1.0]);
-        };
-        metti(self, DVec2::new(r.angolo.x, r.angolo.z), r.angolo.y - 0.004);
-        for i in 0..=passi {
-            let t = i as f64 / passi as f64;
-            let f = r.f1 + r.df * t;
-            let q = r.centro + DVec2::new(f.cos(), f.sin()) * r.raggio;
-            metti(self, q, r.t1.y + (r.t2.y - r.t1.y) * t - 0.004);
         }
-        for i in 0..passi as u32 {
+        for i in 0..giro.len() as u32 - 2 {
             let (a, b) = (base + 1 + i, base + 2 + i);
             let pa = Vec3::from(self.out.strada.posizioni[a as usize]);
             let pb = Vec3::from(self.out.strada.posizioni[b as usize]);
@@ -529,30 +715,30 @@ impl Cantiere<'_> {
             let t = if su { [base, a, b] } else { [base, b, a] };
             self.out.strada.indici.extend_from_slice(&t);
         }
-        // il marciapiede gira l'angolo
-        let c = &self.rete.regione.strade[r.strada_c as usize];
-        if !(con_marciapiede(s) && con_marciapiede(c)) || s.ponte || c.ponte {
-            return;
+    }
+
+    /// Il marciapiede gira l'angolo, largo come quello delle due strade che unisce.
+    fn tratto_raccordo(&self, r: &Raccordo) -> Option<Tratto> {
+        if !self.raccordo_con_marciapiede(r) {
+            return None;
         }
-        let o = r.centro;
-        if (self.att.urbano)(o.x, o.y) < 0.07 || (self.att.edificio)(o.x, o.y, r.angolo.y + 1.0) {
-            return;
-        }
-        let largo = (r.raggio * 0.7).min(1.9);
-        let r0 = (r.raggio - largo).max(0.25);
-        let fila: Vec<(DVec2, DVec2, f64, f64)> = (0..=passi)
-            .map(|i| {
-                let t = i as f64 / passi as f64;
-                let f = r.f1 + r.df * t;
-                let d = DVec2::new(f.cos(), f.sin());
-                let y = r.t1.y + (r.t2.y - r.t1.y) * t;
-                (o + d * r.raggio, o + d * r0, y, r.df.abs() * r.raggio * t)
+        let vicini = [0, 1].map(|k| self.marciapiede_al_capo(r, k));
+        let larghi = vicini.map(|w| if w > 0.0 { w } else { 1.9 });
+        let lungo = r.df.abs() * r.raggio;
+        let sezioni = self
+            .arco(r)
+            .into_iter()
+            .map(|(q, d, y, t)| {
+                let largo = larghi[0] + (larghi[1] - larghi[0]) * t;
+                let dentro = largo.min(r.raggio - 0.02);
+                (q, q - d * dentro, y, lungo * t)
             })
             .collect();
-        let pen = self.pavimento(o);
-        for w in fila.windows(2) {
-            self.pezzo_marciapiede(&w[0], &w[1], ALTO_CORDOLO, ALTO_CORDOLO, r.df < 0.0, &pen);
-        }
+        Some(Tratto {
+            sezioni,
+            gira: r.df < 0.0,
+            unito: vicini.map(|w| w > 0.0),
+        })
     }
 
     // ----------------------------------------------------------------------------------------- marciapiedi
@@ -570,8 +756,8 @@ impl Cantiere<'_> {
     /// Un pezzo tra due sezioni (bordo strada, bordo esterno, quota strada, progressiva).
     fn pezzo_marciapiede(
         &mut self,
-        a: &(DVec2, DVec2, f64, f64),
-        b: &(DVec2, DVec2, f64, f64),
+        a: &Sezione,
+        b: &Sezione,
         ha: f64,
         hb: f64,
         gira: bool,
@@ -674,7 +860,8 @@ impl Cantiere<'_> {
         self.out.marciapiedi.push([g[0], g[2], g[3]]);
     }
 
-    fn marciapiedi(&mut self, indice: u32) {
+    /// I marciapiedi di una strada, nel tassello e nel suo margine.
+    fn tratti_strada(&self, indice: u32, tratti: &mut Vec<Tratto>) {
         let rete = self.rete;
         let s = &rete.regione.strade[indice as usize];
         if !con_marciapiede(s) || s.ponte || s.galleria || s.sotto_piazza || s.punti.len() < 2 {
@@ -687,93 +874,334 @@ impl Cantiere<'_> {
         }
         // un campione ogni 3 m circa, più i punti esatti dove finisce un raccordo
         let n = (tot / 3.0).round().max(1.0) as usize;
-        let mut ss: Vec<f64> = (0..=n).map(|k| tot * k as f64 / n as f64).collect();
+        let base: Vec<f64> = (0..=n).map(|k| tot * k as f64 / n as f64).collect();
         let vuoti = Vec::new();
         let tagli = rete.tagli.get(&indice).unwrap_or(&vuoti);
-        let mut fermi = Vec::new();
-        for g in tagli {
-            for taglio in [g.l, g.r] {
-                if taglio > 0.0 {
-                    let q = cum[g.punto as usize] + if g.avanti { taglio } else { -taglio };
-                    if q > 0.1 && q < tot - 0.1 {
-                        ss.push(q);
-                        fermi.push(q);
-                    }
+        for lato in [-1.0f64, 1.0] {
+            // dove comincia un raccordo, e se il marciapiede lì prosegue girando l'angolo
+            let mut fermi: Vec<(f64, bool)> = Vec::new();
+            for g in tagli {
+                let (taglio, rac) = if g.avanti == (lato > 0.0) {
+                    (g.l, g.rac_l)
+                } else {
+                    (g.r, g.rac_r)
+                };
+                let q = cum[g.punto as usize] + if g.avanti { taglio } else { -taglio };
+                if taglio > 0.0 && q >= 0.0 && q <= tot {
+                    let gira = rac
+                        .is_some_and(|k| self.raccordo_con_marciapiede(&rete.raccordi[k as usize]));
+                    fermi.push((q, gira));
                 }
             }
-        }
-        ss.sort_by(f64::total_cmp);
-        ss.dedup_by(|a, b| (*a - *b).abs() < 0.15 && !fermi.contains(a));
-        // serve lavorare solo se la strada passa da questo tassello (con un po' di margine per i tratti a cavallo)
-        let camp: Vec<Campione> = ss.iter().map(|d| campiona_a(s, cum, *d)).collect();
-        let (x0, z0) = (self.origine.x, self.origine.y);
-        let lato_t = sg_dati::coord::LATO_TASSELLO;
-        let qui = |c: &Campione, m: f64| {
-            c.p.x > x0 - m && c.p.x < x0 + lato_t + m && c.p.z > z0 - m && c.p.z < z0 + lato_t + m
-        };
-        for lato in [-1.0f64, 1.0] {
-            let larghi: Vec<f64> = camp
-                .iter()
-                .map(|c| {
-                    if qui(c, 12.0) {
-                        self.marciapiede(indice, s, c, lato)
-                    } else {
-                        0.0
+            let mut ss = base.clone();
+            ss.extend(fermi.iter().map(|f| f.0));
+            ss.sort_by(f64::total_cmp);
+            let fermo = |v: f64| fermi.iter().find(|f| (f.0 - v).abs() < 1e-9);
+            let mut puliti: Vec<f64> = Vec::with_capacity(ss.len());
+            for v in ss {
+                match puliti.last() {
+                    Some(p) if v - p < 1e-9 => {}
+                    Some(p) if v - p < 0.15 && fermo(v).is_none() && v < tot => {}
+                    Some(p) if v - p < 0.15 && fermo(*p).is_none() && *p > 0.0 => {
+                        puliti.pop();
+                        puliti.push(v);
                     }
-                })
-                .collect();
-            // altezza: ai capi liberi il marciapiede scende con uno smusso; contro un raccordo resta alto
-            let alti: Vec<f64> = (0..camp.len())
-                .map(|k| {
-                    let mut m: f64 = 1.0;
-                    for verso in [-1i64, 1] {
-                        let mut j = k as i64;
-                        loop {
-                            let p = j + verso;
-                            if (camp[j as usize].s - camp[k].s).abs() > 4.0 {
-                                break;
-                            }
-                            if p < 0 || p >= camp.len() as i64 {
-                                break;
-                            }
-                            if larghi[p as usize] == 0.0 {
-                                let capo = camp[j as usize].s;
-                                if !fermi.iter().any(|f| (f - capo).abs() < 0.2)
-                                    && qui(&camp[p as usize], 11.0)
-                                {
-                                    m = m.min((camp[k].s - capo).abs() / 1.6);
-                                }
-                                break;
-                            }
-                            j = p;
+                    _ => puliti.push(v),
+                }
+            }
+            // larghezza in ogni campione; `None` = fuori dal tassello
+            let misura = |d: f64| {
+                let c = self.campione(indice, d);
+                let w = if self.qui(&c) {
+                    Some(self.marciapiede(indice, s, &c, lato))
+                } else {
+                    None
+                };
+                (c, w)
+            };
+            let mut camp: Vec<(Campione, Option<f64>)> = Vec::with_capacity(puliti.len() + 8);
+            for d in puliti {
+                let q = misura(d);
+                // tra un campione con e uno senza si cerca il punto esatto dove il marciapiede finisce
+                if let Some((c, Some(w))) = camp.last().copied()
+                    && let Some(w1) = q.1
+                    && (w > 0.0) != (w1 > 0.0)
+                    && fermo(if w > 0.0 { c.s } else { d }).is_none()
+                {
+                    let (mut si, mut no) = if w > 0.0 { (c.s, d) } else { (d, c.s) };
+                    let mut buono = None;
+                    while (si - no).abs() > 0.12 {
+                        let m = (si + no) / 2.0;
+                        let prova = misura(m);
+                        if prova.1.is_some_and(|w| w > 0.0) {
+                            si = m;
+                            buono = Some(prova);
+                        } else {
+                            no = m;
                         }
                     }
-                    0.015 + (ALTO_CORDOLO - 0.015) * m.clamp(0.0, 1.0)
-                })
-                .collect();
-            for k in 0..camp.len() - 1 {
-                if larghi[k] == 0.0 || larghi[k + 1] == 0.0 {
+                    if let Some(b) = buono
+                        && (b.0.s - c.s).abs() > 0.15
+                        && (b.0.s - d).abs() > 0.15
+                    {
+                        camp.push(b);
+                    }
+                }
+                camp.push(q);
+            }
+            // tratti con il marciapiede: (primo, ultimo) e se ai capi prosegue in un raccordo, in un altro troncone o
+            // fuori dal tassello
+            let largo = |k: usize| camp[k].1.unwrap_or(0.0);
+            let mut k = 0;
+            while k < camp.len() {
+                if largo(k) == 0.0 {
+                    k += 1;
                     continue;
                 }
-                let (a, b) = (&camp[k], &camp[k + 1]);
-                let mezzo = (a.p + b.p) * 0.5;
-                if IdTassello::che_contiene(mezzo.x, mezzo.z) != self.id {
-                    continue;
+                let primo = k;
+                while k + 1 < camp.len() && largo(k + 1) > 0.0 {
+                    k += 1;
                 }
-                let sez = |c: &Campione, w: f64| {
-                    (c.a(lato * c.mezza), c.a(lato * (c.mezza + w)), c.p.y, c.s)
+                let ultimo = k;
+                k += 1;
+                let attaccato = |k: usize, fuori: Option<usize>| {
+                    let c = &camp[k].0;
+                    match fuori {
+                        Some(f) if camp[f].1.is_none() => true,
+                        Some(_) => fermo(c.s).is_some_and(|f| f.1),
+                        // capo della strada: il troncone che segue ha il marciapiede da questa parte?
+                        None => self.prosegue(indice, c.s > tot / 2.0, lato),
+                    }
                 };
-                let pen = self.pavimento(DVec2::new(mezzo.x, mezzo.z));
-                self.pezzo_marciapiede(
-                    &sez(a, larghi[k]),
-                    &sez(b, larghi[k + 1]),
-                    alti[k],
-                    alti[k + 1],
-                    lato < 0.0,
-                    &pen,
-                );
+                let dopo = (ultimo + 1 < camp.len()).then_some(ultimo + 1);
+                let unito = [
+                    attaccato(primo, primo.checked_sub(1)),
+                    attaccato(ultimo, dopo),
+                ];
+                let sezioni = (primo..=ultimo)
+                    .map(|k| {
+                        let (c, w) = (&camp[k].0, largo(k));
+                        (c.a(lato * c.mezza), c.a(lato * (c.mezza + w)), c.p.y, c.s)
+                    })
+                    .collect();
+                if ultimo > primo {
+                    tratti.push(Tratto {
+                        sezioni,
+                        gira: lato < 0.0,
+                        unito,
+                    });
+                }
             }
         }
+    }
+
+    /// Il campione sta nel tassello o nel suo margine (per i tratti a cavallo e per ricucire i capi vicini)?
+    fn qui(&self, c: &Campione) -> bool {
+        const MARGINE: f64 = 16.0;
+        let l = sg_dati::coord::LATO_TASSELLO;
+        let dentro = |v: f64, m: f64| v > m - MARGINE && v < m + l + MARGINE;
+        dentro(c.p.x, self.origine.x) && dentro(c.p.z, self.origine.y)
+    }
+
+    /// Tutti i marciapiedi del tassello. Prima si cercano i tratti, anche appena oltre il confine; poi i capi che si
+    /// guardano a pochi metri si uniscono (biforcazioni, incroci larghi); quelli che restano scendono a filo e si chiudono.
+    fn tratti(&self) -> Vec<Tratto> {
+        let mut strade: Vec<u32> = Vec::new();
+        let mut raccordi: Vec<u32> = Vec::new();
+        for dz in -1..=1 {
+            for dx in -1..=1 {
+                let id = IdTassello::new(self.id.ix + dx, self.id.iz + dz);
+                if let Some(l) = self.rete.per_tassello.get(&id) {
+                    strade.extend(l.iter().map(|q| q.0));
+                }
+                if let Some(l) = self.rete.raccordi_per_tassello.get(&id) {
+                    raccordi.extend(l);
+                }
+            }
+        }
+        strade.sort_unstable();
+        strade.dedup();
+        let mut tratti = Vec::new();
+        for s in strade {
+            self.tratti_strada(s, &mut tratti);
+        }
+        for k in raccordi {
+            let r = &self.rete.raccordi[k as usize];
+            if self.qui(&self.campione(r.capi[0].strada, r.capi[0].dist)) {
+                tratti.extend(self.tratto_raccordo(r));
+            }
+        }
+        self.ricuci(&mut tratti);
+        tratti
+    }
+
+    /// Unisce i capi liberi vicini che si guardano, se in mezzo non passa una strada.
+    fn ricuci(&self, tratti: &mut Vec<Tratto>) {
+        struct Libero {
+            tratto: usize,
+            capo: usize,
+            sez: Sezione,
+            /// Dove andrebbe il marciapiede se continuasse, e da che parte sta il suo bordo esterno.
+            avanti: DVec2,
+            fuori: DVec2,
+        }
+        let mut liberi: Vec<Libero> = Vec::new();
+        for (k, t) in tratti.iter().enumerate() {
+            let n = t.sezioni.len();
+            for capo in [0, 1] {
+                if t.unito[capo] || n < 2 {
+                    continue;
+                }
+                let (sez, prima) = if capo == 0 {
+                    (t.sezioni[0], t.sezioni[1])
+                } else {
+                    (t.sezioni[n - 1], t.sezioni[n - 2])
+                };
+                liberi.push(Libero {
+                    tratto: k,
+                    capo,
+                    sez,
+                    avanti: (sez.0 - prima.0).normalize_or(DVec2::ZERO),
+                    fuori: (sez.1 - sez.0).normalize_or(DVec2::ZERO),
+                });
+            }
+        }
+        const SALTO: f64 = 6.0;
+        let mut coppie: Vec<(f64, usize, usize)> = Vec::new();
+        for i in 0..liberi.len() {
+            for j in i + 1..liberi.len() {
+                let (a, b) = (&liberi[i], &liberi[j]);
+                let v = b.sez.0 - a.sez.0;
+                let l = v.length();
+                if l > SALTO || (a.sez.2 - b.sez.2).abs() > 0.6 || a.fuori.dot(b.fuori) < 0.2 {
+                    continue;
+                }
+                let d = v.normalize_or(DVec2::ZERO);
+                if l > 0.4 && (a.avanti.dot(d) < 0.3 || b.avanti.dot(d) > -0.3) {
+                    continue;
+                }
+                let libero = [0.15, 0.5, 0.85].iter().all(|t| {
+                    let q = a.sez.0.lerp(b.sez.0, *t) + a.fuori.lerp(b.fuori, *t) * 0.6;
+                    !self.rete.coperto(q.x, q.y, a.sez.2, u32::MAX, 0.0, false)
+                        && !(self.att.edificio)(q.x, q.y, a.sez.2 + 1.0)
+                });
+                if libero {
+                    coppie.push((l, i, j));
+                }
+            }
+        }
+        coppie.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut presi = vec![false; liberi.len()];
+        for (l, i, j) in coppie {
+            if presi[i] || presi[j] {
+                continue;
+            }
+            (presi[i], presi[j]) = (true, true);
+            let (a, b) = (&liberi[i], &liberi[j]);
+            tratti[a.tratto].unito[a.capo] = true;
+            tratti[b.tratto].unito[b.capo] = true;
+            if l < 0.02 {
+                continue;
+            }
+            let d = (b.sez.0 - a.sez.0) / l;
+            let fuori = a.fuori + b.fuori;
+            let mut fine = b.sez;
+            let mut inizio = a.sez;
+            (inizio.3, fine.3) = (0.0, l);
+            tratti.push(Tratto {
+                sezioni: vec![inizio, fine],
+                gira: DVec2::new(-d.y, d.x).dot(fuori) < 0.0,
+                unito: [true; 2],
+            });
+        }
+    }
+
+    fn posa(&mut self, t: &Tratto) {
+        let n = t.sezioni.len();
+        if n < 2 {
+            return;
+        }
+        let (s0, s1) = (t.sezioni[0].3, t.sezioni[n - 1].3);
+        // un moncone isolato non lo costruirebbe nessuno
+        if s1 - s0 < 0.01 || (t.unito == [false; 2] && s1 - s0 < CORTO) {
+            return;
+        }
+        let alto = |s: f64| {
+            let mut su: f64 = 1.0;
+            if !t.unito[0] {
+                su = su.min((s - s0) / RAMPA);
+            }
+            if !t.unito[1] {
+                su = su.min((s1 - s) / RAMPA);
+            }
+            altezza_cordolo(su)
+        };
+        // la rampa comincia dove deve, non al campione più vicino
+        let mut sez = t.sezioni.clone();
+        for (k, q) in [(0, s0 + RAMPA), (1, s1 - RAMPA)] {
+            if t.unito[k] || q <= s0 || q >= s1 {
+                continue;
+            }
+            let j = sez.partition_point(|v| v.3 < q);
+            let (a, b) = (sez[j - 1], sez[j]);
+            if q - a.3 > 0.2 && b.3 - q > 0.2 {
+                let f = (q - a.3) / (b.3 - a.3);
+                let y = a.2 + (b.2 - a.2) * f;
+                sez.insert(j, (a.0.lerp(b.0, f), a.1.lerp(b.1, f), y, q));
+            }
+        }
+        let ultima = sez.len() - 2;
+        for (j, w) in sez.windows(2).enumerate() {
+            let (a, b) = (&w[0], &w[1]);
+            let mezzo = (a.0 + b.0) / 2.0;
+            if IdTassello::che_contiene(mezzo.x, mezzo.y) != self.id {
+                continue;
+            }
+            let pen = self.pavimento(mezzo);
+            self.pezzo_marciapiede(a, b, alto(a.3), alto(b.3), t.gira, &pen);
+            if j == 0 && !t.unito[0] {
+                self.testata(a, alto(a.3), t.gira);
+            }
+            if j == ultima && !t.unito[1] {
+                self.testata(b, alto(b.3), !t.gira);
+            }
+        }
+    }
+
+    /// Il troncone che segue questa strada (alla sua fine o al suo inizio) ha il marciapiede da questa parte?
+    fn prosegue(&self, indice: u32, fine: bool, lato: f64) -> bool {
+        let Some(q) = self.rete.seguiti.get(&(indice, fine)) else {
+            return false;
+        };
+        let s = &self.rete.regione.strade[q.strada as usize];
+        let cum = &self.rete.progressive[q.strada as usize];
+        // fine contro inizio: stesso verso, stesso lato; se no i versi sono opposti
+        let suo = if fine == q.fine { -lato } else { lato };
+        let c = self.campione(q.strada, if q.fine { cum[cum.len() - 1] } else { 0.0 });
+        self.marciapiede(q.strada, s, &c, suo) > 0.0
+    }
+
+    /// Chiude il marciapiede dove finisce: una faccia di granito dal piano al terreno.
+    fn testata(&mut self, s: &Sezione, h: f64, gira: bool) {
+        let largo = s.0.distance(s.1);
+        let terra = |q: DVec2| (self.att.terreno)(q.x, q.y);
+        let (ya, yb) = (s.2 + h, s.2 + h + largo * 0.012);
+        let giu = terra(s.0).min(terra(s.1)).min(s.2) - 0.25;
+        let mut p = [
+            self.locale(s.1, giu),
+            self.locale(s.0, giu),
+            self.locale(s.0, ya),
+            self.locale(s.1, yb),
+        ];
+        if gira {
+            p = [p[1], p[0], p[3], p[2]];
+        }
+        self.out.superfici.quadro(
+            p,
+            Vec2::ZERO,
+            &Pennello::nuovo(Strato::Granito),
+            [0.6, 0.6, 1.0, 1.0],
+        );
     }
 
     // ------------------------------------------------------------------------- muri, guardrail, ponti
@@ -1176,13 +1604,216 @@ impl Cantiere<'_> {
             let Some((_, c, verso)) = verso_incrocio(self.rete, p) else {
                 continue;
             };
-            // dare precedenza: quadretti di 50 cm
-            let largo = c.mezza - 0.25;
-            let n = (largo / 0.75).floor().max(1.0) as i32;
-            for k in 0..n {
-                let lat = verso * (0.35 + (k as f64 + 0.5) * largo / n as f64 * 0.95);
-                self.decalco(&c, lat, 0.0, 0.22, 0.3, segno::BIANCO);
+            self.denti(&c, verso, 0.15, c.mezza);
+        }
+        self.rotonde();
+    }
+
+    /// Chi entra in una rotonda: isola spartitraffico in mezzo alla strada e triangoli di precedenza sulla sua corsia.
+    fn rotonde(&mut self) {
+        let rete = self.rete;
+        for r in &rete.rami {
+            let s = &rete.regione.strade[r.strada as usize];
+            let p = s.punti[r.punto as usize];
+            if IdTassello::che_contiene(p[0], p[2]) != self.id || s.sotto_piazza || s.riempimento {
+                continue;
             }
+            let nodo = rete.progressive[r.strada as usize][r.punto as usize];
+            let via = if r.avanti { 1.0 } else { -1.0 };
+            let largo = s.larghezza_in(r.punto as usize) as f64;
+            let t0 = r.fuori + 1.2;
+            let mut isola = 0.0;
+            if s.senso_unico == 0 && largo >= 5.4 && r.retto - t0 > 7.0 {
+                let mut lungo = (r.retto - t0 - 2.0).min(10.0);
+                // le strisce pedonali restano libere
+                for q in &rete.regione.arredo.strisce {
+                    if (q[0] - p[0]).hypot(q[1] - p[2]) < t0 + lungo + 3.0
+                        && let Some((k, i, t, _)) = rete.piu_vicina(q[0], q[1], 4.0)
+                        && k == r.strada
+                    {
+                        let cum = &rete.progressive[k as usize];
+                        let i = i as usize;
+                        let d = (cum[i] + (cum[i + 1] - cum[i]) * t - nodo) * via;
+                        if d > 0.0 {
+                            lungo = lungo.min(d - 2.4 - t0);
+                        }
+                    }
+                }
+                if lungo > 2.5 {
+                    isola = (largo * 0.28).min(1.8);
+                    self.spartitraffico(r.strada, nodo + via * t0, via * lungo, isola / 2.0);
+                }
+            }
+            let entra = s.senso_unico == 0 || (s.senso_unico == 1) != r.avanti;
+            if !entra || r.retto - t0 <= 4.0 || largo < 3.2 {
+                continue;
+            }
+            // già dichiarata nei dati lì vicino
+            let gia = rete.regione.arredo.precedenze.iter().any(|q| {
+                (q[0] - p[0]).hypot(q[1] - p[2]) < t0 + 12.0
+                    && verso_incrocio(rete, *q).is_some_and(|v| v.0 == r.strada)
+            });
+            if gia {
+                continue;
+            }
+            let c = self.campione(r.strada, nodo + via * (t0 + 1.0));
+            let (da, a) = if s.senso_unico != 0 {
+                (-c.mezza + 0.15, c.mezza - 0.15)
+            } else if isola > 0.0 {
+                (isola * 0.4, c.mezza)
+            } else {
+                (0.15, c.mezza)
+            };
+            self.denti(&c, -via, da, a);
+        }
+    }
+
+    /// Isola spartitraffico: sagoma allungata a rombo che segue la strada, con il cordolo attorno.
+    fn spartitraffico(&mut self, strada: u32, inizio: f64, lungo: f64, mezza: f64) {
+        let punto = |t: f64, l: f64| {
+            let c = self.campione(strada, inizio + lungo * t);
+            let q = c.a(mezza * l);
+            DVec3::new(q.x, c.p.y, q.y)
+        };
+        let giro = [
+            (0.0, 0.0),
+            (0.05, 0.42),
+            (0.18, 0.75),
+            (0.45, 1.0),
+            (0.75, 0.6),
+            (0.97, 0.2),
+            (1.0, 0.0),
+            (0.97, -0.2),
+            (0.75, -0.6),
+            (0.45, -1.0),
+            (0.18, -0.75),
+            (0.05, -0.42),
+        ]
+        .map(|(t, l)| punto(t, l));
+        let centro = punto(0.45, 0.0);
+        let pen = self.pavimento(DVec2::new(centro.x, centro.z));
+        self.rialzo(&giro, centro, 0.14, 0.01, &pen);
+    }
+
+    /// Le isole erbose al centro delle rotonde: il cordolo segue il bordo interno dell'asfalto.
+    fn isole(&mut self) {
+        let rete = self.rete;
+        for isola in &rete.isole {
+            let o = isola.centro;
+            if IdTassello::che_contiene(o.x, o.z) != self.id {
+                continue;
+            }
+            let mut giro: Vec<(f64, DVec3)> = Vec::new();
+            for s in &isola.anello {
+                let cum = &rete.progressive[*s as usize];
+                let tot = cum[cum.len() - 1];
+                let n = (tot / 1.5).ceil().max(2.0) as usize;
+                let lato = rete.interni.get(s).copied().unwrap_or(1.0);
+                for k in 0..n {
+                    let c = self.campione(*s, tot * k as f64 / n as f64);
+                    let q = c.a(lato * c.mezza);
+                    let ang = (q.y - o.z).atan2(q.x - o.x);
+                    giro.push((ang, DVec3::new(q.x, c.p.y, q.y)));
+                }
+            }
+            giro.sort_by(|a, b| a.0.total_cmp(&b.0));
+            giro.dedup_by(|a, b| a.1.distance(b.1) < 0.4);
+            let punti: Vec<DVec3> = giro.into_iter().map(|q| q.1).collect();
+            if punti.len() < 6 {
+                continue;
+            }
+            let raggio = punti
+                .iter()
+                .map(|p| (p.x - o.x).hypot(p.z - o.z))
+                .fold(f64::MAX, f64::min);
+            let centro = DVec3::new(
+                o.x,
+                punti.iter().map(|p| p.y).sum::<f64>() / punti.len() as f64,
+                o.z,
+            );
+            self.rialzo(
+                &punti,
+                centro,
+                0.35,
+                (raggio * 0.05).min(0.45),
+                &Pennello::nuovo(Strato::Prato),
+            );
+        }
+    }
+
+    /// Superficie rialzata chiusa (isole): cordolo di granito largo `cordolo` lungo il contorno, dentro il piano che sale
+    /// di `cupola` verso il centro. Le stesse facce vanno alla fisica.
+    fn rialzo(&mut self, giro: &[DVec3], centro: DVec3, cordolo: f64, cupola: f64, pen: &Pennello) {
+        let n = giro.len();
+        let granito = Pennello::nuovo(Strato::Granito);
+        let o = self.origine;
+        let l = |p: DVec3| Vec3::new((p.x - o.x) as f32, p.y as f32, (p.z - o.y) as f32);
+        let su = |p: DVec3, h: f64| p + DVec3::Y * h;
+        // verso il centro di tanti metri
+        let dentro = |p: DVec3, m: f64| {
+            let d = (p.x - centro.x).hypot(p.z - centro.z).max(0.01);
+            p.lerp(DVec3::new(centro.x, p.y, centro.z), (m / d).min(0.7))
+        };
+        // si gira sempre nello stesso senso: il contorno può arrivare in tutti e due
+        let area: f64 = (0..n)
+            .map(|k| {
+                let (a, b) = (giro[k] - centro, giro[(k + 1) % n] - centro);
+                a.x * b.z - b.x * a.z
+            })
+            .sum();
+        let anelli = 3;
+        let alza = |p: DVec3, k: usize| {
+            // k = 0 all'interno del cordolo, `anelli` al centro
+            let t = k as f64 / anelli as f64;
+            let q = dentro(p, cordolo);
+            let cima = DVec3::new(centro.x, centro.y, centro.z);
+            let h = ALTO_CORDOLO + cupola * (1.0 - (1.0 - t).powi(2));
+            su(q.lerp(cima, t), h)
+        };
+        for k in 0..n {
+            let (mut a, mut b) = (giro[k], giro[(k + 1) % n]);
+            if area < 0.0 {
+                std::mem::swap(&mut a, &mut b);
+            }
+            let (a0, b0) = (su(a, -0.06), su(b, -0.06));
+            let (a1, b1) = (su(a, ALTO_CORDOLO - 0.015), su(b, ALTO_CORDOLO - 0.015));
+            let (a2, b2) = (
+                su(dentro(a, 0.02), ALTO_CORDOLO),
+                su(dentro(b, 0.02), ALTO_CORDOLO),
+            );
+            let (a3, b3) = (alza(a, 0), alza(b, 0));
+            let f = &mut self.out.superfici;
+            // girando in senso orario visto dall'alto le facce guardano fuori e in su
+            f.quadro(
+                [l(b0), l(a0), l(a1), l(b1)],
+                Vec2::ZERO,
+                &granito,
+                [0.45, 0.45, 1.0, 1.0],
+            );
+            f.quadro([l(b1), l(a1), l(a2), l(b2)], Vec2::ZERO, &granito, [1.0; 4]);
+            f.quadro([l(b2), l(a2), l(a3), l(b3)], Vec2::ZERO, &granito, [1.0; 4]);
+            for j in 0..anelli {
+                let q = [alza(b, j), alza(a, j), alza(a, j + 1), alza(b, j + 1)];
+                let base = q.map(|p| {
+                    let v = l(p);
+                    // normale liscia: la cupola è bassissima
+                    let r = Vec3::new((p.x - centro.x) as f32, 0.0, (p.z - centro.z) as f32);
+                    let pende = (2.0 * cupola / r.length().max(1.0) as f64) as f32;
+                    let nn = (Vec3::Y + r.normalize_or_zero() * pende * 0.5).normalize();
+                    f.vertice(v, nn, Vec2::new(v.x, v.z), pen, 1.0)
+                });
+                f.triangolo(base[0], base[1], base[2]);
+                if j + 1 < anelli {
+                    f.triangolo(base[0], base[2], base[3]);
+                }
+                self.out.marciapiedi.push([q[0], q[1], q[2]]);
+                if j + 1 < anelli {
+                    self.out.marciapiedi.push([q[0], q[2], q[3]]);
+                }
+            }
+            let (ea, eb) = (su(a, ALTO_CORDOLO), su(b, ALTO_CORDOLO));
+            self.out.marciapiedi.push([eb, ea, a3]);
+            self.out.marciapiedi.push([eb, a3, b3]);
         }
     }
 
@@ -1259,19 +1890,68 @@ pub fn marciapiede_qui(
         id,
         out: StradeTassello::default(),
     };
-    c.marciapiede(
-        strada,
-        s,
-        &campiona_a(s, &rete.progressive[strada as usize], dist),
-        lato,
-    )
+    c.marciapiede(strada, s, &c.campione(strada, dist), lato)
 }
 
-fn normale_strada(camp: &[Campione], k: usize, _att: &Attorno, _lat: f64) -> Vec3 {
+/// Diagnosi: metri di marciapiede del tassello e capi che finiscono nel nulla, con il motivo.
+pub fn capi_liberi(rete: &Rete, id: IdTassello, att: &Attorno) -> (f64, Vec<(DVec2, String)>) {
+    let (x, z) = id.angolo();
+    let c = Cantiere {
+        rete,
+        att,
+        origine: DVec2::new(x, z),
+        id,
+        out: StradeTassello::default(),
+    };
+    let (mut metri, mut capi) = (0.0, Vec::new());
+    for t in c.tratti() {
+        let n = t.sezioni.len();
+        let lungo = t.sezioni[n - 1].3 - t.sezioni[0].3;
+        if t.unito == [false; 2] && lungo < CORTO {
+            continue;
+        }
+        for w in t.sezioni.windows(2) {
+            if IdTassello::che_contiene(w[0].0.x, w[0].0.y) == id {
+                metri += w[1].3 - w[0].3;
+            }
+        }
+        for (k, (s, p)) in [(0, (0, 1)), (1, (n - 1, n - 2))] {
+            let (s, p) = (t.sezioni[s], t.sezioni[p]);
+            if t.unito[k] || IdTassello::che_contiene(s.0.x, s.0.y) != id {
+                continue;
+            }
+            // un passo più in là, dove starebbe il marciapiede
+            let q = s.0 + (s.0 - p.0).normalize_or(DVec2::X) * 0.6;
+            let q = q + (s.1 - s.0).normalize_or(DVec2::X) * 0.9;
+            let motivo = if rete.coperto(q.x, q.y, s.2, u32::MAX, 1.2, false) {
+                "strada"
+            } else if (att.edificio)(q.x, q.y, s.2 + 1.0) {
+                "casa"
+            } else if (att.urbano)(q.x, q.y) < 0.07 {
+                "campagna"
+            } else {
+                "altro"
+            };
+            capi.push((s.0, format!("{motivo} {lungo:.0} m")));
+        }
+    }
+    (metri, capi)
+}
+
+fn normale_strada(camp: &[Campione], k: usize, v: &(DVec2, f64, f64, bool)) -> Vec3 {
     let a = &camp[k.saturating_sub(1)];
     let b = &camp[(k + 1).min(camp.len() - 1)];
     let lungo = b.p - a.p;
-    let lato = DVec3::new(camp[k].lato.x, 0.0, camp[k].lato.y);
+    let c = &camp[k];
+    let mut lato = DVec3::new(c.lato.x, 0.0, c.lato.y);
+    // sul bordo esterno della banchina la normale segue la scarpata
+    let fuori = v.2.abs() - c.mezza;
+    if fuori > 1.0 {
+        lato = lato * (1.1 * v.2.signum()) + DVec3::Y * (v.1 - c.p.y + 0.03);
+        if v.2 < 0.0 {
+            lato = -lato;
+        }
+    }
     let n = lato.cross(lungo).normalize_or(DVec3::Y);
     let n = if n.y < 0.0 { -n } else { n };
     n.as_vec3()
@@ -1289,16 +1969,12 @@ pub fn costruisci(rete: &Rete, id: IdTassello, att: &Attorno) -> StradeTassello 
     };
     let vuoto = Vec::new();
     let segmenti = rete.per_tassello.get(&id).unwrap_or(&vuoto);
-    let mut fatte: Vec<u32> = Vec::new();
     for (s, i) in segmenti {
         c.asfalto(*s, *i as usize);
         c.bordi(*s, *i as usize);
-        if !fatte.contains(s) {
-            fatte.push(*s);
-        }
     }
-    for s in fatte {
-        c.marciapiedi(s);
+    for t in c.tratti() {
+        c.posa(&t);
     }
     if let Some(r) = rete.raccordi_per_tassello.get(&id) {
         for k in r {
@@ -1306,6 +1982,7 @@ pub fn costruisci(rete: &Rete, id: IdTassello, att: &Attorno) -> StradeTassello 
         }
     }
     c.segnaletica();
+    c.isole();
     c.barriere();
     c.out
 }
@@ -1399,6 +2076,110 @@ mod prove {
                 "{m}"
             );
         }
+    }
+
+    fn capi(r: Regione) -> (f64, Vec<(DVec2, String)>) {
+        let rete = Rete::nuova(Arc::new(r));
+        let att = Attorno {
+            terreno: &|_, _| 199.85,
+            edificio: &|_, _, _| false,
+            urbano: &|_, _| 0.2,
+        };
+        let id = IdTassello::new(0, 0);
+        costruisci(&rete, id, &att).superfici.controlla().unwrap();
+        capi_liberi(&rete, id, &att)
+    }
+
+    fn via(punti: &[[f64; 2]]) -> Strada {
+        Strada {
+            punti: punti.iter().map(|p| [p[0], 200.0, p[1]]).collect(),
+            larghezza: 6.0,
+            tipo: TipoStrada::Secondaria,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn il_marciapiede_non_si_interrompe_tra_due_tronconi() {
+        // la stessa via spezzata in due, con una piega e il secondo troncone disegnato al contrario
+        let (metri, liberi) = capi(Regione {
+            strade: vec![
+                via(&[[100.0, 250.0], [150.0, 250.0], [200.0, 250.0]]),
+                via(&[[290.0, 290.0], [245.0, 270.0], [200.0, 250.0]]),
+            ],
+            ..Default::default()
+        });
+        assert_eq!(liberi.len(), 4, "solo i due capi della via: {liberi:?}");
+        assert!(liberi.iter().all(|c| (c.0.x - 200.0).abs() > 80.0));
+        assert!((metri - 2.0 * 198.5).abs() < 8.0, "{metri}");
+    }
+
+    #[test]
+    fn rotonda_con_isola() {
+        let anello: Vec<[f64; 2]> = (0..=24)
+            .map(|k| {
+                let a = f64::from(k % 24) / 24.0 * std::f64::consts::TAU;
+                [250.0 + 12.0 * a.cos(), 250.0 + 12.0 * a.sin()]
+            })
+            .collect();
+        let mut tondo = via(&anello);
+        tondo.rotonda = true;
+        tondo.senso_unico = 1;
+        let r = Regione {
+            strade: vec![
+                tondo,
+                via(&[[262.0, 250.0], [300.0, 250.0], [340.0, 250.0]]),
+            ],
+            incroci: vec![Incrocio {
+                centro: [262.0, 200.0, 250.0],
+                bracci: [(0, 0, 1), (0, 24, -1), (1, 0, 1)]
+                    .map(|(strada, punto, verso)| Braccio {
+                        strada,
+                        punto,
+                        verso,
+                    })
+                    .to_vec(),
+            }],
+            ..Default::default()
+        };
+        let rete = Rete::nuova(Arc::new(r));
+        assert_eq!((rete.isole.len(), rete.rami.len()), (1, 1));
+        let att = Attorno {
+            terreno: &|_, _| 199.85,
+            edificio: &|_, _, _| false,
+            urbano: &|_, _| 0.2,
+        };
+        let s = costruisci(&rete, IdTassello::new(0, 0), &att);
+        s.superfici.controlla().unwrap();
+        // l'isola guarda in su e le ruote ci poggiano sopra
+        let prato = Strato::TUTTI
+            .iter()
+            .position(|q| *q == Strato::Prato)
+            .unwrap() as f32;
+        let f = &s.superfici;
+        let erba: Vec<_> = f
+            .indici
+            .chunks(3)
+            .filter(|t| f.uv1[t[0] as usize][0] == prato)
+            .collect();
+        assert!(!erba.is_empty());
+        for t in erba {
+            let [a, b, c] = [t[0], t[1], t[2]].map(|i| Vec3::from(f.posizioni[i as usize]));
+            assert!((b - a).cross(c - a).y > 0.0);
+        }
+        let sopra = |x: f64, z: f64| {
+            s.marciapiedi.iter().any(|t| {
+                let l = |a: DVec3, b: DVec3| (b.x - a.x) * (z - a.z) - (b.z - a.z) * (x - a.x);
+                let q = [l(t[0], t[1]), l(t[1], t[2]), l(t[2], t[0])];
+                q.iter().all(|v| *v >= 0.0) || q.iter().all(|v| *v <= 0.0)
+            })
+        };
+        assert!(sopra(252.0, 251.0), "isola centrale");
+        assert!(
+            sopra(262.0 + 3.0 + 1.2 + 4.0, 250.0),
+            "isola spartitraffico"
+        );
+        assert!(!sopra(262.0, 250.5), "l'anello resta libero");
     }
 
     #[test]

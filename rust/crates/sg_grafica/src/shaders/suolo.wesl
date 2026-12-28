@@ -61,13 +61,17 @@ fn colore_medio(strato: i32) -> vec3<f32> {
 
 /// Il materiale del suolo naturale in un punto. `n` = normale, `y` = quota.
 fn materia_suolo(p: vec3<f32>, m: vec2<f32>, n: vec3<f32>, y: f32, d: f32) -> Materia {
+    return materia_suolo_su(p, m, m, n, y, d);
+}
+
+/// Come sopra, con le coordinate `uv` (metri) del disegno: sulle scarpate ripide la pianta lo stirerebbe.
+fn materia_suolo_su(p: vec3<f32>, m: vec2<f32>, uv: vec2<f32>, n: vec3<f32>, y: f32, d: f32) -> Materia {
     let k = macro_suolo(p, m, d);
     let ru = rumore4(m / 61.0);
     let rf = rumore4(m / 13.0);
     let pendenza = 1.0 - n.y;
     var ris: Materia;
     if d < 420.0 {
-        let uv = m;
         // --- erba: tosata nei parchi, alta nei prati e in quota
         let alto = smoothstep(1500.0, 1900.0, y);
         var a: Materia;

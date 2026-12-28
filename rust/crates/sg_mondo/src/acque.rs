@@ -152,7 +152,9 @@ fn prepara(mag: &Magazzino, r: &RegioneViva) -> Vec<Pronta> {
         };
         let mut a = Acqua::default();
         for i in &gruppi[&k] {
-            a.unisci(fiume(&reg.fiumi[*i], o, &fine));
+            a.unisci(fiume(&reg.fiumi[*i], o, &fine, &|x, z, y| {
+                r.rete.sotto_strada(x, z, y)
+            }));
         }
         let a = mio(a, o);
         if !a.indici.is_empty() {

@@ -95,39 +95,34 @@ fn marciapiedino(casa: &Casa, l: &Lato, t: &Telaio, s: &Sito, g: &mut Guscio) {
     } else {
         0.0
     };
+    // Base piana: attorno alla casa un piano solo, all'altezza del terreno più alto che tocca; se il terreno sale troppo,
+    // lungo ogni muro la base sale diritta (l'inviluppo di sopra). Così non fa le gobbe del terreno contro il muro.
     let punto = |k: usize| -e0 + (l.l + e0 + e1) * k as f32 / n as f32;
     let suolo = |x: f32, d: f32| {
         let q = t.p(x, 0.0, d);
         (s.din.terreno)(q.x, q.z)
     };
-    for k in 0..n {
-        let (a, b) = (punto(k), punto(k + 1));
-        let m = (a + b) / 2.0;
+    let piano = piano_base(casa, &(0..=n).map(punto).collect::<Vec<_>>(), larga, &suolo);
+    // un po' in fuori rispetto al muro, mai sopra il manto della strada
+    let y = |x: f32, d: f32| suolo(x, d) + 0.05;
+    let si_puo = |k: usize| {
+        let m = (punto(k) + punto(k + 1)) / 2.0;
         let q = l.a + l.u * m + l.n * larga;
-        if l.copertura(m - 0.3, m + 0.3) > l.terra(m)
+        !(l.copertura(m - 0.3, m + 0.3) > l.terra(m)
             || s.altre.iter().any(|v| v.distanza(q) < 0.25)
-        {
-            continue;
-        }
-        // un po' in fuori rispetto al muro, mai sopra il manto della strada
-        let y = |x: f32, d: f32| suolo(x, d) + 0.05;
-        if (s.din.occupato)(q, y(m, larga), 0.15)
+            || (s.din.occupato)(q, y(m, larga), 0.15)
             || (s.din.occupato)(l.a + l.u * m + l.n * 0.3, y(m, 0.3), 0.1)
-        {
-            continue;
-        }
-        if (suolo(m, 0.05) - suolo(m, larga)).abs() > larga * 0.6 {
-            continue;
-        }
-        let (i0, i1) = (
-            y(a, 0.05).max(y(a, larga / 2.0)),
-            y(b, 0.05).max(y(b, larga / 2.0)),
-        );
+            || (suolo(m, 0.05) - suolo(m, larga)).abs() > larga * 0.6)
+    };
+    let fatti: Vec<bool> = (0..n).map(si_puo).collect();
+    for k in (0..n).filter(|k| fatti[*k]) {
+        let (a, b) = (punto(k), punto(k + 1));
+        let (ya, yb) = (piano[k], piano[k + 1]);
         let p = [
-            t.p(a, y(a, larga), larga),
-            t.p(b, y(b, larga), larga),
-            t.p(b, i1, 0.0),
-            t.p(a, i0, 0.0),
+            t.p(a, ya - 0.015, larga),
+            t.p(b, yb - 0.015, larga),
+            t.p(b, yb, 0.0),
+            t.p(a, ya, 0.0),
         ];
         let uv = [
             Vec2::new(a, larga),
@@ -136,12 +131,72 @@ fn marciapiedino(casa: &Casa, l: &Lato, t: &Telaio, s: &Sito, g: &mut Guscio) {
             Vec2::new(a, 0.0),
         ];
         g.quattro(p, uv, &v, [0.2, 0.2, 0.5, 0.5], [0.95, 0.95, 0.6, 0.6]);
-        g.quadro(
-            [p[0] - Vec3::Y * 0.3, p[1] - Vec3::Y * 0.3, p[1], p[0]],
-            &v,
-            0.8,
-        );
+        // il fianco scende sotto il terreno
+        let giu = |x: f32, y: f32| Vec3::Y * (y - suolo(x, larga) + 0.2).max(0.3);
+        g.quadro([p[0] - giu(a, ya), p[1] - giu(b, yb), p[1], p[0]], &v, 0.8);
+        // e si chiude dove la fascia si interrompe
+        for (x, y, gira) in [(a, ya, false), (b, yb, true)] {
+            let g0 = giu(x, y);
+            let mut q = [
+                t.p(x, y, 0.0) - g0,
+                t.p(x, y, larga) - g0,
+                t.p(x, y - 0.015, larga),
+                t.p(x, y, 0.0),
+            ];
+            if gira {
+                q = [q[1], q[0], q[3], q[2]];
+            }
+            let capo = if gira {
+                k + 1 == n || !fatti[k + 1]
+            } else {
+                k == 0 || !fatti[k - 1]
+            };
+            if capo {
+                g.quadro(q, &v, 0.8);
+            }
+        }
     }
+}
+
+/// Quota della base in ogni punto `x` lungo il muro.
+fn piano_base(casa: &Casa, x: &[f32], larga: f32, suolo: &dyn Fn(f32, f32) -> f32) -> Vec<f32> {
+    const TROPPO: f32 = 0.9;
+    let alto = |x: f32| {
+        [0.05, larga / 2.0, larga]
+            .iter()
+            .map(|d| suolo(x, *d))
+            .fold(f32::MIN, f32::max)
+            + 0.05
+    };
+    let [basso, cima] = casa.pianta.terra;
+    if cima - basso < TROPPO {
+        // il terreno davanti al muro può salire ancora un poco: si resta sopra anche lì, uguale per tutto il muro
+        let y = x.iter().map(|x| alto(*x)).fold(cima + 0.05, f32::max);
+        if y - basso < TROPPO + 0.25 {
+            return vec![y; x.len()];
+        }
+    }
+    let q: Vec<f32> = x.iter().map(|x| alto(*x)).collect();
+    let mut su: Vec<usize> = Vec::new();
+    for k in 0..x.len() {
+        while su.len() > 1 {
+            let (i, j) = (su[su.len() - 2], su[su.len() - 1]);
+            if (q[j] - q[i]) * (x[k] - x[i]) <= (q[k] - q[i]) * (x[j] - x[i]) {
+                su.pop();
+            } else {
+                break;
+            }
+        }
+        su.push(k);
+    }
+    let mut y = q.clone();
+    for w in su.windows(2) {
+        for k in w[0]..=w[1] {
+            let t = (x[k] - x[w[0]]) / (x[w[1]] - x[w[0]]).max(1e-3);
+            y[k] = q[w[0]] + (q[w[1]] - q[w[0]]) * t;
+        }
+    }
+    y
 }
 
 /// In centro tra le case non c'è prato: acciottolato fino alla strada o a metà strada con la casa di fronte.
