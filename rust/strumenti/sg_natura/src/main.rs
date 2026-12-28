@@ -36,15 +36,30 @@ fn salva(q: &Quadro, f: &Path) -> Result<()> {
     .with_context(|| f.display().to_string())
 }
 
+/// I livelli piccoli fanno la media delle foglie e le appiattiscono: si riporta la differenza tra chiaro e scuro che si
+/// vedrebbe davvero guardando la chioma da più lontano.
+fn contrasto(mut q: Vec<Quadro>) -> Vec<Quadro> {
+    for (k, l) in q.iter_mut().enumerate().skip(1) {
+        let peso: f32 = l.v.iter().map(|p| p[3]).sum::<f32>().max(1e-3);
+        let medio: [f32; 3] =
+            std::array::from_fn(|c| l.v.iter().map(|p| p[c] * p[3]).sum::<f32>() / peso);
+        let forza = 1.0 + 0.40 * k.min(4) as f32;
+        for p in &mut l.v {
+            for c in 0..3 {
+                p[c] =
+                    (medio[c] + (p[c] - medio[c]) * forza).clamp(medio[c] * 0.25, medio[c] * 2.4);
+            }
+        }
+    }
+    q
+}
+
 fn atlante() -> Atlante {
     let v: Vec<_> = Rametto::TUTTI
         .par_iter()
         .map(|r| {
             let (c, n) = rametti::disegna(*r);
-            (
-                c.livelli(8, Some(SOGLIA), (1, 1)),
-                n.livelli(8, None, (1, 1)),
-            )
+            (contrasto(c.livelli_veri(8)), n.livelli(8, None, (1, 1)))
         })
         .collect();
     let (colore, rilievo) = v.into_iter().unzip();

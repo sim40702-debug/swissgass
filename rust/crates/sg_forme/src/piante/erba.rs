@@ -97,6 +97,9 @@ pub(super) fn costruisci(s: Specie, variante: usize, seme: u64) -> Vec<FormaVerd
                 ((i as f32 / fili.len() as f32).sqrt() * 255.0) as u8,
             );
         }
+        if s == Specie::ErbaTosata && variante == 1 && l < 2 {
+            margherite(&mut f, l, &mut c.clone());
+        }
         if s == Specie::ErbaAlta && l < 2 {
             fiori(&mut f, variante, l, &mut c.clone());
         }
@@ -148,6 +151,46 @@ fn filo(f: &mut FormaVerde, q: &Filo, passi: usize, fase: u8) {
     }
     let a = b + (passi as u32 - 1) * 2;
     f.indici.extend([a, a + 1, a + 2]);
+}
+
+/// Nei prati tosati: trifoglio basso e qualche margherita.
+fn margherite(f: &mut FormaVerde, livello: usize, c: &mut Caso) {
+    for i in 0..[46usize, 16][livello] {
+        let q = Filo {
+            x: c.tra(-0.5, 0.5),
+            z: c.tra(-0.5, 0.5),
+            alto: c.tra(0.035, 0.075),
+            largo: c.tra(0.018, 0.028),
+            ang: c.tra(0.0, std::f32::consts::TAU),
+            piega: 1.4,
+            tono: c.tra(70.0, 120.0) as u8,
+        };
+        filo(f, &q, 1, (i * 3) as u8);
+    }
+    let (l, h) = Rametto::FioreBianco.misura();
+    for _ in 0..[3, 1][livello] {
+        let ang = c.tra(0.0, std::f32::consts::TAU);
+        let lato = Vec3::new(ang.cos(), 0.0, ang.sin()) * l * 0.36;
+        let p = Vec3::new(c.tra(-0.5, 0.5), 0.0, c.tra(-0.5, 0.5));
+        let su = Vec3::Y * h * c.tra(0.26, 0.38);
+        let v = |p: Vec3, u: f32, v: f32| Vertice {
+            p,
+            flette: (1.0 - v) * 0.4,
+            n: Vec3::Y,
+            ao: 0.5 + 0.5 * (1.0 - v),
+            uv: Vec2::new(u, v),
+            strato: Rametto::FioreBianco as u8,
+            genere: Genere::Foglia,
+            tono: 128,
+            fase: 40,
+        };
+        f.quadro([
+            v(p - lato, 0.0, 1.0),
+            v(p + lato, 1.0, 1.0),
+            v(p + lato + su, 1.0, 0.0),
+            v(p - lato + su, 0.0, 0.0),
+        ]);
+    }
 }
 
 /// Spighe e fiori di campo tra l'erba alta.

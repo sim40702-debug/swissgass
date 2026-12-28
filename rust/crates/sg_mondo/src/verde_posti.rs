@@ -702,13 +702,13 @@ fn riva(s: &Suolo, cesto: &mut Cesto, id: IdTassello) {
                         ) * 1.05;
                         let Some(h) = s.quota(q.x, q.y) else { continue };
                         let su = h - pelo;
-                        if !(-0.7..1.5).contains(&su) {
+                        if !(-0.8..2.0).contains(&su) {
                             continue;
                         }
                         // dove è piatto resta spiaggia o prato, con qualche sasso
                         let ripido = liscio(0.10, 0.28, s.pendenza(q.x, q.y, 1.5).length());
-                        let cima = 1.0 - liscio(0.7, 1.5, su as f32);
-                        if !c.capita(fitta * (0.06 + 0.66 * ripido * cima))
+                        let cima = 1.0 - liscio(1.0, 2.0, su as f32);
+                        if !c.capita(fitta * (0.10 + 0.80 * ripido * cima))
                             || s.nastro(q.x, q.y, h) < 0.7
                             || s.strada(q.x, q.y, h).0 < 0.7
                             || s.rete().in_piazza(q.x, q.y)
@@ -718,7 +718,7 @@ fn riva(s: &Suolo, cesto: &mut Cesto, id: IdTassello) {
                             continue;
                         }
                         // pochi massi grandi, molti medi
-                        let grande = 0.42 + 0.45 * c.uno() + 0.75 * c.uno().powi(3);
+                        let grande = 0.55 + 0.50 * c.uno() + 0.80 * c.uno().powi(3);
                         cesto.pianta(
                             Specie::Masso,
                             c.intero(4),
@@ -1100,8 +1100,9 @@ pub fn sottobosco(mag: &Magazzino, ix: i32, iz: i32) -> Option<Mazzo> {
         let dentro = liscio(0.35, 0.7, b);
         // felci a colonie, all'ombra e al fresco; rovi al bordo e nelle radure
         let colonia = macchie(x, z, 13.0, 62);
-        let felci = dentro * liscio(0.50, 0.78, colonia) * 0.62;
-        let rovi = bordo * 0.30 + dentro * liscio(0.62, 0.85, macchie(x, z, 17.0, 63)) * 0.16;
+        let felci = dentro * (0.10 + 0.62 * liscio(0.40, 0.72, colonia));
+        let rovi =
+            bordo * 0.30 + dentro * (0.03 + 0.18 * liscio(0.55, 0.82, macchie(x, z, 17.0, 63)));
         let massi = 0.0022
             + dentro * 0.007
             + liscio(0.55, 1.1, ripido) * 0.05
@@ -1126,7 +1127,7 @@ pub fn sottobosco(mag: &Magazzino, ix: i32, iz: i32) -> Option<Mazzo> {
             (Specie::Ceppo, 0.8, c.tra(0.8, 1.3))
         } else if r < felci + rovi + massi + dentro * 0.0085 {
             (Specie::TroncoCaduto, 2.2, c.tra(0.8, 1.25))
-        } else if r < felci + rovi + massi + dentro * 0.030 {
+        } else if r < felci + rovi + massi + dentro * 0.050 {
             // rinnovo del bosco
             (
                 *c.scegli(&[Specie::Alberello, Specie::Nocciolo, Specie::Betulla]),
@@ -1232,7 +1233,7 @@ pub fn erba(mag: &Magazzino, ix: i32, iz: i32) -> Option<Mazzo> {
                     ru[0] * 0.45 + rf[1] * 0.35 + mossa * 0.25 + (abitato - 0.5) * 0.35,
                 ));
             }
-            let vita = (1.0 - roccia) * (1.0 - foglie * 0.62) * (1.0 - nuda.min(1.0));
+            let vita = (1.0 - roccia) * (1.0 - foglie * 0.62) * (1.0 - nuda.min(1.0) * 0.85);
             if vita < 0.12 || matches!(uso, 10 | 11) {
                 continue;
             }

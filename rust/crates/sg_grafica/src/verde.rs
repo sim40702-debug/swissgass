@@ -615,7 +615,7 @@ fn famiglia_gpu(p: &Piante, i: usize, file: Option<&Immagini>, q: &QualitaVerde)
         ]
     } else {
         match s {
-            Specie::Felce => [7.0 * d, 18.0 * d, 46.0 * d, 0.0],
+            Specie::Felce => [7.0 * d, 18.0 * d, 62.0 * d, 0.0],
             Specie::Canna => [14.0 * d, 38.0 * d, 190.0 * d, 0.0],
             Specie::Rovo => [9.0 * d, 26.0 * d, 110.0 * d, 0.0],
             Specie::Oleandro | Specie::Siepe => [14.0 * d, 36.0 * d, 230.0 * d, 0.0],
@@ -624,9 +624,9 @@ fn famiglia_gpu(p: &Piante, i: usize, file: Option<&Immagini>, q: &QualitaVerde)
             _ => {
                 // l'immagine lontana arriva più vicina negli alberi piccoli
                 [
-                    25.0 * d * k.max(0.4),
-                    62.0 * d * k.max(0.45),
-                    132.0 * d * k.max(0.45),
+                    29.0 * d * k.max(0.4),
+                    64.0 * d * k.max(0.45),
+                    122.0 * d * k.max(0.45),
                     if immagine[0] >= 0.0 {
                         if m.altezza < 6.0 {
                             q.alberi * 0.35

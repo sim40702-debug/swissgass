@@ -105,8 +105,13 @@ pub fn disegna(
             if foglia {
                 let uv = q[0].uv * w[0] + q[1].uv * w[1] + q[2].uv * w[2];
                 let s = q[0].strato as usize;
-                let c = a.colore[s][liv(&a.colore[s])].leggi(uv);
-                if c[3] < 0.5 {
+                let l = liv(&a.colore[s]);
+                let c = a.colore[s][l].leggi(uv);
+                // come nello shader: da vicino soglia netta, da lontano tanti punti quanta è la copertura
+                let caso = ((uv.x * 7919.3 + uv.y * 6101.7).sin() * 43758.547)
+                    .fract()
+                    .abs();
+                if c[3] < if l == 0 { 0.5 } else { caso } {
                     return None;
                 }
                 let r = a.rilievo[s][liv(&a.rilievo[s])].leggi(uv);

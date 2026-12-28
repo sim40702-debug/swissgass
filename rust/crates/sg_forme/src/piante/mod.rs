@@ -18,7 +18,7 @@ pub mod scheletro;
 use glam::{Vec2, Vec3};
 
 /// Cambia quando cambia la forma delle piante: le immagini lontane di `natura.sgn` vanno rifatte.
-pub const VERSIONE_PIANTE: u32 = 2;
+pub const VERSIONE_PIANTE: u32 = 3;
 
 /// Che cosa rappresenta un vertice: lo shader si comporta di conseguenza.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
