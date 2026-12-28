@@ -1,8 +1,9 @@
 //! La composizione delle facciate: assi, piani, finestre, porte, negozi e balconi di ogni lato.
 
 use super::guscio::Vernice;
+use super::monumenti::{self, Monumento};
 use super::pianta::{Lato, Pianta};
-use super::stile::{Balconi, Famiglia, FormaTetto, Oscuri, Stile, TINTE_PIAZZA};
+use super::stile::{Balconi, Famiglia, FormaTetto, OSCURI_VARI, Oscuri, Stile, TINTE_PIAZZA};
 use crate::caso::Caso;
 use crate::forma::lineare;
 
@@ -77,6 +78,8 @@ pub struct Apertura {
     /// Mensola di cornice sopra l'architrave.
     pub cimasa: bool,
     pub davanzale: bool,
+    /// Colore delle ante se non è quello della casa.
+    pub tinta_scuri: Option<[f32; 3]>,
     /// Pannello colorato tra questa finestra e quella di sotto.
     pub pannello: bool,
     pub fiori: bool,
@@ -330,9 +333,10 @@ pub struct Regole<'a> {
     pub cima: f32,
     pub id: u64,
     pub ingresso: Option<usize>,
+    pub monumento: Option<Monumento>,
 }
 
-fn base_apertura(s: [f32; 2], y: [f32; 2], tipo: Tipo) -> Apertura {
+pub fn base_apertura(s: [f32; 2], y: [f32; 2], tipo: Tipo) -> Apertura {
     Apertura {
         s,
         y,
@@ -344,6 +348,7 @@ fn base_apertura(s: [f32; 2], y: [f32; 2], tipo: Tipo) -> Apertura {
         timpano: false,
         cimasa: false,
         davanzale: false,
+        tinta_scuri: None,
         pannello: false,
         fiori: false,
         seme: 0,
@@ -426,6 +431,18 @@ impl Regole<'_> {
         if let Some(y) = l.portico {
             return self.con_portico(l, f, y, c);
         }
+        if let Some(m) = self.monumento
+            && monumenti::componi(
+                m,
+                l,
+                &mut f,
+                self.piani,
+                self.cima,
+                self.ingresso == Some(i),
+            )
+        {
+            return vec![f];
+        }
         match st.famiglia {
             Famiglia::Rudere => {}
             Famiglia::Capannone => self.capannone(l, &mut f, c),
@@ -487,13 +504,20 @@ impl Regole<'_> {
             return;
         }
         let n = (l.l / c.tra(13.0, 18.0)).round().clamp(2.0, 6.0) as usize;
+        let (mut sezioni, mut scuri) = (Vec::new(), Vec::new());
         let libero = |s: f32| {
-            f.aperture
+            f.aperture.iter().all(|a| {
+                // le ante aperte vogliono posto, le vetrine no
+                let m = if a.tipo.di_vetro() && a.tipo != Tipo::Vetrina {
+                    0.65
+                } else {
+                    0.12
+                };
+                s < a.s[0] - m || s > a.s[1] + m
+            }) && f
+                .balconi
                 .iter()
-                .all(|a| s < a.s[0] - 0.65 || s > a.s[1] + 0.65)
-                && f.balconi
-                    .iter()
-                    .all(|b| s < b.s[0] - 0.1 || s > b.s[1] + 0.1)
+                .all(|b| s < b.s[0] - 0.1 || s > b.s[1] + 0.1)
                 && f.insegne.iter().all(|i| s < i.s[0] || s > i.s[1])
         };
         let mut prima = 0usize;
@@ -502,24 +526,39 @@ impl Regole<'_> {
                 Some(l.l)
             } else {
                 let voluta = l.l * (k + 1) as f32 / n as f32;
-                (0..32)
+                (0..44)
                     .map(|i| voluta + (i / 2) as f32 * 0.2 * if i % 2 == 0 { 1.0 } else { -1.0 })
                     .find(|s| libero(*s))
             };
             let Some(fine) = fine else { continue };
             // mai la stessa tinta due volte di fila; il primo pezzo tiene quella della casa
-            let mult = if f.sezioni.is_empty() {
+            let mult = if sezioni.is_empty() {
                 [1.0; 3]
             } else {
                 prima = (prima + 1 + c.intero(TINTE_PIAZZA.len() - 1)) % TINTE_PIAZZA.len();
                 let v = lineare(TINTE_PIAZZA[prima]);
                 std::array::from_fn(|i| v[i] * 0.92 / self.stile.tinta_muro[i].max(0.05))
             };
-            f.sezioni.push((fine, mult));
+            // anche le persiane cambiano colore da una casa all'altra
+            if !sezioni.is_empty() {
+                let da = sezioni.last().map_or(0.0, |s: &(f32, [f32; 3])| s.0);
+                scuri.push((da, fine, lineare(*c.scegli(&OSCURI_VARI))));
+            }
+            sezioni.push((fine, mult));
         }
-        if f.sezioni.len() < 2 {
-            f.sezioni.clear();
+        if sezioni.len() < 2 {
+            return;
         }
+        for (da, fine, v) in scuri {
+            for a in f
+                .aperture
+                .iter_mut()
+                .filter(|a| a.mezzo() > da && a.mezzo() < fine)
+            {
+                a.tinta_scuri = Some(v);
+            }
+        }
+        f.sezioni = sezioni;
     }
 
     /// Negozi affiancati su tutto il lato.
@@ -590,7 +629,7 @@ impl Regole<'_> {
                 if ingresso {
                     f.insegne.push(Insegna {
                         s: [inizio, b],
-                        y: [y + alta + 0.16, (y + alta + 0.66).min(soffitto - 0.12)],
+                        y: [y + alta + 0.16, (y + alta + 0.76).min(soffitto - 0.1)],
                         numero,
                         tenda: !portico && c.capita(0.3),
                         bandiera: !portico && c.capita(0.3),
@@ -862,7 +901,7 @@ impl Regole<'_> {
                     && st.oscuri == Oscuri::Persiane
                     && f.principale
                     && p.numero > 0
-                    && cc.capita(0.13);
+                    && cc.capita(0.2);
                 if loggia {
                     a.fondo = 1.2;
                     a.cornice = 0.0;

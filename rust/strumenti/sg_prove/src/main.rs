@@ -11,10 +11,11 @@ use std::path::{Path, PathBuf};
 
 fn vecchia(id: &str) -> Option<PathBuf> {
     let radice = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../docs/grafica/dopo");
-    // le due con la neve esistono solo in Bassa
-    ["alta", "bassa"]
+    // le due con la neve non esistevano in Alta: rifatte con `misura.mjs` e messe qui accanto
+    let rifatte = Path::new(env!("CARGO_MANIFEST_DIR")).join("vecchie");
+    [rifatte, radice.join("alta")]
         .iter()
-        .map(|q| radice.join(q).join(format!("{id}.jpg")))
+        .map(|c| c.join(format!("{id}.jpg")))
         .find(|p| p.is_file())
 }
 

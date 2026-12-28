@@ -59,12 +59,22 @@ fn intervallo(dal_centro: vec2<f32>, origine: vec3<f32>, tag: u32) -> vec2<f32> 
     return vec2(basso, alto);
 }
 
-struct Posto { p: vec3<f32>, clip: vec4<f32>, sfuma: vec2<f32> }
+struct Posto { p: vec3<f32>, giu: f32, clip: vec4<f32>, sfuma: vec2<f32> }
 
 fn metti(v: Entra) -> Posto {
     var o: Posto;
     let m = mesh_functions::get_world_from_local(v.istanza);
     o.p = mesh_functions::mesh_position_local_to_world(m, vec4(v.posizione, 1.0)).xyz;
+    @if(!PREPASS_PIPELINE || MOTION_VECTOR_PREPASS) {
+        // neve sulle sporgenze: cresce con quella caduta, sparisce del tutto quando non c'è
+        if v.dati.y == 11u {
+            let y = o.p.y + amb.origine.y;
+            let c = max(amb.suolo.z * smoothstep(-90.0, 60.0, y - amb.suolo.w), smoothstep(-60.0, 220.0, y - amb.nuvole.w));
+            o.giu = f32(v.extra.x) * 0.01 * (1.0 - c);
+            o.p.y -= o.giu;
+            if c < 0.04 { o.giu = 1e5; o.p.y -= 1e5; }
+        }
+    }
     o.sfuma = intervallo(vec2<f32>(v.casa) * 0.1, m[3].xyz, mesh_functions::get_tag(v.istanza));
     o.clip = position_world_to_clip(o.p);
     // casa di un altro livello: tutti i vertici nello stesso punto, la scheda video la butta subito
@@ -124,7 +134,7 @@ fn luce_stanza(seme: u32, tempo: f32) -> vec3<f32> {
     if b > 0.9 {
         // televisore: azzurro che cambia
         let t = sin(tempo * 2.3 + s) * sin(tempo * 5.1 + s * 3.0);
-        return vec3(0.42, 0.62, 1.0) * (9.0 + 5.0 * t);
+        return vec3(0.42, 0.62, 1.0) * (5.0 + 3.0 * t);
     }
-    return tinta * mix(20.0, 115.0, c * c);
+    return tinta * mix(7.0, 34.0, c * c);
 }

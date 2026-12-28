@@ -2,6 +2,7 @@
 
 use super::facciata::{Apertura, Arco, Balcone, Facciata, Parapetto, Scuro, Tipo};
 use super::guscio::{Guscio, Modo, SENZA_DIETRO, TUTTE, Telaio, Vernice, otto};
+use super::insegne::MERCE;
 use super::pianta::Lato;
 use super::stile::{Famiglia, Oscuri, Stile};
 use super::tetto::Livello;
@@ -72,6 +73,7 @@ pub struct Muratore<'a> {
     pub liv: Livello,
     pub muri: &'a mut Guscio,
     pub vetri: &'a mut Guscio,
+    pub neve: &'a mut Guscio,
 }
 
 impl Muratore<'_> {
@@ -304,7 +306,26 @@ impl Muratore<'_> {
                     0.95,
                 );
             }
-        } else if a.davanzale && a.cornice <= 0.0 {
+            if a.davanzale && a.scuro != Scuro::Chiuso {
+                let e = if a.cornice > 0.0 { a.cornice } else { 0.05 };
+                t.neve(
+                    self.neve,
+                    [a.s[0] - e, a.s[1] + e],
+                    a.y[0] - 0.005,
+                    [-0.02, 0.09 + spess],
+                    0.09,
+                );
+            }
+        } else if a.davanzale {
+            t.neve(
+                self.neve,
+                [a.s[0] - 0.07, a.s[1] + 0.07],
+                a.y[0],
+                [0.0, 0.09],
+                0.09,
+            );
+        }
+        if !vicino && a.davanzale && a.cornice <= 0.0 {
             t.piano(
                 self.muri,
                 [a.s[0] - 0.07, a.s[1] + 0.07],
@@ -383,7 +404,14 @@ impl Muratore<'_> {
             tipo: Tipo::PortaFinestra,
             ..*a
         };
-        self.vetro(&vetro, t, 0.02 - a.fondo);
+        self.vetro(
+            &Apertura {
+                arco: Arco::No,
+                ..vetro
+            },
+            t,
+            0.02 - a.fondo,
+        );
         let ferro = Vernice::nuova(Strato::Metallo).colore(lineare(
             [0x3a3f42, 0x6a6e72, 0x2c3a33][self.st.muro.seme as usize % 3],
         ));
@@ -644,7 +672,8 @@ impl Muratore<'_> {
         let q = |v: f32, passo: f32| (v / passo).round().clamp(0.0, 255.0) as u8;
         let tenda = match a.scuro {
             Scuro::Tapparella(k) => otto(k),
-            _ => 0,
+            // per le vetrine lo stesso posto dice che cosa si vende
+            _ => a.negozio.map_or(0, |n| MERCE[n as usize % MERCE.len()]),
         };
         let dati = [a.tipo as u8, tenda, q(a.stanza[0], 0.05), a.seme];
         let extra = [
@@ -691,7 +720,12 @@ impl Muratore<'_> {
         let h = a.y[1] - a.y[0];
         let k = |v: f32| (v / 0.02).clamp(0.0, 255.0) as u8;
         let v = Vernice::nuova(Strato::LegnoVerniciato)
-            .colore(self.st.colore_oscuri)
+            .colore(a.tinta_scuri.unwrap_or(self.st.colore_oscuri))
+            // ogni paio ha preso il suo sole; qualcuno è stato ridipinto
+            .per(match a.seme % 13 {
+                0 => 1.35,
+                k => 0.84 + 0.028 * k as f32,
+            })
             .modo(Modo::Persiana)
             .seme(a.seme)
             .extra([k(w), k(h), 0, 0]);
@@ -705,6 +739,10 @@ impl Muratore<'_> {
             _ => 0.0,
         };
         for sinistra in [true, false] {
+            // un'anta persa, ogni tanto
+            if self.st.eta > 0.45 && a.seme % 61 == 7 && sinistra {
+                continue;
+            }
             let mut g: f32 = gradi(sinistra, c);
             let (cardine, segno) = if sinistra {
                 (a.s[0], 1.0)
@@ -740,6 +778,12 @@ impl Muratore<'_> {
             let (e, f) = (dir * (w / 2.0), Vec3::Y * (h / 2.0));
             let dritta = e.cross(f).dot(nn) > 0.0;
             let e = if dritta { e } else { -e };
+            // un cardine rotto: l'anta pende
+            let (e, f) = if self.st.eta > 0.45 && a.seme % 53 == 11 && !sinistra {
+                (e + f * 0.05, f - e * 0.05 * (h / w).powi(2))
+            } else {
+                (e, f)
+            };
             let uv = [
                 Vec2::ZERO,
                 Vec2::new(w, 0.0),
@@ -762,6 +806,13 @@ impl Muratore<'_> {
                     [0.15, 0.15, 0.0, 0.0],
                     [0.6; 4],
                 );
+            }
+            if g > 170.0 {
+                let s = [
+                    cardine.min(cardine - segno * w),
+                    cardine.max(cardine - segno * w),
+                ];
+                t.neve(self.neve, s, a.y[1], [0.0, 0.08 + sp], 0.045);
             }
             if g > 5.0 {
                 let bordo = v.modo(Modo::Semplice);
@@ -880,6 +931,14 @@ impl Muratore<'_> {
                 g.quadro([q[1] - e, q[1] + e, q[2] + e, q[2] - e], &soletta, 0.6);
             }
         }
+        // sul bordo della soletta e sul corrimano
+        t.neve(self.neve, b.s, b.y, [d - 0.22, d], 0.14);
+        let corrimano = if b.tipo == Parapetto::Pieno {
+            [d - 0.11, d + 0.01]
+        } else {
+            [d - 0.075, d - 0.005]
+        };
+        t.neve(self.neve, b.s, b.y + 1.02, corrimano, 0.08);
         let alto = 1.0;
         let (s0, s1) = (b.s[0] + 0.03, b.s[1] - 0.03);
         let dd = d - 0.04;

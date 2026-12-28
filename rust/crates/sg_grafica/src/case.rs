@@ -253,6 +253,7 @@ impl Plugin for CasePlugin {
     fn build(&self, app: &mut App) {
         crate::shader!(app, libreria "case.wesl");
         crate::shader!(app, libreria "vetro_tavola.wesl");
+        crate::shader!(app, libreria "negozi.wesl");
         crate::shader!(app, libreria "case_prima.wesl");
         crate::shader!(app, "casa.wesl");
         crate::shader!(app, "vetro.wesl");

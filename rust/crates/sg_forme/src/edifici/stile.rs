@@ -113,6 +113,10 @@ pub struct Stile {
     pub pendenza: f32,
     pub gronda: f32,
     pub sporto: f32,
+    /// Travetti di legno a vista sotto la gronda.
+    pub travetti: bool,
+    /// Colore di un tetto piatto (ghiaia, guaina, prato).
+    pub colore_piatto: [f32; 3],
     pub telaio: [f32; 3],
     pub porta: [f32; 3],
     pub negozi: bool,
@@ -218,8 +222,9 @@ fn sceglie_famiglia(e: &Edificio, i: &Indizi, p: &Paese, c: &mut Caso) -> Famigl
     }
 }
 
-const OSCURI_VARI: [u32; 8] = [
-    0x4f8a5c, 0x7a5236, 0x6a7c60, 0x9a5040, 0xa8a698, 0x3f6e54, 0x86a08c, 0x5c7c94,
+pub const OSCURI_VARI: [u32; 12] = [
+    0x4f8a5c, 0x7a5236, 0x6a7c60, 0x9a5040, 0xa8a698, 0x3f6e54, 0x86a08c, 0x5c7c94, 0x8a6a48,
+    0xb8b4a4, 0x6b3f34, 0x7f9a78,
 ];
 
 /// Tinte dei fronti con il portico, alternate come attorno a Piazza Grande (plausibili, non rilevate casa per casa).
@@ -276,7 +281,7 @@ impl Stile {
             colore[1] * 0.45 + 0.43,
             colore[2] * 0.45 + 0.39,
         ]);
-        let oscuri = if c.capita(0.65) {
+        let oscuri = if c.capita(0.4) {
             p.persiane[c.intero(2)]
         } else {
             *c.scegli(&OSCURI_VARI)
@@ -337,6 +342,18 @@ impl Stile {
             pendenza: c.tra(0.36, 0.46),
             gronda: 0.55,
             sporto: 0.3,
+            travetti: matches!(
+                famiglia,
+                Famiglia::Paese | Famiglia::Villa | Famiglia::Popolare | Famiglia::Rustico
+            ),
+            colore_piatto: *c.scegli(&[
+                [0.27, 0.26, 0.25],
+                [0.33, 0.28, 0.21],
+                [0.29, 0.17, 0.12],
+                [0.2, 0.2, 0.21],
+                [0.36, 0.34, 0.31],
+                [0.16, 0.19, 0.09],
+            ]),
             telaio: lineare(*c.scegli(&[0xf0eee8, 0xe8e4da, 0x6b4a32, 0xf4f3ef])),
             porta: lineare(
                 *c.scegli(&[0x7a5638, 0x8a5e3c, 0x4a6a54, 0x96693f, 0x5a4636, 0x6e4a34]),
@@ -441,10 +458,15 @@ impl Stile {
                 s.alto_terra = 2.9;
                 s.alto_piano = 2.8;
                 s.oscuri = match anni {
-                    0 => Oscuri::Tapparelle,
                     1 => Oscuri::Persiane,
+                    0 if c.capita(0.6) => Oscuri::Persiane,
                     _ => Oscuri::Tapparelle,
                 };
+                if s.oscuri == Oscuri::Persiane {
+                    s.finestra = [c.tra(1.0, 1.25), c.tra(1.25, 1.45), 0.92];
+                }
+                s.cornici = c.capita(0.5).then(|| (c.tra(0.09, 0.14), 0.02));
+                s.marcapiano = c.capita(0.3);
                 s.balconi = if c.capita(0.6) {
                     Balconi::Ringhiera
                 } else {
@@ -516,11 +538,13 @@ impl Stile {
                     _ => Balconi::Logge,
                 };
                 s.quanti_balconi = c.tra(0.6, 1.0);
-                s.tetto = if e.tegole {
+                // sotto i cinque piani metà dei condomini ticinesi ha il tetto a padiglione
+                s.tetto = if e.tegole || i.area < 520.0 && i.alta < 18.0 && c.capita(0.55) {
                     FormaTetto::Padiglione
                 } else {
                     FormaTetto::Piatto
                 };
+                s.pendenza = c.tra(0.3, 0.4);
                 s.coperto = Strato::TegolePiane;
                 s.telaio = lineare(*c.scegli(&[0xf0efeb, 0x4a4d50, 0x6a5442, 0xe6e6e2]));
                 s.negozi = i.zona == 3 || i.zona == 2;
@@ -749,6 +773,8 @@ impl Stile {
             // il colore viene dalla foto aerea, che è scura per le ombre: si tiene la tinta e si porta a una luce credibile
             let v = lineare(e.colore_tetto);
             let l = v[0] * 0.3 + v[1] * 0.6 + v[2] * 0.1;
+            // la ghiaia chiara delle foto è bruciata dal sole
+            s.colore_piatto = v.map(|x| x * l.clamp(0.13, 0.32) / l.max(0.02));
             let voluta = (l * 0.75).clamp(0.09, 0.24);
             // un po' meno saturo della foto, che ha i colori forzati
             s.colore_tetto = v.map(|x| (x * 0.8 + l * 0.2) * voluta / l.max(0.02));

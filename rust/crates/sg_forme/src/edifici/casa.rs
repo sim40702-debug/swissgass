@@ -8,6 +8,7 @@ use super::facciata::{
 use super::guscio::{Guscio, Modo, SENZA_DIETRO, TUTTE, Telaio, Vernice};
 use super::insegne;
 use super::luoghi::Paese;
+use super::monumenti::{self, Monumento};
 use super::muri::{Muratore, tenda};
 use super::pianta::{Dintorni, Lato, Pianta, Vicina};
 use super::stile::{Famiglia, FormaTetto, Indizi, Stile};
@@ -38,6 +39,8 @@ pub struct Luce {
 pub struct Uscita {
     pub muri: Guscio,
     pub vetri: Guscio,
+    /// Neve su davanzali, balconi, cornicioni e falde: si disegna solo quando serve.
+    pub neve: Guscio,
     pub luci: Vec<Luce>,
 }
 
@@ -67,6 +70,7 @@ pub struct Sito<'a> {
     pub paese: &'a Paese,
     pub densita: f32,
     pub zona: u8,
+    pub monumento: Option<Monumento>,
 }
 
 /// Quali lati hanno il timpano.
@@ -138,10 +142,14 @@ impl Casa {
             quota: e.base,
         };
         let mut stile = Stile::di(e, &indizi, s.paese);
+        if let Some(m) = s.monumento {
+            monumenti::vesti(&mut stile, m);
+        }
         // un tetto a falde su un edificio enorme non si è mai visto
         if stile.tetto != FormaTetto::Piatto
             && !e.misurato
             && pianta.mezzi.y > 11.0
+            && s.monumento.is_none()
             && stile.famiglia != Famiglia::Chiesa
         {
             stile.tetto = FormaTetto::Piatto;
@@ -195,6 +203,7 @@ impl Casa {
             cima,
             id: e.id,
             ingresso,
+            monumento: s.monumento,
         };
         let mut facciate = Vec::new();
         for (i, l) in pianta.lati.iter().enumerate() {
@@ -246,6 +255,9 @@ impl Casa {
     }
 
     pub fn disegna(&self, liv: Livello, s: &Sito, out: &mut Uscita) {
+        if let Some(m) = s.monumento {
+            monumenti::volumi(m, self, liv, out);
+        }
         match self.stile.famiglia {
             Famiglia::Rudere => return self.rudere(liv, out),
             Famiglia::Campanile => self.punta(liv, out),
@@ -272,6 +284,7 @@ impl Casa {
                 liv,
                 muri: &mut out.muri,
                 vetri: &mut out.vetri,
+                neve: &mut out.neve,
             };
             m.parete(f, l, &t, self.tetto.is_some());
             for a in &f.aperture {
@@ -283,8 +296,9 @@ impl Casa {
             for i in &f.insegne {
                 self.insegna(i, f, &t, liv, out);
             }
+            super::vita::vita(self, f, l, &t, liv, &mut out.muri);
             if f.indietro == 0.0 {
-                self.fasce(f, l, &t, liv, &mut out.muri);
+                self.fasce(f, l, &t, liv, &mut out.muri, &mut out.neve);
                 if l.portico.is_some() {
                     self.portico(f, l, &t, liv, s, out);
                 }
@@ -299,43 +313,62 @@ impl Casa {
     }
 
     /// Zoccolo, marcapiani, cantonali, cornicione.
-    fn fasce(&self, f: &Facciata, l: &Lato, t: &Telaio, liv: Livello, g: &mut Guscio) {
+    fn fasce(
+        &self,
+        f: &Facciata,
+        l: &Lato,
+        t: &Telaio,
+        liv: Livello,
+        g: &mut Guscio,
+        neve: &mut Guscio,
+    ) {
         let st = &self.stile;
         let vicino = liv == Livello::Vicino;
         let esce = |k: usize, d: f32| if l.convesso[k] { d } else { 0.0 };
         // i pezzi di fascia non passano davanti alle aperture
-        let striscia = |g: &mut Guscio, y: [f32; 2], d: f32, v: &Vernice, facce: u8, ao: f32| {
-            for tr in &f.tratti {
-                if tr[2] > y[0] + 0.3 && tr[2] > y[1] - 0.1 {
-                    continue;
+        let mut striscia =
+            |g: &mut Guscio, y: [f32; 2], d: f32, v: &Vernice, facce: u8, ao: f32| {
+                // sotto la gronda la neve non arriva
+                let imbianca = d > 0.04
+                    && y[1] > l.terra_max() + 2.0
+                    && !(self.tetto.is_some() && y[1] > self.cima - 1.0);
+                for tr in &f.tratti {
+                    if tr[2] > y[0] + 0.3 && tr[2] > y[1] - 0.1 {
+                        continue;
+                    }
+                    let (mut x, fine) = (
+                        if tr[0] < 0.01 { -esce(0, d) } else { tr[0] },
+                        if tr[1] > l.l - 0.01 {
+                            l.l + esce(1, d)
+                        } else {
+                            tr[1]
+                        },
+                    );
+                    let mut buchi: Vec<[f32; 2]> = f
+                        .aperture
+                        .iter()
+                        .filter(|a| {
+                            a.y[0] < y[1] - 0.02
+                                && a.y[1] > y[0] + 0.02
+                                && a.mezzo() > tr[0]
+                                && a.mezzo() < tr[1]
+                        })
+                        .map(|a| [a.s[0] - a.cornice, a.s[1] + a.cornice])
+                        .collect();
+                    buchi.sort_by(|a, b| a[0].total_cmp(&b[0]));
+                    for b in buchi {
+                        t.blocco(g, [x, b[0]], y, [0.0, d], v, facce, ao);
+                        if imbianca {
+                            t.neve(neve, [x, b[0]], y[1], [0.0, d], 0.04 + d * 0.3);
+                        }
+                        x = b[1].max(x);
+                    }
+                    t.blocco(g, [x, fine], y, [0.0, d], v, facce, ao);
+                    if imbianca {
+                        t.neve(neve, [x, fine], y[1], [0.0, d], 0.04 + d * 0.3);
+                    }
                 }
-                let (mut x, fine) = (
-                    if tr[0] < 0.01 { -esce(0, d) } else { tr[0] },
-                    if tr[1] > l.l - 0.01 {
-                        l.l + esce(1, d)
-                    } else {
-                        tr[1]
-                    },
-                );
-                let mut buchi: Vec<[f32; 2]> = f
-                    .aperture
-                    .iter()
-                    .filter(|a| {
-                        a.y[0] < y[1] - 0.02
-                            && a.y[1] > y[0] + 0.02
-                            && a.mezzo() > tr[0]
-                            && a.mezzo() < tr[1]
-                    })
-                    .map(|a| [a.s[0] - a.cornice, a.s[1] + a.cornice])
-                    .collect();
-                buchi.sort_by(|a, b| a[0].total_cmp(&b[0]));
-                for b in buchi {
-                    t.blocco(g, [x, b[0]], y, [0.0, d], v, facce, ao);
-                    x = b[1].max(x);
-                }
-                t.blocco(g, [x, fine], y, [0.0, d], v, facce, ao);
-            }
-        };
+            };
         if st.zoccolo_alto > 0.0 {
             let (min, max) = (l.terra_min(), l.terra_max());
             let v = st.zoccolo;
@@ -535,7 +568,9 @@ impl Casa {
         let g = &mut out.muri;
         let st = &self.stile;
         if let Some(t) = &self.tetto {
-            tetto::disegna(g, t, &self.copertura(), liv);
+            let c = self.copertura();
+            tetto::disegna(g, t, &c, liv);
+            tetto::neve(&mut out.neve, t, c.spesso);
             if liv == Livello::Vicino {
                 super::sopra::falde(self, t, g, &mut out.vetri);
             } else {
@@ -561,7 +596,7 @@ impl Casa {
         let sopra = if lamiera {
             sopra
         } else {
-            sopra.colore([0.27, 0.26, 0.25])
+            sopra.colore(st.colore_piatto)
         };
         let copertina = if st.famiglia == Famiglia::Palazzo {
             st.rilievi
@@ -606,6 +641,7 @@ impl Casa {
             },
             bordo,
         );
+        c.travetti = st.travetti;
         if pietra {
             c.canale = None;
             c.colmi = false;
@@ -708,6 +744,9 @@ impl Casa {
                 0.9,
             );
         }
+        if !v.lettere {
+            t.neve(&mut out.neve, s, y0 + alta, [0.0, d], 0.08);
+        }
         let dati = [insegne::TIPO_INSEGNA, n, v.lettere as u8, i.numero];
         let extra = [
             (larga / 0.05).min(255.0) as u8,
@@ -795,13 +834,14 @@ impl Casa {
         }
         // sotto i portici bastano le lanterne; le altre servono anche lontano, per la luce a terra
         if f.indietro == 0.0 {
-            let (y, d) = (y0 - 0.9, 0.7);
+            // bassa e corta: non deve arrivare alle finestre dei piani alti
+            let (y, d) = (y0 - 1.7, 1.2);
             let caldo = [1.0, 0.8, 0.55];
             out.luci.push(Luce {
                 p: t.p(m, y, d),
                 colore: caldo,
-                forza: 1600.0,
-                raggio: 9.0,
+                forza: 850.0,
+                raggio: 5.5,
                 fuori: Vec2::new(t.n.x, t.n.z),
                 larga: posto,
                 esce: 0.0,
@@ -875,6 +915,7 @@ impl Casa {
             liv,
             muri: g,
             vetri: &mut out.vetri,
+            neve: &mut out.neve,
         }
         .parete(&specchio, l, &dentro, false);
         // volte
@@ -1164,7 +1205,7 @@ impl Casa {
             Some(t) => tetto::disegna(g, t, &self.copertura(), Livello::Lontano),
             None if self.stile.famiglia != Famiglia::Campanile => {
                 let sopra = Vernice::nuova(Strato::TettoPiatto)
-                    .colore([0.27, 0.26, 0.25])
+                    .colore(self.stile.colore_piatto)
                     .modo(Modo::Tetto);
                 tetto::piatto(
                     g,
@@ -1222,6 +1263,7 @@ mod prove {
             paese: paesi.qui(0.0, 0.0),
             densita: 0.3,
             zona,
+            monumento: None,
         };
         if let Some(casa) = Casa::progetta(&s) {
             f(&casa, &s);
