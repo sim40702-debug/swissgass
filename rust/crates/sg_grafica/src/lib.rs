@@ -2,6 +2,7 @@
 
 pub mod ambiente;
 pub mod arredo;
+pub mod vita;
 pub mod case;
 pub mod cielo;
 pub mod comune;
@@ -34,6 +35,7 @@ impl Plugin for GraficaPlugin {
             verde::VerdePlugin,
             case::CasePlugin,
             arredo::ArredoPlugin,
+            vita::VitaPlugin,
             temporale::TemporalePlugin,
             finale::FinalePlugin,
             dietro::DietroPlugin,

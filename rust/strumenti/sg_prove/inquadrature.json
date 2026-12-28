@@ -690,6 +690,96 @@
     "guardaAvanti": 0.0,
     "guardaAlt": 0.6
    }
+  },
+  {
+   "id": "mezzi_0",
+   "nome": "I veicoli del traffico in fila, livello 0",
+   "x": 0,
+   "z": 0,
+   "ora": 15,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 0,
+    "dy": 3.2,
+    "dz": 2,
+    "gx": 0,
+    "gy": 0.6,
+    "gz": -14
+   },
+   "mostra": "mezzi0"
+  },
+  {
+   "id": "mezzi_1",
+   "nome": "I veicoli del traffico in fila, livello 1",
+   "x": 0,
+   "z": 0,
+   "ora": 15,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 0,
+    "dy": 3.2,
+    "dz": 2,
+    "gx": 0,
+    "gy": 0.6,
+    "gz": -14
+   },
+   "mostra": "mezzi1"
+  },
+  {
+   "id": "mezzi_2",
+   "nome": "I veicoli del traffico in fila, livello 2",
+   "x": 0,
+   "z": 0,
+   "ora": 15,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 0,
+    "dy": 3.2,
+    "dz": 2,
+    "gx": 0,
+    "gy": 0.6,
+    "gz": -14
+   },
+   "mostra": "mezzi2"
+  },
+  {
+   "id": "mezzi_notte",
+   "nome": "I veicoli del traffico in fila, di notte",
+   "x": 0,
+   "z": 0,
+   "ora": 22.5,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 0,
+    "dy": 3.2,
+    "dz": 2,
+    "gx": 0,
+    "gy": 0.6,
+    "gz": -14
+   },
+   "mostra": "mezzi0"
+  },
+  {
+   "id": "mezzi_vicini",
+   "nome": "Due auto del traffico da vicino",
+   "x": 0,
+   "z": 0,
+   "ora": 16,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": -8.5,
+    "dy": 1.7,
+    "dz": -8,
+    "gx": -9.6,
+    "gy": 0.7,
+    "gz": -14
+   },
+   "mostra": "mezzi0"
   }
  ]
 }

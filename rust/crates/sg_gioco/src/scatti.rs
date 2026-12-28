@@ -75,6 +75,9 @@ struct Voce {
     /// Traffico, passanti e tutto il resto, 0-1; senza, il mondo è vuoto come nella 0.18.0.
     #[serde(default)]
     vita: Option<f32>,
+    /// Modelli in fila davanti all'occhio (vedi `vita::vetrina`).
+    #[serde(default)]
+    mostra: Option<String>,
 }
 
 /// Comandi tenuti fissi per una fotografia in movimento.
@@ -223,11 +226,11 @@ pub fn gira(
         Res<sg_grafica::verde::ContiVerde>,
     ),
     mut tmp: Query<(&mut Temporale, &mut Camera)>,
-    (mut detto, mut vista, mut vita, densita, traffico): (
+    (mut detto, mut vista, mut vita, mut vetrina, traffico): (
         Local<f32>,
         ResMut<Vista>,
         ResMut<crate::vita::VitaDellaFoto>,
-        Res<crate::vita::Densita>,
+        ResMut<crate::vita::vetrina::Vetrina>,
         Res<crate::vita::TrafficoVivo>,
     ),
     (compila, scala, mut sole): (
@@ -248,6 +251,7 @@ pub fn gira(
     if r.contati == 0 {
         amb.ora = s.ora;
         vita.0 = s.vita.or(r.vita);
+        vetrina.0 = s.mostra.clone();
         amb.meteo = Meteo::da_chiave(&s.meteo).unwrap_or_default();
         // le scene con la neve della 0.18.0 sono in pianura: lì il meteo realistico era spento
         amb.realistico = !s.meteo.starts_with("neve");
@@ -313,7 +317,7 @@ pub fn gira(
     r.contati += 1;
     // il mondo e le mappe devono essere pronti, poi l'upscaling si riempie
     let pronto = mondo.pronto() && mappe.pronte() && acque.pronte() && veicolo.0 && case.pronte() && arredo.pronto() && verde.pronto()
-        && traffico.pronto(&densita);
+        && traffico.pronto();
     // una volta partiti non ci si ferma più: muovendosi c'è sempre qualcosa che arriva, come nel gioco
     let in_corsa = s.moto.is_some() && r.contati > 6;
     if !pronto && !in_corsa && r.contati < 20_000 {

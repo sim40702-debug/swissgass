@@ -104,7 +104,7 @@ pub enum Perche {
 pub struct Veicolo {
     pub id: u32,
     pub mezzo: Mezzo,
-    pub colore: u32,
+    pub colore: u8,
     pub velocita: f64,
     pub accelera: f64,
     /// Elementi percorsi e da percorrere; `qui` è quello dove sta il paraurti davanti.

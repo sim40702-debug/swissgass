@@ -4,6 +4,7 @@
 
 mod mezzi;
 pub mod urti;
+pub mod vetrina;
 
 use crate::guida::{Guida, Muovi};
 use crate::occhio::Inquadratura;
@@ -44,12 +45,13 @@ pub struct TrafficoVivo {
     /// Millisecondi dell'ultimo aggiornamento (per `SG_TEMPI_VITA`).
     pub ms: f32,
     ultimo: Option<DVec3>,
+    pronto: bool,
 }
 
 impl TrafficoVivo {
     /// Per le fotografie: la rete è pronta e le strade sono piene, oppure non serve.
-    pub fn pronto(&self, d: &Densita) -> bool {
-        d.0 <= 0.0 || self.traffico.is_some()
+    pub fn pronto(&self) -> bool {
+        self.pronto
     }
 }
 
@@ -97,9 +99,11 @@ fn traffico(
     amb: Res<Ambiente>,
     prova: Res<Prova>,
     mut vivo: ResMut<TrafficoVivo>,
+    (modelli, mesh): (Option<Res<mezzi::FormeMezzi>>, Res<Assets<Mesh>>),
 ) {
     let Some(mag) = mag else { return };
     let vivo = &mut *vivo;
+    vivo.pronto = d.0 <= 0.0 || (vivo.traffico.is_some() && modelli.is_some_and(|m| m.pronte(&mesh)));
     if d.0 <= 0.0 {
         if vivo.traffico.is_some() {
             *vivo = TrafficoVivo::default();
@@ -188,7 +192,7 @@ impl Plugin for VitaPlugin {
             .init_resource::<Densita>()
             .init_resource::<TrafficoVivo>()
             .init_resource::<Ostacoli>()
-            .add_plugins(mezzi::MezziPlugin)
+            .add_plugins((mezzi::MezziPlugin, vetrina::VetrinaPlugin))
             .add_systems(
                 Update,
                 (densita, traffico, ostacoli).chain().in_set(Vive).after(Muovi).before(SeguiOcchio),
