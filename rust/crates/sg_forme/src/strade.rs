@@ -213,6 +213,20 @@ fn altezza_cordolo(su: f64) -> f64 {
     0.015 + (ALTO_CORDOLO - 0.015) * su.clamp(0.0, 1.0)
 }
 
+/// Dislivello (m) oltre il quale la strada è sostenuta da un muro.
+const SALTO_MURO: f64 = 0.45;
+/// Ciglio piano tra l'asfalto e un muretto basso: le ruote ci poggiano ancora.
+const CIGLIO: f64 = 0.55;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Banchina {
+    Niente,
+    /// Terra che scende fino al prato.
+    Terra,
+    /// Il terreno è mezzo metro o un metro più in basso: ciglio stretto e muretto a secco.
+    Muretto,
+}
+
 struct Cantiere<'a> {
     rete: &'a Rete,
     att: &'a Attorno<'a>,
@@ -257,6 +271,32 @@ impl Cantiere<'_> {
     /// Da questo lato c'è l'isola di una rotonda, con il suo cordolo.
     fn isola_qui(&self, indice: u32, lato: f64) -> bool {
         self.rete.interni.get(&indice) == Some(&lato)
+    }
+
+    /// Che cosa c'è accanto all'asfalto, dove non c'è il marciapiede.
+    fn banchina(&self, indice: u32, c: &Campione, lato: f64) -> Banchina {
+        let s = &self.rete.regione.strade[indice as usize];
+        if s.ponte
+            || s.galleria
+            || s.riempimento
+            || self.occupato(s, c.seg, lato)
+            || self.nel_taglio(indice, c, lato)
+            || self.isola_qui(indice, lato)
+            || self.marciapiede(indice, s, c, lato) > 0.0
+        {
+            return Banchina::Niente;
+        }
+        let (q, n) = (c.a(lato * c.mezza), c.lato * lato);
+        if c.p.y - self.piede(q, n) > SALTO_MURO && self.scende(q + n * 0.4, n, c.p.y) <= 1.5 {
+            Banchina::Muretto
+        } else {
+            Banchina::Terra
+        }
+    }
+
+    /// Quota del terreno ai piedi del bordo.
+    fn piede(&self, q: DVec2, n: DVec2) -> f64 {
+        (self.att.terreno)(q.x, q.y).min((self.att.terreno)(q.x + n.x * 1.2, q.y + n.y * 1.2))
     }
 
     /// Zona abitata? Si guarda anche qualche metro prima e dopo: al limite del paese il marciapiede non va a singhiozzo.
@@ -409,16 +449,7 @@ impl Cantiere<'_> {
                     || self.rete.attraversa(q.x, q.y, c.p.y, indice, 0.0);
                 if aperto { 0.0 } else { 1.0 }
             }));
-            let banchina = |lato: f64| -> bool {
-                !s.ponte
-                    && !s.galleria
-                    && !s.riempimento
-                    && !self.occupato(s, seg, lato)
-                    && !self.nel_taglio(indice, c, lato)
-                    && !self.isola_qui(indice, lato)
-                    && self.marciapiede(indice, s, c, lato) == 0.0
-            };
-            let (bs, bd) = (banchina(-1.0), banchina(1.0));
+            let [bs, bd] = [-1.0, 1.0].map(|lato| self.banchina(indice, c, lato));
             let mut lat: Vec<f64> = vec![-h - 1.5, -h - 0.4, -h];
             let interni = (h / 1.8).ceil().max(1.0) as i32;
             for k in 1 - interni..interni {
@@ -432,11 +463,17 @@ impl Cantiere<'_> {
                     let (mut y, mut coperto) = (c.p.y, false);
                     let fuori = l.abs() - h;
                     if fuori > 0.01 {
-                        let c_e = if *l < 0.0 { bs } else { bd };
-                        if !c_e {
-                            // niente banchina: il vertice torna sul bordo e il pezzo sparisce
+                        let b = if *l < 0.0 { bs } else { bd };
+                        if b == Banchina::Niente {
+                            // il vertice torna sul bordo e il pezzo sparisce
                             let q = c.a(l.signum() * h);
                             return (q, y, *l, true);
+                        }
+                        if b == Banchina::Muretto && fuori > 1.0 {
+                            let l = l.signum() * (h + CIGLIO);
+                            let q = c.a(l);
+                            coperto = self.rete.coperto(q.x, q.y, c.p.y, indice, 0.0, false);
+                            return (q, y - 0.045, l, coperto);
                         }
                         let t = (self.att.terreno)(q.x, q.y);
                         y = if fuori < 1.0 {
@@ -1067,32 +1104,42 @@ impl Cantiere<'_> {
             }
         }
         const SALTO: f64 = 6.0;
-        let mut coppie: Vec<(f64, usize, usize)> = Vec::new();
+        let mut coppie: Vec<(f64, usize, usize, Option<DVec2>)> = Vec::new();
         for i in 0..liberi.len() {
             for j in i + 1..liberi.len() {
                 let (a, b) = (&liberi[i], &liberi[j]);
                 let v = b.sez.0 - a.sez.0;
                 let l = v.length();
-                if l > SALTO || (a.sez.2 - b.sez.2).abs() > 0.6 || a.fuori.dot(b.fuori) < 0.2 {
+                if l > SALTO || (a.sez.2 - b.sez.2).abs() > 0.6 {
                     continue;
                 }
                 let d = v.normalize_or(DVec2::ZERO);
-                if l > 0.4 && (a.avanti.dot(d) < 0.3 || b.avanti.dot(d) > -0.3) {
+                // punta di una biforcazione: i due marciapiedi corrono affiancati, spalla a spalla, e si chiudono insieme
+                let punta = a.avanti.dot(b.avanti) > -0.1 && a.fuori.dot(d) > 0.3;
+                let fila = a.fuori.dot(b.fuori) >= 0.2
+                    && (l <= 0.4 || (a.avanti.dot(d) >= 0.3 && b.avanti.dot(d) <= -0.3));
+                if !punta && !fila {
                     continue;
                 }
+                let (fa, fb) = if punta {
+                    let f = -(a.avanti + b.avanti).normalize_or(DVec2::ZERO);
+                    (f, f)
+                } else {
+                    (a.fuori, b.fuori)
+                };
                 let libero = [0.15, 0.5, 0.85].iter().all(|t| {
-                    let q = a.sez.0.lerp(b.sez.0, *t) + a.fuori.lerp(b.fuori, *t) * 0.6;
+                    let q = a.sez.0.lerp(b.sez.0, *t) + fa.lerp(fb, *t) * 0.6;
                     !self.rete.coperto(q.x, q.y, a.sez.2, u32::MAX, 0.0, false)
                         && !(self.att.edificio)(q.x, q.y, a.sez.2 + 1.0)
                 });
                 if libero {
-                    coppie.push((l, i, j));
+                    coppie.push((l, i, j, punta.then_some(fa)));
                 }
             }
         }
         coppie.sort_by(|a, b| a.0.total_cmp(&b.0));
         let mut presi = vec![false; liberi.len()];
-        for (l, i, j) in coppie {
+        for (l, i, j, punta) in coppie {
             if presi[i] || presi[j] {
                 continue;
             }
@@ -1104,9 +1151,14 @@ impl Cantiere<'_> {
                 continue;
             }
             let d = (b.sez.0 - a.sez.0) / l;
-            let fuori = a.fuori + b.fuori;
+            let mut fuori = a.fuori + b.fuori;
             let mut fine = b.sez;
             let mut inizio = a.sez;
+            if let Some(f) = punta {
+                fuori = f;
+                inizio.1 = inizio.0 + f * 1.9;
+                fine.1 = fine.0 + f * 1.9;
+            }
             (inizio.3, fine.3) = (0.0, l);
             tratti.push(Tratto {
                 sezioni: vec![inizio, fine],
@@ -1322,29 +1374,43 @@ impl Cantiere<'_> {
                 continue;
             }
             // muro di sostegno: il terreno sta più in basso dell'asfalto
-            let giu = |q: DVec2, n: DVec2| {
-                (self.att.terreno)(q.x, q.y)
-                    .min((self.att.terreno)(q.x + n.x * 1.2, q.y + n.y * 1.2))
+            let pezzi = ((b.s - a.s) / 2.6).ceil().max(1.0) as usize;
+            let camp: Vec<(Campione, f64, f64)> = (0..=pezzi)
+                .map(|k| {
+                    let mut c = campiona(s, cum, seg, k as f64 / pezzi as f64);
+                    self.giunta(indice, &mut c);
+                    let piede = self.piede(c.a(lato * c.mezza), c.lato * lato);
+                    let fuori = if self.banchina(indice, &c, lato) == Banchina::Muretto {
+                        CIGLIO
+                    } else {
+                        0.02
+                    };
+                    (c, piede, fuori)
+                })
+                .collect();
+            let pen = if veloce(s) {
+                cemento
+            } else {
+                Pennello::nuovo(Strato::MuroSasso)
             };
-            let (ga, gb) = (giu(qa, na), giu(qb, nb));
-            if a.p.y - ga > 0.45 || b.p.y - gb > 0.45 {
-                let pen = if veloce(s) {
-                    cemento
-                } else {
-                    Pennello::nuovo(Strato::MuroSasso)
-                };
-                let v = |q: DVec2, n: DVec2, y: f64| self.locale(q + n * 0.02, y);
-                let (ya, yb) = (a.p.y - 0.01, b.p.y - 0.01);
+            for w in camp.windows(2) {
+                let ((ca, ga, fa), (cb, gb, fb)) = (w[0], w[1]);
+                if ca.p.y - ga <= SALTO_MURO && cb.p.y - gb <= SALTO_MURO {
+                    continue;
+                }
+                let v = |c: &Campione, f: f64, y: f64| self.locale(c.a(lato * (c.mezza + f)), y);
+                let giu = |f: f64| if f > 0.1 { 0.045 } else { 0.01 };
+                let (ya, yb) = (ca.p.y - giu(fa), cb.p.y - giu(fb));
                 let mut p = [
-                    v(qa, na, (ga - 0.4).min(ya)),
-                    v(qb, nb, (gb - 0.4).min(yb)),
-                    v(qb, nb, yb),
-                    v(qa, na, ya),
+                    v(&ca, fa, (ga - 0.4).min(ya)),
+                    v(&cb, fb, (gb - 0.4).min(yb)),
+                    v(&cb, fb, yb),
+                    v(&ca, fa, ya),
                 ];
                 if lato > 0.0 {
                     p = [p[1], p[0], p[3], p[2]];
                 }
-                let u0 = if lato > 0.0 { -b.s } else { a.s } as f32;
+                let u0 = if lato > 0.0 { -cb.s } else { ca.s } as f32;
                 self.out
                     .superfici
                     .quadro(p, Vec2::new(u0, 0.0), &pen, [0.6, 0.6, 1.0, 1.0]);

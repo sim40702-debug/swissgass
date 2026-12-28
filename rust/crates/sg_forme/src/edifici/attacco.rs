@@ -96,7 +96,7 @@ fn marciapiedino(casa: &Casa, l: &Lato, t: &Telaio, s: &Sito, g: &mut Guscio) {
         0.0
     };
     // Base piana: attorno alla casa un piano solo, all'altezza del terreno più alto che tocca; se il terreno sale troppo,
-    // lungo ogni muro la base sale diritta (l'inviluppo di sopra). Così non fa le gobbe del terreno contro il muro.
+    // lungo ogni muro la base sale diritta. Così non fa le gobbe del terreno contro il muro.
     let punto = |k: usize| -e0 + (l.l + e0 + e1) * k as f32 / n as f32;
     let suolo = |x: f32, d: f32| {
         let q = t.p(x, 0.0, d);
@@ -176,27 +176,22 @@ fn piano_base(casa: &Casa, x: &[f32], larga: f32, suolo: &dyn Fn(f32, f32) -> f3
             return vec![y; x.len()];
         }
     }
+    // il terreno sale lungo il muro: una retta sola, la più bassa che gli sta sopra
     let q: Vec<f32> = x.iter().map(|x| alto(*x)).collect();
-    let mut su: Vec<usize> = Vec::new();
-    for k in 0..x.len() {
-        while su.len() > 1 {
-            let (i, j) = (su[su.len() - 2], su[su.len() - 1]);
-            if (q[j] - q[i]) * (x[k] - x[i]) <= (q[k] - q[i]) * (x[j] - x[i]) {
-                su.pop();
-            } else {
-                break;
-            }
-        }
-        su.push(k);
+    let mezzo = x.iter().sum::<f32>() / x.len() as f32;
+    let media = q.iter().sum::<f32>() / q.len() as f32;
+    let (mut su, mut giu) = (0.0, 1e-3);
+    for (x, q) in x.iter().zip(&q) {
+        su += (x - mezzo) * (q - media);
+        giu += (x - mezzo) * (x - mezzo);
     }
-    let mut y = q.clone();
-    for w in su.windows(2) {
-        for k in w[0]..=w[1] {
-            let t = (x[k] - x[w[0]]) / (x[w[1]] - x[w[0]]).max(1e-3);
-            y[k] = q[w[0]] + (q[w[1]] - q[w[0]]) * t;
-        }
-    }
-    y
+    let pende = su / giu;
+    let sopra = x
+        .iter()
+        .zip(&q)
+        .map(|(x, q)| q - pende * (x - mezzo))
+        .fold(f32::MIN, f32::max);
+    x.iter().map(|x| sopra + pende * (x - mezzo)).collect()
 }
 
 /// In centro tra le case non c'è prato: acciottolato fino alla strada o a metà strada con la casa di fronte.
