@@ -780,6 +780,114 @@
     "gz": -14
    },
    "mostra": "mezzi0"
+  },
+  {
+   "id": "vita_orelli",
+   "nome": "Traffico in Via Orelli",
+   "x": 1019.86,
+   "z": 164.37,
+   "ora": 12,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 0.14,
+    "dy": 2.2,
+    "dz": 0.43,
+    "gx": 40.14,
+    "gy": 1.4,
+    "gz": -11.37
+   },
+   "vita": 1.0
+  },
+  {
+   "id": "vita_piazza",
+   "nome": "Passanti e piccioni in Piazza Grande",
+   "x": 810.05,
+   "z": -22.66,
+   "ora": 11,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 4.95,
+    "dy": 1.7,
+    "dz": -16.34,
+    "gx": 31.95,
+    "gy": 0.9,
+    "gz": -27.34
+   },
+   "vita": 1.0
+  },
+  {
+   "id": "vita_lungolago",
+   "nome": "Lungolago con passanti, barche e gabbiani",
+   "x": 1260.03,
+   "z": -220.59,
+   "ora": 17,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": -2.03,
+    "dy": 1.72,
+    "dz": -1.41,
+    "gx": 24.97,
+    "gy": 0.8,
+    "gz": 19.41
+   },
+   "vita": 1.0
+  },
+  {
+   "id": "vita_porto",
+   "nome": "Barche ormeggiate e battello",
+   "x": 1240,
+   "z": -60,
+   "ora": 15,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 4,
+    "dy": 3.5,
+    "dz": 0,
+    "gx": 44,
+    "gy": -2,
+    "gz": 30
+   },
+   "vita": 1.0
+  },
+  {
+   "id": "vita_notte",
+   "nome": "Traffico di notte con la pioggia",
+   "x": 1019.86,
+   "z": 164.37,
+   "ora": 21,
+   "meteo": "pioggia_intensa",
+   "cam": {
+    "assoluto": true,
+    "dx": 0.14,
+    "dy": 1.9,
+    "dz": 0.43,
+    "gx": 40.14,
+    "gy": 1.2,
+    "gz": -11.37
+   },
+   "vita": 1.0
+  },
+  {
+   "id": "vita_residenza",
+   "nome": "Auto ferme in una via residenziale",
+   "x": -1500,
+   "z": 700,
+   "ora": 16,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 0,
+    "dy": 2.4,
+    "dz": 0,
+    "gx": 20,
+    "gy": 0.4,
+    "gz": 20
+   },
+   "vita": 1.0
   }
  ]
 }

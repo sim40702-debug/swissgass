@@ -41,6 +41,35 @@ impl Material for Vita {
     }
 }
 
+materiale_mondo! {
+    /// La schiuma dietro alle barche.
+    Scia {}
+}
+
+impl Material for Scia {
+    fn fragment_shader() -> ShaderRef {
+        "embedded://sg_grafica/shaders/scia.wesl".into()
+    }
+    fn alpha_mode(&self) -> AlphaMode {
+        AlphaMode::Premultiplied
+    }
+    fn enable_prepass() -> bool {
+        false
+    }
+    fn enable_shadows() -> bool {
+        false
+    }
+    fn specialize(
+        _: &MaterialPipeline,
+        d: &mut RenderPipelineDescriptor,
+        _: &MeshVertexBufferLayoutRef,
+        _: MaterialPipelineKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        d.primitive.cull_mode = None;
+        Ok(())
+    }
+}
+
 /// Primo perno delle persone: prima ci sono le ruote degli otto mezzi, quattro ciascuno.
 pub const PERNO_GENTE: usize = 33;
 const PERNI: usize = PERNO_GENTE + 16;
@@ -87,6 +116,7 @@ impl Segno {
 #[derive(Resource, Clone)]
 pub struct MaterialiVita {
     pub vita: Handle<Vita>,
+    pub scia: Handle<Scia>,
 }
 
 /// Colori e perni, dati da chi conosce i modelli prima dell'avvio.
@@ -105,6 +135,7 @@ fn prepara(
     tavola: Option<Res<TavolaVita>>,
     mut tamponi: ResMut<Assets<ShaderBuffer>>,
     mut materiali: ResMut<Assets<Vita>>,
+    mut scie: ResMut<Assets<Scia>>,
 ) {
     let t = tavola.map(|t| t.clone()).unwrap_or_default();
     let mut dati = vec![Vec4::ZERO; 64 + PERNI];
@@ -118,7 +149,10 @@ fn prepara(
         }
     }
     let tampone = tamponi.add(ShaderBuffer::new(dati, RenderAssetUsages::RENDER_WORLD));
-    commands.insert_resource(MaterialiVita { vita: materiali.add(Vita::nuovo(&comune, tampone)) });
+    commands.insert_resource(MaterialiVita {
+        vita: materiali.add(Vita::nuovo(&comune, tampone)),
+        scia: scie.add(Scia::nuovo(&comune)),
+    });
 }
 
 pub struct VitaPlugin;
@@ -128,7 +162,8 @@ impl Plugin for VitaPlugin {
         crate::shader!(app, libreria "vita_posa.wesl");
         crate::shader!(app, "vita.wesl");
         crate::shader!(app, "vita_prima.wesl");
-        app.add_plugins(MaterialPlugin::<Vita>::default()).add_systems(Startup, prepara);
+        crate::shader!(app, "scia.wesl");
+        app.add_plugins((MaterialPlugin::<Vita>::default(), MaterialPlugin::<Scia>::default())).add_systems(Startup, prepara);
     }
 }
 

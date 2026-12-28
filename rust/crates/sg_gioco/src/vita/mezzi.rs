@@ -42,6 +42,7 @@ pub fn tavola() -> TavolaVita {
     for (m, q) in Mezzo::TUTTI.iter().enumerate() {
         perni.extend(q.ruote().iter().enumerate().map(|(i, p)| (m * 4 + 1 + i, Vec3::from(p.map(|v| v as f32)))));
     }
+    perni.extend(super::vivi::perni());
     TavolaVita { carrozzerie: CARROZZERIE, vestiti: VESTITI, perni }
 }
 
@@ -52,6 +53,86 @@ pub struct Copia {
     pub mezzo: Mezzo,
     pub posa: Posa,
     pub segno: Segno,
+}
+
+/// Copie semplici (persone, uccelli, barche): una mesh sola, che cambia con la distanza.
+#[derive(Default)]
+pub struct Copie {
+    vive: HashMap<u64, Singola>,
+    giro: u32,
+}
+
+struct Singola {
+    e: Entity,
+    mesh: AssetId<Mesh>,
+    segno: u32,
+    giro: u32,
+}
+
+impl Copie {
+    pub fn vuota(&mut self, commands: &mut Commands) {
+        for (_, s) in self.vive.drain() {
+            commands.entity(s.e).despawn();
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn metti(
+        &mut self,
+        commands: &mut Commands,
+        pose: &mut Query<(&mut Transform, &mut CellCoord, Option<&mut MeshTag>)>,
+        radice: Entity,
+        id: u64,
+        mesh: &Handle<Mesh>,
+        mat: &MaterialiVita,
+        scia: bool,
+        cella: CellCoord,
+        t: Transform,
+        segno: u32,
+        ombra: bool,
+    ) {
+        let giro = self.giro;
+        if let Some(s) = self.vive.get_mut(&id) {
+            if s.mesh == mesh.id() {
+                s.giro = giro;
+                if let Ok((mut q, mut c, tag)) = pose.get_mut(s.e) {
+                    q.set_if_neq(t);
+                    c.set_if_neq(cella);
+                    if s.segno != segno
+                        && let Some(mut tag) = tag
+                    {
+                        *tag = MeshTag::new(segno);
+                    }
+                }
+                s.segno = segno;
+                return;
+            }
+            commands.entity(s.e).despawn();
+        }
+        let mut e = commands.spawn((Mesh3d(mesh.clone()), MeshTag::new(segno), t, cella, ChildOf(radice)));
+        if scia {
+            e.insert(MeshMaterial3d(mat.scia.clone()));
+        } else {
+            e.insert(MeshMaterial3d(mat.vita.clone()));
+        }
+        if !ombra || scia {
+            e.insert(NotShadowCaster);
+        }
+        self.vive.insert(id, Singola { e: e.id(), mesh: mesh.id(), segno, giro });
+    }
+
+    /// Via chi in questo fotogramma non è stato messo.
+    pub fn finite(&mut self, commands: &mut Commands) {
+        let giro = self.giro;
+        self.vive.retain(|_, s| {
+            let resta = s.giro == giro;
+            if !resta {
+                commands.entity(s.e).despawn();
+            }
+            resta
+        });
+        self.giro = self.giro.wrapping_add(1);
+    }
 }
 
 struct Disegno {
@@ -228,7 +309,7 @@ fn fari(
     }
     let ultimo = vicini.last().map_or(RAGGIO_FARI, |l| l.0).max(25.0);
     let mut resto = vicini.iter();
-    let mut metti = |(d, p, giro, _): &(f64, DVec3, Quat, f32)| {
+    let metti = |(d, p, giro, _): &(f64, DVec3, Quat, f32)| {
         let (cella, scarto) = posto(*p);
         // un filo in basso, come gli anabbaglianti; l'ultimo della fila sfuma
         let t = Transform::from_translation(scarto).with_rotation(*giro * Quat::from_rotation_x(-0.055));

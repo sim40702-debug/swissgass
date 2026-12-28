@@ -264,7 +264,7 @@ impl Gente {
         let visto = |p: DVec3| m.sguardo.is_some_and(|s| s.vede(p));
         self.persone.retain(|p| {
             let d = p.p.distance(m.centro);
-            d < RAGGIO + 25.0 && !(d > 60.0 && d > RAGGIO - 40.0 && !visto(p.p))
+            d < RAGGIO + 25.0 && !(d > RAGGIO - 40.0 && !visto(p.p))
         });
         if self.persone.len() > voluti + 3 {
             let via = self.persone.iter().position(|p| !visto(p.p));

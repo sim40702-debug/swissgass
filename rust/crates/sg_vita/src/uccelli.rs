@@ -189,7 +189,7 @@ impl Uccelli {
         v.extend((0..34).map(|i| {
             let mut k = caso(500, i);
             let (a, b, c) = (f64::from(k.tra(-1.0, 1.0)), f64::from(k.tra(-1.0, 1.0)), f64::from(k.tra(-1.0, 1.0)));
-            let f = f64::from(k.uno()) * 6.28;
+            let f = f64::from(k.uno()) * std::f64::consts::TAU;
             let onda = 1.0 + 0.45 * (t * 0.23 + a * 1.5).sin();
             let p = alto + DVec3::new(a * 17.0 * onda + (t * 0.7 + f).sin() * 1.6, b * 5.0 + (t * 0.5 + a * 3.0).sin() * 3.0, c * 11.0 / onda + (t * 0.6 + f * 2.0).cos() * 1.5);
             Uccello { specie: Specie::Stormo, p, angolo: angolo(DVec3::new(-w.sin(), 0.0, w.cos())), pende: 0.0, piega: 0.25, fase: (t * 3.4 + f).fract(), apre: 1.0 }
