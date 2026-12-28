@@ -6,6 +6,7 @@ use crate::guida::Guida;
 use crate::occhio::Vista;
 use crate::qualita::Scelte;
 use crate::suono::Pausa;
+use bevy::input::gamepad::{Gamepad, GamepadButton};
 use bevy::prelude::*;
 use sg_grafica::ambiente::Ambiente;
 use sg_ui::{Azione, Digitando, Tastiera};
@@ -15,7 +16,7 @@ const TAPPE: [f32; 4] = [7.5, 12.5, 18.4, 22.5];
 
 fn premuti(
     tasti: Res<ButtonInput<KeyCode>>,
-    (tastiera, digitando): (Res<Tastiera>, Res<Digitando>),
+    (tastiera, digitando, pad): (Res<Tastiera>, Res<Digitando>, Query<&Gamepad>),
     pausa: Res<Pausa>,
     mut vista: ResMut<Vista>,
     mut guida: ResMut<Guida>,
@@ -37,7 +38,8 @@ fn premuti(
     if pausa.0 {
         return;
     }
-    if appena(Azione::Telecamera) {
+    let bottone = |b: GamepadButton| pad.iter().any(|g| g.just_pressed(b));
+    if appena(Azione::Telecamera) || bottone(GamepadButton::North) {
         *vista = match *vista {
             Vista::Dietro => Vista::Alta,
             Vista::Alta => Vista::Casco,
@@ -45,10 +47,10 @@ fn premuti(
             Vista::Ruota => Vista::Dietro,
         };
     }
-    if appena(Azione::Riparti) {
+    if appena(Azione::Riparti) || bottone(GamepadButton::Select) {
         guida.sim.riparti();
     }
-    if appena(Azione::Impennate) {
+    if appena(Azione::Impennate) || bottone(GamepadButton::West) {
         scelte.0.partita.mappa_impennate = guida.sim.cambia_mappa_impennate();
     }
     if appena(Azione::Ora) {
