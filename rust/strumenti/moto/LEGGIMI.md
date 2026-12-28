@@ -110,6 +110,8 @@ auto
 └─ mozzo_pd ─ ruota_pd
 ```
 
+Immagini di controllo: `docs/immagini/moto/veicoli_moto.jpg` e `veicoli_auto.jpg`.
+
 Le ruote di destra riusano la mesh di quelle di sinistra (la mesh e' girata di mezzo giro dentro il nodo: il nodo della ruota resta dritto).
 
 ## Pilota sugli altri veicoli
@@ -128,7 +130,7 @@ Materiali in piu' da pilotare: `luce_retromarcia`, `luce_giorno`, `luce_targa`. 
 ## Avvertenze
 
 - **`sm450.glb` ha ancora facce rovesciate** (forcellone, coda, parafango, paramani, parasteli: circa il 14% di cio' che si vede, vedi `verso.py`). L'errore era negli
-  attrezzi (`scatola`, `guscio`, `lofto` di `forme.py`) ed e' corretto: per averla giusta basta rifarla con `crea.py -- --solo moto`. Il file non e' stato toccato.
+  attrezzi (`scatola`, `guscio`, `lofto` di `forme.py`) ed e' corretto: per averla giusta basta rifarla con `crea.py -- --solo moto` (provato in una cartella a parte: si scende allo 0,3%). Il file non e' stato toccato.
 - In `verso.py` sulla Drift GT resta circa l'1% di rosso: sono i rivestimenti interni dell'abitacolo visti da fuori attraverso i vetri, che guardano dentro apposta.
 - Livello 2: le aperture delle carrozzerie diventano macchie piatte; quelle dei fari usano `luce_anteriore`, cosi' i fari si vedono accesi da lontano.
 - Le gomme della Drift GT non hanno scanalature lungo il giro, solo intagli a freccia. Il motore non c'e' sotto il cofano (si vede un fondo nero).
