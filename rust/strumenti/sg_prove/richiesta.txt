@@ -1,5 +1,5 @@
 # Vedi .github/workflows/rust-foto.yml
-# terzo giro
+# quarto giro
 piazza_giorno --misura 1280x720 --attesa 16
 piazza_neve --misura 1280x720 --attesa 16
 panorama --misura 1280x720 --attesa 16
@@ -19,3 +19,6 @@ corsa_derapata --misura 960x540
 corsa_dietro --misura 960x540
 corsa_pioggia_notte --misura 960x540
 film_lungolago --misura 480x270 --profilo ultra_portatile
+portici --misura 1280x720 --attesa 16
+stazione_piazza --misura 1280x720 --attesa 16
+chioma_vicina,erba_mezzo_metro --misura 1280x720 --attesa 16
