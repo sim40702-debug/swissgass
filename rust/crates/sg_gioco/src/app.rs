@@ -62,6 +62,7 @@ fn comune(app: &mut App) {
         crate::qualita::QualitaPlugin,
         crate::sbuffi::SbuffiPlugin,
         crate::diagnosi::DiagnosiPlugin,
+        crate::contorno::ContornoPlugin,
         crate::benchmark::BenchmarkPlugin,
     ))
     .insert_resource(magazzino);
@@ -115,6 +116,7 @@ fn partenza(
     if let Some(id) = sg_fisica::IdVeicolo::da_sigla(&scelte.0.partita.veicolo) {
         g.sim.cambia_veicolo(id);
     }
+    g.sim.imposta_mappa_impennate(scelte.0.partita.mappa_impennate);
     // l'ultima partenza scelta, altrimenti Piazza Grande
     let salvata = scelte.0.partita.partenza.map(|[e, n]| sg_dati::coord::da_lv95(e, n));
     let messa = salvata.and_then(|(x, z)| guida::metti_su_strada(&mut g, &mut s, &mag, x, z));
@@ -132,8 +134,8 @@ pub fn fotografa(o: scatti::Opzioni) -> anyhow::Result<()> {
         .insert_resource(occhio::ScalaInterna(o.scala));
     comune(&mut app);
     app.insert_resource(sg_mondo::pezzi::Raggi {
-        lavori: 24,
-        per_fotogramma: 200,
+        lavori: 600,
+        per_fotogramma: 800,
         ..default()
     })
     .insert_resource(sg_grafica::comune::BytePerFotogramma(400_000_000))

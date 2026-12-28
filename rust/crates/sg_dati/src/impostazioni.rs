@@ -225,6 +225,8 @@ pub struct Partita {
     pub mese: u32,
     /// 0-1.
     pub traffico: f32,
+    /// Tasto I acceso l'ultima volta.
+    pub mappa_impennate: bool,
 }
 
 impl Default for Partita {
@@ -239,6 +241,7 @@ impl Default for Partita {
             realistico: true,
             mese: 8,
             traffico: 0.5,
+            mappa_impennate: false,
         }
     }
 }

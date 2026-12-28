@@ -42,7 +42,7 @@ fn premuti(
         guida.sim.riparti();
     }
     if tasti.just_pressed(KeyCode::KeyI) {
-        guida.sim.cambia_mappa_impennate();
+        scelte.0.partita.mappa_impennate = guida.sim.cambia_mappa_impennate();
     }
     if tasti.just_pressed(KeyCode::KeyT) {
         let dopo = TAPPE.into_iter().find(|t| *t > amb.ora + 0.05).unwrap_or(TAPPE[0]);

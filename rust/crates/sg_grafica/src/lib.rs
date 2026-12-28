@@ -7,9 +7,11 @@ pub mod comune;
 pub mod dietro;
 pub mod effetti;
 pub mod finale;
+pub mod foschia;
 pub mod libreria;
 pub mod mappe;
 pub mod materiali;
+pub mod mosso;
 pub mod nuvole;
 pub mod regole;
 pub mod shader;
@@ -31,6 +33,8 @@ impl Plugin for GraficaPlugin {
             finale::FinalePlugin,
             dietro::DietroPlugin,
             effetti::EffettiPlugin,
+            foschia::FoschiaPlugin,
+            mosso::MossoPlugin,
         ));
     }
 }

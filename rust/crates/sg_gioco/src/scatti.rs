@@ -321,7 +321,10 @@ pub fn gira(
     let mut attesa = r.attesa;
     if let Some(c) = &s.moto {
         // 30 fotogrammi al secondo di tempo del gioco, qualunque sia il tempo vero
-        attesa = 6 + (c.secondi * 30.0) as u32;
+        // gli ultimi 20 si disegnano davvero (scie, fumo, telecamera); quelli prima solo la fisica
+        let tutti = (c.secondi * 30.0) as u32;
+        let disegnati = tutti.min(20);
+        attesa = 6 + disegnati;
         if r.contati == 6 {
             guida.sim.imposta_velocita(c.kmh / 3.6);
             guida.fissi = Some(Comandi {
@@ -332,6 +335,10 @@ pub fn gira(
                 peso_dietro: c.peso_dietro,
                 peso_avanti: 0.0,
             });
+            let Guida { sim, fissi: Some(com), .. } = &mut *guida else { return };
+            for _ in disegnati..tutti {
+                sim.avanza(1.0 / 30.0, com, &suolo.suolo);
+            }
             guida.attiva = true;
             inq.segue = !c.vista.is_empty();
         }

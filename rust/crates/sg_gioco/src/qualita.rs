@@ -11,6 +11,7 @@ use sg_dati::impostazioni::{Impostazioni, Scala};
 use sg_grafica::ambiente::{Ambiente, Meteo};
 use sg_grafica::effetti::EffettiAccesi;
 use sg_grafica::finale::Finale;
+use sg_grafica::mosso::Mosso;
 use sg_grafica::nuvole::Nuvole;
 use sg_grafica::regole::Regole;
 use sg_grafica::temporale::Temporale;
@@ -34,7 +35,7 @@ fn applica(
     mut luci: ResMut<LuciVere>,
     mut mappa: ResMut<DirectionalLightShadowMap>,
     mut sole: Query<(&mut DirectionalLight, &mut CascadeShadowConfig), With<LuceDelCielo>>,
-    mut occhi: Query<(Entity, &mut Finale, Has<Bloom>), With<Camera>>,
+    mut occhi: Query<(Entity, &mut Finale, &mut Mosso, Has<Bloom>), With<Camera>>,
     mut amb: ResMut<Ambiente>,
 ) {
     let nuove = Regole::di(&scelte.0.grafica);
@@ -68,7 +69,9 @@ fn applica(
         }
         .build();
     }
-    for (e, mut f, ha) in &mut occhi {
+    for (e, mut f, mut m, ha) in &mut occhi {
+        m.forza = if r.sfocatura { scelte.0.telecamera.sfocatura } else { 0.0 };
+        m.campioni = if r.righe > 700.0 { 12 } else { 7 };
         f.nitidezza = if r.nitidezza { 0.35 } else { 0.0 };
         f.grana = if r.grana { 1.0 } else { 0.0 };
         match (r.bagliore, ha) {
