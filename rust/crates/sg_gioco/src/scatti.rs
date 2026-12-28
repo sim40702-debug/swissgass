@@ -85,6 +85,11 @@ struct Corsa {
     peso_dietro: f64,
     /// `dietro`, `alta`, `casco`, `ruota`; vuoto = la telecamera dell'inquadratura, che segue la moto da ferma.
     vista: String,
+    /// Sequenza: quante fotografie, una ogni `ogni` fotogrammi (30 al secondo).
+    film: u32,
+    ogni: u32,
+    /// Invece dei comandi fissi guida il pilota automatico fino a qui.
+    verso: Option<[f64; 2]>,
 }
 
 #[derive(Deserialize)]
@@ -155,7 +160,8 @@ pub fn prepara_pellicola(mut commands: Commands, mut immagini: ResMut<Assets<Ima
 }
 
 /// Chiede la fotografia e la salva in PNG.
-fn scatta(commands: &mut Commands, pellicola: &Pellicola, percorso: PathBuf) {
+/// `ultima`: dopo questa si passa all'inquadratura seguente.
+fn scatta(commands: &mut Commands, pellicola: &Pellicola, percorso: PathBuf, ultima: bool) {
     commands
         .spawn(Screenshot::image(pellicola.0.clone()))
         .observe(
@@ -174,8 +180,10 @@ fn scatta(commands: &mut Commands, pellicola: &Pellicola, percorso: PathBuf) {
                     rullino.inizio.elapsed().as_secs_f32()
                 );
                 rullino.in_corso = false;
-                rullino.attuale += 1;
-                rullino.contati = 0;
+                if ultima {
+                    rullino.attuale += 1;
+                    rullino.contati = 0;
+                }
             },
         );
 }
@@ -245,6 +253,7 @@ pub fn gira(
         }
         inq.fov = 65.0;
         guida.fissi = None;
+        guida.automatico = None;
         if let Some(c) = &s.moto {
             *vista = match c.vista.as_str() {
                 "alta" => Vista::Alta,
@@ -347,8 +356,26 @@ pub fn gira(
                 sim.avanza(1.0 / 30.0, com, &suolo.suolo);
             }
             guida.attiva = true;
+            if let Some(v) = c.verso {
+                let p = guida.posizione();
+                let punti = sg_mondo::percorso::Grafo::nuovo(&mag).giro(&[[p.x, p.z], v]);
+                guida.automatico = Some(sg_mondo::percorso::PilotaAutomatico::nuovo(punti, c.kmh / 3.6));
+                guida.fissi = None;
+            }
             inq.segue = !c.vista.is_empty();
         }
+    }
+    if let Some(c) = s.moto.as_ref().filter(|c| c.film > 0)
+        && r.contati > 14
+    {
+        let n = r.contati - 14;
+        if n.is_multiple_of(c.ogni.max(1)) {
+            r.in_corso = true;
+            let k = n / c.ogni.max(1);
+            let percorso = r.cartella.join(format!("{}_{k:03}.png", s.id));
+            scatta(&mut commands, &p, percorso, k >= c.film);
+        }
+        return;
     }
     if r.contati > attesa {
         r.in_corso = true;
@@ -358,6 +385,6 @@ pub fn gira(
             println!("{}: {:?}", s.id, *c);
         }
         let percorso = r.cartella.join(format!("{}.png", s.id));
-        scatta(&mut commands, &p, percorso);
+        scatta(&mut commands, &p, percorso, true);
     }
 }

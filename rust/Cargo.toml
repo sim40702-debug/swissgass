@@ -40,6 +40,7 @@ todo = "deny"
 unimplemented = "deny"
 too_many_arguments = "allow"
 type_complexity = "allow"
+chunks_exact_to_as_chunks = "allow"
 
 # In sviluppo il nostro codice resta veloce da compilare, le librerie sono ottimizzate
 [profile.dev]

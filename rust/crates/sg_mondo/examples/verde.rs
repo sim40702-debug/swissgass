@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used)]
 //! Conta le piante attorno a un punto e quanto costa metterle: `verde CARTELLA_DATI X Z`.
 use sg_dati::coord::IdTassello;
 use sg_forme::piante::Specie;

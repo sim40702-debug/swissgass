@@ -418,7 +418,7 @@ fn cresci(s: Specie, r: &Ritratto, variante: usize, caso: &mut Caso) -> Impalcat
     // masse di foglie dentro la sagoma, soprattutto verso l'esterno
     let mut masse: Vec<(Vec3, f32)> = Vec::new();
     let fuori_asse = Vec3::new(caso.tra(-1.0, 1.0), 0.0, caso.tra(-1.0, 1.0)) * raggio * 0.12;
-    let lobi = (caso.tra(0.0, 6.28), caso.tra(0.0, 6.28));
+    let lobi = (caso.tra(0.0, std::f32::consts::TAU), caso.tra(0.0, std::f32::consts::TAU));
     let mut prove = 0;
     while masse.len() < r.masse && prove < 4000 {
         prove += 1;

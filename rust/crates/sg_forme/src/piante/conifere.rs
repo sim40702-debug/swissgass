@@ -73,7 +73,7 @@ fn palchi(abete: bool, k: f32, c: &mut Caso) -> Impalcatura {
     let (rl, ra) = rametto.misura();
     let mut carte = Vec::new();
     let mut y = base;
-    let mut giro = c.tra(0.0, 6.28);
+    let mut giro = c.tra(0.0, std::f32::consts::TAU);
     while y < alta - 0.35 {
         let t = (y - base) / (alta - base);
         // profilo a cono con le spalle: più larga in basso, punta stretta
@@ -217,7 +217,7 @@ fn cipresso(k: f32, c: &mut Caso) -> Impalcatura {
     let (rl, ra) = Rametto::Cipresso.misura();
     let n = (520.0 + 420.0 * k) as usize;
     let mut carte = Vec::with_capacity(n);
-    let gobbe = (c.tra(0.0, 6.28), c.tra(0.0, 6.28));
+    let gobbe = (c.tra(0.0, std::f32::consts::TAU), c.tra(0.0, std::f32::consts::TAU));
     for i in 0..n {
         let t = ((i as f32 + c.uno()) / n as f32).powf(1.12);
         let y = 0.25 + t * (alta - 0.7);
@@ -247,7 +247,7 @@ fn cipresso(k: f32, c: &mut Caso) -> Impalcatura {
         });
     }
     for _ in 0..6 {
-        let ang = c.tra(0.0, 6.28);
+        let ang = c.tra(0.0, std::f32::consts::TAU);
         let y = c.tra(0.3, alta * 0.5);
         let f = Vec3::new(ang.cos(), 0.0, ang.sin());
         rami.push(Ramo {

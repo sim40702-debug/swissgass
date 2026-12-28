@@ -35,7 +35,7 @@ pub(super) fn costruisci(s: Specie, variante: usize, seme: u64) -> Vec<FormaVerd
     };
     // ciuffi: l'erba non è un tappeto, cresce a gruppi con altezze diverse
     let ciuffi: Vec<(f32, f32, f32, f32)> = (0..26)
-        .map(|_| (c.uno(), c.uno(), c.tra(0.6, 1.25), c.tra(0.0, 6.28)))
+        .map(|_| (c.uno(), c.uno(), c.tra(0.6, 1.25), c.tra(0.0, std::f32::consts::TAU)))
         .collect();
     let mut fili = Vec::with_capacity(FILI[0]);
     for i in 0..(FILI[0] as f32 * densita) as usize {

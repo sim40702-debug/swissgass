@@ -891,7 +891,7 @@ fn fiore(
     cuore: [f32; 3],
     c: &mut Caso,
 ) {
-    let g = c.tra(0.0, 6.28);
+    let g = c.tra(0.0, std::f32::consts::TAU);
     let faccia = (Vec3::Z + sfera(c) * 0.55).normalize_or(Vec3::Z);
     let (u, w) = faccia.any_orthonormal_pair();
     let tinta = Tinta {

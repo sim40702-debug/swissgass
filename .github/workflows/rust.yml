@@ -26,7 +26,17 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: rustup component add rustfmt && cargo fmt --all --check
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mold clang libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev libx11-dev
+          rustup component add rustfmt clippy
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+        working-directory: rust
+      - run: cargo fmt --all --check
+        if: always()
         working-directory: rust
 
   prove:
@@ -50,10 +60,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
-      - name: Clippy
-        run: |
-          rustup component add clippy
-          cargo clippy --workspace --all-targets -- -D warnings
       - name: Prove
         run: cargo test --workspace
 
@@ -90,7 +96,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           rust/strumenti/converti_regione.sh R_2696_1106
-          cd rust && cargo run --release -p sg_converti -- orizzonte ../anteprima/cantone dati/orizzonte.sgo dati
+          # il terreno lontano di tutto il cantone sta in cantone.tar.gz, non nella repository
+          mkdir -p /tmp/cantone
+          id=$(gh api repos/$GITHUB_REPOSITORY/releases/tags/ticino-completo-dati --jq '.assets[]|select(.name=="cantone.tar.gz")|.id')
+          gh api -H "Accept: application/octet-stream" repos/$GITHUB_REPOSITORY/releases/assets/$id | tar -xz -C /tmp/cantone
+          c=$(dirname "$(find /tmp/cantone -name rilievo.bin | head -1)")
+          [ -f "$c/stato.json" ] || gh release download ticino-completo-dati -R "$GITHUB_REPOSITORY" -p stato.json -D "$c"
+          cd rust && cargo run --release -p sg_converti -- orizzonte "$c" dati/orizzonte.sgo dati
       - name: Materiali
         if: steps.salvati.outputs.cache-hit != 'true'
         run: |

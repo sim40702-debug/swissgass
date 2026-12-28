@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used)]
 use sg_dati::coord::IdTassello;
 use sg_dati::pacchetto::Pacchetto;
 fn main() {

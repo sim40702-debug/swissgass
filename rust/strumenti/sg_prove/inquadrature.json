@@ -352,6 +352,44 @@
     "guardaAvanti": -4,
     "guardaAlt": 0.1
    }
+  },
+  {
+   "id": "film_lungolago",
+   "nome": "Sequenza sul lungolago",
+   "x": 1247,
+   "z": 70,
+   "ora": 16,
+   "meteo": "sereno",
+   "moto": {
+    "kmh": 60,
+    "secondi": 0.7,
+    "vista": "dietro",
+    "film": 12,
+    "ogni": 5,
+    "verso": [
+     1200,
+     -131
+    ]
+   }
+  },
+  {
+   "id": "film_salita",
+   "nome": "Sequenza salendo a Orselina",
+   "x": 786,
+   "z": -700,
+   "ora": 10,
+   "meteo": "sereno",
+   "moto": {
+    "kmh": 50,
+    "secondi": 0.7,
+    "vista": "casco",
+    "film": 12,
+    "ogni": 5,
+    "verso": [
+     551,
+     -1102
+    ]
+   }
   }
  ]
 }

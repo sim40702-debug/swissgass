@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used)]
 //! Costruisce tutte le case di una regione a ogni livello: prova che non ci siano errori e misura triangoli e tempi.
 //! Uso: cargo run --release -p sg_forme --example case_conta -- dati/R_2696_1106.sgr [x z raggio]
 
