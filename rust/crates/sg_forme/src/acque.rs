@@ -3,6 +3,7 @@
 use crate::forma::{area, triangola};
 use glam::{DVec2, Vec2};
 use sg_dati::formato::{Fiume, Specchio};
+use std::collections::HashMap;
 
 /// Acqua: posizioni (x, z rispetto all'origine data, y = quota), corrente (m/s nel piano), profondità stimata a riva.
 #[derive(Clone, Debug, Default)]
@@ -188,6 +189,75 @@ impl Acqua {
         self.uv.extend(b.uv);
         self.indici.extend(b.indici.into_iter().map(|i| i + n));
     }
+
+    /// Tiene solo ciò che sta nei rettangoli (x min, x max, z min, z max, rispetto alla stessa origine), tagliando i triangoli
+    /// sul bordo. Due regioni vicine hanno lo stesso lago: ognuna ne disegna la sua parte e i tagli combaciano.
+    pub fn ritaglia(&self, rettangoli: &[[f32; 4]]) -> Acqua {
+        let mut a = Acqua::default();
+        // vertici interi già copiati: solo quelli tagliati sono nuovi
+        let mut copiati: HashMap<u32, u32> = HashMap::new();
+        for r in rettangoli {
+            let dentro = |p: &Punto| p.0[0] >= r[0] && p.0[0] <= r[1] && p.0[2] >= r[2] && p.0[2] <= r[3];
+            for t in self.indici.chunks_exact(3) {
+                let tre = [t[0], t[1], t[2]].map(|i| self.punto(i));
+                if tre.iter().all(dentro) {
+                    for i in t {
+                        let n = *copiati.entry(*i).or_insert_with(|| a.metti(self.punto(*i)));
+                        a.indici.push(n);
+                    }
+                    continue;
+                }
+                let mut pol = tre.to_vec();
+                for (asse, limite, verso) in [(0, r[0], 1.0f32), (0, r[1], -1.0), (2, r[2], 1.0), (2, r[3], -1.0)] {
+                    let mut tagliato = Vec::with_capacity(pol.len() + 1);
+                    for i in 0..pol.len() {
+                        let (p, q) = (pol[i], pol[(i + 1) % pol.len()]);
+                        let (dp, dq) = ((p.0[asse] - limite) * verso, (q.0[asse] - limite) * verso);
+                        if dp >= 0.0 {
+                            tagliato.push(p);
+                        }
+                        if (dp > 0.0 && dq < 0.0) || (dp < 0.0 && dq > 0.0) {
+                            let mut m = tra(p, q, dp / (dp - dq));
+                            m.0[asse] = limite;
+                            tagliato.push(m);
+                        }
+                    }
+                    pol = tagliato;
+                }
+                if pol.len() < 3 {
+                    continue;
+                }
+                let v: Vec<u32> = pol.into_iter().map(|p| a.metti(p)).collect();
+                for i in 1..v.len() - 1 {
+                    a.indici.extend_from_slice(&[v[0], v[i], v[i + 1]]);
+                }
+            }
+        }
+        a
+    }
+
+    fn punto(&self, i: u32) -> Punto {
+        let i = i as usize;
+        (self.posizioni[i], self.corrente[i], self.uv[i])
+    }
+    fn metti(&mut self, p: Punto) -> u32 {
+        self.posizioni.push(p.0);
+        self.corrente.push(p.1);
+        self.uv.push(p.2);
+        self.posizioni.len() as u32 - 1
+    }
+}
+
+/// Posizione, corrente, uv.
+type Punto = ([f32; 3], [f32; 2], [f32; 2]);
+
+fn tra(p: Punto, q: Punto, t: f32) -> Punto {
+    let m = |a: f32, b: f32| a + (b - a) * t;
+    (
+        [0, 1, 2].map(|i| m(p.0[i], q.0[i])),
+        [0, 1].map(|i| m(p.1[i], q.1[i])),
+        [0, 1].map(|i| m(p.2[i], q.2[i])),
+    )
 }
 
 #[cfg(test)]
@@ -216,5 +286,30 @@ mod prove {
         for w in a.posizioni.chunks(3).collect::<Vec<_>>().windows(2) {
             assert!(w[1][1][1] <= w[0][1][1] + 1e-4);
         }
+    }
+
+    #[test]
+    fn due_regioni_si_dividono_lo_stesso_lago() {
+        let superficie = |a: &Acqua| -> f32 {
+            a.indici
+                .chunks_exact(3)
+                .map(|t| {
+                    let [p, q, r] = [t[0], t[1], t[2]].map(|i| a.posizioni[i as usize]);
+                    ((q[0] - p[0]) * (r[2] - p[2]) - (r[0] - p[0]) * (q[2] - p[2])).abs() / 2.0
+                })
+                .sum()
+        };
+        let s = Specchio {
+            contorno: vec![[-70.0, -10.0], [80.0, -40.0], [60.0, 90.0], [-30.0, 50.0]],
+            buchi: vec![vec![[-5.0, 5.0], [9.0, 5.0], [9.0, 17.0], [-5.0, 17.0]]],
+            quota: Some(193.3),
+        };
+        let tutto = specchio(&s, DVec2::ZERO, &|_, _| 0.0);
+        let ovest = tutto.ritaglia(&[[-1000.0, 0.0, -1000.0, 1000.0]]);
+        let est = tutto.ritaglia(&[[0.0, 1000.0, -1000.0, 20.0], [0.0, 1000.0, 20.0, 1000.0]]);
+        assert!(ovest.posizioni.iter().all(|p| p[0] <= 0.0) && est.posizioni.iter().all(|p| p[0] >= 0.0));
+        let (a, b, c) = (superficie(&tutto), superficie(&ovest), superficie(&est));
+        assert!(b > 100.0 && c > 100.0 && (a - b - c).abs() < 0.1, "{a} {b} {c}");
+        assert!(ovest.posizioni.iter().all(|p| (p[1] - 193.3).abs() < 1e-3));
     }
 }

@@ -31,7 +31,8 @@ pub struct MappeVive {
     miscela: f32,
     centro_strato: [Option<Dove>; 2],
     in_arrivo: Option<Dove>,
-    colore_fatto: bool,
+    /// Angolo e generazione delle regioni con cui è fatto il colore lontano.
+    colore: Option<(f64, f64, u32)>,
 }
 
 impl MappeVive {
@@ -69,6 +70,8 @@ struct Dove {
 struct Finestra {
     fissa: Option<(Arc<Fissa>, f64, f64)>,
     prepara: Option<Task<(Fissa, f64, f64)>>,
+    /// Regioni caricate quando si è preparata (solo per quella lontana).
+    generazione: u32,
     componi: Option<Task<(MappaPronta, f64, f64, Vec<u8>)>>,
     sole: Option<(Vec3, f64, f64)>,
 }
@@ -217,10 +220,11 @@ fn griglia_vicina(mag: &Magazzino, x0: f64, z0: f64) -> Griglia {
 fn griglia_lontana(mag: &Magazzino, x0: f64, z0: f64) -> Griglia {
     let n = LATO_MAPPA;
     let passo = PASSO_LONTANA as f64;
+    let larga = mag.larga();
     let suolo: Vec<f32> = (0..n * n)
         .into_par_iter()
         .map(|i| {
-            mag.quota_larga(
+            larga.quota(
                 x0 + ((i % n) as f64 + 0.5) * passo,
                 z0 + ((i / n) as f64 + 0.5) * passo,
             )
@@ -238,23 +242,14 @@ fn griglia_lontana(mag: &Magazzino, x0: f64, z0: f64) -> Griglia {
 fn colore_lontano(mag: &Magazzino, x0: f64, z0: f64) -> Vec<u8> {
     let n = LATO_MAPPA;
     let passo = PASSO_LONTANA as f64;
-    let regioni: Vec<_> = mag.regioni().iter().map(|r| r.regione.clone()).collect();
-    let orizzonte = mag.orizzonte();
+    let larga = mag.larga();
     let mut v = vec![0u8; n * n * 4];
     v.par_chunks_mut(4).enumerate().for_each(|(i, p)| {
         let (x, z) = (
             x0 + ((i % n) as f64 + 0.5) * passo,
             z0 + ((i / n) as f64 + 0.5) * passo,
         );
-        let dentro = regioni.iter().find(|r| {
-            let a = r.area;
-            x >= a[0] && x < a[1] && z >= a[2] && z < a[3]
-        });
-        let o = match (&dentro, &orizzonte) {
-            (Some(r), _) => &r.lontano,
-            (None, Some(o)) => &**o,
-            _ => return,
-        };
+        let Some(o) = larga.maglia(x, z) else { return };
         let (c, r) = (o.colonne as i64, o.righe as i64);
         let u = (((x - o.x0) / o.passo as f64).round() as i64).clamp(0, c - 1);
         let w = (((z - o.z0) / o.passo as f64).round() as i64).clamp(0, r - 1);
@@ -341,8 +336,12 @@ fn aggiorna(
             if vive.riquadri.get(&k).is_some_and(|q| q.0 == id) || vive.lavori.len() >= raggi.lavori {
                 continue;
             }
+            if mag.esiste(id) && !mag.viva(id) {
+                // la sua regione sta arrivando
+                continue;
+            }
             vive.riquadri.insert(k, (id, false));
-            if mag.esiste(id) {
+            if mag.viva(id) {
                 let (m, f, s) = (mag.clone(), mappe.foto.id(), mappe.suolo.id());
                 vive.lavori
                     .push(bacino.spawn(async move { carica_riquadro(&m, id, f, s) }));
@@ -374,7 +373,10 @@ fn aggiorna(
         let spostato = f.fissa.as_ref().is_none_or(|(_, x0, z0)| {
             (x0 + lato / 2.0 - o.x).abs().max((z0 + lato / 2.0 - o.z).abs()) > soglia
         });
-        if spostato && f.prepara.is_none() {
+        // regioni nuove: da lontano le quote fini prendono il posto di quelle dell'orizzonte
+        let cambiate = !vicina && f.generazione != mag.generazione() && mag.in_arrivo() == 0;
+        if (spostato || cambiate) && f.prepara.is_none() {
+            f.generazione = mag.generazione();
             let x0 = ((o.x - lato / 2.0) / scatto).round() * scatto;
             let z0 = ((o.z - lato / 2.0) / scatto).round() * scatto;
             let m = mag.clone();
@@ -400,9 +402,17 @@ fn aggiorna(
                 } else {
                     Vec::new()
                 };
+                let colore = (x0, z0, f.generazione);
+                let rifai = !vicina && vive.colore != Some(colore);
+                if rifai {
+                    vive.colore = Some(colore);
+                }
+                let m = mag.clone();
                 f.componi = Some(bacino.spawn(async move {
                     let luci = if vicina {
                         crate::luci::mappa(&accesi, &negozi, x0, z0, LATO_MAPPA, PASSO_VICINA as f64)
+                    } else if rifai {
+                        colore_lontano(&m, x0, z0)
                     } else {
                         Vec::new()
                     };
@@ -414,15 +424,12 @@ fn aggiorna(
     }
     // mappa lontana: si riscrive sul posto
     if let Some(t) = &mut vive.lontana.componi
-        && let Some((m, x0, z0, _)) = block_on(poll_once(t))
+        && let Some((m, _, _, colore)) = block_on(poll_once(t))
     {
         vive.lontana.componi = None;
         metti_a_fette(&coda, comune.lontana.id(), 0, &m.dati, 8);
-        let v = colore_lontano(&mag, x0, z0);
-        let nuovo = vive.centro_lontana() != Some((x0, z0)) || !vive.colore_fatto;
-        if nuovo {
-            metti_a_fette(&coda, mappe.lontano.id(), 0, &v, 4);
-            vive.colore_fatto = true;
+        if !colore.is_empty() {
+            metti_a_fette(&coda, mappe.lontano.id(), 0, &colore, 4);
         }
         if std::env::var("SG_TEMPI").is_ok() {
             let k = (512 * 1024 + 512) * 8;
@@ -476,12 +483,6 @@ fn aggiorna(
             1.0 / (LATO_MAPPA as f32 * PASSO_LONTANA),
             gpu.lontana.w,
         );
-    }
-}
-
-impl MappeVive {
-    fn centro_lontana(&self) -> Option<(f64, f64)> {
-        self.lontana.sole.map(|s| (s.1, s.2))
     }
 }
 

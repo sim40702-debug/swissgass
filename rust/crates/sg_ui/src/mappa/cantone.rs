@@ -252,7 +252,7 @@ impl Cantone {
                     da_lv95(r.cuore[1], r.cuore[3]),
                 );
                 RegioneCantone {
-                    presente: mag.regioni().iter().any(|m| m.regione.id == r.id),
+                    presente: mag.scaffali().iter().any(|m| m.id == r.id),
                     id: r.id,
                     cuore: [x0, x1, z0, z1],
                 }

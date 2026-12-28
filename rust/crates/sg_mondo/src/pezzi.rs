@@ -95,13 +95,24 @@ pub struct Mondo {
     /// Lavori in corso e pezzi ancora da mettere in cantiere all'ultimo controllo.
     pub in_corso: usize,
     pub mancanti: usize,
+    /// Le montagne oltre le regioni caricate sono al loro posto.
+    pub orizzonte: bool,
     ultimo: Option<DVec3>,
 }
 
 impl Mondo {
     /// Tutto ciò che serve attorno al punto attuale è pronto.
     pub fn pronto(&self) -> bool {
-        self.ultimo.is_some() && self.in_corso == 0 && self.mancanti == 0
+        self.ultimo.is_some() && self.in_corso == 0 && self.mancanti == 0 && self.orizzonte
+    }
+
+    /// Il terreno a maglia larga di questo rettangolo c'è tutto: l'orizzonte lì può scendere.
+    pub fn largo_pronto(&self, area: &[f64; 4]) -> bool {
+        riquadri(area).all(|q| {
+            self.posti
+                .get(&(Genere::TerrenoLontano, q))
+                .is_some_and(|p| !p.entita.is_empty())
+        })
     }
 }
 
@@ -132,7 +143,8 @@ fn maglia_a_mesh(f: Maglia) -> Mesh {
 fn costruisci_terreno(mag: &Magazzino, id: IdTassello, livello: u8) -> Fatto {
     let (ax, az) = id.angolo();
     let (fine, celle) = LIVELLI_TERRENO[livello as usize];
-    let larga = |x: f64, z: f64| mag.quota_larga(ax + x, az + z);
+    let maglie = mag.larga();
+    let larga = |x: f64, z: f64| maglie.quota(ax + x, az + z);
     let m = if livello >= 2 {
         // bastano le quote larghe: il tassello non si apre nemmeno
         maglia(LATO_TASSELLO, celle, &larga, Some((40.0, &larga)), &|_, _| false)
@@ -172,7 +184,8 @@ fn costruisci_terreno(mag: &Magazzino, id: IdTassello, livello: u8) -> Fatto {
 fn costruisci_lontano(mag: &Magazzino, q: IdTassello) -> Fatto {
     let lato = LATO_TASSELLO * RIQUADRO as f64;
     let (ax, az) = (q.ix as f64 * lato, q.iz as f64 * lato);
-    let larga = |x: f64, z: f64| mag.quota_larga(ax + x, az + z);
+    let maglie = mag.larga();
+    let larga = |x: f64, z: f64| maglie.quota(ax + x, az + z);
     let m = maglia(lato, 50, &larga, None, &|_, _| false);
     Fatto {
         pezzi: vec![Pezzo {
@@ -251,6 +264,14 @@ fn livello_terreno(d: f64, attuale: Option<u8>) -> Option<u8> {
     None
 }
 
+/// Riquadri da 2 km che toccano un rettangolo.
+fn riquadri(area: &[f64; 4]) -> impl Iterator<Item = IdTassello> + use<> {
+    let l = LATO_TASSELLO * RIQUADRO as f64;
+    let (x0, x1) = ((area[0] / l).floor() as i32, (area[1] / l).ceil() as i32);
+    let (z0, z1) = ((area[2] / l).floor() as i32, (area[3] / l).ceil() as i32);
+    (z0..z1).flat_map(move |iz| (x0..x1).map(move |ix| IdTassello::new(ix, iz)))
+}
+
 struct Voglia {
     genere: Genere,
     id: IdTassello,
@@ -259,7 +280,9 @@ struct Voglia {
     urgenza: f64,
 }
 
-fn elenca(mag: &Magazzino, mondo: &Mondo, raggi: &Raggi, o: DVec3) -> Vec<Voglia> {
+/// Che cosa serve attorno al punto. `coperte`: aree che l'orizzonte lascia
+/// ancora libere, dove il terreno largo deve restare.
+fn elenca(mag: &Magazzino, mondo: &Mondo, raggi: &Raggi, coperte: &[[f64; 4]], o: DVec3) -> Vec<Voglia> {
     let mut v = Vec::new();
     let massimo = LIVELLI_TERRENO[2].0 + 260.0;
     let centro = IdTassello::che_contiene(o.x, o.z);
@@ -268,6 +291,10 @@ fn elenca(mag: &Magazzino, mondo: &Mondo, raggi: &Raggi, o: DVec3) -> Vec<Voglia
         for dx in -n..=n {
             let id = IdTassello::new(centro.ix + dx, centro.iz + dz);
             if !mag.esiste(id) {
+                continue;
+            }
+            // senza la sua regione le quote larghe e le strade non ci sono ancora
+            if !mag.viva(id) {
                 continue;
             }
             let d = distanza(id, o.x, o.z);
@@ -281,28 +308,32 @@ fn elenca(mag: &Magazzino, mondo: &Mondo, raggi: &Raggi, o: DVec3) -> Vec<Voglia
             }
         }
     }
-    // riquadri da 2 km: tutto il resto delle regioni aperte
-    for r in mag.regioni() {
-        let c = r.regione.area;
-        let l = LATO_TASSELLO * RIQUADRO as f64;
-        for iz in (c[2] / l).floor() as i32..(c[3] / l).ceil() as i32 {
-            for ix in (c[0] / l).floor() as i32..(c[1] / l).ceil() as i32 {
-                let d = |v: f64, m: f64| (m - v).max(v - m - l).max(0.0);
-                let dist = d(o.x, ix as f64 * l).max(d(o.z, iz as f64 * l));
-                v.push(Voglia {
-                    genere: Genere::TerrenoLontano,
-                    id: IdTassello::new(ix, iz),
-                    livello: 0,
-                    urgenza: 900.0 + dist * 0.2,
-                });
+    // riquadri da 2 km: tutto il resto delle regioni caricate, una volta sola dove si sovrappongono
+    let l = LATO_TASSELLO * RIQUADRO as f64;
+    let vive = mag.regioni();
+    let mut visti = std::collections::HashSet::new();
+    let aree = vive.iter().map(|r| (r.regione.area, true));
+    for (area, nuovi) in aree.chain(coperte.iter().map(|a| (*a, false))) {
+        for id in riquadri(&area) {
+            // dove la regione non c'è più i riquadri restano, ma non se ne fanno altri
+            if !visti.insert(id) || (!nuovi && !mondo.posti.contains_key(&(Genere::TerrenoLontano, id))) {
+                continue;
             }
+            let d = |v: f64, m: f64| (m - v).max(v - m - l).max(0.0);
+            let dist = d(o.x, id.ix as f64 * l).max(d(o.z, id.iz as f64 * l));
+            v.push(Voglia {
+                genere: Genere::TerrenoLontano,
+                id,
+                livello: 0,
+                urgenza: 900.0 + dist * 0.2,
+            });
         }
     }
     v
 }
 
 #[allow(clippy::too_many_arguments)]
-fn aggiorna(
+pub(crate) fn aggiorna(
     mut commands: Commands,
     mag: Option<Res<Magazzino>>,
     mut mondo: ResMut<Mondo>,
@@ -313,7 +344,7 @@ fn aggiorna(
     mut forme: ResMut<Assets<Mesh>>,
     mut pronti: MessageWriter<MarciapiediPronti>,
     mut visibili: Query<&mut Visibility>,
-    mut lampioni: ResMut<crate::luci::Lampioni>,
+    (mut lampioni, orizzonte): (ResMut<crate::luci::Lampioni>, Res<crate::orizzonte::Orizzonti>),
 ) {
     let (Some(mag), Some(mat)) = (mag, mat) else {
         return;
@@ -375,7 +406,7 @@ fn aggiorna(
         }
     }
     // 2. che cosa serve adesso
-    let voglie = elenca(&mag, mondo, &raggi, occhio.0);
+    let voglie = elenca(&mag, mondo, &raggi, &orizzonte.libere(), occhio.0);
     let mut servono: HashMap<(Genere, IdTassello), u8> = HashMap::with_capacity(voglie.len());
     let mut da_fare: Vec<&Voglia> = Vec::new();
     for v in &voglie {
@@ -389,6 +420,7 @@ fn aggiorna(
     }
     da_fare.sort_by(|a, b| a.urgenza.total_cmp(&b.urgenza));
     mondo.mancanti = da_fare.len();
+    let regioni = mag.in_arrivo();
     for v in da_fare {
         if in_corso >= raggi.lavori {
             break;
@@ -405,6 +437,7 @@ fn aggiorna(
         p.lavoro = Some((v.livello, lavoro));
     }
     mondo.in_corso = in_corso;
+    mondo.mancanti += regioni;
     // 3. via ciò che non serve più
     let via: Vec<_> = mondo
         .posti
@@ -429,7 +462,11 @@ fn aggiorna(
         if *g != Genere::TerrenoLontano {
             continue;
         }
-        let coperto = (0..RIQUADRO * RIQUADRO).all(|k| {
+        let l = LATO_TASSELLO * RIQUADRO as f64;
+        let d = |v: f64, m: f64| (m - v).max(v - m - l);
+        // lontano non c'è terreno fine: inutile contare i tasselli
+        let vicino = d(occhio.0.x, q.ix as f64 * l).max(d(occhio.0.z, q.iz as f64 * l)) < LIVELLI_TERRENO[2].0 + 300.0;
+        let coperto = vicino && (0..RIQUADRO * RIQUADRO).all(|k| {
             let id = IdTassello::new(q.ix * RIQUADRO + k % RIQUADRO, q.iz * RIQUADRO + k / RIQUADRO);
             !mag.esiste(id)
                 || mondo
@@ -461,6 +498,6 @@ impl Plugin for PezziPlugin {
         app.init_resource::<Mondo>()
             .init_resource::<Raggi>()
             .add_message::<MarciapiediPronti>()
-            .add_systems(Update, aggiorna.before(SeguiOcchio));
+            .add_systems(Update, aggiorna.after(crate::regioni::SeguiRegioni).before(SeguiOcchio));
     }
 }

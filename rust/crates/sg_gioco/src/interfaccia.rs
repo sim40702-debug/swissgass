@@ -6,11 +6,13 @@ use crate::guida::{Guida, Muovi, SuoloVivo, metti_su_strada};
 use crate::occhio::Inquadratura;
 use bevy::math::DVec3;
 use bevy::prelude::*;
+use sg_dati::coord::IdTassello;
 use sg_fisica::Suolo;
 use sg_grafica::ambiente::Ambiente;
 use sg_grafica::comune::{BytePerFotogramma, InCompilazione};
 use sg_grafica::finale::Finale;
 use sg_mondo::pezzi::Raggi;
+use sg_mondo::regioni::Meta;
 use sg_mondo::{Magazzino, Mondo};
 use sg_ui::{
     Avanzamento, Avvisi, Caduta, Interfaccia, InterfacciaPlugin, Pagina, Pausa, Richiesta,
@@ -106,6 +108,14 @@ fn ferma_il_tempo(pausa: Res<Pausa>, mut tempo: ResMut<Time<Virtual>>) {
     }
 }
 
+/// Quello che serve per andare in una regione non ancora caricata.
+#[derive(bevy::ecs::system::SystemParam)]
+struct Viaggio<'w> {
+    meta: ResMut<'w, Meta>,
+    schermo: ResMut<'w, Schermo>,
+    avanzamento: ResMut<'w, Avanzamento>,
+}
+
 fn esegui(
     mut richieste: MessageReader<Richiesta>,
     mut guida: ResMut<Guida>,
@@ -115,9 +125,31 @@ fn esegui(
     mut bench: ResMut<Benchmark>,
     mut avvisi: ResMut<Avvisi>,
     mut esci: MessageWriter<AppExit>,
+    mut viaggio: Viaggio,
 ) {
+    // si parte quando la regione c'è, o quando si scopre che il suo pacchetto è rovinato
+    if let (Some([x, z]), Some(m)) = (viaggio.meta.0, &mag)
+        && (m.regione_qui(x, z).is_some() || !m.esiste(IdTassello::che_contiene(x, z)))
+    {
+        viaggio.meta.0 = None;
+        if m.esiste(IdTassello::che_contiene(x, z)) && metti_su_strada(&mut guida, &mut suolo, m, x, z).is_some() {
+            inq.occhio = DVec3::ZERO;
+        } else {
+            avvisi.di("Qui vicino non ci sono strade");
+        }
+    }
     for r in richieste.read() {
         match r {
+            // la regione non è caricata: si mostra il caricamento e si parte quando c'è
+            Richiesta::Parti { x, z }
+                if mag.as_ref().is_some_and(|m| {
+                    m.esiste(IdTassello::che_contiene(*x, *z)) && m.regione_qui(*x, *z).is_none()
+                }) =>
+            {
+                viaggio.meta.0 = Some([*x, *z]);
+                *viaggio.avanzamento = Avanzamento::default();
+                viaggio.schermo.apri(Pagina::Caricamento);
+            }
             Richiesta::Parti { x, z } => {
                 let messo = mag
                     .as_ref()
@@ -208,8 +240,17 @@ fn caricamento(
     mut a: ResMut<Avanzamento>,
     mut avvisi: ResMut<Avvisi>,
     mut c: Local<Conto>,
+    meta: Res<Meta>,
 ) {
     if a.finito || schermo.pagina() != Pagina::Caricamento {
+        return;
+    }
+    if meta.0.is_some() {
+        // si sta andando altrove: quello che c'è qui non conta. Il conto ricomincia quando si arriva
+        let ritmo = c.ritmo.take();
+        *c = Conto { ritmo, ..default() };
+        a.parte = 0.05;
+        a.testo = "Carico la regione".into();
         return;
     }
     c.tempo += tempo.delta_secs();
@@ -218,7 +259,7 @@ fn caricamento(
         a.finito = true;
         return;
     }
-    if mag.is_none_or(|m| m.regioni().is_empty()) {
+    if mag.is_none_or(|m| m.vuoto()) {
         a.finito = true;
         avvisi.di("Mancano i dati del mondo: la cartella \"dati\" è vuota");
         return;

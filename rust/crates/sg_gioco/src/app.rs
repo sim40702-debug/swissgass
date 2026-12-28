@@ -106,6 +106,23 @@ fn carica_natura(app: &mut App) {
     }
 }
 
+/// Tutto il gioco senza scheda video: per misurare quanto lavora il processore e quanta memoria usa il mondo.
+pub fn senza_scheda() -> App {
+    use bevy::render::RenderPlugin;
+    use bevy::render::settings::{RenderCreation, WgpuSettings};
+    let mut app = App::new();
+    app.add_plugins(base(None).set(RenderPlugin {
+        render_creation: RenderCreation::Automatic(Box::new(WgpuSettings {
+            backends: None,
+            ..default()
+        })),
+        ..default()
+    }))
+    .insert_resource(occhio::ScalaInterna(0.6));
+    comune(&mut app);
+    app
+}
+
 /// Il gioco vero, con la finestra.
 pub fn gioca(prova: Option<crate::benchmark::Tipo>) {
     let mut app = App::new();
