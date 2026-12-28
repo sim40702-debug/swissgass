@@ -1,0 +1,14 @@
+[package]
+name = "sg_converti"
+description = "Dai pacchetti di regione attuali al formato nuovo"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sg_dati.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,66 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "strumenti/sg_*"]
+
+[workspace.package]
+version = "0.19.0"
+edition = "2024"
+rust-version = "1.97.1"
+license = "LicenseRef-Swissgass"
+publish = false
+
+[workspace.dependencies]
+sg_dati = { path = "crates/sg_dati" }
+sg_fisica = { path = "crates/sg_fisica" }
+sg_mondo = { path = "crates/sg_mondo" }
+sg_grafica = { path = "crates/sg_grafica" }
+sg_audio = { path = "crates/sg_audio" }
+sg_ui = { path = "crates/sg_ui" }
+bevy = { version = "=0.20.1", default-features = false }
+big_space = "0.14"
+anyhow = "1"
+thiserror = "2"
+bitcode = { version = "0.6", features = ["derive"] }
+zstd = "0.13"
+sha2 = "0.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rayon = "1"
+glam = "0.30"
+bytemuck = { version = "1", features = ["derive"] }
+half = { version = "2", features = ["bytemuck"] }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+todo = "deny"
+unimplemented = "deny"
+too_many_arguments = "allow"
+type_complexity = "allow"
+
+# In sviluppo il nostro codice resta veloce da compilare, le librerie sono ottimizzate
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 3
+debug = false
+
+# Versione che si consegna: un solo eseguibile piccolo e veloce
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = "symbols"
+panic = "unwind"
+
+# Per le prove su questa macchina: veloce come la release ma si compila prima
+[profile.prova]
+inherits = "release"
+lto = false
+codegen-units = 16
+strip = "none"
+incremental = true

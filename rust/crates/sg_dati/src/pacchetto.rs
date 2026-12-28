@@ -1,0 +1,307 @@
+//! Scrittura e lettura di un pacchetto di regione (`.sgr`).
+//!
+//! ```text
+//! "SGR1" | versione u32 | lunghezza indice u32 | sha-256 dell'indice (32 byte)
+//! indice (bitcode + zstd): posizione, lunghezza e sha-256 di ogni blocco
+//! blocchi (bitcode + zstd), uno dopo l'altro
+//! ```
+//! Ogni blocco viene controllato quando si legge: un file rovinato o incompleto dà un errore chiaro, mai dati sbagliati.
+
+use crate::coord::IdTassello;
+use crate::formato::{Regione, Tassello, VERSIONE_FORMATO, VoceIndice};
+use sha2::{Digest, Sha256};
+use std::collections::HashMap;
+use std::fs::File;
+use std::io::{Read, Seek, SeekFrom, Write};
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+const FIRMA: &[u8; 4] = b"SGR1";
+const LIVELLO_ZSTD: i32 = 17;
+
+#[derive(Debug, thiserror::Error)]
+pub enum Errore {
+    #[error("non riesco a leggere {0}: {1}")]
+    Disco(PathBuf, std::io::Error),
+    #[error("{0} non è un pacchetto di Swissgass")]
+    FirmaSbagliata(PathBuf),
+    #[error("{file} è della versione {trovata} del formato, serve la {voluta}")]
+    Versione {
+        file: PathBuf,
+        trovata: u32,
+        voluta: u32,
+    },
+    #[error("{0} è rovinato o incompleto: va scaricato di nuovo")]
+    Rovinato(PathBuf),
+    #[error("in {0} non c'è il tassello richiesto")]
+    TasselloMancante(PathBuf),
+}
+
+#[derive(bitcode::Encode, bitcode::Decode)]
+struct Indice {
+    regione: (u64, u32, [u8; 32]),
+    tasselli: Vec<(VoceIndice, [u8; 32])>,
+    /// Lunghezza di tutto il file: se non torna, lo scaricamento non è finito.
+    lunghezza_file: u64,
+}
+
+fn impronta(byte: &[u8]) -> [u8; 32] {
+    Sha256::digest(byte).into()
+}
+
+fn comprimi<T: bitcode::Encode>(valore: &T) -> std::io::Result<Vec<u8>> {
+    zstd::encode_all(bitcode::encode(valore).as_slice(), LIVELLO_ZSTD)
+}
+
+fn apri_blocco<T: for<'a> bitcode::Decode<'a>>(byte: &[u8]) -> Option<T> {
+    let sciolto = zstd::decode_all(byte).ok()?;
+    bitcode::decode(&sciolto).ok()
+}
+
+/// Scrive un pacchetto. Gli stessi dati danno sempre lo stesso file, byte per byte.
+/// Si scrive in un file provvisorio e si rinomina alla fine: un'interruzione non lascia mai un pacchetto a metà.
+pub fn scrivi(
+    percorso: &Path,
+    regione: &Regione,
+    tasselli: &[(IdTassello, bool, Tassello)],
+) -> Result<u64, Errore> {
+    let disco = |e| Errore::Disco(percorso.to_path_buf(), e);
+    let blocco_regione = comprimi(regione).map_err(disco)?;
+    let mut ordinati: Vec<_> = tasselli.iter().collect();
+    ordinati.sort_by_key(|t| (t.0.iz, t.0.ix));
+
+    let mut corpo = blocco_regione.clone();
+    let mut voci = Vec::with_capacity(ordinati.len());
+    for (id, cuore, tassello) in ordinati {
+        let blocco = comprimi(tassello).map_err(disco)?;
+        voci.push((
+            VoceIndice {
+                id: *id,
+                inizio: corpo.len() as u64,
+                lunghezza: blocco.len() as u32,
+                cuore: *cuore,
+            },
+            impronta(&blocco),
+        ));
+        corpo.extend_from_slice(&blocco);
+    }
+    let mut indice = Indice {
+        regione: (0, blocco_regione.len() as u32, impronta(&blocco_regione)),
+        tasselli: voci,
+        lunghezza_file: 0,
+    };
+    // le posizioni nel file dipendono dalla lunghezza dell'indice: si contano dall'inizio del corpo
+    indice.lunghezza_file = corpo.len() as u64;
+    let byte_indice = comprimi(&indice).map_err(disco)?;
+
+    let provvisorio = percorso.with_extension("sgr.parziale");
+    let mut file = File::create(&provvisorio).map_err(disco)?;
+    file.write_all(FIRMA).map_err(disco)?;
+    file.write_all(&VERSIONE_FORMATO.to_le_bytes())
+        .map_err(disco)?;
+    file.write_all(&(byte_indice.len() as u32).to_le_bytes())
+        .map_err(disco)?;
+    file.write_all(&impronta(&byte_indice)).map_err(disco)?;
+    file.write_all(&byte_indice).map_err(disco)?;
+    file.write_all(&corpo).map_err(disco)?;
+    file.sync_all().map_err(disco)?;
+    drop(file);
+    std::fs::rename(&provvisorio, percorso).map_err(disco)?;
+    Ok(44 + byte_indice.len() as u64 + corpo.len() as u64)
+}
+
+/// Un pacchetto aperto. Si può usare da più thread: ogni lettura prende il suo pezzo di file.
+pub struct Pacchetto {
+    percorso: PathBuf,
+    file: Mutex<File>,
+    corpo: u64,
+    regione: (u64, u32, [u8; 32]),
+    voci: HashMap<IdTassello, (VoceIndice, [u8; 32])>,
+}
+
+impl Pacchetto {
+    /// Apre un pacchetto e ne controlla firma, versione, indice e lunghezza.
+    pub fn apri(percorso: &Path) -> Result<Self, Errore> {
+        let disco = |e| Errore::Disco(percorso.to_path_buf(), e);
+        let rovinato = || Errore::Rovinato(percorso.to_path_buf());
+        let mut file = File::open(percorso).map_err(disco)?;
+        let lunghezza = file.metadata().map_err(disco)?.len();
+        let mut testa = [0u8; 44];
+        file.read_exact(&mut testa).map_err(|_| rovinato())?;
+        if &testa[0..4] != FIRMA {
+            return Err(Errore::FirmaSbagliata(percorso.to_path_buf()));
+        }
+        let numero =
+            |i: usize| u32::from_le_bytes([testa[i], testa[i + 1], testa[i + 2], testa[i + 3]]);
+        if numero(4) != VERSIONE_FORMATO {
+            return Err(Errore::Versione {
+                file: percorso.to_path_buf(),
+                trovata: numero(4),
+                voluta: VERSIONE_FORMATO,
+            });
+        }
+        let lunghezza_indice = numero(8) as u64;
+        if 44 + lunghezza_indice > lunghezza {
+            return Err(rovinato());
+        }
+        let mut byte_indice = vec![0u8; lunghezza_indice as usize];
+        file.read_exact(&mut byte_indice).map_err(|_| rovinato())?;
+        if impronta(&byte_indice) != testa[12..44] {
+            return Err(rovinato());
+        }
+        let indice: Indice = apri_blocco(&byte_indice).ok_or_else(rovinato)?;
+        let corpo = 44 + lunghezza_indice;
+        if corpo + indice.lunghezza_file != lunghezza {
+            return Err(rovinato());
+        }
+        Ok(Self {
+            percorso: percorso.to_path_buf(),
+            file: Mutex::new(file),
+            corpo,
+            regione: indice.regione,
+            voci: indice.tasselli.into_iter().map(|v| (v.0.id, v)).collect(),
+        })
+    }
+
+    fn leggi_blocco<T: for<'a> bitcode::Decode<'a>>(
+        &self,
+        inizio: u64,
+        lunghezza: u32,
+        attesa: &[u8; 32],
+    ) -> Result<T, Errore> {
+        let mut byte = vec![0u8; lunghezza as usize];
+        {
+            let mut file = self
+                .file
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            file.seek(SeekFrom::Start(self.corpo + inizio))
+                .and_then(|_| file.read_exact(&mut byte))
+                .map_err(|e| Errore::Disco(self.percorso.clone(), e))?;
+        }
+        if &impronta(&byte) != attesa {
+            return Err(Errore::Rovinato(self.percorso.clone()));
+        }
+        apri_blocco(&byte).ok_or_else(|| Errore::Rovinato(self.percorso.clone()))
+    }
+
+    pub fn regione(&self) -> Result<Regione, Errore> {
+        self.leggi_blocco(self.regione.0, self.regione.1, &self.regione.2)
+    }
+
+    pub fn voci(&self) -> impl Iterator<Item = &VoceIndice> {
+        self.voci.values().map(|v| &v.0)
+    }
+
+    pub fn contiene(&self, id: IdTassello) -> bool {
+        self.voci.contains_key(&id)
+    }
+
+    pub fn tassello(&self, id: IdTassello) -> Result<Tassello, Errore> {
+        let (voce, attesa) = self
+            .voci
+            .get(&id)
+            .ok_or_else(|| Errore::TasselloMancante(self.percorso.clone()))?;
+        self.leggi_blocco(voce.inizio, voce.lunghezza, attesa)
+    }
+
+    /// Controlla tutti i blocchi (dopo uno scaricamento, prima di usare il pacchetto).
+    pub fn verifica(&self) -> Result<(), Errore> {
+        self.regione()?;
+        for id in self.voci.keys() {
+            self.tassello(*id)?;
+        }
+        Ok(())
+    }
+}
+
+/// Scrive un valore qualsiasi compresso (per file piccoli come l'orizzonte del cantone).
+pub fn scrivi_valore<T: bitcode::Encode>(percorso: &Path, valore: &T) -> Result<(), Errore> {
+    let disco = |e| Errore::Disco(percorso.to_path_buf(), e);
+    let byte = comprimi(valore).map_err(disco)?;
+    let mut tutto = impronta(&byte).to_vec();
+    tutto.extend_from_slice(&byte);
+    std::fs::write(percorso, tutto).map_err(disco)
+}
+
+/// Legge un valore scritto con [`scrivi_valore`].
+pub fn leggi_valore<T: for<'a> bitcode::Decode<'a>>(percorso: &Path) -> Result<T, Errore> {
+    let tutto = std::fs::read(percorso).map_err(|e| Errore::Disco(percorso.to_path_buf(), e))?;
+    let rovinato = || Errore::Rovinato(percorso.to_path_buf());
+    if tutto.len() < 32 || impronta(&tutto[32..]) != tutto[..32] {
+        return Err(rovinato());
+    }
+    apri_blocco(&tutto[32..]).ok_or_else(rovinato)
+}
+
+#[cfg(test)]
+mod prove {
+    use super::*;
+
+    fn cartella(nome: &str) -> PathBuf {
+        let c = std::env::temp_dir().join(format!("sg_dati_{nome}_{}", std::process::id()));
+        std::fs::create_dir_all(&c).unwrap();
+        c
+    }
+
+    fn esempio() -> (Regione, Vec<(IdTassello, bool, Tassello)>) {
+        let regione = Regione {
+            id: "R_PROVA".into(),
+            livello_lago: 193.3,
+            ..Default::default()
+        };
+        let tasselli = (0..4)
+            .map(|i| {
+                let t = Tassello {
+                    bosco: vec![i as u8; 100],
+                    ..Default::default()
+                };
+                (IdTassello::new(i, -i), true, t)
+            })
+            .collect();
+        (regione, tasselli)
+    }
+
+    #[test]
+    fn scrive_e_rilegge_uguale() {
+        let c = cartella("giro");
+        let (r, t) = esempio();
+        let (a, b) = (c.join("a.sgr"), c.join("b.sgr"));
+        scrivi(&a, &r, &t).unwrap();
+        let mut al_contrario = t.clone();
+        al_contrario.reverse();
+        scrivi(&b, &r, &al_contrario).unwrap();
+        assert_eq!(
+            std::fs::read(&a).unwrap(),
+            std::fs::read(&b).unwrap(),
+            "stessi dati, stesso file"
+        );
+        let p = Pacchetto::apri(&a).unwrap();
+        assert_eq!(p.regione().unwrap().id, "R_PROVA");
+        assert_eq!(p.tassello(IdTassello::new(2, -2)).unwrap().bosco[0], 2);
+        assert!(p.verifica().is_ok());
+        assert!(matches!(
+            p.tassello(IdTassello::new(9, 9)),
+            Err(Errore::TasselloMancante(_))
+        ));
+    }
+
+    #[test]
+    fn un_file_a_meta_o_rovinato_non_si_apre() {
+        let c = cartella("rotto");
+        let (r, t) = esempio();
+        let a = c.join("a.sgr");
+        scrivi(&a, &r, &t).unwrap();
+        let buono = std::fs::read(&a).unwrap();
+        std::fs::write(&a, &buono[..buono.len() - 5]).unwrap();
+        assert!(matches!(Pacchetto::apri(&a), Err(Errore::Rovinato(_))));
+        let mut storto = buono.clone();
+        let ultimo = storto.len() - 3;
+        storto[ultimo] ^= 0xff;
+        std::fs::write(&a, &storto).unwrap();
+        assert!(matches!(
+            Pacchetto::apri(&a).unwrap().verifica(),
+            Err(Errore::Rovinato(_))
+        ));
+    }
+}
