@@ -274,6 +274,37 @@ impl Default for Schermata {
     }
 }
 
+/// Obiettivo della modalità foto. Si ricorda da una volta all'altra.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Foto {
+    /// Lunghezza focale in mm, come su una pellicola da 35 mm.
+    pub focale: f32,
+    /// Gradi.
+    pub inclinazione: f32,
+    /// Mette a fuoco da sola quello che sta al centro.
+    pub fuoco_da_solo: bool,
+    /// Metri.
+    pub distanza: f32,
+    /// Numero f; 0 = tutto a fuoco.
+    pub apertura: f32,
+    /// Scatta con il doppio dei punti per lato.
+    pub doppia: bool,
+}
+
+impl Default for Foto {
+    fn default() -> Self {
+        Self {
+            focale: 35.0,
+            inclinazione: 0.0,
+            fuoco_da_solo: true,
+            distanza: 5.0,
+            apertura: 4.0,
+            doppia: false,
+        }
+    }
+}
+
 /// Tutte le impostazioni.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
 #[serde(default)]
@@ -283,6 +314,7 @@ pub struct Impostazioni {
     pub telecamera: Telecamera,
     pub partita: Partita,
     pub schermata: Schermata,
+    pub foto: Foto,
     /// Tasti cambiati da chi gioca: azione → nome del tasto.
     pub tasti: BTreeMap<String, String>,
     /// Garage: opzioni scelte, veicolo → opzione → valore.
@@ -317,6 +349,9 @@ impl Impostazioni {
                 }
                 if let Ok(x) = serde_json::from_value(parte("schermata")) {
                     i.schermata = x;
+                }
+                if let Ok(x) = serde_json::from_value(parte("foto")) {
+                    i.foto = x;
                 }
                 if let Ok(x) = serde_json::from_value(parte("tasti")) {
                     i.tasti = x;

@@ -32,6 +32,8 @@ fn muovi(p: vec3<f32>, n: vec3<f32>, chi: vec2<f32>, tag: u32) -> Posato {
     if !e_vivo(tag) {
         // auto ferma a luci spente: dentro non c'è nessuno (parti 12-15: pelle, vestiti, capelli)
         if chi.y > 11.5 && chi.y < 15.5 && ((tag >> 5u) & 1u) == 0u { o.p = vec3(0.0, 0.5, 0.0); return o; }
+        // indicatore di linea: due scritte (parti 21 e 22), se ne vede una
+        if chi.y > 20.5 && u32(chi.y + 0.5) == 22u - ((tag >> 24u) & 1u) { o.p = vec3(0.0, 0.5, 0.0); return o; }
         if k == 0u || k >= GENTE { return o; }
         // ruote: cinque razze uguali, basta un quinto di giro
         let c = tavola[PERNI + k].xyz;

@@ -239,6 +239,28 @@ fn disegna(
     }
 }
 
+/// Ora o meteo cambiati di colpo: la cupola del cielo tiene luci assolute, e rifarla a pezzi lascerebbe per qualche
+/// fotogramma il cielo di giorno guardato con l'occhio della notte (tutto bianco).
+fn cambiato_di_colpo(
+    volta: Res<crate::ambiente::Volta>,
+    amb: Res<crate::ambiente::Ambiente>,
+    mut nuvole: ResMut<Nuvole>,
+    mut prima: Local<Option<(u32, Vec3, f32)>>,
+) {
+    let adesso = (volta.versione, amb.sole, amb.adesso.nuvole + amb.adesso.grigio);
+    let salto = |p: &(u32, Vec3, f32)| p.1.angle_between(adesso.1) > 0.02 || (p.2 - adesso.2).abs() > 0.08;
+    match &*prima {
+        None => *prima = Some(adesso),
+        Some(p) if p.0 != adesso.0 || p.2 != adesso.2 => {
+            if salto(p) {
+                nuvole.subito = nuvole.subito.max(2);
+            }
+            *prima = Some(adesso);
+        }
+        _ => {}
+    }
+}
+
 fn conta(mut n: ResMut<Nuvole>) {
     if n.subito > 0 {
         n.subito -= 1;
@@ -256,7 +278,7 @@ impl Plugin for NuvolePlugin {
                 ExtractResourcePlugin::<Nuvole>::default(),
                 ExtractResourcePlugin::<Comune>::default(),
             ))
-            .add_systems(Last, conta);
+            .add_systems(Last, (conta, cambiato_di_colpo).chain());
         if let Some(r) = app.get_sub_app_mut(RenderApp) {
             r.add_systems(RenderStartup, prepara)
                 .add_systems(RenderGraph, disegna.before(camera_driver));

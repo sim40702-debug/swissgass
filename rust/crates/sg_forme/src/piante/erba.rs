@@ -130,7 +130,7 @@ fn filo(f: &mut FormaVerde, q: &Filo, passi: usize, fase: u8) {
             p: punto(t) + lato * ((u - 0.5) * w),
             flette: t * t,
             n,
-            ao: 0.30 + 0.70 * t.powf(0.8),
+            ao: 0.50 + 0.50 * t.powf(0.8),
             uv: Vec2::new(u, t),
             strato: 0,
             genere: Genere::Filo,

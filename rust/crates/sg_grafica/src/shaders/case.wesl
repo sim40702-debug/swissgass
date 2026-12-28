@@ -32,7 +32,7 @@ struct Passa {
 
 /// Lato dei gruppi e distanza a cui finisce ogni livello (m): gli stessi numeri di `sg_mondo::case`.
 const LATO: array<f32, 4> = array<f32, 4>(62.5, 125.0, 1000.0, 4000.0);
-const FINE: array<f32, 4> = array<f32, 4>(64.0, 200.0, 2400.0, 8200.0);
+const FINE: array<f32, 4> = array<f32, 4>(60.0, 185.0, 2400.0, 8200.0);
 
 /// Quanto è ancora presente il livello `l` alla distanza d (1 = tutto).
 fn presenza(l: u32, d: f32, scala: f32) -> f32 {

@@ -115,7 +115,7 @@ pub fn vesti(s: &mut Stile, m: Monumento) {
             .extra([eta, 0, 0, 0])
     };
     let sasso = Vernice::nuova(Strato::MuroRustico)
-        .tinta([1.02, 0.98, 0.9])
+        .tinta([1.55, 1.68, 1.8])
         .modo(Modo::Muro)
         .seme(seme)
         .extra([210, 0, 0, 0]);
@@ -214,13 +214,13 @@ pub fn componi(
             })
     };
     let metti = |f: &mut Facciata,
-                     s: f32,
-                     largo: f32,
-                     y: [f32; 2],
-                     tipo: Tipo,
-                     arco: Arco,
-                     fondo: f32,
-                     cornice: f32| {
+                 s: f32,
+                 largo: f32,
+                 y: [f32; 2],
+                 tipo: Tipo,
+                 arco: Arco,
+                 fondo: f32,
+                 cornice: f32| {
         let mut a = base_apertura([s - largo / 2.0, s + largo / 2.0], y, tipo);
         a.arco = arco;
         a.fondo = fondo;

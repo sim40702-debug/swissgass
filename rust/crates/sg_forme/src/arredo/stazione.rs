@@ -3007,20 +3007,7 @@ impl Lavoro<'_> {
                 verso(t.avanti[0] * s, t.avanti[1] * s),
             ));
         }
-        for t in &st.bus {
-            let m = if t.tipo == "posta" {
-                Modello::BusPosta
-            } else {
-                Modello::BusSnodato
-            };
-            let y = self.suolo(t.centro[0], t.centro[2]);
-            self.out.oggetti.push(Oggetto::nuovo(
-                m,
-                DVec3::new(t.centro[0], y, t.centro[2]),
-                verso(t.avanti[0], t.avanti[1]),
-            ));
-        }
-        // le auto della piazza le disegna la vita del mondo, con i modelli del traffico: `sg_vita::ferme::della_stazione`
+        // auto e bus del piazzale li disegna la vita del mondo, con i modelli del traffico: `sg_vita::ferme::della_stazione`
     }
 }
 

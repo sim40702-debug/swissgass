@@ -827,6 +827,34 @@
    }
   },
   {
+   "id": "foto_moto_sera",
+   "x": 1200,
+   "z": -131,
+   "ora": 21.6,
+   "meteo": "sereno",
+   "cam": {
+    "dist": 3.4,
+    "alt": 0.75,
+    "ang": 215,
+    "guardaAvanti": 0.1,
+    "guardaAlt": 0.75
+   }
+  },
+  {
+   "id": "foto_moto_giorno",
+   "x": 1247,
+   "z": 70,
+   "ora": 17.4,
+   "meteo": "sereno",
+   "cam": {
+    "dist": 3.4,
+    "alt": 0.8,
+    "ang": 150,
+    "guardaAvanti": 0.1,
+    "guardaAlt": 0.75
+   }
+  },
+  {
    "id": "corteccia_platano",
    "nome": "Corteccia di un platano del lungolago, da un metro e mezzo",
    "x": 1247,
@@ -852,12 +880,12 @@
    "meteo": "sereno",
    "cam": {
     "assoluto": true,
-    "dx": -22,
-    "dy": 7,
-    "dz": 26,
-    "gx": 26,
-    "gy": 10,
-    "gz": -34
+    "dx": -10,
+    "dy": 5,
+    "dz": 4,
+    "gx": 30,
+    "gy": 9,
+    "gz": -38
    }
   },
   {
@@ -914,18 +942,18 @@
   {
    "id": "torre_comune",
    "nome": "Torre del Comune da Piazza Grande",
-   "x": 790,
-   "z": -10,
+   "x": 770,
+   "z": -25,
    "ora": 15,
    "meteo": "sereno",
    "cam": {
     "assoluto": true,
-    "dx": -8,
-    "dy": 2,
-    "dz": 10,
-    "gx": -70,
+    "dx": 0,
+    "dy": 2.2,
+    "dz": 3,
+    "gx": -55,
     "gy": 17,
-    "gz": -8
+    "gz": 8
    }
   },
   {
@@ -1205,6 +1233,40 @@
     "gz": -6
    },
    "mostra": "vivi"
+  },
+  {
+   "id": "stazione_bus_notte",
+   "nome": "Bus snodato fermo alla stazione, di notte",
+   "x": 1184.96,
+   "z": -378.55,
+   "ora": 22.5,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 38.7,
+    "dy": 0.9,
+    "dz": 7.7,
+    "gx": 26,
+    "gy": 0.9,
+    "gz": 7.6
+   }
+  },
+  {
+   "id": "stazione_bus_posta",
+   "nome": "Bus fermo alla stazione, di sera",
+   "x": 1184.96,
+   "z": -378.55,
+   "ora": 20.5,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 125,
+    "dy": 0.9,
+    "dz": 5.0,
+    "gx": 117,
+    "gy": 0.9,
+    "gz": -0.6
+   }
   }
  ]
 }

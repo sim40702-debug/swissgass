@@ -60,6 +60,7 @@ pub enum Pagina {
     Mappa,
     Cantone,
     Garage,
+    Foto,
     Comandi,
     Attribuzioni,
     /// Risultato del benchmark.
@@ -76,6 +77,10 @@ pub struct Schermo {
 impl Schermo {
     pub fn pagina(&self) -> Pagina {
         self.pagina
+    }
+    /// Quante pagine ci sono sotto a questa.
+    pub fn profondita(&self) -> usize {
+        self.prima.len()
     }
     /// In guida: niente menu aperti.
     pub fn in_guida(&self) -> bool {
@@ -128,6 +133,8 @@ pub struct Strumenti {
     /// Ora del gioco adesso (0-24) e se è notte (0-1).
     pub ora: f32,
     pub notte: f32,
+    /// Vista dal casco: gli strumenti si fanno piccoli e lasciano libero il manubrio.
+    pub casco: bool,
     /// Testo mentre gira il benchmark: gli altri strumenti spariscono.
     pub prova: Option<String>,
 }
@@ -186,11 +193,42 @@ pub enum Richiesta {
     CambiaVeicolo(IdVeicolo),
     Benchmark,
     MisuraScheda,
-    /// Queste due arrivano solo se il gioco le ha accese in `pagine::Collegati`.
-    ModalitaFoto,
+    /// Arriva solo se il gioco l'ha accesa in `pagine::Collegati`.
     Aggiorna,
+    /// Scatta la fotografia.
+    Scatta,
     Esci,
 }
+
+/// Un suono dei menu.
+#[derive(Message, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Suonino {
+    /// Ci si sposta su una voce.
+    Passa,
+    Conferma,
+    Indietro,
+    /// Qui non si può.
+    Errore,
+}
+
+/// Modalità foto: quello che il gioco racconta al pannello, e quello che il pannello chiede.
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq)]
+pub struct StatoFoto {
+    /// Il pannello è nascosto: resta solo la scena.
+    pub nascosto: bool,
+    /// Per un attimo non si vede niente dell'interfaccia: si sta scattando.
+    pub pulita: bool,
+    /// Quanto l'immagine è rifinita, 0-1.
+    pub rifinita: f32,
+    /// Distanza (m) di ciò che sta al centro.
+    pub al_centro: f32,
+    /// Scatto a risoluzione doppia in corso, 0-1.
+    pub scatto: Option<f32>,
+}
+
+/// Colori che il modello scelto lascia cambiare: chiave della voce e nome da mostrare. Lo riempie il gioco.
+#[derive(Resource, Clone, Debug, Default, PartialEq)]
+pub struct Tingibili(pub Vec<String>);
 
 /// Punto d'attacco per la telecamera del garage: quando è attiva il gioco le fa girare attorno al veicolo.
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq)]

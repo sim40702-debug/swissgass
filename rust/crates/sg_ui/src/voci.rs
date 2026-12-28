@@ -34,6 +34,12 @@ pub enum Voce {
     MappaRuota,
     MappaZoom,
     Scritte,
+    Focale,
+    Inclinazione,
+    FuocoDaSolo,
+    Distanza,
+    Apertura,
+    Doppia,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -61,6 +67,30 @@ const METEO: [&str; 9] = [
 
 fn da_uno(v: bool) -> f32 {
     if v { 1.0 } else { 0.0 }
+}
+
+/// Limiti della focale (mm equivalenti) e della distanza di fuoco (m).
+pub const FOCALI: [f32; 2] = [14.0, 200.0];
+pub const DISTANZE: [f32; 2] = [0.4, 300.0];
+/// Numeri f; 0 = tutto a fuoco.
+const APERTURE: [f32; 11] = [1.2, 1.4, 1.8, 2.0, 2.8, 4.0, 5.6, 8.0, 11.0, 16.0, 0.0];
+
+/// Da un valore al suo posto 0-1 tra i limiti, per rapporti (come i numeri su un obiettivo), e ritorno.
+fn rapporto(v: f32, [a, b]: [f32; 2]) -> f32 {
+    ((v / a).ln() / (b / a).ln()).clamp(0.0, 1.0)
+}
+fn tra(t: f32, [a, b]: [f32; 2]) -> f32 {
+    a * (b / a).powf(t)
+}
+
+/// Metri con le cifre che servono: 0,85 m, 4,2 m, 120 m.
+pub fn testo_metri(m: f32) -> String {
+    let t = match m {
+        m if m < 1.0 => format!("{m:.2}"),
+        m if m < 10.0 => format!("{m:.1}"),
+        m => format!("{m:.0}"),
+    };
+    format!("{} m", t.replace('.', ","))
 }
 
 /// Per esempio 14.5 → "14:30".
@@ -100,6 +130,12 @@ impl Voce {
             Self::MappaRuota => "La minimappa gira con te",
             Self::MappaZoom => "Ingrandimento della minimappa",
             Self::Scritte => "Grandezza delle scritte",
+            Self::Focale => "Focale",
+            Self::Inclinazione => "Inclinazione",
+            Self::FuocoDaSolo => "Fuoco automatico",
+            Self::Distanza => "Distanza di fuoco",
+            Self::Apertura => "Apertura",
+            Self::Doppia => "Risoluzione doppia",
         }
     }
 
@@ -172,6 +208,14 @@ impl Voce {
             Self::MappaRuota => "Spento, il nord resta sempre in alto.",
             Self::MappaZoom => "Verso destra si vede più da vicino.",
             Self::Scritte => "Ingrandisce tutte le scritte e gli strumenti.",
+            Self::Focale => {
+                "Numeri piccoli: vista larga. Numeri grandi: avvicina e schiaccia le distanze."
+            }
+            Self::Inclinazione => "Piega l'orizzonte.",
+            Self::FuocoDaSolo => "A fuoco c'è sempre quello che sta al centro.",
+            Self::Distanza => "Quanto è lontano quello che deve essere nitido.",
+            Self::Apertura => "Numeri piccoli: sfondo più sfocato.",
+            Self::Doppia => "Il doppio dei punti per lato: ci vuole più tempo.",
         }
     }
 
@@ -190,6 +234,10 @@ impl Voce {
             Self::Sfocatura | Self::Scritte => c(0.0, 1.0, 0.1),
             Self::Ora => c(0.0, 23.75, 0.25),
             Self::MappaZoom => c(0.0, 4.0, 1.0),
+            // focale e distanza vanno per rapporti: ogni passo cambia della stessa parte
+            Self::Focale | Self::Distanza => c(0.0, 1.0, 0.01),
+            Self::Inclinazione => c(-45.0, 45.0, 1.0),
+            Self::Apertura => c(0.0, APERTURE.len() as f32 - 1.0, 1.0),
             Self::Effetto(_)
             | Self::ScalaDinamica
             | Self::Sincronia
@@ -200,7 +248,9 @@ impl Voce {
             | Self::Realistico
             | Self::Essenziale
             | Self::Minimappa
-            | Self::MappaRuota => Tipo::Interruttore,
+            | Self::MappaRuota
+            | Self::FuocoDaSolo
+            | Self::Doppia => Tipo::Interruttore,
         }
     }
 
@@ -250,6 +300,15 @@ impl Voce {
             Self::MappaRuota => da_uno(h.mappa_ruota),
             Self::MappaZoom => f32::from(h.mappa_zoom),
             Self::Scritte => h.scritte,
+            Self::Focale => rapporto(i.foto.focale, FOCALI),
+            Self::Inclinazione => i.foto.inclinazione,
+            Self::FuocoDaSolo => da_uno(i.foto.fuoco_da_solo),
+            Self::Distanza => rapporto(i.foto.distanza, DISTANZE),
+            Self::Apertura => APERTURE
+                .iter()
+                .position(|a| *a == i.foto.apertura)
+                .unwrap_or(5) as f32,
+            Self::Doppia => da_uno(i.foto.doppia),
         }
     }
 
@@ -301,6 +360,12 @@ impl Voce {
             Self::MappaRuota => i.schermata.mappa_ruota = si,
             Self::MappaZoom => i.schermata.mappa_zoom = v as u8,
             Self::Scritte => i.schermata.scritte = v,
+            Self::Focale => i.foto.focale = tra(v, FOCALI),
+            Self::Inclinazione => i.foto.inclinazione = v,
+            Self::FuocoDaSolo => i.foto.fuoco_da_solo = si,
+            Self::Distanza => i.foto.distanza = tra(v, DISTANZE),
+            Self::Apertura => i.foto.apertura = APERTURE[posto],
+            Self::Doppia => i.foto.doppia = si,
         }
     }
 
@@ -314,6 +379,13 @@ impl Voce {
             Self::Scritte if v < 0.05 => "Normale".into(),
             Self::Scritte => format!("+{:.0} %", v * INGRANDIMENTO * 100.0),
             Self::MappaZoom => format!("{:.0} di 5", v + 1.0),
+            Self::Focale => format!("{:.0} mm", tra(v, FOCALI)),
+            Self::Inclinazione => format!("{v:.0}°"),
+            Self::Distanza => testo_metri(tra(v, DISTANZE)),
+            Self::Apertura => match APERTURE.get(v as usize) {
+                Some(a) if *a > 0.0 => format!("f/{a}").replace('.', ","),
+                _ => "Tutto a fuoco".into(),
+            },
             _ => match self.tipo() {
                 Tipo::Interruttore => if v > 0.5 { "Acceso" } else { "Spento" }.into(),
                 Tipo::Scelta(e) => e.get(v as usize).copied().unwrap_or_default().into(),
@@ -408,6 +480,7 @@ mod prove {
             .into_iter()
             .flat_map(gruppi)
             .flat_map(|g| g.voci)
+            .chain(crate::foto::VOCI)
             .collect()
     }
 
@@ -454,6 +527,21 @@ mod prove {
                 m.nome()
             );
         }
+    }
+
+    #[test]
+    fn numeri_della_fotografia() {
+        let mut i = Impostazioni::default();
+        Voce::Focale.scrivi(&mut i, 0.0);
+        assert_eq!(i.foto.focale, 14.0);
+        Voce::Focale.scrivi(&mut i, 1.0);
+        assert!((i.foto.focale - 200.0).abs() < 0.01);
+        assert_eq!(Voce::Apertura.testo(4.0), "f/2,8");
+        assert_eq!(Voce::Apertura.testo(10.0), "Tutto a fuoco");
+        assert_eq!(
+            [0.85, 4.23, 118.7].map(testo_metri),
+            ["0,85 m", "4,2 m", "119 m"]
+        );
     }
 
     #[test]

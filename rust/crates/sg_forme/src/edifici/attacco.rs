@@ -473,7 +473,12 @@ fn recinto(casa: &Casa, vicino: bool, s: &Sito, g: &mut Guscio) {
                             Vec3::Y * h,
                             Vec3::new(d.x, 0.0, d.y) * 0.01,
                             &v,
-                            0b01_1111,
+                            // di taglio il ferro non si vede
+                            if genere == Chiusura::Legno {
+                                0b01_1111
+                            } else {
+                                0b00_0011
+                            },
                             0.95,
                         );
                     }

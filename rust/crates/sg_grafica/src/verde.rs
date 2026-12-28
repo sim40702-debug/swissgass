@@ -77,7 +77,7 @@ const FORME: usize = 5;
 // ------------------------------------------------------------------------------------------------ parti pubbliche
 
 /// Quanto verde si vede. Le distanze si moltiplicano, le densità diradano.
-#[derive(Resource, Clone, Debug, ExtractResource)]
+#[derive(Resource, Clone, Debug, ExtractResource, PartialEq)]
 #[extract_app(RenderApp)]
 pub struct QualitaVerde {
     /// Moltiplica le distanze dei livelli di dettaglio degli alberi (1 = Ultra portatile).
@@ -140,7 +140,8 @@ impl QualitaVerde {
 
 fn segui_regole(regole: Res<Regole>, mut q: ResMut<QualitaVerde>) {
     if regole.is_changed() {
-        *q = QualitaVerde::da_regole(&regole);
+        // solo se cambia davvero: la modalità foto cambia i campioni, non il verde
+        q.set_if_neq(QualitaVerde::da_regole(&regole));
     }
 }
 
@@ -320,6 +321,13 @@ impl Mazzo {
             .iter()
             .flat_map(|(_, v)| v)
             .map(|i| (i.famiglia(), self.angolo + i.xyz().as_dvec3()))
+    }
+    /// Come [`Mazzo::piante`], con l'altezza relativa delle zolle.
+    pub fn zolle(&self) -> impl Iterator<Item = (u8, DVec3, f32)> + '_ {
+        self.blocchi.iter().flat_map(|(_, v)| v).map(|i| {
+            let alta = ((i.b >> 16) & 255) as f32 / 127.5;
+            (i.famiglia(), self.angolo + i.xyz().as_dvec3(), alta)
+        })
     }
     /// Quante piante di ogni famiglia.
     pub fn conta(&self) -> Vec<(u8, usize)> {

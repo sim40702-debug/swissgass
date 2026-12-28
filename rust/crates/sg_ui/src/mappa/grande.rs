@@ -619,6 +619,7 @@ pub(crate) fn tocca_mappa(
     tela: Res<Tela>,
     carte: Res<Carte>,
     strumenti: Res<Strumenti>,
+    pad: Query<&Gamepad>,
     sup: Query<(Entity, &ComputedNode, &UiGlobalTransform), With<Superficie>>,
     mut s: ResMut<StatoMappa>,
     mut schermo: ResMut<Schermo>,
@@ -656,6 +657,34 @@ pub(crate) fn tocca_mappa(
             }
         }
         limita(s, &*carta, misura, k);
+    }
+    // gamepad: levetta destra sposta, grilletti ingrandiscono, X sceglie il centro
+    let dt = tempo.delta_secs().min(0.1);
+    for g in &pad {
+        let l = g.right_stick();
+        let tira = |b| g.get(b).unwrap_or(0.0);
+        let z = tira(GamepadButton::RightTrigger2) - tira(GamepadButton::LeftTrigger2);
+        if l.length() > 0.15 {
+            let passo = f64::from(dt * 900.0 * k) / s.scala;
+            s.centro[0] += f64::from(l.x) * passo;
+            s.centro[1] -= f64::from(l.y) * passo;
+            limita(s, &*carta, misura, k);
+        }
+        if z.abs() > 0.08 {
+            cambia_scala(
+                s,
+                &*carta,
+                f64::from(z * dt * 1.6).exp(),
+                Vec2::ZERO,
+                misura,
+                k,
+            );
+        }
+        if g.just_pressed(GamepadButton::West) {
+            let [x, z] = s.centro;
+            s.scelto = Some(([x, z], carta.punto(x, z, "")));
+            s.rifai = true;
+        }
     }
     let dal_centro = p.posto.map(|q| q - posto.translation);
     // un clic veloce può cominciare e finire nello stesso fotogramma: allora `preso` è già vuoto

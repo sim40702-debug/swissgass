@@ -13,6 +13,8 @@ pub enum Mezzo {
     Camion,
     Bus,
     Scooter,
+    /// Seconda cassa dell'autobus snodato, con il soffietto: solo ferma alla stazione.
+    Coda,
 }
 
 /// Metri, e metri al secondo quadrato.
@@ -31,7 +33,7 @@ pub struct Misure {
 }
 
 impl Mezzo {
-    pub const TUTTI: [Self; 8] = [
+    pub const TUTTI: [Self; 9] = [
         Self::Utilitaria,
         Self::Berlina,
         Self::Familiare,
@@ -40,6 +42,7 @@ impl Mezzo {
         Self::Camion,
         Self::Bus,
         Self::Scooter,
+        Self::Coda,
     ];
 
     /// Le stesse misure di `strumenti/moto/traffico.py`.
@@ -63,11 +66,12 @@ impl Mezzo {
             Self::Camion => m(8.20, 2.45, 3.40, 1.35, 4.60, 0.48, 0.9, 0.86),
             Self::Bus => m(11.90, 2.54, 3.20, 2.70, 5.90, 0.48, 0.9, 0.9),
             Self::Scooter => m(1.95, 0.72, 1.72, 0.32, 1.33, 0.25, 1.9, 0.95),
+            Self::Coda => m(5.90, 2.54, 3.20, 3.00, 0.0, 0.48, 0.9, 0.9),
         }
     }
 
     pub fn pesante(self) -> bool {
-        matches!(self, Self::Camion | Self::Bus)
+        matches!(self, Self::Camion | Self::Bus | Self::Coda)
     }
 
     /// Un mezzo a caso; i pesanti solo dove passano.
@@ -81,7 +85,7 @@ impl Mezzo {
     pub fn colore(self, c: &mut Caso) -> u8 {
         let tra = |c: &mut Caso, da: usize, a: usize| (da + c.pesato(&PESI[da..a])) as u8;
         match self {
-            Self::Bus => 23,
+            Self::Bus | Self::Coda => 23,
             Self::Furgone | Self::Camion => tra(c, 14, 19),
             Self::Scooter => tra(c, 19, 23),
             _ => tra(c, 0, 14),
@@ -114,7 +118,7 @@ impl Mezzo {
         let m = self.misure();
         let x = match self {
             Self::Scooter => 0.0,
-            Self::Bus | Self::Camion => m.largo / 2.0 - 0.17,
+            Self::Bus | Self::Camion | Self::Coda => m.largo / 2.0 - 0.17,
             _ => m.largo / 2.0 - 0.12,
         };
         let z = m.passo / 2.0;

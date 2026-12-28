@@ -205,7 +205,8 @@ fn stazione(
         id: i as u64,
         mezzo: f.mezzo,
         posa: f.posa,
-        segno: Segno::mezzo(f.colore, f.caso, false, false, 0, 0.0, 0.3, 0.0),
+        // i bus aspettano con le luci accese
+        segno: Segno::mezzo(f.colore, f.caso, f.mezzo.pesante(), false, 0, 0.0, 0.3, 0.0),
     });
     mostra.disegna(&mut commands, &a, copie, &mut pose);
 }

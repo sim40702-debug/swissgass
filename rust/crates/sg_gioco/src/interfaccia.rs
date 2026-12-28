@@ -29,6 +29,7 @@ pub fn strumenti_di(
     guida: &Guida,
     suolo: &SuoloVivo,
     amb: &Ambiente,
+    casco: bool,
     prova: Option<String>,
 ) -> Strumenti {
     let v = guida.sim.veicolo();
@@ -62,6 +63,7 @@ pub fn strumenti_di(
         veicolo: Some(s.id),
         ora: amb.ora,
         notte: amb.notte,
+        casco,
         prova,
     }
 }
@@ -71,10 +73,17 @@ fn racconta(
     suolo: Res<SuoloVivo>,
     amb: Res<Ambiente>,
     bench: Res<Benchmark>,
+    vista: Res<crate::occhio::Vista>,
     mut s: ResMut<Strumenti>,
     mut finali: Query<&mut Finale>,
 ) {
-    let nuovi = strumenti_di(&guida, &suolo, &amb, bench.avanzamento());
+    let nuovi = strumenti_di(
+        &guida,
+        &suolo,
+        &amb,
+        *vista == crate::occhio::Vista::Casco,
+        bench.avanzamento(),
+    );
     // oltre 1 la vista diventa nera
     let d = guida.sim.danni();
     let danno = if d.morto { 2.0 } else { d.annebbiamento as f32 };
@@ -115,7 +124,7 @@ fn esegui(
                     .and_then(|m| metti_su_strada(&mut guida, &mut suolo, m, *x, *z));
                 if messo.is_some() {
                     // lontano da prima: la telecamera ci va di colpo
-                    inq.occhio = DVec3::ZERO;
+                    inq.riparti = true;
                 } else {
                     avvisi.di("Qui vicino non ci sono strade");
                 }
@@ -127,8 +136,10 @@ fn esegui(
             }
             Richiesta::Benchmark => bench.richiesto = Some(Tipo::Percorso),
             Richiesta::MisuraScheda => bench.richiesto = Some(Tipo::Misura),
-            // finché nessuno le accende in `Collegati` il menu non le può mandare
-            Richiesta::ModalitaFoto | Richiesta::Aggiorna => warn!("{r:?}: non ancora collegata"),
+            // lo fa `foto.rs`
+            Richiesta::Scatta => {}
+            // finché nessuno l'accende in `Collegati` il menu non la può mandare
+            Richiesta::Aggiorna => warn!("{r:?}: non ancora collegata"),
             Richiesta::Esci => {
                 esci.write(AppExit::Success);
             }
@@ -253,7 +264,14 @@ fn caricamento(
     }
 }
 
-/// Nel garage la telecamera gira attorno al veicolo; il veicolo sta a destra dell'elenco.
+/// Quanto ci si allontana per vedere tutto il veicolo (m), dal suo passo: le moto sporgono circa 65 cm oltre i perni, la
+/// macchina due metri.
+fn distanza_garage(s: &sg_fisica::Scheda) -> f64 {
+    let lungo = s.passo + if s.auto() { 1.95 } else { 0.65 };
+    lungo * if s.auto() { 1.62 } else { 1.9 } + 0.2
+}
+
+/// Nel garage la telecamera gira attorno al veicolo, che sta tra l'elenco e la scheda.
 fn telecamera_garage(
     v: Res<VistaGarage>,
     guida: Res<Guida>,
@@ -265,42 +283,142 @@ fn telecamera_garage(
         if *prima {
             *prima = false;
             inq.segue = true;
-            inq.occhio = DVec3::ZERO;
+            inq.riparti = true;
         }
         return;
     }
     *prima = true;
     inq.segue = false;
     let p = guida.posizione();
-    let auto = guida.sim.veicolo().scheda.auto();
-    let raggio = if auto { 6.8 } else { 4.3 };
-    let a = f64::from(v.angolo) + guida.sim.veicolo().angolo + 0.7;
+    let s = guida.sim.veicolo().scheda;
+    let raggio = distanza_garage(s);
+    // si comincia di tre quarti, dal davanti
+    let a = f64::from(v.angolo) + guida.sim.veicolo().angolo + 3.8;
     let verso = DVec3::new(a.sin(), 0.0, a.cos());
-    let mut occhio = p + verso * raggio + DVec3::Y * 1.25;
+    let (alto, mezzo) = if s.auto() { (1.55, 0.55) } else { (1.15, 0.72) };
+    let centro = p + DVec3::Y * mezzo;
+    let lontano = p + verso * raggio + DVec3::Y * alto;
+    // un muro in mezzo: ci si ferma prima
+    let mut occhio = lontano;
+    for k in 6..=20 {
+        let q = centro.lerp(lontano, f64::from(k) / 20.0);
+        if suolo.suolo.dentro_edificio(q.x, q.z, q.y) {
+            occhio = centro.lerp(lontano, (f64::from(k) - 1.5) / 20.0);
+            break;
+        }
+    }
     let suola = suolo.suolo.quota_suolo(occhio.x, occhio.z, occhio.y).y;
     occhio.y = occhio.y.max(suola + 0.4);
-    // si guarda un poco a sinistra: così il veicolo finisce nella parte libera dello schermo
     let destra = DVec3::new(verso.z, 0.0, -verso.x);
     inq.occhio = occhio;
-    inq.guarda = p + DVec3::Y * 0.45 - destra * raggio * 0.2;
+    inq.guarda = centro + destra * raggio * 0.035;
     inq.su = Vec3::Y;
-    inq.fov = 52.0;
+    inq.fov = 48.0;
 }
+
+/// Le tre luci del garage: due dalla parte di chi guarda (sinistra e destra), una dietro che stacca il veicolo dallo sfondo.
+#[derive(Component)]
+struct LuceGarage(u8);
+
+/// Con il sole aiutano appena; di notte e in galleria fanno quasi tutto. Si regolano sull'esposizione della telecamera.
+fn luci_garage(
+    v: Res<VistaGarage>,
+    guida: Res<Guida>,
+    inq: Res<Inquadratura>,
+    amb: Res<Ambiente>,
+    gpu: Res<sg_grafica::ambiente::AmbienteGpu>,
+    radice: Res<sg_mondo::spazio::Radice>,
+    mut luci: Query<(
+        Entity,
+        &LuceGarage,
+        &mut Transform,
+        &mut big_space::prelude::CellCoord,
+        &mut SpotLight,
+    )>,
+    mut commands: Commands,
+) {
+    if !v.attiva {
+        for l in &luci {
+            commands.entity(l.0).despawn();
+        }
+        return;
+    }
+    if luci.is_empty() {
+        for quale in 0..3 {
+            commands.spawn((
+                LuceGarage(quale),
+                SpotLight {
+                    intensity: 0.0,
+                    range: 16.0,
+                    outer_angle: 0.62,
+                    inner_angle: 0.3,
+                    shadow_maps_enabled: false,
+                    ..default()
+                },
+                Transform::default(),
+                big_space::prelude::CellCoord::default(),
+                ChildOf(radice.0),
+            ));
+        }
+        return;
+    }
+    let centro = guida.posizione() + DVec3::Y * 0.6;
+    let verso = (inq.occhio - centro) * DVec3::new(1.0, 0.0, 1.0);
+    let raggio = verso.length().max(1.0);
+    let verso = verso / raggio;
+    let destra = DVec3::new(verso.z, 0.0, -verso.x);
+    let buio = sg_grafica::ambiente::luci_accese(&amb).max(amb.al_coperto);
+    // lux che servono perché una vernice chiara arrivi vicino al bianco
+    let lux = 2.6 / gpu.sh[2].w.max(1e-7);
+    for (_, l, mut t, mut c, mut luce) in &mut luci {
+        let (posto_vero, forza) = match l.0 {
+            0 => (
+                centro + verso * raggio * 0.8 - destra * raggio * 0.55 + DVec3::Y * 2.2,
+                0.8,
+            ),
+            1 => (
+                centro + verso * raggio * 0.6 + destra * raggio * 0.75 + DVec3::Y * 1.6,
+                0.6,
+            ),
+            _ => (
+                centro - verso * raggio * 0.8 + destra * raggio * 0.5 + DVec3::Y * 2.6,
+                0.55,
+            ),
+        };
+        let (cella, scarto) = sg_mondo::spazio::posto(posto_vero);
+        c.set_if_neq(cella);
+        *t = Transform::from_translation(scarto).looking_to(
+            (centro - posto_vero).as_vec3().normalize_or(Vec3::NEG_Y),
+            Vec3::Y,
+        );
+        let d2 = (centro - posto_vero).length_squared() as f32;
+        luce.intensity = lux * forza * (0.12 + 0.88 * buio) * d2 * 4.0 * std::f32::consts::PI;
+    }
+}
+
+/// I sistemi del ponte: dopo i comandi dell'interfaccia, prima che disegni.
+#[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Ponte;
 
 pub struct PontePlugin;
 
 impl Plugin for PontePlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(sg_ui::mappa::CartellaRisorse(crate::percorsi::risorse()))
-            .add_plugins(InterfacciaPlugin)
+            .add_plugins((InterfacciaPlugin, crate::foto::FotoPlugin))
+            .configure_sets(
+                Update,
+                Ponte
+                    .after(Interfaccia::Comandi)
+                    .before(Interfaccia::Disegno),
+            )
             .add_systems(PreUpdate, ferma_il_tempo)
             .add_systems(
                 Update,
                 (
-                    (esegui, telecamera_garage)
+                    (esegui, telecamera_garage, luci_garage)
                         .chain()
-                        .after(Interfaccia::Comandi)
-                        .before(Interfaccia::Disegno),
+                        .in_set(Ponte),
                     racconta
                         .after(Muovi)
                         .after(esegui)
@@ -308,5 +426,25 @@ impl Plugin for PontePlugin {
                     (caricamento, risultato).before(Interfaccia::Comandi),
                 ),
             );
+    }
+}
+
+#[cfg(test)]
+mod prove {
+    use super::*;
+
+    #[test]
+    fn nel_garage_ci_stanno_tutti() {
+        for id in sg_fisica::ORDINE {
+            let s = id.scheda();
+            let d = distanza_garage(s);
+            let lungo = s.passo + if s.auto() { 1.95 } else { 0.65 };
+            // l'angolo che il veicolo occupa di fianco sta nella metà libera di uno schermo 16:9 a 48 gradi
+            let occupa = 2.0 * (lungo / 2.0 / d).atan().to_degrees();
+            assert!(
+                (26.0..38.0).contains(&occupa),
+                "{id:?}: {occupa:.0} gradi da {d:.1} m"
+            );
+        }
     }
 }

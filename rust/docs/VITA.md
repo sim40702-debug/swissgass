@@ -42,3 +42,10 @@ cargo run --profile prova -p sg_vita --example ora -- dati/R_2696_1106.sgr 60 10
 ./foto.sh uscite/v vita_orelli --misura 640x360             # nel mondo vero
 blender -b -t 2 -P strumenti/vita/traffico.py               # rifà risorse/vita/traffico.glb (pochi secondi); vivi.py per vivi.glb
 ```
+
+## Stazione di Locarno
+
+Auto e bus fermi sul piazzale usano gli stessi modelli del traffico (`sg_vita::ferme::della_stazione`) e si vedono sempre,
+anche con il traffico a zero. Gli urti sono quelli già scritti nei dati. Lo snodato da 17,8 m è l'autobus normale più una
+seconda cassa con il soffietto (`Mezzo::Coda`), che esiste solo lì. La destinazione la sceglie `caso`: pari "1 ASCONA",
+dispari "315 VALLEMAGGIA". L'interno è finto, disegnato nello shader (`abitacolo` in `vita.wesl`).

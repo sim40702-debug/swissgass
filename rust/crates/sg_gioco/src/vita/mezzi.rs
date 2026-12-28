@@ -39,7 +39,8 @@ fn carica(mut commands: Commands, risorse: Res<AssetServer>) {
 
 pub fn tavola() -> TavolaVita {
     let mut perni = Vec::new();
-    for (m, q) in Mezzo::TUTTI.iter().enumerate() {
+    // le ruote della coda dello snodato non girano: non ha perni
+    for (m, q) in Mezzo::TUTTI.iter().enumerate().filter(|(_, q)| **q != Mezzo::Coda) {
         perni.extend(q.ruote().iter().enumerate().map(|(i, p)| (m * 4 + 1 + i, Vec3::from(p.map(|v| v as f32)))));
     }
     perni.extend(super::vivi::perni());
@@ -216,7 +217,7 @@ impl Mostra {
                 e.insert(NotShadowCaster);
             }
             let corpo = e.id();
-            let con_vetri = l == 0 && !matches!(c.mezzo, Mezzo::Camion | Mezzo::Bus | Mezzo::Scooter);
+            let con_vetri = l == 0 && !matches!(c.mezzo, Mezzo::Camion | Mezzo::Bus | Mezzo::Coda | Mezzo::Scooter);
             let vetri = con_vetri.then(|| {
                 commands
                     .spawn((

@@ -47,32 +47,45 @@ fn abitata(t: TipoStrada) -> f32 {
     }
 }
 
-/// Le auto nei posteggi della stazione: ci sono sempre, anche con il traffico spento.
+/// Un mezzo fermo sul piazzale: `centro` è quello del corpo, non quello tra gli assi.
+fn sul_piazzale(rete: &Rete, mezzo: Mezzo, centro: DVec2, avanti: DVec2, colore: u8, caso: u8) -> Ferma {
+    let m = mezzo.misure();
+    let p = centro + avanti * (m.lungo / 2.0 - m.sbalzo - m.passo / 2.0);
+    let y = rete.quota_piazza(centro.x, centro.y, 204.5).unwrap_or(204.5);
+    Ferma {
+        mezzo,
+        colore,
+        caso,
+        posa: Posa { p: DVec3::new(p.x, y + 0.01, p.y), angolo: (-avanti.x).atan2(-avanti.y), ..Posa::default() },
+    }
+}
+
+/// Auto e bus fermi alla stazione: ci sono sempre, anche con il traffico spento. Gli urti stanno già nei dati.
 pub fn della_stazione(rete: &Rete) -> Vec<Ferma> {
     let Some(st) = &rete.regione.stazione else { return Vec::new() };
     // i colori dei dati (0-6): bianco, nero, grigio chiaro, rosso, blu, grigio scuro, bianco
     const COLORI: [u8; 7] = [0, 1, 3, 7, 5, 2, 0];
+    const AUTO: [Mezzo; 5] = [Mezzo::Utilitaria, Mezzo::Berlina, Mezzo::Familiare, Mezzo::Suv, Mezzo::Furgone];
     let mut caso = Caso::nuovo(88);
-    st.auto
-        .iter()
-        .map(|t| {
-            let mezzo = [Mezzo::Utilitaria, Mezzo::Berlina, Mezzo::Familiare, Mezzo::Suv, Mezzo::Furgone][caso.pesato(&[30.0, 20.0, 18.0, 24.0, 6.0])];
-            let m = mezzo.misure();
-            let avanti = DVec2::new(t.avanti[0], t.avanti[1]).normalize_or(DVec2::X);
-            let p = DVec2::new(t.centro[0], t.centro[2]) + avanti * (m.lungo / 2.0 - m.sbalzo - m.passo / 2.0);
-            let y = rete.quota_piazza(t.centro[0], t.centro[2], 204.5).unwrap_or(204.5);
-            Ferma {
-                mezzo,
-                colore: COLORI[t.variante.max(0) as usize % 7],
-                caso: caso.intero(16) as u8,
-                posa: Posa {
-                    p: DVec3::new(p.x, y + 0.01, p.y),
-                    angolo: (-avanti.x).atan2(-avanti.y),
-                    ..Posa::default()
-                },
-            }
-        })
-        .collect()
+    let dove = |c: &[f64; 3], a: &[f64; 2]| (DVec2::new(c[0], c[2]), DVec2::new(a[0], a[1]).normalize_or(DVec2::X));
+    let mut v = Vec::new();
+    for t in &st.auto {
+        let mezzo = AUTO[caso.pesato(&[30.0, 20.0, 18.0, 24.0, 6.0])];
+        let (c, a) = dove(&t.centro, &t.avanti);
+        v.push(sul_piazzale(rete, mezzo, c, a, COLORI[t.variante.max(0) as usize % 7], caso.intero(16) as u8));
+    }
+    for t in &st.bus {
+        let (c, a) = dove(&t.centro, &t.avanti);
+        let (bus, coda) = (Mezzo::Bus.misure().lungo, Mezzo::Coda.misure().lungo);
+        // `caso` pari: linea 1 per Ascona; dispari: 315 per la Vallemaggia
+        if f64::from(t.misure[0]) > bus + coda / 2.0 {
+            v.push(sul_piazzale(rete, Mezzo::Bus, c + a * (coda / 2.0), a, 23, 2));
+            v.push(sul_piazzale(rete, Mezzo::Coda, c - a * (bus / 2.0), a, 23, 2));
+        } else {
+            v.push(sul_piazzale(rete, Mezzo::Bus, c, a, 23, 3));
+        }
+    }
+    v
 }
 
 /// Le auto ferme di un tassello. `ingombri`: oggetti già posati (centro, raggio).

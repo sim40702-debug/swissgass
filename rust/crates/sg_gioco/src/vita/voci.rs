@@ -14,7 +14,7 @@ const RAGGIO: f64 = 160.0;
 fn tipo(m: Mezzo) -> TipoTraffico {
     match m {
         Mezzo::Scooter => TipoTraffico::Moto,
-        Mezzo::Camion | Mezzo::Bus => TipoTraffico::Pesante,
+        Mezzo::Camion | Mezzo::Bus | Mezzo::Coda => TipoTraffico::Pesante,
         _ => TipoTraffico::Auto,
     }
 }

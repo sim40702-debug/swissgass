@@ -9,7 +9,6 @@ use crate::guida::{Guida, SuoloVivo, metti_su_strada};
 use crate::occhio::{Inquadratura, Vista};
 use crate::qualita::Scelte;
 use bevy::diagnostic::DiagnosticsStore;
-use bevy::math::DVec3;
 use bevy::prelude::*;
 use bevy::render::renderer::{RenderAdapterInfo, RenderDevice};
 use serde::Serialize;
@@ -96,7 +95,7 @@ pub(crate) struct InCorso {
 
 #[derive(Resource, Default)]
 pub struct Benchmark {
-    pub(crate) corso: Option<InCorso>,
+    corso: Option<InCorso>,
     /// Chi vuole farlo partire scrive qui.
     pub richiesto: Option<Tipo>,
     /// Alla fine si chiude il gioco (avvio da riga di comando).
@@ -248,7 +247,7 @@ fn gira(
         *vista = Vista::Dietro;
         guida.automatico = None;
         metti_su_strada(&mut guida, &mut suolo, &mag, p.posto[0], p.posto[1]);
-        inq.occhio = DVec3::ZERO;
+        inq.riparti = true;
         if p.guida {
             let punti = Grafo::nuovo(&mag).giro(&GIRO);
             guida.automatico = Some(PilotaAutomatico::nuovo(punti, 50.0 / 3.6 * 1.3));

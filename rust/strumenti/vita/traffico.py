@@ -18,8 +18,10 @@ NERO, SCURO, GRIGIO = 0x0c0c0d, 0x1b1c1e, 0x8f9296
 MISURE = dict(utilitaria=(3.85, 1.70, 1.50, 0.78, 2.48, 0.30), berlina=(4.65, 1.82, 1.44, 0.88, 2.80, 0.33),
               familiare=(4.70, 1.83, 1.49, 0.90, 2.80, 0.33), suv=(4.50, 1.88, 1.66, 0.88, 2.68, 0.36),
               furgone=(5.60, 2.02, 2.50, 0.95, 3.45, 0.34), camion=(8.20, 2.45, 3.40, 1.35, 4.60, 0.48),
-              bus=(11.90, 2.54, 3.20, 2.70, 5.90, 0.48), scooter=(1.95, 0.72, 1.72, 0.32, 1.33, 0.25))
+              bus=(11.90, 2.54, 3.20, 2.70, 5.90, 0.48), scooter=(1.95, 0.72, 1.72, 0.32, 1.33, 0.25),
+              coda=(5.90, 2.54, 3.20, 3.00, 0.0, 0.48))                  # la seconda cassa dello snodato: un asse solo, che non gira
 ORDINE = list(MISURE)
+LINEE = ("1 ASCONA", "315 VALLEMAGGIA")
 
 
 def ruota(m, x, y, r, larga, perno, lod, col=0xa4a7ab, pesante=False):
@@ -606,24 +608,42 @@ def camion(lod):
     return s
 
 
-def bus(lod):
+def cartello(m, testi, alto, largo, posto):
+    """Indicatore di linea: pannello nero e scritta a punti gialli. Due scritte, ogni copia ne mostra una (il suo `caso`)."""
+    from pelle import lettere
+    q = np.array([(-1, -1), (1, -1), (1, 1), (-1, 1)]) * [largo / 2, alto / 2]
+    m.metti(posto(q, 0.0), [(0, 1, 2), (0, 2, 3)], "opaco", NERO)
+    for parte, t in zip(("scritta_a", "scritta_b"), testi):
+        P, F = lettere(t, alto * 0.62, "Inter-Bold.otf")
+        P = P * [min(1.0, largo * 0.93 / np.ptp(P[:, 0])), 1]
+        m.metti(posto(P, 0.004), F, parte, 0xffa020)
+
+
+def coda(lod):
+    """Seconda cassa dell'autobus snodato: davanti ha il soffietto, che copre la coda della prima."""
+    return bus(lod, True)
+
+
+def bus(lod, coda=False):
     """Autobus di linea giallo, AuraPostale (nome inventato)."""
-    s = Scocca("bus", lod, fianco=[(0, -0.04), (0.05, 0.0), (1.0, 0.0)], alto=[(-9, 1.15), (9, 1.15)], cruscotto=0, lunotto=0)
+    s = Scocca("coda" if coda else "bus", lod, fianco=[(0, -0.04), (0.05, 0.0), (1.0, 0.0)], alto=[(-9, 1.15), (9, 1.15)], cruscotto=0, lunotto=0)
     m, W, H = s.m, s.W / 2, s.H
     x1, x0 = s.x1, s.x0
     R = s.r + 0.07
+    xm = x1 - 1.0 if coda else x1 - 0.14                                      # dove finisce la fiancata davanti
+    assi = (0.0,) if coda else (s.xa, s.xp)
     n = {0: 13, 1: 7, 2: 5}[lod]
     zs, r = 0.30, 0.16 if lod < 2 else 0.12
     GIALLO = 0xffffff
     # fiancata con i passaruota: sotto la linea dei vetri
     zf, zt = 1.08, 2.62
-    xs = [x0 + 0.12, x1 - 0.14]
-    for xr in (s.xa, s.xp):
+    xs = [x0 + 0.12, xm]
+    for xr in assi:
         amp = np.sqrt(R * R - max(zs - s.r, 0) ** 2)
         xs += list(xr + amp * np.sin(np.linspace(-1, 1, n) * np.pi / 2)) + [xr - amp * 1.002, xr + amp * 1.002]
     xs = np.unique(np.round(xs, 4))
     def giu(x):
-        for xr in (s.xa, s.xp):
+        for xr in assi:
             if abs(x - xr) < R:
                 return max(zs, s.r + np.sqrt(max(R * R - (x - xr) ** 2, 0)))
         return zs
@@ -632,14 +652,14 @@ def bus(lod):
     if lod < 2:
         m.griglia([[(x, W - 0.30, giu(x)), (x, W - 0.02, giu(x))] for x in xs], "opaco", NERO, 0, 30, gira=True)
     a = np.linspace(0, np.pi / 2, {0: 6, 1: 3, 2: 2}[lod])
-    X = np.array([x0 + 0.12, x1 - 0.14])
+    X = np.array([x0 + 0.12, xm])
     # sopra i vetri: fascia, spigolo tondo, tetto
     S = [(W, zt)] + [(W - r + r * np.cos(t), H - r + r * np.sin(t)) for t in a] + [(0, H + 0.02)]
     m.griglia([[(x, y, z) for y, z in S] for x in X], "vernice", GIALLO, 0, 45, gira=True)
     # vetri: fascia nera continua e finestrini
     m.griglia([[(x, W - 0.004, zf), (x, W - 0.004, zt)] for x in X], "opaco", NERO, 0, 40, gira=True)
     if lod < 2:
-        for a_, b_ in ((x1 - 1.50, x1 - 0.22), (x1 - 3.02, x1 - 1.58), (x1 - 4.52, x1 - 3.10), (x1 - 6.02, x1 - 4.60), (x1 - 7.52, x1 - 6.10), (x1 - 9.02, x1 - 7.60), (x1 - 10.52, x1 - 9.10), (x0 + 0.25, x1 - 10.60)):
+        for a_, b_ in ((0.55, 1.88), (-1.00, 0.47), (-2.65, -1.08)) if coda else ((x1 - 1.50, x1 - 0.22), (x1 - 3.02, x1 - 1.58), (x1 - 4.52, x1 - 3.10), (x1 - 6.02, x1 - 4.60), (x1 - 7.52, x1 - 6.10), (x1 - 9.02, x1 - 7.60), (x1 - 10.52, x1 - 9.10), (x0 + 0.25, x1 - 10.60)):
             V = [(a_, W + 0.002, zf + 0.07), (b_, W + 0.002, zf + 0.07), (b_, W + 0.002, zt - 0.05), (a_, W + 0.002, zt - 0.05)]
             uv = [(-v[0], v[2]) for v in V]
             m.metti(V, [(0, 2, 1), (0, 3, 2)], "finestrino", 0x101418, uv=uv)
@@ -647,7 +667,18 @@ def bus(lod):
     m.specchia(i)
     # muso e coda
     nk = {0: 7, 1: 4, 2: 2}[lod]
+    if coda:                                                                  # soffietto
+        pieghe = {0: 23, 1: 11, 2: 2}[lod]
+        G = []
+        for k, x in enumerate(np.linspace(xm - 0.02, x1 + 0.14, pieghe)):
+            w, h = (W - 0.03, 3.10) if k % 2 == 0 or lod == 2 else (W - 0.10, 3.03)
+            G.append([(x, w, 0.42), (x, w, h - 0.15), (x, w - 0.05, h - 0.05), (x, w - 0.15, h), (x, 0, h)])
+        i = len(m.pezzi)
+        m.griglia(G, "tessuto", 0x1a1b1d, 0, 20, gira=False)
+        m.specchia(i)
     for verso, xb, b in ((1, x1 - 0.14, 0.14), (-1, x0 + 0.12, 0.12)):
+        if coda and verso > 0:
+            continue
         K = np.linspace(1, 0, nk)
         def riga(z, w, g=1.0):
             return [(xb + verso * b * g * (1 - k ** 4), w * k, z) for k in K]
@@ -659,7 +690,10 @@ def bus(lod):
         # vetro
         z0, z1 = (0.98, 2.40) if verso > 0 else (1.35, 2.25)
         g = [[(p[0] + verso * 0.006, p[1] * 0.93, p[2]) for p in riga(z, W, q)] for z, q in ((z0, 1.0), (z1, 0.93))]
-        m.griglia(g, "vetro", 0x101418, 0, 50, gira=verso < 0)
+        if verso > 0:                                                         # dal parabrezza si vede il corridoio
+            m.griglia(g, "finestrino", 0x101418, 0, 50, uv=[(100 + p[1], p[2]) for h in g for p in h])
+        else:
+            m.griglia(g, "vetro", 0x101418, 0, 50, gira=True)
         # luci
         zl = 0.62 if verso > 0 else 0.85
         def quadro(k0, k1, z0, z1, parte, fuori=0.008, col=0xffffff):
@@ -680,19 +714,26 @@ def bus(lod):
             z = 0.45 if verso > 0 else 0.62
             V = [P(-k, z), P(k, z), P(k, z + 0.11), P(-k, z + 0.11)]
             m.metti(V, [(0, 1, 2), (0, 2, 3)] if verso > 0 else [(0, 2, 1), (0, 3, 2)], "targa", 0xe8e8e4)
-            if verso > 0:                                                     # indicatore di linea
-                V = [(xb + b + 0.004, y, z) for y, z in ((-0.62, 2.70), (0.62, 2.70), (0.62, 2.92), (-0.62, 2.92))]
-                m.metti(V, [(0, 1, 2), (0, 2, 3)], "scritta", 0xffa020)
-    s.ruote(0.28, 0.03, pesante=True)
+            if verso > 0:
+                cartello(m, LINEE, 0.27, 1.75, lambda q, f: np.stack([np.full(len(q), xb + b + 0.004 + f), q[:, 0], 2.81 + q[:, 1]], 1))
+            else:
+                cartello(m, [t.split()[0] for t in LINEE], 0.27, 0.55, lambda q, f: np.stack([np.full(len(q), xb - b - 0.004 - f), -q[:, 0], 2.62 + q[:, 1]], 1))
+    if coda:
+        i = len(m.pezzi)
+        ruota(m, 0.0, W - 0.17, s.r, 0.28, 0, lod, pesante=True)
+        m.specchia(i)
+    else:
+        s.ruote(0.28, 0.03, pesante=True)
     if lod < 2:                                                               # porte a destra, fascia rossa, aria sul tetto
-        for a_, b_ in ((x1 - 1.62, x1 - 0.36), (-0.62, 0.72)):
+        for a_, b_ in ((-2.05, -0.75),) if coda else ((x1 - 1.62, x1 - 0.36), (-0.62, 0.72)):
             y = -W - 0.004
             m.metti([(a_, y, 0.36), (b_, y, 0.36), (b_, y, 2.58), (a_, y, 2.58)], [(0, 1, 2), (0, 2, 3)], "opaco", NERO)
             c = (a_ + b_) / 2
             for p, q in ((a_ + 0.05, c - 0.03), (c + 0.03, b_ - 0.05)):
                 V = [(p, y - 0.003, 0.46), (q, y - 0.003, 0.46), (q, y - 0.003, 2.52), (p, y - 0.003, 2.52)]
-                m.metti(V, [(0, 1, 2), (0, 2, 3)], "vetro", 0x101418)
-        m.pezzo(scatola((-1.5, 0, H + 0.08), (2.4, 1.6, 0.22), 0.06, "x", seg=1), "opaco", 0xd8d9d6)
+                m.metti(V, [(0, 1, 2), (0, 2, 3)], "finestrino", 0x101418, uv=[(-v[0], v[2]) for v in V])
+        if not coda:
+            m.pezzo(scatola((-1.5, 0, H + 0.08), (2.4, 1.6, 0.22), 0.06, "x", seg=1), "opaco", 0xd8d9d6)
         i = len(m.pezzi)
         m.metti([(xs[0], W + 0.003, 0.98), (xs[-1], W + 0.003, 0.98), (xs[-1], W + 0.003, 1.04), (xs[0], W + 0.003, 1.04)], [(0, 2, 1), (0, 3, 2)], "opaco", 0xb01820)
         m.pezzi[-1].F = m.pezzi[-1].F[:, ::-1]
@@ -700,12 +741,13 @@ def bus(lod):
         from pelle import lettere
         officina(1.0, 0 if lod == 0 else 1)
         P, F = lettere("AuraPostale", 0.27, "Inter-Bold.otf")
-        for l in (1, -1):
+        for l in () if coda else (1, -1):
+            cartello(m, LINEE, 0.24, 1.5, lambda q, f: np.stack([x1 - 2.3 - l * q[:, 0], np.full(len(q), l * (W + 0.003 + f)), 2.83 + q[:, 1]], 1))
             c = -1.55 if l > 0 else -1.70
             V = np.stack([c - l * P[:, 0], np.full(len(P), l * (W + 0.004)), 0.74 + P[:, 1]], 1)
             m.metti(V, F, "opaco", 0x141416, due_facce=False)
     # specchi grandi
-    if lod < 2:
+    if lod < 2 and not coda:
         i = len(m.pezzi)
         m.pezzo(scatola((x1 + 0.10, W + 0.10, 2.12), (0.12, 0.24, 0.42), 0.05, "x", seg=1), "opaco", 0x111113)
         m.pezzo(tubo([(x1 - 0.12, W - 0.06, 2.62), (x1 + 0.10, W + 0.08, 2.60), (x1 + 0.10, W + 0.10, 2.32)], 0.022, "x", 6), "opaco", 0x111113)

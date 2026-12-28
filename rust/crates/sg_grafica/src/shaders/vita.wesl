@@ -37,6 +37,50 @@ fn chioma(k: u32) -> vec3<f32> {
     return vec3(0.40, 0.39, 0.38);
 }
 
+/// Dentro l'autobus: `o` = punto sul vetro (lungo il bus, quota, di traverso), `d` = dove va lo sguardo. Rende la luce.
+fn abitacolo(o: vec3<f32>, d0: vec3<f32>) -> vec3<f32> {
+    let d = select(d0, vec3(0.0001), abs(d0) < vec3(0.0001));
+    let a = (vec3(-5.41, 0.40, -1.21) - o) / d;
+    let b = (vec3(6.10, 2.72, 1.21) - o) / d;
+    let f = max(a, b);
+    let t = min(f.x, min(f.y, f.z));
+    let q = o + d * t;
+    let chiaro = (0.25 + 0.75 * satura(q.y / 2.4)) * (0.72 + 0.28 * cos(q.x * 4.18879));
+    var c = vec3(0.34, 0.32, 0.28);
+    if t == f.y {
+        if d.y > 0.0 {
+            // soffitto con due file di luci
+            let luce = smoothstep(0.10, 0.07, abs(abs(q.z) - 0.55)) * step(0.06, fract(q.x / 1.5));
+            c = mix(vec3(0.42, 0.40, 0.36), vec3(3.6, 3.4, 3.0), luce);
+        } else {
+            c = vec3(0.10, 0.10, 0.11);
+        }
+    } else if t == f.z {
+        // la fiancata di là: finestrini neri tra i montanti
+        let vetro = step(1.18, q.y) * step(q.y, 2.45) * step(0.07, fract(q.x / 1.5));
+        c = mix(c, vec3(0.03, 0.035, 0.045), vetro);
+    }
+    c *= chiaro;
+    // file di sedili ogni 0,82 m, due per lato, con il corridoio in mezzo; pali gialli
+    let passo = sign(d.x);
+    var k = select(floor(o.x / 0.82), ceil(o.x / 0.82), passo > 0.0);
+    for (var i = 0; i < 6; i++) {
+        let x = k * 0.82;
+        let tk = (x - o.x) / d.x;
+        if tk > t { break; }
+        let p = o + d * tk;
+        let z = abs(p.z);
+        if x > -3.7 && p.y < 1.56 && p.y > 0.55 && z > 0.30 && z < 1.14 && abs(z - 0.72) > 0.02 {
+            let bordo = smoothstep(1.48, 1.51, p.y);
+            c = mix(vec3(0.022, 0.045, 0.11), vec3(0.42, 0.28, 0.03), bordo) * (0.25 + 0.75 * satura((p.y - 0.4) / 1.1)) * (1.0 - 0.10 * f32(i));
+            break;
+        }
+        if abs(z - 0.32) < 0.02 && fract(k * 0.5) < 0.25 { c = vec3(0.45, 0.31, 0.03); break; }
+        k += passo;
+    }
+    return c;
+}
+
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) davanti: bool) -> @location(0) vec4<f32> {
     let tag = mesh_functions::get_tag(in.instance_index);
@@ -106,18 +150,23 @@ fn fragment(in: VertexOutput, @builtin(front_facing) davanti: bool) -> @location
             s.passa = s.colore * 0.25;
         }
         case 17 { s.ruvido = 0.7; s.riflettanza = 0.3; }
-        case 18 { s.colore = vec3(0.02); s.luce_propria = in.color.rgb * (mix(900.0, 90.0, buio) * espo); }
+        case 18, 21, 22 { s.colore = vec3(0.02); s.luce_propria = in.color.rgb * (mix(900.0, 90.0, buio) * espo); }
         case 19 {
-            // finestrini dell'autobus: scuri di giorno, di sera si vede dentro (sedili, luci in alto)
+            // vetri dell'autobus: dietro c'è un abitacolo finto ma con la sua profondità
             s.ruvido = 0.05;
             s.riflettanza = 0.55;
-            let y = in.uv.y;
-            let px = max(fwidth(in.uv.x), fwidth(y));
-            let sedile = smoothstep(px, -px, abs(fract(in.uv.x / 0.82) - 0.5) * 0.82 - 0.2) * smoothstep(1.62 + px, 1.62 - px, y);
-            let testa = smoothstep(2.15, 2.5, y);
-            var c = mix(vec3(0.60, 0.58, 0.53), vec3(0.95, 0.97, 1.0) * 2.2, testa * testa);
-            c = mix(c, vec3(0.05, 0.10, 0.22), sedile);
-            s.luce_propria = c * (mix(28.0, 8.0, buio) * espo * (0.25 + 0.75 * satura(dot(s.ng, s.v))));
+            let davanti_ = in.uv.x > 50.0;
+            // direzione in cui cresce `uv.x`, presa da come cambia sullo schermo
+            let lungo = normalize(cross(vec3(0.0, 1.0, 0.0), s.ng));
+            let verso = dot(dpdx(s.p), lungo) * dpdx(in.uv.x) + dot(dpdy(s.p), lungo) * dpdy(in.uv.x);
+            let u = lungo * select(-1.0, 1.0, verso >= 0.0);
+            let d = vec3(dot(-s.v, u), -s.v.y, max(dot(s.v, s.ng), 0.02));
+            var c: vec3<f32>;
+            if davanti_ { c = abitacolo(vec3(-5.4, in.uv.y, in.uv.x - 100.0), vec3(d.z, d.y, d.x)); }
+            else { c = abitacolo(vec3(in.uv.x, in.uv.y, -1.2), d); }
+            // da lontano i particolari sfarfallano: resta la media
+            c = mix(c, vec3(0.20, 0.19, 0.17), smoothstep(0.08, 0.30, fwidth(in.uv.y)) * 0.7);
+            s.luce_propria = c * (mix(28.0, 4.2, buio) * espo);
         }
         default {}
     }

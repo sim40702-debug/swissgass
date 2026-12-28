@@ -17,7 +17,7 @@ from glb import Glb  # noqa: E402
 
 # gli stessi numeri di shaders/vita_posa.wesl
 PARTE = dict(opaco=0, vernice=1, metallo=2, vetro=3, faro=4, stop=5, freccia_s=6, freccia_d=7, gomma=8, targa=9, cromo=10,
-             tessuto=11, pelle=12, sopra=13, sotto=14, capelli=15, ombrello=16, penna=17, scritta=18, finestrino=19, scia=20)
+             tessuto=11, pelle=12, sopra=13, sotto=14, capelli=15, ombrello=16, penna=17, scritta=18, finestrino=19, scia=20, scritta_a=21, scritta_b=22)
 
 
 def colore(esa):

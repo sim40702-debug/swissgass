@@ -33,7 +33,7 @@ fn fila(
     // la distanza finta sceglie il livello
     let k = [1000.0, 1.0, 0.45][livello.min(2)];
     let a = Attrezzi { forme: &forme, vita: &vita, vetro: &vetro, radice: radice.0, occhio: p + bevy::math::DVec3::Y * 32.0, k };
-    let colori = [8u8, 0, 6, 2, 14, 16, 23, 19];
+    let colori = [8u8, 0, 6, 2, 14, 16, 23, 19, 23];
     let copie = Mezzo::TUTTI.iter().enumerate().map(|(i, m)| {
         let posa = Posa {
             p: glam::DVec3::new(p.x - 12.0 + i as f64 * 3.5, p.y, p.z - 14.0),
