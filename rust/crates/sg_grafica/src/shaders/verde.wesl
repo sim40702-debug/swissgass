@@ -111,7 +111,7 @@ fn filo(v: Vertice, r: Pianta, t: f32) -> vec3<f32> {
     alto *= 1.0 - smoothstep(gen.occhio.w * 0.62, gen.occhio.w * 0.97, d + (r.tono - 0.5) * 8.0);
     // allargamento attorno all'asse del filo: mai più stretto di un punto dello schermo
     let u = v.uv.x - 0.5;
-    let largo = 0.0075;
+    let largo = 0.0088;
     let voluto = max(largo * min(pow(1.0 / max(resto, 0.02), 0.62), 7.0), d * gen.misure.y * 0.75);
     var lato = v.p.xz - (v.p.xz - vec2(0.0));
     lato = vec2(0.0);
@@ -135,7 +135,7 @@ fn mezza_misura(f: Famiglia, e: f32) -> vec2<f32> {
 }
 
 /// Quanto si diradano gli alberi lontani, e quanto crescono quelli che restano per coprire lo stesso bosco.
-fn resta_lontano(d: f32) -> f32 { return mix(1.0, 0.34, smoothstep(420.0, 1500.0, d)); }
+fn resta_lontano(d: f32) -> f32 { return mix(1.0, 0.24, smoothstep(280.0, 1300.0, d)); }
 
 fn posa(v: Vertice, con_prima: bool) -> Posato {
     var o: Posato;

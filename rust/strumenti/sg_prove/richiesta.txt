@@ -1,5 +1,5 @@
 # Vedi .github/workflows/rust-foto.yml
-# secondo giro
+# terzo giro
 piazza_giorno --misura 1280x720 --attesa 16
 piazza_neve --misura 1280x720 --attesa 16
 panorama --misura 1280x720 --attesa 16

@@ -217,7 +217,10 @@ fn cipresso(k: f32, c: &mut Caso) -> Impalcatura {
     let (rl, ra) = Rametto::Cipresso.misura();
     let n = (520.0 + 420.0 * k) as usize;
     let mut carte = Vec::with_capacity(n);
-    let gobbe = (c.tra(0.0, std::f32::consts::TAU), c.tra(0.0, std::f32::consts::TAU));
+    let gobbe = (
+        c.tra(0.0, std::f32::consts::TAU),
+        c.tra(0.0, std::f32::consts::TAU),
+    );
     for i in 0..n {
         let t = ((i as f32 + c.uno()) / n as f32).powf(1.12);
         let y = 0.25 + t * (alta - 0.7);

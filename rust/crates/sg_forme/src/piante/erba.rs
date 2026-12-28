@@ -30,12 +30,19 @@ pub(super) fn costruisci(s: Specie, variante: usize, seme: u64) -> Vec<FormaVerd
     // altezza media, larghezza, piega
     let (alto, largo, piega, densita) = match s {
         Specie::ErbaTosata => (0.070, 0.0050, 0.40, 1.0),
-        Specie::ErbaPrato => (0.25, 0.0066, 0.5, 1.0),
-        _ => (0.46, 0.0068, 0.62, 0.85),
+        Specie::ErbaPrato => (0.25, 0.0085, 0.62, 1.0),
+        _ => (0.44, 0.0088, 0.78, 0.9),
     };
     // ciuffi: l'erba non è un tappeto, cresce a gruppi con altezze diverse
     let ciuffi: Vec<(f32, f32, f32, f32)> = (0..26)
-        .map(|_| (c.uno(), c.uno(), c.tra(0.6, 1.25), c.tra(0.0, std::f32::consts::TAU)))
+        .map(|_| {
+            (
+                c.uno(),
+                c.uno(),
+                c.tra(0.6, 1.25),
+                c.tra(0.0, std::f32::consts::TAU),
+            )
+        })
         .collect();
     let mut fili = Vec::with_capacity(FILI[0]);
     for i in 0..(FILI[0] as f32 * densita) as usize {
@@ -142,7 +149,7 @@ fn filo(f: &mut FormaVerde, q: &Filo, passi: usize, fase: u8) {
 /// Spighe e fiori di campo tra l'erba alta.
 fn fiori(f: &mut FormaVerde, variante: usize, livello: usize, c: &mut Caso) {
     let strati: &[(Rametto, usize)] = match variante {
-        0 => &[(Rametto::Spiga, 7)],
+        0 => &[(Rametto::Spiga, 5)],
         1 => &[(Rametto::Spiga, 4), (Rametto::FioreBianco, 2)],
         _ => &[(Rametto::Spiga, 3), (Rametto::FioreGiallo, 2)],
     };

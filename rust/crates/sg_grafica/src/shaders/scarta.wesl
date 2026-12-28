@@ -96,7 +96,7 @@ fn scarta(@builtin(workgroup_id) g: vec3<u32>, @builtin(local_invocation_index) 
     }
     if d < f.fine.w {
         // lontano si diradano: chi resta è un po' più grande (vedi `resta_lontano`)
-        let tiene = mix(1.0, 0.34, smoothstep(420.0, 1500.0, d));
+        let tiene = mix(1.0, 0.24, smoothstep(280.0, 1300.0, d));
         let v = clamp((tiene - caso1(i * 3u + 1u)) * 9.0 + 0.5, 0.0, 1.0) * (1.0 - smoothstep(f.fine.w * 0.8, f.fine.w, d));
         metti(fam, 3u, i, v, false);
     }

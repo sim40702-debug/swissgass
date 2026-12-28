@@ -124,9 +124,14 @@ struct Nastro {
     sempre: bool,
 }
 
+/// Quanto un edificio può sporgere fuori dal suo tassello (m).
+const SPORGE: f64 = 90.0;
+
 /// Il suolo di un rettangolo, con tutto ciò che impedisce a una pianta di crescere.
 struct Suolo {
     tasselli: Vec<Arc<TasselloVivo>>,
+    /// Case che toccano il rettangolo: (tassello, edificio). Anche quelle dei tasselli accanto che sporgono fin qui.
+    case: Vec<(usize, usize)>,
     regione: Arc<crate::magazzino::RegioneViva>,
     nastri: Vec<Nastro>,
     specchi: Vec<usize>,
@@ -137,14 +142,30 @@ impl Suolo {
     /// `da`-`a`: rettangolo in metri. Legge dal disco i tasselli che servono.
     fn nuovo(mag: &Magazzino, da: DVec2, a: DVec2) -> Option<Self> {
         let (i0, i1) = (
-            IdTassello::che_contiene(da.x, da.y),
-            IdTassello::che_contiene(a.x - 0.01, a.y - 0.01),
+            IdTassello::che_contiene(da.x - SPORGE, da.y - SPORGE),
+            IdTassello::che_contiene(a.x + SPORGE, a.y + SPORGE),
         );
         let mut tasselli = Vec::new();
         for iz in i0.iz..=i1.iz {
             for ix in i0.ix..=i1.ix {
                 tasselli.extend(mag.tassello(IdTassello::new(ix, iz)));
             }
+        }
+        let mut case = Vec::new();
+        for (i, t) in tasselli.iter().enumerate() {
+            let t: &Arc<TasselloVivo> = t;
+            let (x, z) = t.id.angolo();
+            let (min, max) = (
+                (da - DVec2::new(x, z)).as_vec2() - 6.0,
+                (a - DVec2::new(x, z)).as_vec2() + 6.0,
+            );
+            case.extend(
+                t.piante
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, e)| e.max.cmpge(min).all() && e.min.cmple(max).all())
+                    .map(|(k, _)| (i, k)),
+            );
         }
         let regione = mag.regione_qui((da.x + a.x) * 0.5, (da.y + a.y) * 0.5)?;
         let r = &regione.regione;
@@ -210,6 +231,7 @@ impl Suolo {
             .collect();
         Some(Self {
             tasselli,
+            case,
             lago: r.livello_lago,
             nastri,
             specchi,
@@ -270,31 +292,30 @@ impl Suolo {
         })
     }
     fn edificio(&self, x: f64, z: f64, y: f64, margine: f32) -> bool {
-        self.tasselli.iter().any(|t| {
+        self.case.iter().any(|(i, k)| {
+            let t = &self.tasselli[*i];
             let (a, b) = t.id.angolo();
             let p = Vec2::new((x - a) as f32, (z - b) as f32);
-            t.piante.iter().any(|e| {
-                if p.x < e.min.x - margine
-                    || p.x > e.max.x + margine
-                    || p.y < e.min.y - margine
-                    || p.y > e.max.y + margine
-                {
-                    return false;
-                }
-                if y > e.cima as f64 || y < e.base as f64 - 4.0 {
-                    return false;
-                }
-                if sg_forme::forma::dentro(&e.contorno, p) {
-                    return true;
-                }
-                margine > 0.0
-                    && (0..e.contorno.len()).any(|i| {
-                        let (q, r) = (e.contorno[i], e.contorno[(i + 1) % e.contorno.len()]);
-                        let d = r - q;
-                        let t = ((p - q).dot(d) / d.length_squared().max(1e-6)).clamp(0.0, 1.0);
-                        p.distance(q + d * t) < margine
-                    })
-            })
+            let e = &t.piante[*k];
+            if p.x < e.min.x - margine
+                || p.x > e.max.x + margine
+                || p.y < e.min.y - margine
+                || p.y > e.max.y + margine
+                || y > e.cima as f64
+                || y < e.base as f64 - 4.0
+            {
+                return false;
+            }
+            if sg_forme::forma::dentro(&e.contorno, p) {
+                return true;
+            }
+            margine > 0.0
+                && (0..e.contorno.len()).any(|i| {
+                    let (q, r) = (e.contorno[i], e.contorno[(i + 1) % e.contorno.len()]);
+                    let d = r - q;
+                    let t = ((p - q).dot(d) / d.length_squared().max(1e-6)).clamp(0.0, 1.0);
+                    p.distance(q + d * t) < margine
+                })
         })
     }
     fn acqua(&self, x: f64, z: f64, y: f64) -> bool {
@@ -373,13 +394,16 @@ impl Suolo {
         let (d, marciapiede) = self.strada(x, z, y);
         if d < dalla_strada.max(marciapiede + 0.4)
             || self.rete().in_piazza(x, z)
-            || self.edificio(x, z, y + 1.0, dalla_casa)
+            || (self.edificio(x, z, y, dalla_casa) || self.edificio(x, z, y + 1.0, dalla_casa))
         {
             return None;
         }
         Some(y)
     }
 }
+
+/// Orlo attorno al tassello (m): le siepi di una strada sul confine possono cadere appena fuori.
+const ORLO: f64 = 6.0;
 
 /// Raccoglie le piante di un'area.
 struct Cesto {
@@ -420,6 +444,11 @@ impl Cesto {
         c: &mut Caso,
     ) {
         let q = (p - self.angolo).as_vec3();
+        // fuori dall'area che le posizioni a 16 bit sanno dire: meglio niente che una pianta nel posto sbagliato
+        let lato = sg_grafica::verde::LATO_PEZZO;
+        if q.x < 0.0 || q.z < 0.0 || q.x > lato || q.z > lato {
+            return;
+        }
         self.v.push(Istanza::pianta(
             Famiglia::di(s, variante),
             q,
@@ -503,8 +532,8 @@ pub fn alberi(mag: &Magazzino, id: IdTassello) -> Option<Mazzo> {
     let (ax, az) = id.angolo();
     let l = LATO_TASSELLO;
     let s = Suolo::nuovo(mag, DVec2::new(ax, az), DVec2::new(ax + l, az + l))?;
-    let t = s.tasselli.first()?.clone();
-    let mut cesto = Cesto::nuovo(ax, az);
+    let t = s.tasselli.iter().find(|t| t.id == id)?.clone();
+    let mut cesto = Cesto::nuovo(ax - ORLO, az - ORLO);
     bosco(&s, &mut cesto, ax, az);
     singoli(&s, &t, &mut cesto, ax, az);
     paese(&s, &mut cesto, id);
@@ -1083,7 +1112,7 @@ pub fn erba(mag: &Magazzino, ix: i32, iz: i32) -> Option<Mazzo> {
                     ru[0] * 0.45 + rf[1] * 0.35 + mossa * 0.25 + (abitato - 0.5) * 0.35,
                 ));
             }
-            let vita = (1.0 - roccia) * (1.0 - foglie * 0.80) * (1.0 - nuda.min(1.0));
+            let vita = (1.0 - roccia) * (1.0 - foglie * 0.62) * (1.0 - nuda.min(1.0));
             if vita < 0.12 || matches!(uso, 10 | 11) {
                 continue;
             }
