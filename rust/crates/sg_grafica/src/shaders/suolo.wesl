@@ -59,9 +59,32 @@ fn colore_medio(strato: i32) -> vec3<f32> {
     return textureSampleLevel(mat_colore, ripeti, vec2(0.5), strato, 9.0).rgb;
 }
 
+fn colore_calcolato(m: vec2<f32>, y: f32, n: vec3<f32>) -> vec4<f32> {
+    let pende = length(n.xz) / max(n.y, 0.05);
+    let v = (rumore4_livello(m / 2900.0, 0.0).x - 0.5) * 2.0;
+    let versante = smoothstep(0.06, 0.22, pende);
+    let limite = 1800.0 + v * 130.0 - pende * 150.0;
+    let alto = smoothstep(limite - 90.0, limite + 90.0, y);
+    let sasso = max(smoothstep(2150.0, 2650.0, y), smoothstep(0.85, 1.35, pende) * (0.45 + 0.55 * smoothstep(1300.0, 2000.0, y)));
+    // bosco, fondovalle, pascolo, roccia (medie delle foto di Locarno, lineari)
+    var c = mix(vec3(0.168, 0.216, 0.098), vec3(0.072, 0.093, 0.051), versante);
+    c = mix(c, vec3(0.216, 0.235, 0.122), alto);
+    c = mix(c, vec3(0.246, 0.238, 0.209), sasso);
+    return vec4(c, versante * (1.0 - alto) * (1.0 - sasso) * 0.88);
+}
+
 /// Il materiale del suolo naturale in un punto. `n` = normale, `y` = quota.
 fn materia_suolo(p: vec3<f32>, m: vec2<f32>, n: vec3<f32>, y: f32, d: f32) -> Materia {
-    let k = macro_suolo(p, m, d);
+    var k = macro_suolo(p, m, d);
+    // oltre il bordo della mappa lontana (12 km) il colore nasce da quota e pendenza, con gli stessi limiti di
+    // `sg_converti::orizzonte::colore_calcolato`: se no l'ultimo punto della mappa si stira in strisce
+    let bordo = abs((p.xz - amb.lontana.xy) * amb.lontana.z - 0.5);
+    let fuori = smoothstep(0.44, 0.49, max(bordo.x, bordo.y));
+    if fuori > 0.0 {
+        let c = colore_calcolato(m, y, n);
+        k.colore = mix(k.colore, c.rgb, fuori);
+        k.bosco = mix(k.bosco, c.a, fuori);
+    }
     let ru = rumore4(m / 61.0);
     let rf = rumore4(m / 13.0);
     let pendenza = 1.0 - n.y;
