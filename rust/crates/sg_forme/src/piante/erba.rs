@@ -8,7 +8,7 @@ use crate::caso::Caso;
 use glam::{Vec2, Vec3};
 
 /// Fili per zolla nei tre livelli.
-pub const FILI: [usize; 3] = [240, 84, 26];
+pub const FILI: [usize; 3] = [340, 116, 34];
 
 #[derive(Clone, Copy)]
 struct Filo {
@@ -38,7 +38,7 @@ pub(super) fn costruisci(s: Specie, variante: usize, seme: u64) -> Vec<FormaVerd
         _ => (0.44, 0.0088, 0.78, 0.9),
     };
     // ciuffi: l'erba non è un tappeto, cresce a gruppi con altezze diverse
-    let ciuffi: Vec<(f32, f32, f32, f32)> = (0..26)
+    let ciuffi: Vec<(f32, f32, f32, f32)> = (0..40)
         .map(|_| {
             (
                 c.uno(),
@@ -68,8 +68,8 @@ pub(super) fn costruisci(s: Specie, variante: usize, seme: u64) -> Vec<FormaVerd
             })
             .copied()
             .unwrap_or((0.5, 0.5, 1.0, 0.0));
-        x += (q.0 - x) * 0.25;
-        z += (q.1 - z) * 0.25;
+        x += (q.0 - x) * 0.10;
+        z += (q.1 - z) * 0.10;
         fili.push(Filo {
             x: x * 1.06 - 0.53,
             z: z * 1.06 - 0.53,
@@ -130,7 +130,7 @@ fn filo(f: &mut FormaVerde, q: &Filo, passi: usize, fase: u8) {
             p: punto(t) + lato * ((u - 0.5) * w),
             flette: t * t,
             n,
-            ao: 0.50 + 0.50 * t.powf(0.8),
+            ao: 0.72 + 0.28 * t.powf(0.8),
             uv: Vec2::new(u, t),
             strato: 0,
             genere: Genere::Filo,

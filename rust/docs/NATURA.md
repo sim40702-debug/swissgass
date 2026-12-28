@@ -77,7 +77,7 @@ d'ombra nel bosco fitto**: se serve togliere, si comincia da lì (`ombre_lato`, 
 Memoria della scheda: immagini 32 MB, forme 17 MB, piante 16 MB. Preparare le piante di un tassello di bosco costa 130-270 ms in secondo
 piano, una cella d'erba circa 5 ms.
 
-**Erba**: una zolla per metro quadrato, fino a 240 fili veri. I fili sono in ordine d'importanza: con la distanza gli ultimi si accorciano
+**Erba**: una zolla per metro quadrato, fino a 340 fili veri. I fili sono in ordine d'importanza: con la distanza gli ultimi si accorciano
 fino a zero e gli altri si allargano, così non c'è mai un cambio di livello che si veda. Il colore alla base è quello del terreno
 (`colore_prato` ripete i conti di `materia_suolo`), e l'erba manca dove il terreno mostra roccia, terra nuda o foglie: il processore legge
 lo stesso rumore degli shader (`comune::rumore_qui`). **Se cambia `materia_suolo` vanno cambiati anche `colore_prato` e `verde_posti::erba`.**
@@ -89,6 +89,10 @@ mette massi sulle sponde ripide; canneti dove non ci sono case.
 Nei sei posti provati sono zero; le macchie lontane non si controllano (cominciano oltre 1,1 km). L'acqua si evita ma non è contata.
 
 **Stagioni**: dal giorno dell'anno (`verde::stagione`): tinte d'autunno per specie, foglie che cadono, verde chiaro di primavera.
+
+**Prato senza macchie e senza linee**: tra i fili la terra verde non diventa mai nera (`prato` in `luce.wesl` mette un minimo
+all'occlusione e all'ombra di contatto prese dallo schermo; muri e asfalto non cambiano). Tra prato rasato e prato da sfalcio
+si passa in una ventina di metri (`cura` in `verde_posti.rs`: media di nove punti attorno, altezze di mezzo).
 
 ## Limiti
 
