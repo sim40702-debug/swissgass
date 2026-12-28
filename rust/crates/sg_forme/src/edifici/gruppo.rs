@@ -3,6 +3,7 @@
 use super::casa::{Casa, Sito, Uscita};
 use super::guscio::PASSO_CENTRO;
 use super::luoghi::Paesi;
+use super::monumenti::riconosci;
 use super::pianta::{Dintorni, Vicina};
 use super::sagoma::sagoma;
 use super::stile::Indizi;
@@ -137,9 +138,17 @@ pub fn costruisci(m: &Mondo, origine: DVec2, lato: f64, dettaglio: Dettaglio) ->
         let k = (v.min + v.max) / 2.0;
         out.muri.centro = q;
         out.vetri.centro = q;
+        out.neve.centro = q;
         let vero = origine + k.as_dvec2();
         let (densita, zona) = m.urbano.qui(vero.x, vero.y);
         let paese = m.paesi.qui(vero.x, vero.y);
+        // i monumenti restano riconoscibili da lontano: un livello in più degli altri
+        let monumento = riconosci(vero, area(&v.contorno).abs());
+        let dettaglio = match (monumento, dettaglio) {
+            (Some(_), Dettaglio::Sagoma) => Dettaglio::Casa(Livello::Lontano),
+            (Some(_), Dettaglio::Casa(Livello::Lontano)) => Dettaglio::Casa(Livello::Medio),
+            (_, d) => d,
+        };
         let Dettaglio::Casa(liv) = dettaglio else {
             let grande = area(&v.contorno).abs();
             if grande < 110.0 {
@@ -171,6 +180,7 @@ pub fn costruisci(m: &Mondo, origine: DVec2, lato: f64, dettaglio: Dettaglio) ->
             paese,
             densita,
             zona,
+            monumento,
         };
         if let Some(c) = Casa::progetta(&s) {
             c.disegna(liv, &s, &mut out);

@@ -32,6 +32,8 @@ pub enum Modo {
     Doghe = 9,
     /// Siepe: foglie disegnate dallo shader.
     Siepe = 10,
+    /// Neve sulle sporgenze: extra.x = centimetri di cui il vertice scende quando la neve manca.
+    Neve = 11,
 }
 
 /// Con che cosa si disegna.
@@ -307,6 +309,34 @@ impl Guscio {
         }
     }
 
+    /// Neve appoggiata: solleva di `alta` i vertici creati da `da` in poi che stanno sopra `y(x, z)`.
+    fn neve_da(&mut self, da: usize, alta: f32, sopra: impl Fn(&[f32; 3]) -> bool) {
+        for i in da..self.posizioni.len() {
+            if sopra(&self.posizioni[i]) {
+                self.extra[i][0] = (alta * 100.0) as u8;
+            }
+        }
+    }
+
+    /// Coltre su una falda: `p` è il poligono già alla quota delle tegole.
+    pub fn neve_falda(&mut self, p: &[Vec3], asse: Vec2, alta: f32) {
+        let da = self.posizioni.len();
+        let v = Vernice::nuova(Strato::Neve).modo(Modo::Neve);
+        let su: Vec<Vec3> = p.iter().map(|q| *q + Vec3::Y * alta).collect();
+        self.poligono(&su, true, asse, &v, 1.0);
+        self.neve_da(da, alta, |_| true);
+    }
+    /// Il fianco della coltre lungo la gronda.
+    pub fn neve_bordo(&mut self, a: Vec3, b: Vec3, alta: f32) {
+        let v = Vernice::nuova(Strato::Neve).modo(Modo::Neve);
+        let i = self.posizioni.len();
+        let su = Vec3::Y * alta;
+        self.quadro([a - su * 0.15, b - su * 0.15, b + su, a + su], &v, 0.95);
+        for k in [i + 2, i + 3] {
+            self.extra[k][0] = (alta * 100.0) as u8;
+        }
+    }
+
     /// Lastra di vetro o insegna: gli attributi hanno il significato di `vetro.wesl`.
     pub fn vetro(
         &mut self,
@@ -422,6 +452,32 @@ impl Telaio {
             [sporco[0], sporco[0], sporco[1], sporco[1]],
             [ao[0], ao[0], ao[1], ao[1]],
         );
+    }
+    /// Un mucchietto di neve su una sporgenza: cresce e cala con la neve vera (lo sposta lo shader).
+    pub fn neve(&self, g: &mut Guscio, s: [f32; 2], y: f32, d: [f32; 2], alta: f32) {
+        let da = g.posizioni.len();
+        let v = Vernice::nuova(Strato::Neve).modo(Modo::Neve);
+        // la cima è più stretta della base: i bordi sono smussati
+        let k = (alta * 0.7).min((s[1] - s[0]) * 0.3);
+        let e = (alta * 0.6).min((d[1] - d[0]) * 0.4);
+        let (b, c) = (y - 0.012, y + alta);
+        let giu = [
+            self.p(s[0], b, d[1]),
+            self.p(s[1], b, d[1]),
+            self.p(s[1], b, d[0]),
+            self.p(s[0], b, d[0]),
+        ];
+        let su = [
+            self.p(s[0] + k, c, d[1] - e),
+            self.p(s[1] - k, c, d[1] - e),
+            self.p(s[1] - k, c, d[0]),
+            self.p(s[0] + k, c, d[0]),
+        ];
+        g.quadro(su, &v, 1.0);
+        g.quadro([giu[0], giu[1], su[1], su[0]], &v, 0.95);
+        g.quadro([giu[1], giu[2], su[2], su[1]], &v, 0.9);
+        g.quadro([giu[3], giu[0], su[0], su[3]], &v, 0.9);
+        g.neve_da(da, alta, |p| p[1] > y + alta * 0.5);
     }
     /// Sporgenza a scatola tra le distanze `d` (facce come in [`Guscio::scatola`]: +z è fuori, +x è a destra).
     pub fn blocco(
