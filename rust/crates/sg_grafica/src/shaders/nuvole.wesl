@@ -88,13 +88,24 @@ fn principale(@builtin(global_invocation_id) id: vec3<u32>) {
         let fase = min(0.45, (0.62 * (1.0 - g1 * g1) / pow(1.0 + g1 * g1 - 2.0 * g1 * cos_s, 1.5)
             + 0.55 * (1.0 - g2 * g2) / pow(1.0 + g2 * g2 - 2.0 * g2 * cos_s, 1.5)) / (4.0 * PI));
         let sigma = 0.013;
-        for (var i = 0u; i < n; i++) {
-            let u = (f32(i) + trema) / f32(n);
-            let t = t0 + lunga * u * (0.35 + 0.65 * u);
-            let dt = lunga * (0.35 + 1.3 * u) / f32(n);
+        // nel vuoto si va a passi lunghi; trovata una nuvola si torna indietro e la si percorre a passi corti (bordi netti)
+        var t = t0 + lunga * 0.5 / f32(n) * trema;
+        var vuoti = 9;
+        for (var i = 0u; i < n * 2u; i++) {
+            let largo = lunga * (0.5 + 1.1 * satura((t - t0) / lunga)) / f32(n) * 1.2;
+            let dt = select(largo * 0.3, largo, vuoti > 4);
+            t += dt;
+            if t > t1 { break; }
             let p = occhio + d * t;
             let dens = densita(p, true);
-            if dens > 0.0 {
+            if dens <= 0.0 { vuoti++; continue; }
+            if vuoti > 4 {
+                vuoti = 0;
+                t -= dt;
+                continue;
+            }
+            vuoti = 0;
+            {
                 // verso il sole: quattro passi che si allungano
                 var ottica = 0.0;
                 var s = 60.0;

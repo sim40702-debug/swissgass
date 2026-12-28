@@ -1,0 +1,93 @@
+# Converte tutte le 19 regioni nel formato nuovo, una macchina per regione, e le controlla.
+# Parte quando cambia rust/strumenti/sg_converti/richiesta.txt.
+#
+# Legge soltanto dalla pre-release "ticino-completo-dati". Non pubblica niente: i file sono artefatti temporanei.
+name: Rust (19 regioni, nessuna pubblicazione)
+
+on:
+  push:
+    branches: ["claude/**"]
+    paths: ["rust/strumenti/sg_converti/richiesta.txt"]
+  workflow_dispatch:
+
+concurrency:
+  group: regioni
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  strumento:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq mold clang
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          key: converti
+      - run: cd rust && cargo build --release -p sg_converti
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sg_converti
+          path: rust/target/release/sg_converti
+          retention-days: 2
+
+  regione:
+    needs: strumento
+    strategy:
+      fail-fast: false
+      matrix:
+        id:
+          - R_2664_1106
+          - R_2664_1122
+          - R_2664_1138
+          - R_2680_1106
+          - R_2680_1122
+          - R_2680_1138
+          - R_2680_1154
+          - R_2696_1090
+          - R_2696_1106
+          - R_2696_1122
+          - R_2696_1138
+          - R_2696_1154
+          - R_2712_1074
+          - R_2712_1090
+          - R_2712_1106
+          - R_2712_1122
+          - R_2712_1138
+          - R_2712_1154
+          - R_2728_1106
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/download-artifact@v4
+        with:
+          name: sg_converti
+          path: strumento
+      - run: |
+          pip install --break-system-packages numpy pillow
+          (cd anteprima && npm ci --ignore-scripts)
+          chmod +x strumento/sg_converti
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          SG_CONVERTI: ${{ github.workspace }}/strumento/sg_converti
+        run: rust/strumenti/converti_regione.sh ${{ matrix.id }} 2>&1 | tee ${{ matrix.id }}.txt; exit ${PIPESTATUS[0]}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.id }}
+          path: |
+            rust/dati/${{ matrix.id }}.sgr
+            ${{ matrix.id }}.txt
+          retention-days: 5
+          compression-level: 0
