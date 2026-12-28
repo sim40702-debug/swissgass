@@ -33,7 +33,7 @@ import { agganciaStrade, creaPianoStrada, uniformiStrada } from "./riflessi_stra
 export const PRESET = {
   bassa: { attivo: false, scala: 0, massimo: 0 },
   media: { attivo: true, scala: 0.33, massimo: 1, alterna: true, raggi: 3, acqua: { vista: 900, minimo: 0.04, alberi: 200 }, strada: { vista: 110, minimo: 0.03, alberi: 70 } },
-  alta: { attivo: true, scala: 0.5, massimo: 2, alterna: true, raggi: 5, acqua: { vista: 1400, minimo: 0.03, alberi: 350 }, strada: { vista: 170, minimo: 0.02, alberi: 110 } },
+  alta: { attivo: true, scala: 0.42, massimo: 2, alterna: true, raggi: 5, acqua: { vista: 1400, minimo: 0.03, alberi: 350 }, strada: { vista: 170, minimo: 0.02, alberi: 110 } },
   ultra: { attivo: true, scala: 0.6, massimo: 2, alterna: false, raggi: 5, acqua: { vista: 2600, minimo: 0.012, alberi: 600 }, strada: { vista: 260, minimo: 0.012, alberi: 170 } }
 };
 

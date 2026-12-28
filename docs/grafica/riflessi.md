@@ -55,7 +55,7 @@ meno di 45 m. In profondita' in galleria niente. Accensioni in 0,35 s: cambiano 
 | Voce | Bassa | Media | Alta | Ultra | Effetto |
 |---|---|---|---|---|---|
 | `massimo` | 0 | 1 | 2 | 2 | riflessioni insieme |
-| `scala` | - | 0,33 | 0,5 | 0,6 | risoluzione rispetto allo schermo |
+| `scala` | - | 0,33 | 0,42 | 0,6 | risoluzione rispetto allo schermo |
 | `alterna` | - | si' | si' | no | con due attive se ne ridisegna una per fotogramma |
 | `raggi` | - | 3 | 5 | 5 | letture dove il riflesso e' sfocato |
 | `acqua.vista` / `strada.vista` | - | 900 / 110 | 1400 / 170 | 2600 / 260 m | fin dove un oggetto si riflette (montagne sempre) |
