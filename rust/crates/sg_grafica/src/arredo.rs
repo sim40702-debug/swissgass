@@ -31,6 +31,16 @@ impl Material for Arredo {
     fn fragment_shader() -> ShaderRef {
         "embedded://sg_grafica/shaders/arredo.wesl".into()
     }
+    fn specialize(
+        _: &MaterialPipeline,
+        d: &mut RenderPipelineDescriptor,
+        _: &MeshVertexBufferLayoutRef,
+        _: MaterialPipelineKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        // teli, foglie e lamiere sono una faccia sola vista dalle due parti; la passata di profondità già non scarta
+        d.primitive.cull_mode = None;
+        Ok(())
+    }
 }
 
 materiale_mondo! {
@@ -50,6 +60,15 @@ impl Material for Lastra {
     }
     fn enable_shadows() -> bool {
         false
+    }
+    fn specialize(
+        _: &MaterialPipeline,
+        d: &mut RenderPipelineDescriptor,
+        _: &MeshVertexBufferLayoutRef,
+        _: MaterialPipelineKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        d.primitive.cull_mode = None;
+        Ok(())
     }
 }
 

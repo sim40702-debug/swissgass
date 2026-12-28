@@ -84,7 +84,7 @@ modelli! {
     Fontana [22., 80., 260.] 2, 1.0;
     FontanaGrande [30., 110., 320.] 2, 1.9;
     Fontanella [12., 45., 130.] 1, 0.3;
-    Bici [11., 38., 110.] 1, 0.9;
+    Bici [9., 28., 90.] 1, 0.9;
     Rastrelliera [12., 45., 110.] 1, 1.5;
     Idrante [13., 45., 150.] 2, 0.25;
     CassettaPosta [13., 50., 170.] 2, 0.35;
@@ -131,6 +131,7 @@ impl Modello {
         use Modello as M;
         let mut b = Banco::nuovo();
         let mut g = Banco::nuovo();
+        b.spigoli_vivi = liv > 0;
         let s = |b: &mut Banco, p: &[(Sagoma, Faccia)]| strada::segnale(b, 2.75, p, liv);
         match self {
             M::Semaforo => strada::semaforo(&mut b, liv, false),

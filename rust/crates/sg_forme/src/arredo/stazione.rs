@@ -98,7 +98,6 @@ impl Banco {
     pub fn prisma(&mut self, c: &[Vec2], y0: f32, y1: f32, fianco: &Pennello, sopra: Option<&Pennello>, sotto: Option<&Pennello>) {
         let n = c.len();
         let segno = crate::forma::area(c).signum();
-        let mut u = 0.0;
         for i in 0..n {
             let (a, b) = (c[i], c[(i + 1) % n]);
             let d = b - a;
@@ -110,9 +109,7 @@ impl Banco {
             let f = Vec2::new(d.y, -d.x) / l * segno;
             let p = [Vec3::new(a.x, y0, a.y), Vec3::new(b.x, y0, b.y), Vec3::new(b.x, y1, b.y), Vec3::new(a.x, y1, a.y)];
             self.verso(p, Vec3::new(f.x, 0.0, f.y), fianco);
-            u += l;
         }
-        let _ = u;
         for (y, su, pen) in [(y1, true, sopra), (y0, false, sotto)] {
             let Some(pen) = pen else { continue };
             let nor = if su { Vec3::Y } else { Vec3::NEG_Y };
@@ -1493,7 +1490,6 @@ impl Lavoro<'_> {
                     let su = Vec3::Y * 1.9;
                     let (t0, t1) = (i as f32 / n as f32, (i + 1) as f32 / n as f32);
                     b.ritaglio([a, z, z + su, a + su], f, [t0, 0.0, t1, 1.0], modo::STAMPA, [1.0; 3]);
-                    b.ritaglio([z, a, a + su, z + su], f, [t1, 0.0, t0, 1.0], modo::STAMPA, [0.75; 3]);
                 }
             }
         });
@@ -1563,9 +1559,8 @@ pub fn rotaie(b: &mut Banco, q: &dyn Fn(f64) -> (Vec3, Vec3), tratto: [f64; 2], 
             for (o0, h0, o1, h1, su) in profilo {
                 let f = [g(p0, u0, *o0, *h0), g(p1, u1, *o0, *h0), g(p1, u1, *o1, *h1), g(p0, u0, *o1, *h1)];
                 let lato = Vec3::new(-u0.z, 0.0, u0.x);
-                let nor = lato * -(h1 - h0) * -1.0 + Vec3::Y * (o1 - o0);
                 // fuori = perpendicolare al profilo percorso da sinistra a destra
-                let nor = Vec3::new(nor.x, nor.y, nor.z) - lato * 2.0 * (h1 - h0);
+                let nor = Vec3::Y * (o1 - o0) - lato * (h1 - h0);
                 b.verso(f, nor, if *su { &lucida } else { &ruggine });
             }
         }
@@ -1642,7 +1637,7 @@ fn ciuffo(b: &mut Banco, p: Vec3, r: f32, n: usize, colore: u32, caso: &mut Caso
         for (q, n) in [(p, 0.6), (m - s, 1.0), (e, 1.0), (m + s, 1.0)] {
             b.v(q, (d * 0.4 + Vec3::Y).normalize(), Vec2::ZERO, &pen, n);
         }
-        b.f.indici.extend([0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2].map(|i| base + i));
+        b.f.indici.extend([0, 1, 2, 0, 2, 3].map(|i| base + i));
     }
 }
 
@@ -1680,7 +1675,7 @@ fn fronda(b: &mut Banco, cima: Vec3, giro: f32, su: f32, lunga: f32, colore: u32
             for q in [c - g, c + g, e] {
                 b.v(q, (nor + Vec3::Y * 0.5).normalize(), Vec2::ZERO, &pen, 0.65 + 0.35 * t);
             }
-            b.f.indici.extend([0, 1, 2, 0, 2, 1].map(|i| base + i));
+            b.f.indici.extend([0, 1, 2].map(|i| base + i));
         }
     }
 }

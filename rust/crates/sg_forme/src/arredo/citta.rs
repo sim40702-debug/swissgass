@@ -84,8 +84,7 @@ pub fn fontana(b: &mut Banco, liv: u8, grande: bool) {
     if grande {
         // vasca ottagonale dei giardini con lo zampillo spento e il piatto alto
         let n = if liv == 0 { 32 } else { 12 };
-        let k = 1.0;
-        b.tornio(Vec3::ZERO, &[[1.75 * k, 0.0], [1.75, 0.14], [1.55, 0.15], [1.55, 0.5], [1.68, 0.56], [1.68, 0.66], [1.42, 0.66], [1.4, 0.3], [0.0, 0.3]], n, &g);
+        b.tornio(Vec3::ZERO, &[[1.75, 0.0], [1.75, 0.14], [1.55, 0.15], [1.55, 0.5], [1.68, 0.56], [1.68, 0.66], [1.42, 0.66], [1.4, 0.3], [0.0, 0.3]], n, &g);
         b.disco(v(0.0, 0.58, 0.0), Vec3::Y, 1.42, n, &acqua);
         b.tornio(v(0.0, 0.3, 0.0), &[[0.32, 0.0], [0.22, 0.2], [0.16, 0.5], [0.2, 0.9], [0.6, 1.08], [0.66, 1.16], [0.62, 1.2], [0.5, 1.14], [0.1, 1.1]], n, &g);
         b.disco(v(0.0, 1.46, 0.0), Vec3::Y, 0.57, n, &acqua);
@@ -335,7 +334,7 @@ fn fiori(b: &mut Banco, c: Vec3, r: Vec3, quanti: usize, colori: &[u32], seme: u
         for (x, y) in [(-1.0f32, 0.0f32), (0.0, -0.7), (1.0, 0.0), (0.0, 0.7)] {
             b.v(p + t * x * s + w * y * s + n * if fiore { 0.02 } else { 0.0 }, (d + n * 0.4).normalize(), Vec2::new(x, y) * s, &pen, 0.7 + 0.3 * d.y.max(0.0));
         }
-        b.f.indici.extend([0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2].map(|i| base + i));
+        b.f.indici.extend([0, 1, 2, 0, 2, 3].map(|i| base + i));
     }
     b.terra = folto;
 }
@@ -457,12 +456,10 @@ pub fn ombrellone(b: &mut Banco, liv: u8, aperto: bool) {
                 let nn = (q0[3] - q0[0]).cross(q0[2] - q0[0]);
                 let g = if nn.y > 0.0 { [q0[0], q0[3], q0[2]] } else { [q0[0], q0[2], q0[3]] };
                 b.quadro([g[0], g[1], g[2], g[2]], &telo);
-                b.quadro_ao([g[0], g[2], g[1], g[1]], &telo, [0.55; 4]);
             } else {
                 let nn = (q0[1] - q0[0]).cross(q0[3] - q0[0]);
                 let g = if nn.y > 0.0 { q0 } else { [q0[1], q0[0], q0[3], q0[2]] };
                 b.quadro(g, &telo);
-                b.quadro_ao([g[1], g[0], g[3], g[2]], &telo, [0.55; 4]);
             }
         }
         // mantovana
@@ -482,8 +479,7 @@ pub fn ombrellone(b: &mut Banco, liv: u8, aperto: bool) {
 /// Lavagna a cavalletto davanti ai bar.
 pub fn lavagna(b: &mut Banco, liv: u8) {
     let l = di(Strato::Legno).colore(0x6b4a2f);
-    for (s, giro) in [(1.0, 0.0), (-1.0, PI)] {
-        let _ = s;
+    for giro in [0.0, PI] {
         b.posa(Vec3::ZERO, giro, |b| {
             b.con(Affine3A::from_rotation_translation(Quat::from_rotation_x(0.22), v(0.0, 0.0, -0.24)), |b| {
                 b.cassa(v(-0.3, 0.05, 0.0), v(0.3, 1.08, 0.02), if liv == 0 { 0.004 } else { 0.0 }, &l);

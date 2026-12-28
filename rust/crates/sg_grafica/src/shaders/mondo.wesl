@@ -189,5 +189,7 @@ fn aria(colore: vec3<f32>, p: vec3<f32>) -> vec3<f32> {
     let nebbia = volta * 0.72 + amb.luce.rgb * avanti * 0.25;
     let quota_bassa = bassa / max(bassa + sereno.g, 1e-6);
     luce = mix(luce, nebbia, quota_bassa * 0.7);
+    // dentro una galleria l'aria non vede il cielo
+    luce *= 1.0 - amb.luogo.x;
     return colore * passa + luce * (vec3(1.0) - passa);
 }

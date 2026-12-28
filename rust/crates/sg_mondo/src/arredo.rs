@@ -31,7 +31,7 @@ use std::collections::HashMap;
 /// Fin dove si preparano i tasselli (m).
 const RAGGIO: f64 = 1150.0;
 /// Quanti semafori illuminano davvero la strada, e fin dove.
-const LUCI: usize = 6;
+const LUCI: usize = 8;
 const RAGGIO_LUCI: f64 = 55.0;
 /// Fin dove si muovono funivie e funicolari.
 const RAGGIO_LINEE: f64 = 3000.0;
@@ -123,7 +123,7 @@ fn lavora(mag: &Magazzino, id: IdTassello) -> Fatto {
         antico: true,
         neon: false,
     }));
-    let mut opere = opere::opere(&reg.rete, id, &terreno, &fili);
+    let mut opere = opere::opere(&reg.rete, id, &terreno, &edificio, &fili);
     if let Some(s) = &reg.regione.stazione
         && stazione::tassello(s) == Some(id)
     {
@@ -484,7 +484,7 @@ fn semafori(
                 for (q, col, luce, cd) in luci_semaforo(c.o.modello) {
                     if accesa(luce, amb.tempo, (c.o.tag() >> 16) as f32 / 65535.0) {
                         let q = DVec3::from_array(c.o.p.to_array()) + (r * (q - Vec3::Z * 0.15)).as_dvec3();
-                        v.push((d, q, col, cd * 0.25));
+                        v.push((d, q, col, cd * 0.6));
                     }
                 }
             }

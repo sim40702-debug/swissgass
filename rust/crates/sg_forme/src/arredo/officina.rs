@@ -72,6 +72,8 @@ pub struct Banco {
     pub terra: Option<f32>,
     /// Quanto cielo arriva a questi pezzi (1 = aperto): sotto una tettoia la mappa della luce non lo sa.
     pub cielo: f32,
+    /// Niente smussi: dal livello medio in poi non si vedono e costano il quadruplo.
+    pub spigoli_vivi: bool,
     /// Versione per la distanza: chi costruisce salta i particolari.
     pub semplice: bool,
 }
@@ -84,11 +86,11 @@ impl Default for Banco {
 
 impl Banco {
     pub fn nuovo() -> Self {
-        Self { f: Forma::default(), m: Affine3A::IDENTITY, terra: Some(0.0), semplice: false, cielo: 1.0 }
+        Self { f: Forma::default(), m: Affine3A::IDENTITY, terra: Some(0.0), semplice: false, spigoli_vivi: false, cielo: 1.0 }
     }
     /// Banco per geometrie grandi già in coordinate del tassello.
     pub fn grande() -> Self {
-        Self { f: Forma::default(), m: Affine3A::IDENTITY, terra: None, semplice: false, cielo: 1.0 }
+        Self { f: Forma::default(), m: Affine3A::IDENTITY, terra: None, semplice: false, spigoli_vivi: false, cielo: 1.0 }
     }
 
     /// Posa dei pezzi spostati e girati (angolo attorno a y, 0 = verso -z).
@@ -134,10 +136,9 @@ impl Banco {
         self.tri(i[0], i[1], i[2]);
         self.tri(i[0], i[2], i[3]);
     }
-    /// Lo stesso quadrilatero visto dalle due parti.
+    /// Telo, vetro, lamiera sottile: una faccia sola, il materiale la mostra dalle due parti.
     pub fn foglio(&mut self, p: [Vec3; 4], pen: &Pennello) {
         self.quadro(p, pen);
-        self.quadro([p[1], p[0], p[3], p[2]], pen);
     }
 
     /// Scatola da `a` a `b` con gli spigoli smussati di `s` metri (0 = vivi).
@@ -145,7 +146,7 @@ impl Banco {
         let (a, b) = (a.min(b), a.max(b));
         let c = (a + b) / 2.0;
         let m = (b - a) / 2.0;
-        let s = s.min(m.min_element() * 0.95).max(0.0);
+        let s = if self.spigoli_vivi { 0.0 } else { s.min(m.min_element() * 0.95).max(0.0) };
         // per ogni angolo tre vertici, uno per faccia
         let mut ind = [[0u32; 3]; 8];
         for (k, i) in ind.iter_mut().enumerate() {

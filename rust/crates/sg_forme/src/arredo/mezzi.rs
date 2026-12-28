@@ -63,12 +63,16 @@ impl Banco {
             let m = larga / 2.0;
             let g = gomma(0x161617);
             let k = r * 0.66;
-            b.tornio(Vec3::ZERO, &[[k, -m], [r * 0.93, -m], [r, -m * 0.7], [r, m * 0.7], [r * 0.93, m], [k, m * 0.96], [k * 0.97, m * 0.7]], n, &g);
             let ce = acciaio().colore(0xa7abae).con(modo::METALLO);
-            if liv >= 2 {
-                b.disco(v(0.0, m * 0.97, 0.0), Vec3::Y, k, n, &ce);
+            if liv >= 1 {
+                b.tornio(Vec3::ZERO, &[[r, -m], [r, m * 0.8], [r * 0.93, m], [k, m]], n, &g);
+                b.disco(v(0.0, m * 0.97, 0.0), Vec3::Y, k, n, &if liv == 1 { ce.colore(0x74787b) } else { ce });
+                if liv == 1 {
+                    b.disco(v(0.0, m * 1.0, 0.0), Vec3::Y, k * 0.3, 6, &ce);
+                }
                 return;
             }
+            b.tornio(Vec3::ZERO, &[[k, -m], [r * 0.93, -m], [r, -m * 0.7], [r, m * 0.7], [r * 0.93, m], [k, m * 0.96], [k * 0.97, m * 0.7]], n, &g);
             b.disco(v(0.0, m * 0.1, 0.0), Vec3::Y, k, n, &opaco(0x0c0d0e));
             b.tornio(Vec3::ZERO, &[[k * 0.86, m * 0.62], [k * 0.9, m * 0.8], [k, m * 0.82]], n, &ce);
             for i in 0..razze {
@@ -194,7 +198,7 @@ pub fn auto(b: &mut Banco, tipo: Auto, liv: u8) {
         }
         zs.extend(cofano.iter().enumerate().filter(|(i, _)| liv == 0 || i % 2 == 0).map(|(_, p)| p.0));
     } else {
-        zs.extend([davanti + 0.3, cofano[cofano.len() - 2].0]);
+        zs.extend([davanti + 0.3, cofano[3].0, cofano[4].0, cofano[cofano.len() - 2].0]);
     }
     zs.sort_by(f32::total_cmp);
     zs.dedup_by(|a, b| (*a - *b).abs() < 0.0015);
@@ -311,7 +315,11 @@ pub fn auto(b: &mut Banco, tipo: Auto, liv: u8) {
         let y = curva(cofano, davanti + 0.1) - 0.09;
         let xf = larga(davanti + 0.09) * 0.8;
         b.con(Affine3A::from_rotation_translation(Quat::from_rotation_y(-l * 0.5), v(l * xf, y, davanti + 0.075)), |b| {
-            b.sfera(Vec3::ZERO, v(0.17, 0.062, 0.05), if liv == 0 { 16 } else { 8 }, 6, &fanale);
+            if liv >= 2 {
+                b.cassa(v(-0.15, -0.05, -0.045), v(0.15, 0.05, 0.03), 0.0, &fanale);
+            } else {
+                b.sfera(Vec3::ZERO, v(0.17, 0.062, 0.05), if liv == 0 { 16 } else { 8 }, if liv == 0 { 6 } else { 4 }, &fanale);
+            }
         });
         let yp = curva(cofano, dietro - 0.1) - 0.14;
         b.con(Affine3A::from_rotation_translation(Quat::from_rotation_y(l * 0.35), v(l * larga(dietro) * 0.82, yp, dietro - 0.02)), |b| {
@@ -320,12 +328,15 @@ pub fn auto(b: &mut Banco, tipo: Auto, liv: u8) {
         if liv < 2 {
             let zs = cima[0].0 + 0.42;
             b.con(Affine3A::from_translation(v(l * (w0 + 0.055), curva(cofano, zs) + 0.07, zs)), |b| {
-                b.sfera(Vec3::ZERO, v(0.09, 0.06, 0.05), 10, 6, &vern);
+                b.sfera(Vec3::ZERO, v(0.09, 0.06, 0.05), if liv == 0 { 10 } else { 5 }, if liv == 0 { 6 } else { 3 }, &vern);
                 b.manifesto_specchio();
             });
             let pelle = |z: f32, y: f32| larga(z) * fianco(y, curva(cofano, z));
             let yc = curva(cofano, 0.2) - 0.012;
             let q = porte_fianco(tipo);
+            if liv > 0 {
+                continue;
+            }
             fessura_su(b, l, &pelle, &[(q[0], yc), (q[0] + 0.02, 0.34), (q[1], 0.29), (q[1], yc)], 0.009);
             if tipo != Auto::Furgone {
                 fessura_su(b, l, &pelle, &[(q[1], 0.29), (q[2] - 0.12, 0.33), (q[2], 0.68), (q[2] + 0.02, yc)], 0.009);

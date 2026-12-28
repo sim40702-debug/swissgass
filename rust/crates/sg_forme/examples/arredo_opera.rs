@@ -5,7 +5,7 @@ mod foto;
 use foto::{Foto, disegna};
 use glam::{DVec3, Mat4, Quat, Vec3};
 use sg_forme::arredo::zona::Zona;
-use sg_forme::arredo::{Modello, posti, stazione};
+use sg_forme::arredo::{Modello, opere, posti, stazione};
 use std::collections::HashMap;
 
 fn tre(s: &str) -> DVec3 {
@@ -28,7 +28,40 @@ fn main() {
         let ang = DVec3::new(x, 0.0, y);
         let p = sg_forme::piazze::piazze(&z.rete, *id);
         pezzi.push((ang, p, 0.0, 1e9, Vec3::splat(-1e9), Vec3::splat(1e9)));
-        oggetti.extend(z.con(*id, posti::oggetti).unwrap());
+        let (o, fili) = z.con(*id, |l| {
+            let mut o = posti::oggetti(l);
+            let (pali, fili) = posti::linee(l);
+            o.extend(pali);
+            (o, fili)
+        }).unwrap();
+        oggetti.extend(o);
+        // le strade: solo un nastro grigio per capire dove si è
+        let mut nastro = sg_forme::arredo::officina::Banco::grande();
+        for (s, i) in z.rete.per_tassello.get(id).into_iter().flatten() {
+            let st = &z.rete.regione.strade[*s as usize];
+            let c = &z.rete.progressive[*s as usize];
+            let k = |j: usize| {
+                let q = sg_forme::strade::campiona_a(st, c, c[j]);
+                [1.0, -1.0].map(|l| { let p = q.a(l * q.mezza); Vec3::new((p.x - x) as f32, q.p.y as f32, (p.y - y) as f32) })
+            };
+            let (a, b) = (k(*i as usize), k(*i as usize + 1));
+            nastro.verso([a[0], b[0], b[1], a[1]], Vec3::Y, &sg_forme::arredo::officina::opaco(0x555558));
+        }
+        pezzi.push((ang, nastro.f, 0.0, 1e9, Vec3::splat(-1e9), Vec3::splat(1e9)));
+        // e il terreno
+        let q = |v: f64, m: f64| (v - m).clamp(0.0, 499.9) + m;
+        let t = sg_forme::terreno::maglia(500.0, 125, &|a, b| z.terreno(q(x + a, x), q(y + b, y)) as f32 - 0.03, None, &|a, b| {
+            z.tasselli[id].0.fori.contains(&(((b / 4.0) as u16) * 125 + (a / 4.0) as u16))
+        });
+        let n = t.posizioni.len();
+        pezzi.push((ang, sg_forme::forma::Forma { posizioni: t.posizioni, normali: t.normali, uv: t.uv, uv1: vec![[24.0, 0.0]; n], colori: vec![[1.0; 4]; n], indici: t.indici }, 0.0, 1e9, Vec3::splat(-1e9), Vec3::splat(1e9)));
+        let t = std::time::Instant::now();
+        let v = opere::opere(&z.rete, *id, &|x, y| z.terreno(x, y), &|x, y, h| z.edificio(x, y, h), &fili);
+        println!("{id:?}: {} opere, {} triangoli, {:.0} ms", v.len(), v.iter().map(|o| o.solido.indici.len() / 3).sum::<usize>(), t.elapsed().as_secs_f64() * 1000.0);
+        for q in v {
+            q.solido.controlla().unwrap();
+            pezzi.push((ang, q.solido, q.da, q.a, q.min, q.max));
+        }
         if let Some(s) = &st
             && stazione::tassello(s) == Some(*id)
         {

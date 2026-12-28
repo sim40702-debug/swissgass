@@ -7,7 +7,7 @@ use super::stazione::{Opera, rotaie, traverse};
 use super::tavola::Faccia;
 use super::{Modello, Oggetto, verso};
 use crate::forma::Pennello;
-use crate::rete::Rete;
+use crate::rete::{Rete, sul_segmento};
 use crate::strade::{Campione, campiona_a};
 use crate::strato::Strato;
 use glam::{Affine3A, DVec2, DVec3, Quat, Vec2, Vec3};
@@ -26,12 +26,48 @@ const FONDO: f32 = 38.0;
 struct Qui<'a> {
     rete: &'a Rete,
     terreno: &'a dyn Fn(f64, f64) -> f64,
+    edificio: &'a dyn Fn(f64, f64, f64) -> bool,
     ox: f64,
     oz: f64,
     id: IdTassello,
 }
 
 impl Qui<'_> {
+    /// Altre gallerie che passano accanto al punto alla stessa quota: (scarto di lato, mezza larghezza interna).
+    /// `lato` = direzione in cui si misura lo scarto.
+    fn altre_gallerie(&self, p: DVec2, y: f64, lato: DVec2, io: u32) -> Vec<(f64, f64)> {
+        let mut v: Vec<(u32, f64, f64, f64)> = Vec::new();
+        self.rete.vicini(p.x, p.y, |s, i| {
+            let st = &self.rete.regione.strade[s as usize];
+            if s == io || !st.galleria {
+                return;
+            }
+            let (a, b) = self.rete.segmento(s, i);
+            let (t, d) = sul_segmento(p, a, b);
+            // oltre i capi il tubo non c'è
+            let ultimo = st.punti.len() as u32 - 2;
+            if (i == 0 && t <= 0.0) || (i == ultimo && t >= 1.0) || (a.y + (b.y - a.y) * t - y).abs() > 3.0 {
+                return;
+            }
+            let q = a.lerp(b, t);
+            let m = f64::from(st.larghezza_in(i as usize)) / 2.0 + 1.0;
+            let e = (s, (DVec2::new(q.x, q.z) - p).dot(lato), m, d);
+            match v.iter_mut().find(|k| k.0 == s) {
+                Some(k) if k.3 <= d => {}
+                Some(k) => *k = e,
+                None => v.push(e),
+            }
+        });
+        v.into_iter().map(|k| (if k.1 < 0.0 { -k.3 } else { k.3 }, k.2)).collect()
+    }
+    /// Il punto sta nel vuoto di un'altra galleria (dove due canne si uniscono i muri di mezzo non ci sono).
+    /// `h` = altezza sopra la strada: la volta più alta resta.
+    fn nel_vuoto(&self, p: DVec2, y: f64, h: f64, io: u32) -> bool {
+        self.altre_gallerie(p, y, DVec2::X, io).iter().any(|(d, m)| {
+            let k = d.abs() / m;
+            d.abs() < m - 0.08 && h < ALTA - 2.4 + 2.4 * (1.0 - k * k).max(0.0).sqrt() - 0.35
+        })
+    }
     fn p(&self, q: DVec2, y: f64) -> Vec3 {
         Vec3::new((q.x - self.ox) as f32, y as f32, (q.y - self.oz) as f32)
     }
@@ -122,6 +158,11 @@ fn galleria(q: &Qui, si: u32, out: &mut Vec<Opera>, vicine: &dyn Fn([f64; 3]) ->
             let mut quadro = |p: [(&Campione, f32, f32); 4], n: Vec3, pen: &Pennello, uv: [[f32; 2]; 4]| {
                 // normale nel mondo da (lungo, lato, su) della sezione
                 let l = p[0].0.lato;
+                let mezzo = p.iter().map(|(c, lat, _)| c.a(f64::from(*lat))).sum::<DVec2>() / 4.0;
+                let h = p.iter().map(|k| k.2).sum::<f32>() / 4.0;
+                if h > 0.0 && q.nel_vuoto(mezzo, c0.p.y, f64::from(h), si) {
+                    return;
+                }
                 let nm = Vec3::new((l.y as f32) * n.x + (l.x as f32) * n.y, n.z, (-l.x as f32) * n.x + (l.y as f32) * n.y);
                 let i: Vec<u32> = (0..4)
                     .map(|j| {
@@ -155,6 +196,13 @@ fn galleria(q: &Qui, si: u32, out: &mut Vec<Opera>, vicine: &dyn Fn([f64; 3]) ->
                 );
                 giro += l;
             }
+            // fondo sotto l'asfalto: dove due canne si uniscono chiude lo spazio tra le carreggiate
+            quadro(
+                [(&c0, -m0 - 1.0, -0.05), (&c1, -m1 - 1.0, -0.05), (&c1, m1 + 1.0, -0.05), (&c0, m0 + 1.0, -0.05)],
+                Vec3::Z,
+                &di(Strato::AsfaltoVecchio),
+                [[s0, 0.0], [s1, 0.0], [s1, 4.0], [s0, 4.0]],
+            );
             for l in [-1.0f32, 1.0] {
                 // banchina rialzata con il cordolo
                 quadro(
@@ -202,6 +250,9 @@ fn galleria(q: &Qui, si: u32, out: &mut Vec<Opera>, vicine: &dyn Fn([f64; 3]) ->
             // delineatori sul cordolo, nicchie SOS e ventilatori ogni tanto
             for l in [-1.0f32, 1.0] {
                 let m = c.mezza as f32;
+                if q.nel_vuoto(c.a(f64::from(l * (m + 0.12))), c.p.y, 0.2, si) {
+                    continue;
+                }
                 b.posa(v(&c, l * (m + 0.12), 0.12), giro, |b| {
                     b.cassa(Vec3::new(-0.04, 0.0, -0.05), Vec3::new(0.04, 0.09, 0.05), 0.0, &opaco(if l > 0.0 { 0xf0f0e8 } else { 0xf0a030 }).con(-700.0));
                 });
@@ -249,17 +300,27 @@ fn galleria(q: &Qui, si: u32, out: &mut Vec<Opera>, vicine: &dyn Fn([f64; 3]) ->
         if vicine(capo) || !q.mio(c.p) {
             continue;
         }
-        portale(q, &c, segno, a, s.volta > 0.0, out);
+        portale(q, si, &c, segno, a, s.volta > 0.0, out);
     }
 }
 
 /// Facciata di cemento con l'apertura ad arco, cornice in rilievo, muri d'ala dove dietro c'è la montagna.
-fn portale(q: &Qui, c: &Campione, segno: f64, alta: f32, basso: bool, out: &mut Vec<Opera>) {
+fn portale(q: &Qui, si: u32, c: &Campione, segno: f64, alta: f32, basso: bool, out: &mut Vec<Opera>) {
     let (mut b, g) = (Banco::grande(), Banco::grande());
     let d = DVec2::new(c.lato.y, -c.lato.x) * segno;
     let (qui, fuori) = (DVec2::new(c.p.x, c.p.z), 0.35);
     let m = c.mezza as f32 + 1.0;
-    let largo = m + 3.2;
+    // accanto a un'altra canna la facciata è una sola: ognuna ne fa metà, e in mezzo non c'è muro d'ala
+    let vicine = q.altre_gallerie(qui - d * 3.0, c.p.y, c.lato, si);
+    let sbalzo = |l: f32| {
+        let v = vicine
+            .iter()
+            .filter(|(s, _)| (*s > 0.0) == (l > 0.0))
+            .map(|(s, mo)| ((s.abs() - f64::from(m) - mo) / 2.0) as f32)
+            .fold(f32::MAX, f32::min);
+        if v < 3.6 { (m + v.max(0.0), true) } else { (m + 3.2, false) }
+    };
+    let (largo_s, largo_d) = (sbalzo(-1.0).0, sbalzo(1.0).0);
     let mut sopra = f64::MIN;
     for t in [1.5, 4.0, 7.0] {
         let p = qui - d * t;
@@ -295,12 +356,14 @@ fn portale(q: &Qui, c: &Campione, segno: f64, alta: f32, basso: bool, out: &mut 
         b.verso([p(a2.0, a2.1, 0.12), p(e2.0, e2.1, 0.12), p(e2.0, e2.1, 0.0), p(a2.0, a2.1, 0.0)], mz - centro, &chiaro);
     }
     for l in [-1.0f32, 1.0] {
+        let (largo, unita) = sbalzo(l);
         b.verso([p(l * m, -0.4, 0.0), p(l * largo, -0.4, 0.0), p(l * largo, alto, 0.0), p(l * m, alto, 0.0)], nor, &cemento);
         b.verso([p(l * largo, -0.4, 0.0), p(l * largo, alto, 0.0), p(l * largo, alto, -1.2), p(l * largo, -0.4, -1.2)], Vec3::new(c.lato.x as f32 * l, 0.0, c.lato.y as f32 * l), &cemento);
+        if unita {
+            continue;
+        }
         // muro d'ala: segue il terreno e tiene la montagna
-        let fine = qui + c.lato * f64::from(l * largo) - d * 12.0;
-        let _ = fine;
-        let bordo = |t: f64| qui + c.lato * f64::from(l * (largo + 0.0)) + d * (fuori + t);
+        let bordo = |t: f64| qui + c.lato * f64::from(l * largo) + d * (fuori + t);
         let quota = |t: f64| {
             let e = bordo(t);
             let e2 = e + c.lato * f64::from(l * 1.5);
@@ -322,9 +385,9 @@ fn portale(q: &Qui, c: &Campione, segno: f64, alta: f32, basso: bool, out: &mut 
         }
     }
     // cappello con la gronda
-    b.verso([p(-largo, alto, 0.15), p(largo, alto, 0.15), p(largo, alto + 0.25, 0.15), p(-largo, alto + 0.25, 0.15)], nor, &chiaro);
-    b.verso([p(-largo, alto + 0.25, 0.15), p(largo, alto + 0.25, 0.15), p(largo, alto + 0.25, -1.2), p(-largo, alto + 0.25, -1.2)], Vec3::Y, &chiaro);
-    b.verso([p(-largo, alto, 0.15), p(largo, alto, 0.15), p(largo, alto, 0.0), p(-largo, alto, 0.0)], Vec3::NEG_Y, &chiaro);
+    b.verso([p(-largo_s, alto, 0.15), p(largo_d, alto, 0.15), p(largo_d, alto + 0.25, 0.15), p(-largo_s, alto + 0.25, 0.15)], nor, &chiaro);
+    b.verso([p(-largo_s, alto + 0.25, 0.15), p(largo_d, alto + 0.25, 0.15), p(largo_d, alto + 0.25, -1.2), p(-largo_s, alto + 0.25, -1.2)], Vec3::Y, &chiaro);
+    b.verso([p(-largo_s, alto, 0.15), p(largo_d, alto, 0.15), p(largo_d, alto, 0.0), p(-largo_s, alto, 0.0)], Vec3::NEG_Y, &chiaro);
     out.extend(Opera::nuova(b, g, 0.0, 1300.0, true));
 }
 
@@ -529,16 +592,14 @@ fn ferrovie(q: &Qui, out: &mut Vec<Opera>) {
                     }
                 }
                 // rotaie e traverse nello spazio del binario normale, strette per lo scartamento ridotto
-                let q0 = |s: f64| loc(s);
                 if fine {
-                    traverse(&mut b, &q0, [da, a], if normale { 0.62 } else { 0.75 }, None, 0.0, &|_| true);
+                    traverse(&mut b, &loc, [da, a], if normale { 0.62 } else { 0.75 }, None, 0.0, &|_| true);
                 }
                 if normale {
-                    rotaie(&mut b, &q0, [da, a], fine, 0.0);
+                    rotaie(&mut b, &loc, [da, a], fine, 0.0);
                 } else {
-                    for s in [-0.255f32, 0.255] {
-                        // due mezzi binari spostati: resta la rotaia interna di ognuno
-                        rotaia_stretta(&mut b, &q0, [da, a], fine, s.signum() * 0.5);
+                    for s in [-0.5f32, 0.5] {
+                        rotaia_stretta(&mut b, &loc, [da, a], fine, s);
                     }
                     if funicolare && fine {
                         // la fune tra le rotaie
@@ -650,12 +711,24 @@ fn funivie(q: &Qui, out: &mut Vec<Opera>) {
             }
             let v = DVec3::from(f.punti[if i == 0 { 1 } else { i - 1 }].0);
             let giro = verso(v.x - c.x, v.z - c.z);
+            // se nei dati la stazione è già una casa, o lì passa una strada, l'edificio non si rifà
+            let posto = |a: f64, b: f64| {
+                let (s, k) = f64::from(giro).sin_cos();
+                DVec2::new(c.x + a * k + b * s, c.z - a * s + b * k)
+            };
+            let occupato = [(0.0, 0.0), (6.0, -5.0), (-6.0, -5.0), (6.0, 8.0), (-6.0, 8.0), (0.0, 8.0), (6.0, 2.0), (-6.0, 2.0)].iter().any(|(a, b)| {
+                let p = posto(*a, *b);
+                (q.edificio)(p.x, p.y, c.y + 1.0) || q.rete.coperto(p.x, p.y, c.y, u32::MAX, 0.3, false)
+            });
             let (mut b, g) = (Banco::grande(), Banco::grande());
             b.posa(q.p(DVec2::new(c.x, c.z), c.y), giro, |b| {
                 let e = Vec3::new;
                 let w = meta as f32;
                 if *stazione {
                     // edificio di arrivo: basamento, vetrate, tetto a sbalzo, bocca aperta verso la fune
+                    if occupato {
+                        return;
+                    }
                     let m = w + 3.6;
                     let cem = di(Strato::Cemento).colore(0xb9b5aa);
                     b.cassa(e(-m, -3.0, -5.0), e(m, 0.4, 8.0), 0.1, &cem);
@@ -730,9 +803,9 @@ fn fili(q: &Qui, linee: &[[DVec3; 2]], out: &mut Vec<Opera>) {
 }
 
 /// Tutte le opere di un tassello.
-pub fn opere(rete: &Rete, id: IdTassello, terreno: &dyn Fn(f64, f64) -> f64, linee: &[[DVec3; 2]]) -> Vec<Opera> {
+pub fn opere(rete: &Rete, id: IdTassello, terreno: &dyn Fn(f64, f64) -> f64, edificio: &dyn Fn(f64, f64, f64) -> bool, linee: &[[DVec3; 2]]) -> Vec<Opera> {
     let (ox, oz) = id.angolo();
-    let q = Qui { rete, terreno, ox, oz, id };
+    let q = Qui { rete, terreno, edificio, ox, oz, id };
     let mut out = Vec::new();
     let mut fatte = Vec::new();
     let reg = &rete.regione;

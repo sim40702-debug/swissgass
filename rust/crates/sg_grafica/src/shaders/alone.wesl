@@ -38,8 +38,9 @@ fn vertex(v_in: Vertex) -> Fuori {
     }
     let verso = view.world_position - c;
     let d = length(verso);
-    // da molto vicino e da lontano sfuma
-    forza *= smoothstep(1.0, 5.0, d) * smoothstep(420.0, 250.0, d);
+    // le lampade vicine sono luci vere e il loro alone lo fa `foschia.wesl`: qui si comincia dove quelle finiscono
+    if luce < 0 { forza *= smoothstep(55.0, 85.0, d); } else { forza *= smoothstep(38.0, 55.0, d); }
+    forza *= smoothstep(420.0, 250.0, d);
     let e = v.color.rgb * forza * 0.25;
     let r = select(RAGGIO, 0.0, max(e.r, max(e.g, e.b)) < 0.0015);
     let destra = view.world_from_view[0].xyz;
