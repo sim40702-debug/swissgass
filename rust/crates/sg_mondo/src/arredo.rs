@@ -831,7 +831,10 @@ fn conta(
     }
     let mut per: Vec<_> = per.into_iter().collect();
     per.sort_by_key(|p| std::cmp::Reverse(p.1[1]));
-    println!("  i più pesanti (modello, livello, copie, triangoli): {:?}", &per[..per.len().min(9)]);
+    println!(
+        "  i più pesanti (modello, livello, copie, triangoli): {:?}",
+        &per[..per.len().min(9)]
+    );
 }
 
 pub struct ArredoPlugin;

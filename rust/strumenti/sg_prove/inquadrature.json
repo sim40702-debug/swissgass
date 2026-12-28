@@ -2,6 +2,23 @@
  "nota": "Inquadrature nuove della versione Rust: stesso formato di tools/grafica/inquadrature.json.",
  "inquadrature": [
   {
+   "id": "piazzale_bus_notte",
+   "nome": "Piazzale dei bus alla stazione di notte",
+   "x": 1215.37,
+   "z": -395.42,
+   "ora": 22.5,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 7.63,
+    "dy": 0.45,
+    "dz": 17.62,
+    "gx": -4.37,
+    "gy": -0.55,
+    "gz": 24.22
+   }
+  },
+  {
    "id": "funicolare",
    "nome": "Funicolare Locarno-Orselina",
    "x": 972.2,

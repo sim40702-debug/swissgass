@@ -133,7 +133,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) davanti: bool) -> @location
             c = mix(c, vec3(0.10, 0.13, 0.25), sedile);
             c *= mix(0.45, 1.0, smoothstep(0.9, 1.7, y));
             let nv = satura(dot(s.ng, s.v));
-            s.luce_propria = c * (mix(60.0, 8.0, buio) * espo * (0.25 + 0.75 * nv));
+            s.luce_propria = c * (mix(60.0, 14.0, buio) * espo * (0.25 + 0.75 * nv));
         }
     } else {
         s.colore = m.colore * in.color.rgb;
