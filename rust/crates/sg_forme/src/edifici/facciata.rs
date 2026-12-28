@@ -71,6 +71,8 @@ pub struct Apertura {
     /// Cornice larga così (0 = niente) e timpano sopra.
     pub cornice: f32,
     pub timpano: bool,
+    /// Mensola di cornice sopra l'architrave.
+    pub cimasa: bool,
     pub davanzale: bool,
     pub fiori: bool,
     /// Asse e piano: da qui nasce la luce della stanza.
@@ -333,6 +335,7 @@ fn base_apertura(s: [f32; 2], y: [f32; 2], tipo: Tipo) -> Apertura {
         scuro: Scuro::No,
         cornice: 0.0,
         timpano: false,
+        cimasa: false,
         davanzale: false,
         fiori: false,
         seme: 0,
@@ -592,7 +595,7 @@ impl Regole<'_> {
             let [y0, y1] = p.y;
             let h = y1 - y0;
             let terra = p.numero == 0;
-            if terra && st.negozi && affaccio && ultimo > 0 && f.principale && h > 3.0 {
+            if terra && st.negozi && affaccio && (ultimo > 0 || h > 3.4) && f.principale && h > 3.0 {
                 self.negozi(l, f, l.terra_max().max(y0 - 0.6) + 0.06, y1, c, false);
                 continue;
             }
@@ -752,6 +755,7 @@ impl Regole<'_> {
                 }
                 if let Some((largo, _)) = st.cornici {
                     a.cornice = largo;
+                    a.cimasa = st.famiglia == Famiglia::Palazzo && (p.numero == nobile || p.numero == nobile + 1) && !bagno;
                     a.timpano = st.famiglia == Famiglia::Palazzo
                         && p.numero == nobile
                         && !bagno

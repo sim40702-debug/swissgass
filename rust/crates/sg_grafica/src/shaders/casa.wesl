@@ -1,5 +1,5 @@
 // Muri, tetti, persiane, cornici, porte, balconi, recinzioni: tutto ciò che di una casa non è vetro.
-import package::shaders::mondo::{amb, satura, quota, rumore4, rumore4_livello, caso1, caso2, esposizione, luci_accese, tempo, mat_colore, ripeti, aria};
+import package::shaders::mondo::{amb, satura, quota, rumore4, rumore4_livello, caso1, caso2, esposizione, luci_accese, tempo, mat_colore, ripeti, aria, PI};
 import package::shaders::luce::{Punto, punto_nuovo, illumina, bagna};
 import package::shaders::strati::{Materia, leggi, leggi_vario, mescola_altezza, terna};
 import package::shaders::suolo::quanta_neve;
@@ -70,9 +70,9 @@ fn fragment(in: Passa) -> @location(0) vec4<f32> {
         // troppo piccola per vederla: resta la media
         let media = 4.0 * mezza.x * mezza.y / (modulo.x * modulo.y);
         let lontana = smoothstep(0.35, 0.9, max(px.x, px.y));
-        f = mix(f, media, lontana);
+        f = mix(f, media, lontana) * step(0.0, in.uv.y);
         let sf = seme_finestra(in.dati.w, u32(max(cella.x, 0.0)), u32(max(cella.y, 0.0)) + 4u);
-        let k = fract(f32(sf) * 0.37);
+        let k = select(1.0, fract(f32(sf) * 0.37), in.uv.y >= 0.0);
         if in.extra.z == 1u {
             // persiane aperte ai lati, chiuse ogni tanto
             let anta = dentro(vec2(abs(centro.x) - mezza.x * 1.5, centro.y), vec2(mezza.x * 0.5, mezza.y), fp);
@@ -217,6 +217,8 @@ fn fragment(in: Passa) -> @location(0) vec4<f32> {
         }
     }
     bagna(&s, amb.suolo.x * mix(0.25, 1.0, su), dati.y);
+    // luce delle lampade del portico già cotta nel vertice: extra.w = lux / 2
+    if in.extra.w > 0u && modo < 2u { emette += s.colore * s.ao * vec3(1.0, 0.72, 0.42) * (f32(in.extra.w) * 2.0 / PI * luci_accese() * esposizione()); }
     s.luce_propria = emette;
     return vec4(min(aria(illumina(s), s.p), vec3(600.0)), 1.0);
 }
