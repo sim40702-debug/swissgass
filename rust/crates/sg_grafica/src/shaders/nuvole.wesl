@@ -134,11 +134,13 @@ fn principale(@builtin(global_invocation_id) id: vec3<u32>) {
     if tc < 70000.0 {
         let p = (occhio.xz + d.xz * tc + amb.nuvole.yz * 2.0);
         let r = vec2(p.x * 0.8 + p.y * 0.6, -p.x * 0.6 + p.y * 0.8);
-        let storta = textureSampleLevel(rumore, camp, r / 60000.0, 0.0).xy - 0.5;
-        let fibra = textureSampleLevel(rumore, camp, vec2(r.x / 52000.0, r.y / 11000.0) + storta * 0.10, 0.0).y;
-        let grana = textureSampleLevel(rumore, camp, vec2(r.x / 14000.0, r.y / 3000.0) + storta * 0.22, 0.0).y;
-        let zona = smoothstep(0.42, 0.75, textureSampleLevel(rumore, camp, r / 90000.0 + 0.21, 0.0).x);
-        var a = smoothstep(0.42, 0.95, fibra * 0.7 + grana * 0.4) * zona * 0.5 * (1.0 - amb.nuvole.x * 0.5);
+        // veli e fibre: poche forme grandi, mai la stessa onda ripetuta
+        let storta = textureSampleLevel(rumore, camp, r / 97000.0, 1.0).xy - 0.5;
+        let fibra = textureSampleLevel(rumore, camp, vec2(r.x / 88000.0, r.y / 26000.0) + storta * 0.16, 0.0).y;
+        let grana = textureSampleLevel(rumore, camp, vec2(r.x / 31000.0, r.y / 5200.0) + storta * 0.30 + fibra * 0.05, 1.0).y;
+        let velo = textureSampleLevel(rumore, camp, r / 61000.0 + 0.43, 1.0).x;
+        let zona = smoothstep(0.48, 0.80, textureSampleLevel(rumore, camp, r / 143000.0 + 0.21, 0.0).x);
+        var a = (smoothstep(0.40, 0.95, velo) * 0.35 + smoothstep(0.45, 1.0, fibra * 0.62 + grana * 0.42) * 0.65) * zona * 0.42 * (1.0 - amb.nuvole.x * 0.5);
         a *= exp(-tc / 38000.0);
         let g = 0.6;
         let fase = 0.35 + 0.9 * (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * cos_s, 1.5) * 0.25;

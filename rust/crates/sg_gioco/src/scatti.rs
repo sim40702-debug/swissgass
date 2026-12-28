@@ -107,6 +107,8 @@ pub struct Rullino {
     contati: u32,
     in_corso: bool,
     inizio: std::time::Instant,
+    /// Quando è stato disegnato il fotogramma 8 di questa scena: da lì si misura il tempo medio.
+    ottavo: std::time::Instant,
 }
 
 fn leggi(p: &Path) -> anyhow::Result<Vec<Voce>> {
@@ -147,6 +149,7 @@ impl Rullino {
             contati: 0,
             in_corso: false,
             inizio: std::time::Instant::now(),
+            ottavo: std::time::Instant::now(),
         })
     }
 }
@@ -377,7 +380,14 @@ pub fn gira(
         }
         return;
     }
+    if r.contati == 8 {
+        r.ottavo = std::time::Instant::now();
+    }
     if r.contati > attesa {
+        if r.contati > 10 {
+            let ms = r.ottavo.elapsed().as_secs_f32() * 1000.0 / (r.contati - 8) as f32;
+            println!("{}: {ms:.1} ms a fotogramma", s.id);
+        }
         r.in_corso = true;
         if std::env::var("SG_CONTI").is_ok()
             && let Ok(c) = conti.0.lock()

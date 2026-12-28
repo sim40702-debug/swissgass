@@ -275,6 +275,7 @@ mod prove {
         let l = CASELLA[0] * COLONNE;
         assert_eq!(INSEGNE.len(), 60, "vetro_tavola.wesl conta 30 righe da 2");
         let d = i.data.unwrap();
+        #[allow(clippy::needless_range_loop)]
         for k in 0..INSEGNE.len() {
             let (x0, y0) = ((k % COLONNE) * CASELLA[0], (k / COLONNE) * CASELLA[1]);
             let pieni = (0..CASELLA[1])
