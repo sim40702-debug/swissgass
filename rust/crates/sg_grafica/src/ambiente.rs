@@ -432,7 +432,7 @@ pub struct AmbienteGpu {
     pub suolo: Vec4,
     /// x copertura delle nuvole, yz spostamento (m), w quota della neve permanente.
     pub nuvole: Vec4,
-    /// Mappa vicina (2 m): xz angolo rispetto all'origine del disegno, 1/lato, quota di base.
+    /// Mappa vicina (2 m), strato attuale: angolo (x, z) rispetto all'origine del disegno, 1/lato, quota di base.
     pub vicina: Vec4,
     /// Mappa lontana (24 m): come sopra.
     pub lontana: Vec4,
@@ -446,6 +446,8 @@ pub struct AmbienteGpu {
     pub faro_pos: Vec4,
     /// Direzione del faro, w libero.
     pub faro_dir: Vec4,
+    /// Come `vicina`, per lo strato di prima (durante il passaggio ce ne sono due con centri diversi).
+    pub vicina_prima: Vec4,
 }
 
 impl Default for AmbienteGpu {

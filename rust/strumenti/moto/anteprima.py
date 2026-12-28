@@ -61,7 +61,7 @@ sc.render.threads = 2
 sc.render.resolution_x, sc.render.resolution_y = map(int, RIS.split("x"))
 sc.view_settings.view_transform = "Filmic"
 sc.view_settings.look = "Medium High Contrast"
-sc.view_settings.exposure = 0.25
+sc.view_settings.exposure = 0.45
 w = bpy.data.worlds.new("Cielo")
 sc.world = w
 w.use_nodes = True
@@ -84,7 +84,7 @@ else:
 l = bpy.data.lights.new("Sole", "SUN")
 l.energy, l.angle = 3.2, math.radians(1.2)
 s = bpy.data.objects.new("Sole", l)
-s.rotation_euler = (math.radians(42), math.radians(14), math.radians(35))
+s.rotation_euler = Vector((-0.75, 0.55, 0.95)).to_track_quat("Z", "Y").to_euler()      # sole da davanti a sinistra
 sc.collection.objects.link(s)
 me = bpy.data.meshes.new("Terra")
 me.from_pydata([(-30, -30, 0), (30, -30, 0), (30, 30, 0), (-30, 30, 0)], [], [(0, 1, 2, 3)])

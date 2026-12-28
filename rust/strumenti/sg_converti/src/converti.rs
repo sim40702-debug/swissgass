@@ -82,6 +82,13 @@ pub fn converti(dati: &Path, intermedi: &Path, uscita: &Path, svelto: bool) -> R
         prima.campioni, prima.sopra, prima.peggio, dopo.sopra
     ));
 
+    let (coperti, tutti) = asfalto::binari_coperti(&terreno, &regione);
+    let toccati = asfalto::libera_binari(&mut terreno, &vere, &regione);
+    dico(format!(
+        "binari: {coperti} campioni su {tutti} erano sotto terra, corretti {toccati} punti, ora {}",
+        asfalto::binari_coperti(&terreno, &regione).0
+    ));
+
     // --- maschere, edifici, alberi, foto ---
     let suolo = Suolo::calcola(&vere, &terreno, &regione, leggi_bosco(dati, area)?.as_ref());
     drop(vere);

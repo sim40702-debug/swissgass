@@ -1,12 +1,12 @@
 //! I materiali del mondo. Tutti usano lo stesso modello di luce (`shaders/luce.wesl`).
 
-use crate::comune::Comune;
+use crate::comune::{Comune, immagine_vuota};
 use crate::materiale_mondo;
 use bevy::mesh::MeshVertexBufferLayoutRef;
 use bevy::pbr::{Material, MaterialPipeline, MaterialPipelineKey, MaterialPlugin};
 use bevy::prelude::*;
 use bevy::render::render_resource::{
-    RenderPipelineDescriptor, SpecializedMeshPipelineError,
+    RenderPipelineDescriptor, SpecializedMeshPipelineError, TextureFormat, TextureUsages,
 };
 use bevy::render::storage::ShaderBuffer;
 use bevy::shader::ShaderRef;
@@ -58,10 +58,80 @@ impl Material for Superficie {
     }
 }
 
+materiale_mondo! {
+    /// Il terreno: materiali scelti da uso del suolo, bosco, pendenza e quota; la foto aerea dà solo il colore d'insieme.
+    Terreno {
+        #[storage(10, read_only)]
+        strati: Handle<ShaderBuffer>,
+        #[texture(11)]
+        foto: Handle<Image>,
+        #[texture(12)]
+        suolo: Handle<Image>,
+        #[texture(13)]
+        lontano: Handle<Image>,
+    }
+}
+
+impl Material for Terreno {
+    fn vertex_shader() -> ShaderRef {
+        "embedded://sg_grafica/shaders/terreno.wesl".into()
+    }
+    fn fragment_shader() -> ShaderRef {
+        "embedded://sg_grafica/shaders/terreno.wesl".into()
+    }
+    fn prepass_vertex_shader() -> ShaderRef {
+        "embedded://sg_grafica/shaders/terreno_prima.wesl".into()
+    }
+    fn enable_shadows() -> bool {
+        false
+    }
+}
+
+materiale_mondo! {
+    /// Asfalto con usura, segnaletica, bordi che si sbriciolano nella ghiaia e nel prato, acqua e pozze.
+    /// Attributi: vedi `sg_forme::strade`.
+    MaterialeStrada {
+        #[storage(10, read_only)]
+        strati: Handle<ShaderBuffer>,
+        #[texture(11)]
+        foto: Handle<Image>,
+        #[texture(12)]
+        suolo: Handle<Image>,
+        #[texture(13)]
+        lontano: Handle<Image>,
+    }
+}
+
+impl Material for MaterialeStrada {
+    fn fragment_shader() -> ShaderRef {
+        "embedded://sg_grafica/shaders/strada.wesl".into()
+    }
+    fn enable_shadows() -> bool {
+        false
+    }
+}
+
+/// Mappe del suolo attorno alla telecamera: le riempie `sg_mondo` man mano che arrivano i tasselli.
+#[derive(Resource, Clone)]
+pub struct MappeSuolo {
+    /// Colore d'insieme (BC1), 8 x 8 tasselli che si ripetono: il tassello (ix, iz) sta nel riquadro (ix mod 8, iz mod 8).
+    pub foto: Handle<Image>,
+    /// R bosco, G uso del suolo, B abitato, A libero; 125 celle per tassello, stessi riquadri.
+    pub suolo: Handle<Image>,
+    /// Colore (rgb) e bosco (a) a 24 m, stessa finestra della mappa lontana.
+    pub lontano: Handle<Image>,
+}
+
+pub const RIQUADRI: usize = 8;
+/// Livelli della foto: da 256 a 4 punti per tassello.
+pub const LIVELLI_FOTO: u32 = 7;
+
 /// Un esemplare per tipo, condiviso da tutto il mondo.
 #[derive(Resource, Clone)]
 pub struct Materiali {
     pub superficie: Handle<Superficie>,
+    pub terreno: Handle<Terreno>,
+    pub strada: Handle<MaterialeStrada>,
     pub strati: Handle<ShaderBuffer>,
 }
 
@@ -72,7 +142,29 @@ fn prepara(
     mut superfici: ResMut<Assets<Superficie>>,
     mut tamponi: ResMut<Assets<ShaderBuffer>>,
     mut forme: ResMut<Assets<Mesh>>,
+    mut terreni: ResMut<Assets<Terreno>>,
+    mut strade: ResMut<Assets<MaterialeStrada>>,
+    mut immagini: ResMut<Assets<Image>>,
 ) {
+    let lato_foto = sg_dati::formato::FOTO_LATO * RIQUADRI;
+    let lato_suolo = sg_dati::formato::MASCHERA_LATO * RIQUADRI;
+    let nessuno = TextureUsages::empty();
+    let mappe = MappeSuolo {
+        foto: immagini.add({
+            let mut i = immagine_vuota(lato_foto, lato_foto, 1, TextureFormat::Bc1RgbaUnormSrgb, true, nessuno);
+            i.texture_descriptor.mip_level_count = LIVELLI_FOTO;
+            i
+        }),
+        suolo: immagini.add(immagine_vuota(lato_suolo, lato_suolo, 1, TextureFormat::Rgba8Unorm, true, nessuno)),
+        lontano: immagini.add(immagine_vuota(
+            crate::comune::LATO_MAPPA,
+            crate::comune::LATO_MAPPA,
+            1,
+            TextureFormat::Rgba8UnormSrgb,
+            false,
+            nessuno,
+        )),
+    };
     let strati = tamponi.add(ShaderBuffer::new(
         crate::libreria::tabella_strati(),
         bevy::asset::RenderAssetUsages::RENDER_WORLD,
@@ -89,8 +181,23 @@ fn prepara(
     ));
     commands.insert_resource(Materiali {
         superficie: superfici.add(Superficie::nuovo(&comune, strati.clone())),
+        terreno: terreni.add(Terreno::nuovo(
+            &comune,
+            strati.clone(),
+            mappe.foto.clone(),
+            mappe.suolo.clone(),
+            mappe.lontano.clone(),
+        )),
+        strada: strade.add(MaterialeStrada::nuovo(
+            &comune,
+            strati.clone(),
+            mappe.foto.clone(),
+            mappe.suolo.clone(),
+            mappe.lontano.clone(),
+        )),
         strati,
     });
+    commands.insert_resource(mappe);
 }
 
 pub struct MaterialiPlugin;
@@ -100,9 +207,16 @@ impl Plugin for MaterialiPlugin {
         crate::shader!(app, libreria "strati.wesl");
         crate::shader!(app, "volta.wesl");
         crate::shader!(app, "superficie.wesl");
+        crate::shader!(app, libreria "livelli.wesl");
+        crate::shader!(app, libreria "suolo.wesl");
+        crate::shader!(app, "terreno.wesl");
+        crate::shader!(app, "terreno_prima.wesl");
+        crate::shader!(app, "strada.wesl");
         app.add_plugins((
             MaterialPlugin::<MaterialeCielo>::default(),
             MaterialPlugin::<Superficie>::default(),
+            MaterialPlugin::<Terreno>::default(),
+            MaterialPlugin::<MaterialeStrada>::default(),
         ))
         .add_systems(Startup, prepara);
     }

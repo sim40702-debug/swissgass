@@ -3,7 +3,7 @@
 struct Ambiente {
     luce_dir: vec4<f32>, luce: vec4<f32>, sh: array<vec4<f32>, 9>, origine: vec4<f32>, aria: vec4<f32>,
     bruma: vec4<f32>, suolo: vec4<f32>, nuvole: vec4<f32>, vicina: vec4<f32>, lontana: vec4<f32>,
-    strati: vec4<f32>, sole_vero: vec4<f32>, cielo: vec4<f32>, faro_pos: vec4<f32>, faro_dir: vec4<f32>,
+    strati: vec4<f32>, sole_vero: vec4<f32>, cielo: vec4<f32>, faro_pos: vec4<f32>, faro_dir: vec4<f32>, vicina_prima: vec4<f32>,
 }
 struct Parametri { origine: vec2<u32>, lato: u32, passi: u32, subito: u32, attive: u32, seme: u32, libero: u32 }
 

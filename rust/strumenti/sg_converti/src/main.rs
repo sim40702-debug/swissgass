@@ -26,7 +26,7 @@ Uso:
   sg_converti unisci <cartella con i .sgr>          sfuma le quote ai confini tra regioni vicine
   sg_converti cuciture <cartella con i .sgr>        le controlla soltanto
   sg_converti orizzonte <cartella cantone> <uscita.sgo> [cartella con i .sgr, per i colori delle foto]
-  sg_converti immagine <file.sgr> <foto|quote|uso|bosco> <x min> <z min> <lato in metri> <uscita.ppm>";
+  sg_converti immagine <file.sgr> <foto|quote|uso|bosco|lontano> <x min> <z min> <lato in metri> <uscita.ppm>";
 
 fn esegui(argomenti: &[&str]) -> Result<bool> {
     match argomenti {

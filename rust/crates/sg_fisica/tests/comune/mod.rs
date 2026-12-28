@@ -1,5 +1,5 @@
 //! Legge le tracce registrate con `strumenti/tracce/registra.mjs` e i mondi in cui sono state guidate.
-#![allow(dead_code)]
+#![allow(dead_code, clippy::unwrap_used)]
 
 use serde::Deserialize;
 use sg_dati::formato::{Piazza, Regione, Strada, Superficie, TipoStrada};

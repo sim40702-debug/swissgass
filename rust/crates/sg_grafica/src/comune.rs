@@ -89,10 +89,14 @@ pub struct Scrittura {
     pub immagine: AssetId<Image>,
     pub strato: u32,
     pub livello: u32,
+    pub colonna: u32,
     pub riga: u32,
     pub larghezza: u32,
     pub righe: u32,
+    /// Byte per riga (di blocchi, se il formato è compresso).
     pub byte_per_riga: u32,
+    /// Lato di un blocco: 1 per i formati normali, 4 per quelli compressi.
+    pub blocco: u32,
     pub dati: Vec<u8>,
 }
 
@@ -322,10 +326,12 @@ fn aggiorna_ambiente(
             immagine: comune.cielo.id(),
             strato: 0,
             livello: 0,
+            colonna: 0,
             riga: 0,
             larghezza: CIELO_L as u32,
             righe: CIELO_A as u32,
             byte_per_riga: CIELO_L as u32 * 8,
+            blocco: 1,
             dati,
         });
     }
@@ -402,7 +408,7 @@ fn scrivi(
                 texture: &img.texture,
                 mip_level: s.livello,
                 origin: Origin3d {
-                    x: 0,
+                    x: s.colonna,
                     y: s.riga,
                     z: s.strato,
                 },
@@ -412,7 +418,7 @@ fn scrivi(
             TexelCopyBufferLayout {
                 offset: 0,
                 bytes_per_row: Some(s.byte_per_riga),
-                rows_per_image: Some(s.righe),
+                rows_per_image: Some(s.righe / s.blocco),
             },
             Extent3d {
                 width: s.larghezza,

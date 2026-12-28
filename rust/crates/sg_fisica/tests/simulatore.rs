@@ -5,7 +5,7 @@ mod comune;
 use comune::{mondi, tracce};
 use sg_dati::coord::IdTassello;
 use sg_dati::formato::{
-    Edificio, QUOTE_LATO, Quote, Regione, SCALA_QUOTE, Strada, Superficie, Tassello,
+    Edificio, QUOTE_LATO, Quote, Regione, SCALA_QUOTE, Specchio, Strada, Superficie, Tassello,
 };
 use sg_fisica::{
     Comandi, Evento, IdStrada, IdVeicolo, ORDINE, PASSO, PuntoStrada, Simulatore, Suolo,
@@ -298,6 +298,22 @@ fn mondo_a_tasselli() -> SuoloMondo {
             superficie: Superficie::Porfido,
             ..Strada::default()
         }],
+        // uno stagno con un'isola, sopra il "fondale" del pendio
+        specchi: vec![Specchio {
+            contorno: vec![
+                [600.0, 400.0],
+                [700.0, 400.0],
+                [700.0, 480.0],
+                [600.0, 480.0],
+            ],
+            buchi: vec![vec![
+                [640.0, 430.0],
+                [660.0, 430.0],
+                [660.0, 450.0],
+                [640.0, 450.0],
+            ]],
+            quota: Some(250.0),
+        }],
         ..Regione::default()
     });
     assert_eq!(n, 0);
@@ -368,6 +384,10 @@ fn tasselli_veri() {
     assert!(
         !mondo.dentro_edificio(515.0, 305.0, 230.0) && !mondo.dentro_edificio(505.0, 305.0, 241.0)
     );
+    // sullo stagno le ruote stanno sull'acqua, sull'isola e fuori sul terreno
+    assert_eq!(mondo.quota_suolo(610.0, 440.0, 250.0).y, 250.0);
+    assert!(mondo.quota_suolo(650.0, 440.0, 250.0).y < 245.0);
+    assert!(mondo.quota_suolo(590.0, 440.0, 250.0).y < 241.0);
     let vicina = mondo.strada_vicina(300.0, 110.0, 40.0).unwrap();
     assert_eq!(
         vicina.0,
@@ -385,6 +405,20 @@ fn tasselli_veri() {
     assert_eq!(mondo.limiti(400.0, 100.0).x_max, 499.0);
     mondo.scarica_regione(0);
     assert!(mondo.punto_strada_vicino(0.0, 0.0).is_none());
+}
+
+/// Fuori da Locarno la 0.18.0 appoggia le ruote "a scala" (vale il primo pezzo di strada trovato): si può scegliere la
+/// regola giusta anche lì.
+#[test]
+fn appoggio_preciso() {
+    let mut mondi = mondi("mondi_sintetici.json.zst");
+    // salita del 12 %, tre metri prima che spiani a 60 m
+    let quota = |m: &SuoloMondo| m.quota_suolo(0.0, 143.0, 59.7).y;
+    assert!((quota(&mondi["rilievi"]) - 59.64).abs() < 1e-9);
+    assert_eq!(quota(&mondi["scala"]), 60.0);
+    let scala = mondi.get_mut("scala").unwrap();
+    scala.imposta_appoggio_preciso(true);
+    assert!((quota(scala) - 59.64).abs() < 1e-9);
 }
 
 /// Quanto costa: una ricerca del suolo e un passo intero, sui dati veri di Locarno. Soglie valide solo ottimizzando.

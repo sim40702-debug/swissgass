@@ -3,6 +3,8 @@
 //! Il pacchetto non sta nel repository (100 MB): senza il file la prova lo dice e non controlla niente.
 //! Si può indicarne un altro con `SGR_LOCARNO=/percorso/file.sgr`.
 
+#![allow(clippy::unwrap_used)]
+
 mod comune;
 
 use comune::{fotogramma, leggi, sonde, tracce};
@@ -74,9 +76,6 @@ fn stesse_risposte_del_suolo() {
             strada.push((c.y - quota).abs());
         } else {
             terreno.push((c.y - quota).abs());
-            if std::env::var_os("DBG").is_some() && (c.y - quota).abs() > 1.0 {
-                println!("DBG {x:.1} {z:.1} qui {:.2} prima {quota:.2}", c.y);
-            }
         }
         case_diverse += usize::from(mondo.dentro_edificio(x, z, y + 0.5) != (dentro > 0.0));
     }
@@ -94,6 +93,10 @@ fn stesse_risposte_del_suolo() {
             percentile(d, 1.0)
         );
     }
+    assert_eq!((fondo_diverso, case_diverse), (0, 0));
+    assert!(percentile(&mut strada, 1.0) < 1e-4);
+    // il terreno è un'altra griglia (4 m invece di 3,94, a triangoli): sulle pareti di roccia cambia anche di metri
+    assert!(percentile(&mut terreno, 0.5) < 0.1);
 }
 
 #[test]
@@ -135,5 +138,9 @@ fn stessi_percorsi() {
             fino as f64 / 60.0,
             t.passi as f64 / 60.0
         );
+        // sulla piazza si passa sui marciapiedi, che nel pacchetto non ci sono
+        if t.nome != "sulla piazza e contro le case" {
+            assert_eq!(fino, t.passi, "{}", t.nome);
+        }
     }
 }

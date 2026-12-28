@@ -1,5 +1,7 @@
 //! Con un passo da 1/60 s la fisica in Rust deve ripercorrere le tracce della 0.18.0.
 
+#![allow(clippy::unwrap_used)]
+
 mod comune;
 
 use comune::{Traccia, fotogramma, leggi, mondi, sonde, tracce};

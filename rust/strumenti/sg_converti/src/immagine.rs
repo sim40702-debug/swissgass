@@ -55,13 +55,21 @@ fn disegna(t: &Tassello, cosa: &str) -> Result<(usize, Vec<[u8; 3]>)> {
                 })
                 .collect(),
         ),
-        _ => bail!("non so disegnare «{cosa}»: foto, quote, uso o bosco"),
+        _ => bail!("non so disegnare «{cosa}»: foto, quote, uso, bosco o lontano"),
     })
 }
 
 /// Salva in PPM il quadrato che comincia a (x, z), largo `lato` metri (arrotondato ai tasselli).
 pub fn salva(percorso: &Path, cosa: &str, [x, z, lato]: [f64; 3], uscita: &Path) -> Result<()> {
     let p = Pacchetto::apri(percorso)?;
+    if cosa == "lontano" {
+        // tutta la regione, un pixel per punto: il riquadro non conta
+        let l = p.regione()?.lontano;
+        let mut ppm = format!("P6\n{} {}\n255\n", l.colonne, l.righe).into_bytes();
+        ppm.extend(&l.colori);
+        std::fs::write(uscita, ppm)?;
+        return Ok(());
+    }
     let primo = IdTassello::che_contiene(x, z);
     let n = (lato / 500.0).ceil() as usize;
     ensure!((1..=48).contains(&n), "il lato va da 500 a 24000 metri");

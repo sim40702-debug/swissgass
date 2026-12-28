@@ -95,13 +95,22 @@ pub fn controlla(griglia: &Griglia, regione: &Regione) -> Esito {
 }
 
 /// Abbassa il terreno dove non rispetta la regola. Ritorna quanti punti della griglia ha toccato.
-/// Si abbassano solo i punti del triangolo che copre il campione, di quanto manca.
 pub fn correggi(griglia: &mut Griglia, regione: &Regione) -> usize {
+    let strade: Vec<&Strada> = poggiate(regione).collect();
+    abbassa_sotto(griglia, &strade, |_, _, _| true)
+}
+
+/// Abbassa i punti del triangolo che copre ogni campione che spunta, di quanto manca, finché non ne resta nessuno.
+fn abbassa_sotto(
+    griglia: &mut Griglia,
+    nastri: &[&Strada],
+    vale: impl Fn(f64, f64, f64) -> bool,
+) -> usize {
     let mut toccati = std::collections::BTreeSet::new();
     for _ in 0..20 {
         let mut cambiati = 0usize;
-        for strada in poggiate(regione) {
-            campiona(strada, |x, y, z| {
+        for nastro in nastri {
+            campiona(nastro, |x, y, z| {
                 let Some((c, r, fx, fz)) = griglia.cella(x, z) else {
                     return;
                 };
@@ -109,7 +118,7 @@ pub fn correggi(griglia: &mut Griglia, regione: &Regione) -> usize {
                     return;
                 };
                 let troppo = t - (y - MARGINE);
-                if troppo <= 1e-9 {
+                if troppo <= 1e-9 || !vale(x, y, z) {
                     return;
                 }
                 let giu = (troppo * UNITA).ceil() as i32;
@@ -134,6 +143,50 @@ pub fn correggi(griglia: &mut Griglia, regione: &Regione) -> usize {
         }
     }
     toccati.len()
+}
+
+/// Larghezza della massicciata disegnata (`trasporti.js`).
+const MASSICCIATA: f32 = 3.6;
+/// Dove il terreno vero sta più in alto di così sopra i binari, quel pezzo è una galleria che nei dati non è segnata.
+const GALLERIA_NASCOSTA: f64 = 3.0;
+
+/// I binari all'aperto come nastri larghi quanto la massicciata.
+fn binari(regione: &Regione) -> Vec<Strada> {
+    regione
+        .ferrovie
+        .iter()
+        .filter(|f| !f.ponte && !f.galleria && !f.nella_stazione)
+        .map(|f| Strada {
+            punti: f.punti.clone(),
+            larghezza: MASSICCIATA,
+            ..Default::default()
+        })
+        .collect()
+}
+
+/// Scopre i binari. Nella 0.18.0 la scarpata di una strada più alta poteva coprirli di terra per metri: `adattaTerreno`
+/// guarda solo le strade. Non si tocca dove i binari erano sotto terra già nel terreno di partenza.
+pub fn libera_binari(griglia: &mut Griglia, vere: &Griglia, regione: &Regione) -> usize {
+    let binari = binari(regione);
+    let nastri: Vec<&Strada> = binari.iter().collect();
+    abbassa_sotto(griglia, &nastri, |x, y, z| {
+        vere.altezza(x, z)
+            .is_some_and(|t| t - y < GALLERIA_NASCOSTA)
+    })
+}
+
+/// Quanti campioni di binario stanno sotto il terreno, e su quanti.
+pub fn binari_coperti(griglia: &Griglia, regione: &Regione) -> (u64, u64) {
+    let (mut coperti, mut tutti) = (0, 0);
+    for nastro in binari(regione) {
+        campiona(&nastro, |x, y, z| {
+            if let Some(t) = griglia.altezza(x, z) {
+                tutti += 1;
+                coperti += u64::from(t > y);
+            }
+        });
+    }
+    (coperti, tutti)
 }
 
 #[cfg(test)]
@@ -166,5 +219,32 @@ mod prove {
             (dopo.sopra, dopo.vicini, dopo.campioni),
             (0, 0, prima.campioni)
         );
+    }
+
+    #[test]
+    fn i_binari_si_scoprono_ma_le_gallerie_nascoste_no() {
+        let n = 51;
+        // piano a 100 m con un colle da x = 120 in poi
+        let vere: Vec<f32> = (0..n * n)
+            .map(|i| if i % n > 30 { 130.0 } else { 100.0 })
+            .collect();
+        let vere = Griglia::da_metri(n, n, 0.0, 0.0, &vere).unwrap();
+        // una strada accanto ha alzato il terreno di 2 m
+        let mut g = Griglia::da_metri(n, n, 0.0, 0.0, &vec![102.0; n * n]).unwrap();
+        for i in 0..n * n {
+            g.quote[i] = g.quote[i].max(vere.quote[i]);
+        }
+        let regione = Regione {
+            ferrovie: vec![sg_dati::formato::Ferrovia {
+                punti: vec![[8.0, 100.2, 50.0], [190.0, 100.2, 50.0]],
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let prima = binari_coperti(&g, &regione);
+        assert_eq!(prima.0, prima.1);
+        assert!(libera_binari(&mut g, &vere, &regione) > 0);
+        assert!(g.altezza(60.0, 50.0).unwrap() < 100.2);
+        assert_eq!(g.altezza(160.0, 50.0).unwrap(), 130.0);
     }
 }

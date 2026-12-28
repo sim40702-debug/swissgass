@@ -1,0 +1,21 @@
+[package]
+name = "sg_mondo"
+description = "Il mondo attorno a chi gioca: tasselli, livelli di dettaglio, caricamento continuo"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sg_dati.workspace = true
+sg_forme.workspace = true
+sg_grafica.workspace = true
+glam.workspace = true
+rayon.workspace = true
+half.workspace = true
+big_space.workspace = true
+bevy = { workspace = true }
+
+[lints]
+workspace = true

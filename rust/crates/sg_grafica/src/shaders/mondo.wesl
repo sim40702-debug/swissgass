@@ -19,6 +19,7 @@ struct Ambiente {
     cielo: vec4<f32>,
     faro_pos: vec4<f32>,
     faro_dir: vec4<f32>,
+    vicina_prima: vec4<f32>,
 }
 
 @group(3) @binding(0) var<storage, read> amb: Ambiente;
@@ -75,19 +76,20 @@ fn satura(x: f32) -> f32 { return clamp(x, 0.0, 1.0); }
 
 /// Vicino (2 m): x = quota sotto la quale il sole è coperto, y = quanto cielo si vede da terra,
 /// z = quota sopra la quale il cielo è libero, w = quanto suolo attorno è al sole.
-fn leggi_vicina(p: vec3<f32>) -> vec4<f32> {
-    let uv = (p.xz - amb.vicina.xy) * amb.vicina.z;
+fn uno_strato(p: vec2<f32>, dove: vec4<f32>, strato: i32) -> vec4<f32> {
+    let uv = (p - dove.xy) * dove.z;
     let bordo = min(min(uv.x, uv.y), min(1.0 - uv.x, 1.0 - uv.y));
-    if bordo < 0.0 { return vec4(-1e4, 1.0, -1e4, 1.0); }
-    let a = textureSampleLevel(mappa_vicina, fermo, uv, i32(amb.strati.x), 0.0);
-    var m = a;
-    if amb.strati.z < 1.0 {
-        m = mix(textureSampleLevel(mappa_vicina, fermo, uv, i32(amb.strati.y), 0.0), a, amb.strati.z);
-    }
-    m.x += amb.vicina.w;
-    m.z += amb.vicina.w;
+    if bordo <= 0.0 { return vec4(-1e4, 1.0, -1e4, 1.0); }
+    var m = textureSampleLevel(mappa_vicina, fermo, uv, strato, 0.0);
+    m.x += dove.w;
+    m.z += dove.w;
     let f = satura(bordo * 20.0);
-    return vec4(mix(-1e4, m.x, step(0.001, f)), mix(1.0, m.y, f), m.z, mix(1.0, m.w, f));
+    return vec4(m.x, mix(1.0, m.y, f), m.z, mix(1.0, m.w, f));
+}
+fn leggi_vicina(p: vec3<f32>) -> vec4<f32> {
+    let a = uno_strato(p.xz, amb.vicina, i32(amb.strati.x));
+    if amb.strati.z >= 1.0 { return a; }
+    return mix(uno_strato(p.xz, amb.vicina_prima, i32(amb.strati.y)), a, amb.strati.z);
 }
 
 /// Lontano (24 m): x = quota d'ombra dei monti, y = cielo visibile, z = quota del terreno, w = sole attorno.

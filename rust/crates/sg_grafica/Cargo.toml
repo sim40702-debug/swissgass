@@ -8,6 +8,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+sg_dati.workspace = true
 sg_forme.workspace = true
 bytemuck.workspace = true
 half.workspace = true

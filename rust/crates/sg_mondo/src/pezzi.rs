@@ -1,0 +1,442 @@
+//! Pezzi di mondo: per ogni tassello e per ogni genere di cosa (terreno, strade, case…) si decide il livello di
+//! dettaglio dalla distanza, si costruisce in secondo piano e si scambia con quello vecchio quando è pronto.
+
+use crate::magazzino::{Magazzino, distanza, su_maglia};
+use crate::spazio::{PosizioneOcchio, Radice, SeguiOcchio, posto};
+use bevy::asset::RenderAssetUsages;
+use bevy::camera::visibility::NoAutoAabb;
+use bevy::light::NotShadowCaster;
+use bevy::math::DVec3;
+use bevy::mesh::{Indices, MeshTag, PrimitiveTopology};
+use bevy::prelude::*;
+use bevy::tasks::{AsyncComputeTaskPool, Task, block_on, poll_once};
+use sg_dati::coord::{IdTassello, LATO_TASSELLO};
+use sg_dati::formato::MASCHERA_LATO;
+use sg_forme::forma::Forma;
+use sg_forme::strade::{self, Attorno};
+use sg_forme::terreno::{Maglia, maglia};
+use sg_grafica::materiali::Materiali;
+use std::collections::HashMap;
+
+/// Che cosa si costruisce per un tassello.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, PartialOrd, Ord)]
+pub enum Genere {
+    Terreno,
+    /// Terreno lontano a riquadri di 2 km (4 x 4 tasselli): l'id è quello del riquadro, in unità di 2 km.
+    TerrenoLontano,
+    Strade,
+}
+
+/// Fin dove arriva ogni livello del terreno (m) e con quale passo.
+pub const LIVELLI_TERRENO: [(f64, usize); 3] = [(600.0, 125), (1800.0, 50), (5000.0, 25)];
+const RIQUADRO: i32 = 4;
+
+/// Quanto lontano si vede il dettaglio: lo decide la qualità.
+#[derive(Resource, Clone, Debug)]
+pub struct Raggi {
+    pub strade: f64,
+    /// Lavori contemporanei in secondo piano.
+    pub lavori: usize,
+}
+
+impl Default for Raggi {
+    fn default() -> Self {
+        Self {
+            strade: 1100.0,
+            lavori: 3,
+        }
+    }
+}
+
+/// Quale materiale usa una geometria costruita.
+#[derive(Clone, Copy, Debug)]
+pub enum Tinta {
+    Terreno,
+    Strada,
+    Superficie,
+}
+
+/// Una geometria pronta da mettere nel mondo, relativa a un angolo dato.
+pub struct Pezzo {
+    pub forma: Mesh,
+    pub tinta: Tinta,
+    pub tag: u32,
+    pub ombra: bool,
+}
+
+/// Risultato di un lavoro.
+pub struct Fatto {
+    pub pezzi: Vec<Pezzo>,
+    pub angolo: DVec3,
+    /// Piani dei marciapiedi, per la fisica.
+    pub marciapiedi: Vec<[DVec3; 3]>,
+}
+
+struct Posto {
+    livello: u8,
+    entita: Vec<Entity>,
+    lavoro: Option<(u8, Task<Fatto>)>,
+}
+
+/// I marciapiedi costruiti (o tolti) da passare alla fisica.
+#[derive(Message)]
+pub struct MarciapiediPronti {
+    pub id: IdTassello,
+    pub piani: Vec<[DVec3; 3]>,
+}
+
+#[derive(Resource, Default)]
+pub struct Mondo {
+    posti: HashMap<(Genere, IdTassello), Posto>,
+    /// Lavori in corso e pezzi ancora da mettere in cantiere all'ultimo controllo.
+    pub in_corso: usize,
+    pub mancanti: usize,
+    ultimo: Option<DVec3>,
+}
+
+impl Mondo {
+    /// Tutto ciò che serve attorno al punto attuale è pronto.
+    pub fn pronto(&self) -> bool {
+        self.ultimo.is_some() && self.in_corso == 0 && self.mancanti == 0
+    }
+}
+
+/// Da [`Forma`] a geometria per la scheda video, con normali e colori compatti.
+pub fn a_mesh(f: Forma) -> Mesh {
+    let mut m = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, f.posizioni)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, f.normali)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, f.uv)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_1, f.uv1)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, f.colori)
+        .with_inserted_indices(Indices::U32(f.indici));
+    // se una compressione non riesce la geometria resta com'è: si vede uguale, occupa solo di più
+    let _ = m.compress_normals();
+    m
+}
+
+fn maglia_a_mesh(f: Maglia) -> Mesh {
+    let mut m = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, f.posizioni)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, f.normali)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, f.uv)
+        .with_inserted_indices(Indices::U32(f.indici));
+    let _ = m.compress_normals();
+    m
+}
+
+fn costruisci_terreno(mag: &Magazzino, id: IdTassello, livello: u8) -> Fatto {
+    let (ax, az) = id.angolo();
+    let (fine, celle) = LIVELLI_TERRENO[livello as usize];
+    let larga = |x: f64, z: f64| mag.quota_larga(ax + x, az + z);
+    let vic = mag.vicinato(id);
+    let fine_q = |x: f64, z: f64| vic.quota(ax + x, az + z) as f32;
+    let fori: Vec<bool> = {
+        let mut v = vec![false; MASCHERA_LATO * MASCHERA_LATO];
+        if let Some(t) = vic.centro() {
+            for f in &t.dati.fori {
+                if let Some(q) = v.get_mut(*f as usize) {
+                    *q = true;
+                }
+            }
+        }
+        v
+    };
+    let foro = |x: f64, z: f64| {
+        livello == 0 && fori[(z / 4.0) as usize * MASCHERA_LATO + (x / 4.0) as usize]
+    };
+    let m = match livello {
+        0 => maglia(LATO_TASSELLO, celle, &fine_q, Some((10.0, &fine_q)), &foro),
+        1 => maglia(LATO_TASSELLO, celle, &fine_q, Some((20.0, &larga)), &foro),
+        _ => maglia(LATO_TASSELLO, celle, &larga, Some((40.0, &larga)), &foro),
+    };
+    Fatto {
+        pezzi: vec![Pezzo {
+            forma: maglia_a_mesh(m),
+            tinta: Tinta::Terreno,
+            tag: fine as u32,
+            ombra: false,
+        }],
+        angolo: DVec3::new(ax, 0.0, az),
+        marciapiedi: Vec::new(),
+    }
+}
+
+fn costruisci_lontano(mag: &Magazzino, q: IdTassello) -> Fatto {
+    let lato = LATO_TASSELLO * RIQUADRO as f64;
+    let (ax, az) = (q.ix as f64 * lato, q.iz as f64 * lato);
+    let larga = |x: f64, z: f64| mag.quota_larga(ax + x, az + z);
+    let m = maglia(lato, 50, &larga, None, &|_, _| false);
+    Fatto {
+        pezzi: vec![Pezzo {
+            forma: maglia_a_mesh(m),
+            tinta: Tinta::Terreno,
+            tag: 0,
+            ombra: false,
+        }],
+        angolo: DVec3::new(ax, 0.0, az),
+        marciapiedi: Vec::new(),
+    }
+}
+
+fn costruisci_strade(mag: &Magazzino, id: IdTassello) -> Fatto {
+    let (ax, az) = id.angolo();
+    let mut fatto = Fatto {
+        pezzi: Vec::new(),
+        angolo: DVec3::new(ax, 0.0, az),
+        marciapiedi: Vec::new(),
+    };
+    let Some(reg) = mag.regione_di(id) else {
+        return fatto;
+    };
+    let vic = mag.vicinato(id);
+    let att = Attorno {
+        terreno: &|x, z| vic.quota(x, z),
+        edificio: &|x, z, y| vic.dentro_edificio(x, z, y),
+        urbano: &|x, z| reg.regione.urbano.qui(x, z).0,
+    };
+    let s = strade::costruisci(&reg.rete, id, &att);
+    if !s.strada.vuota() {
+        fatto.pezzi.push(Pezzo {
+            forma: a_mesh(s.strada),
+            tinta: Tinta::Strada,
+            tag: 0,
+            ombra: false,
+        });
+    }
+    if !s.superfici.vuota() {
+        fatto.pezzi.push(Pezzo {
+            forma: a_mesh(s.superfici),
+            tinta: Tinta::Superficie,
+            tag: 0,
+            ombra: true,
+        });
+    }
+    fatto.marciapiedi = s.marciapiedi;
+    fatto
+}
+
+fn costruisci(mag: &Magazzino, genere: Genere, id: IdTassello, livello: u8) -> Fatto {
+    match genere {
+        Genere::Terreno => costruisci_terreno(mag, id, livello),
+        Genere::TerrenoLontano => costruisci_lontano(mag, id),
+        Genere::Strade => costruisci_strade(mag, id),
+    }
+}
+
+/// Livello voluto per la distanza `d`, tenendo conto di quello che c'è già (per non cambiare avanti e indietro).
+fn livello_terreno(d: f64, attuale: Option<u8>) -> Option<u8> {
+    for (l, (fine, _)) in LIVELLI_TERRENO.iter().enumerate() {
+        // si prepara prima che serva: lì il livello fine ha ancora la forma di quello grossolano
+        let margine = if attuale == Some(l as u8) { 260.0 } else { 160.0 };
+        if d < fine + margine {
+            return Some(l as u8);
+        }
+    }
+    None
+}
+
+struct Voglia {
+    genere: Genere,
+    id: IdTassello,
+    livello: u8,
+    /// Più piccolo = prima.
+    urgenza: f64,
+}
+
+fn elenca(mag: &Magazzino, mondo: &Mondo, raggi: &Raggi, o: DVec3) -> Vec<Voglia> {
+    let mut v = Vec::new();
+    let massimo = LIVELLI_TERRENO[2].0 + 260.0;
+    let centro = IdTassello::che_contiene(o.x, o.z);
+    let n = (massimo / LATO_TASSELLO).ceil() as i32;
+    for dz in -n..=n {
+        for dx in -n..=n {
+            let id = IdTassello::new(centro.ix + dx, centro.iz + dz);
+            if !mag.esiste(id) {
+                continue;
+            }
+            let d = distanza(id, o.x, o.z);
+            let attuale = |g| mondo.posti.get(&(g, id)).map(|p| p.livello);
+            if let Some(l) = livello_terreno(d, attuale(Genere::Terreno)) {
+                v.push(Voglia { genere: Genere::Terreno, id, livello: l, urgenza: d });
+            }
+            let m = if attuale(Genere::Strade).is_some() { 150.0 } else { 0.0 };
+            if d < raggi.strade + m {
+                v.push(Voglia { genere: Genere::Strade, id, livello: 0, urgenza: d * 0.8 });
+            }
+        }
+    }
+    // riquadri da 2 km: tutto il resto delle regioni aperte
+    for r in mag.regioni() {
+        let c = r.regione.area;
+        let l = LATO_TASSELLO * RIQUADRO as f64;
+        for iz in (c[2] / l).floor() as i32..(c[3] / l).ceil() as i32 {
+            for ix in (c[0] / l).floor() as i32..(c[1] / l).ceil() as i32 {
+                let d = |v: f64, m: f64| (m - v).max(v - m - l).max(0.0);
+                let dist = d(o.x, ix as f64 * l).max(d(o.z, iz as f64 * l));
+                v.push(Voglia {
+                    genere: Genere::TerrenoLontano,
+                    id: IdTassello::new(ix, iz),
+                    livello: 0,
+                    urgenza: 900.0 + dist * 0.2,
+                });
+            }
+        }
+    }
+    v
+}
+
+#[allow(clippy::too_many_arguments)]
+fn aggiorna(
+    mut commands: Commands,
+    mag: Option<Res<Magazzino>>,
+    mut mondo: ResMut<Mondo>,
+    raggi: Res<Raggi>,
+    occhio: Res<PosizioneOcchio>,
+    radice: Res<Radice>,
+    mat: Option<Res<Materiali>>,
+    mut forme: ResMut<Assets<Mesh>>,
+    mut pronti: MessageWriter<MarciapiediPronti>,
+    mut visibili: Query<&mut Visibility>,
+) {
+    let (Some(mag), Some(mat)) = (mag, mat) else {
+        return;
+    };
+    let mondo = &mut *mondo;
+    // 1. lavori finiti: si scambia il vecchio con il nuovo
+    let mut finiti = Vec::new();
+    let mut in_corso = 0;
+    for (k, p) in &mut mondo.posti {
+        if let Some((l, t)) = &mut p.lavoro {
+            if finiti.len() < 6
+                && let Some(f) = block_on(poll_once(t))
+            {
+                finiti.push((*k, *l, f));
+            } else {
+                in_corso += 1;
+            }
+        }
+    }
+    for ((genere, id), livello, fatto) in finiti {
+        let (cella, scarto) = posto(fatto.angolo);
+        let nuove: Vec<Entity> = fatto
+            .pezzi
+            .into_iter()
+            .map(|p| {
+                let mut e = commands.spawn((
+                    Mesh3d(forme.add(p.forma)),
+                    Transform::from_translation(scarto),
+                    cella,
+                    ChildOf(radice.0),
+                    MeshTag(p.tag),
+                ));
+                match p.tinta {
+                    Tinta::Terreno => e.insert(MeshMaterial3d(mat.terreno.clone())),
+                    Tinta::Strada => e.insert(MeshMaterial3d(mat.strada.clone())),
+                    Tinta::Superficie => e.insert(MeshMaterial3d(mat.superficie.clone())),
+                };
+                if !p.ombra {
+                    e.insert(NotShadowCaster);
+                }
+                e.id()
+            })
+            .collect();
+        if genere == Genere::Strade {
+            pronti.write(MarciapiediPronti { id, piani: fatto.marciapiedi });
+        }
+        if let Some(p) = mondo.posti.get_mut(&(genere, id)) {
+            for e in std::mem::replace(&mut p.entita, nuove) {
+                commands.entity(e).despawn();
+            }
+            p.livello = livello;
+            p.lavoro = None;
+        }
+    }
+    // 2. che cosa serve adesso
+    let voglie = elenca(&mag, mondo, &raggi, occhio.0);
+    let mut servono: HashMap<(Genere, IdTassello), u8> = HashMap::with_capacity(voglie.len());
+    let mut da_fare: Vec<&Voglia> = Vec::new();
+    for v in &voglie {
+        servono.insert((v.genere, v.id), v.livello);
+        match mondo.posti.get(&(v.genere, v.id)) {
+            Some(p) if p.lavoro.is_some() => {}
+            Some(p) if p.livello == v.livello && !p.entita.is_empty() => {}
+            Some(p) if p.livello == v.livello && v.genere == Genere::Strade => {}
+            _ => da_fare.push(v),
+        }
+    }
+    da_fare.sort_by(|a, b| a.urgenza.total_cmp(&b.urgenza));
+    mondo.mancanti = da_fare.len();
+    for v in da_fare {
+        if in_corso >= raggi.lavori {
+            break;
+        }
+        in_corso += 1;
+        mondo.mancanti -= 1;
+        let (m, g, id, l) = (mag.clone(), v.genere, v.id, v.livello);
+        let lavoro = AsyncComputeTaskPool::get().spawn(async move { costruisci(&m, g, id, l) });
+        let p = mondo.posti.entry((v.genere, v.id)).or_insert(Posto {
+            livello: 255,
+            entita: Vec::new(),
+            lavoro: None,
+        });
+        p.lavoro = Some((v.livello, lavoro));
+    }
+    mondo.in_corso = in_corso;
+    // 3. via ciò che non serve più
+    let via: Vec<_> = mondo
+        .posti
+        .keys()
+        .filter(|k| !servono.contains_key(*k))
+        .copied()
+        .collect();
+    for k in via {
+        if let Some(p) = mondo.posti.remove(&k) {
+            for e in p.entita {
+                commands.entity(e).despawn();
+            }
+            if k.0 == Genere::Strade {
+                pronti.write(MarciapiediPronti { id: k.1, piani: Vec::new() });
+            }
+        }
+    }
+    // 4. un riquadro lontano si nasconde quando i suoi sedici tasselli ci sono tutti
+    for ((g, q), p) in &mondo.posti {
+        if *g != Genere::TerrenoLontano {
+            continue;
+        }
+        let coperto = (0..RIQUADRO * RIQUADRO).all(|k| {
+            let id = IdTassello::new(q.ix * RIQUADRO + k % RIQUADRO, q.iz * RIQUADRO + k / RIQUADRO);
+            !mag.esiste(id)
+                || mondo
+                    .posti
+                    .get(&(Genere::Terreno, id))
+                    .is_some_and(|t| !t.entita.is_empty())
+        });
+        for e in &p.entita {
+            if let Ok(mut v) = visibili.get_mut(*e) {
+                let voluta = if coperto { Visibility::Hidden } else { Visibility::Inherited };
+                v.set_if_neq(voluta);
+            }
+        }
+    }
+    mag.sfoltisci(occhio.0.x, occhio.0.z, 2600.0);
+    mondo.ultimo = Some(occhio.0);
+}
+
+/// Quota di una maglia larga, riesportata per chi disegna l'orizzonte.
+pub fn quota_su(o: &sg_dati::formato::Orizzonte, x: f64, z: f64) -> f32 {
+    su_maglia(o, x, z)
+}
+
+pub struct PezziPlugin;
+
+impl Plugin for PezziPlugin {
+    fn build(&self, app: &mut App) {
+        let _ = std::any::type_name::<NoAutoAabb>();
+        app.init_resource::<Mondo>()
+            .init_resource::<Raggi>()
+            .add_message::<MarciapiediPronti>()
+            .add_systems(Update, aggiorna.before(SeguiOcchio));
+    }
+}

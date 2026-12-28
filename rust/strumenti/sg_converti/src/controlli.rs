@@ -378,6 +378,10 @@ pub fn verifica(percorso: &Path) -> Result<bool> {
         e.campioni,
         e.vicini
     ));
+    let (coperti, tutti) = asfalto::binari_coperti(&terreno, &regione);
+    r.dico(format!(
+        "binari all'aperto: {coperti} campioni su {tutti} sotto terra (gallerie non segnate nei dati)"
+    ));
     for riga in &r.righe {
         println!("   {riga}");
     }

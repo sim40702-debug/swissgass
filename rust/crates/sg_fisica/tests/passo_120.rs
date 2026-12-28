@@ -4,6 +4,8 @@
 //!    traccia. Così si misura la differenza della fisica e non quanto si amplifica nel tempo senza nessuno che corregge.
 //! 2. "Tutta la traccia": gli stessi comandi dall'inizio alla fine devono portare alle stesse cadute.
 
+#![allow(clippy::unwrap_used)]
+
 mod comune;
 
 use comune::{Traccia, fotogramma, leggi, mondi, tracce};

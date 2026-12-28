@@ -4,6 +4,7 @@
 //! In ogni punto comanda la regione che lo ha nel suo cuore; se non è caricata, una che lo ha nel margine.
 //! Le ricerche non allocano memoria.
 
+mod acque;
 mod edifici;
 mod griglia;
 mod strade;
@@ -15,6 +16,7 @@ pub use strade::{StradaSotto, StradaVicina};
 pub use terreno::{GrigliaTerreno, LATO_BLOCCO};
 
 use crate::suolo::{Contatto, IdStrada, Limiti, PuntoStrada, Suolo};
+use acque::Acque;
 use edifici::Edifici;
 use sg_dati::coord::{IdTassello, LATO_TASSELLO};
 use sg_dati::formato::{Piazza, Quote, Regione, Superficie, Tassello};
@@ -37,6 +39,7 @@ struct RegioneSuolo {
     pedonali: Rete,
     piazze: Triangoli,
     dati_piazze: Vec<(String, Superficie)>,
+    acque: Acque,
 }
 
 struct TasselloSuolo {
@@ -54,6 +57,7 @@ pub struct SuoloMondo {
     /// Ordinati per chiave: a parità di quota il risultato non dipende dall'ordine di caricamento.
     marciapiedi: BTreeMap<u64, Triangoli>,
     limiti: Option<Limiti>,
+    appoggio_preciso: bool,
 }
 
 fn contiene(r: &[f64; 4], x: f64, z: f64) -> bool {
@@ -103,6 +107,7 @@ impl SuoloMondo {
                     .enumerate()
                     .flat_map(|(n, p)| facce(&p.vertici, &p.indici, n as u32)),
             ),
+            acque: Acque::new(&r.specchi),
             dati_piazze: r
                 .piazze
                 .iter()
@@ -175,6 +180,13 @@ impl SuoloMondo {
         self.marciapiedi.remove(&chiave);
     }
 
+    /// Usa ovunque le regole di appoggio che la 0.18.0 ha solo nella regione di Locarno: tra i pezzi di una strada vale il
+    /// più vicino, e le carreggiate sovrapposte si raccordano. Spento (come nella 0.18.0) nelle altre regioni le ruote in
+    /// salita stanno "a scala", fino a mezzo metro fuori dall'asfalto che si vede.
+    pub fn imposta_appoggio_preciso(&mut self, acceso: bool) {
+        self.appoggio_preciso = acceso;
+    }
+
     /// Limiti fissi del mondo (se non si danno, contano solo i tasselli caricati).
     pub fn imposta_limiti(&mut self, limiti: Limiti) {
         self.limiti = Some(limiti);
@@ -245,7 +257,10 @@ impl SuoloMondo {
             (IdStrada::Strada { regione, indice }, m)
         };
         if !r.dettaglio {
-            return r.strade.sotto(x, z, y, false).map(carreggiata);
+            return r
+                .strade
+                .sotto(x, z, y, self.appoggio_preciso)
+                .map(carreggiata);
         }
         let pavimento = |y: f64, differenza: f64, grado: i32, superficie: Superficie| StradaSotto {
             numero: None,
@@ -319,8 +334,15 @@ impl SuoloMondo {
         migliore.filter(|q| (q - y).abs() < 1.5)
     }
 
-    /// Quota del terreno; `None` dove non è caricato. Sui tasselli è la stessa superficie che si disegna.
+    /// Quota del terreno; `None` dove non è caricato. Sui tasselli è la stessa superficie che si disegna, e sui laghi il
+    /// pelo dell'acqua invece del fondale.
     pub fn quota_terreno(&self, x: f64, z: f64) -> Option<f64> {
+        let acque = self.regione_in(x, z).map(|(_, r)| &r.acque);
+        self.fondo(x, z)
+            .map(|y| acque.map_or(y, |a| a.sopra(x, z, y)))
+    }
+
+    fn fondo(&self, x: f64, z: f64) -> Option<f64> {
         if let Some(g) = &self.griglia {
             return g.quota(x, z);
         }
@@ -370,7 +392,8 @@ impl Suolo for SuoloMondo {
             };
         }
         // senza terreno caricato si resta alla quota dov'è: mai un buco sotto le ruote
-        let y = self.quota_terreno(x, z).unwrap_or(y_attuale);
+        let y = self.fondo(x, z).unwrap_or(y_attuale);
+        let y = regione.map_or(y, |(_, r)| r.acque.sopra(x, z, y));
         Contatto {
             dettaglio,
             ..Contatto::terreno(y)
