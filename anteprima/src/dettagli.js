@@ -11,6 +11,8 @@ import { aggiungiDettaglio } from "./superfici.js";
 import { aggiungiMeteo } from "./meteo_shader.js";
 import { formaLuciSemaforo, materialeLuciSemaforo } from "./grafica/emissive_semafori.js";
 import { campoFisso } from "./grafica/istanze_campo.js";
+import { registraRicco } from "./grafica/arredo_lod.js";
+import { lampioneRicco, semaforoRicco } from "./grafica/arredo_forme.js";
 import { lineaArresto, lineaPrecedenza } from "./incroci.js";
 
 export async function caricaDettagli() {
@@ -218,18 +220,22 @@ export function aggiungiDettagli(dettagli, scena, terreno, strade, contesto) {
   // I lampioni girano il braccio verso il centro della strada
   for (const l of lampioni) l.angolo = l.angolo - Math.PI / 2;
 
-  istanze(formaLampione(), lampioni, scena, null, true, 700, "lampioni");
+  registraRicco(campoFisso(lampioni, {
+    nome: "lampioni", genitore: scena, ombra: true, lato: 80, tinta: 0.06, raggioForma: 4,
+    livelli: [{ forma: lampioneRicco(), materiale: creaMaterialePBR("acciaio", { vertexColors: true, roughness: 0.5, metalness: 0.4 }), a: -1000 }, { forma: formaLampione(), materiale: MATERIALE, a: 700 }]
+  }), 700, 1.2);
   if (contesto) {
     aggiungiArredoUrbano(scena, terreno, strade, contesto, lampioni, dettagli, testaLampione());
     creaSegnali(scena, terreno, strade, contesto, dettagli);
   }
-  campoFisso(semafori, {
+  registraRicco(campoFisso(semafori, {
     nome: "semafori", genitore: scena, ombra: true, lato: 80, raggioForma: 4,
     livelli: [
+      { forma: semaforoRicco(), materiale: creaMaterialePBR("metalloVerniciato", { vertexColors: true, roughness: 0.5, metalness: 0.3 }), a: -1000 },
       { forma: formaSemaforo(), materiale: creaMaterialePBR("metalloVerniciato", { vertexColors: true, roughness: 0.55, metalness: 0.35 }), a: 450 },
       { forma: formaLuciSemaforo(3.3, 0.3, 0.1, -0.132), materiale: materialeLuciSemaforo(contesto.ambiente), a: 450, ombra: false }
     ]
-  });
+  }), 450, 1.2, [[0, 450]]);
   // STOP e precedenze: li disegna segnali.js (forme e segni giusti per la Svizzera)
   if (!contesto) {
     istanze(formaStop(), stop, scena);

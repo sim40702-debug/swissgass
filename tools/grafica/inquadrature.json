@@ -283,6 +283,23 @@
         "guardaAvanti": 12,
         "guardaAlt": 2.0
       }
+    },
+    {
+      "id": "facciata_vicina",
+      "nome": "Facciata da vicino a Solduno: davanzali, persiane e balconi veri",
+      "x": 437,
+      "z": 253,
+      "ora": 11,
+      "meteo": "sereno",
+      "cam": {
+        "assoluto": true,
+        "dx": -9,
+        "dy": 3,
+        "dz": -8,
+        "gx": 6,
+        "gy": 5,
+        "gz": -22
+      }
     }
   ]
 }

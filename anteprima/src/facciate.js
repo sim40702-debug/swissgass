@@ -807,6 +807,23 @@ function struttura(canvas, anisotropia, colore) {
   return t;
 }
 
+// Variante (0-3) della campata: la stessa scelta nello shader (VARIANTE_GLSL) e qui, per il rilievo vero (grafica/edifici_facciate.js).
+// E' un calcolo a numeri interi: il seno dei numeri a caso di prima non e' uguale su tutte le schede video e i davanzali
+// non avrebbero combaciato. sInt = floor(seme * 10 + 0.5). In Bassa (senza rilievo) resta la scelta di prima.
+export function varianteCampata(bx, by, sInt) {
+  let h = Math.imul(bx, 73856093) ^ Math.imul(by, 19349663) ^ Math.imul(sInt, 83492791);
+  h ^= h >>> 13;
+  h = Math.imul(h, 1274126177);
+  return (h ^ (h >>> 16)) & 3;
+}
+const VARIANTE_GLSL = `
+        float varianteF(vec2 b, float s) {
+          uint h = (uint(int(b.x)) * 73856093u) ^ (uint(int(b.y)) * 19349663u) ^ (uint(int(s)) * 83492791u);
+          h ^= h >> 13u;
+          h *= 1274126177u;
+          return float((h ^ (h >> 16u)) & 3u);
+        }`;
+
 // --- Programma (shader) che sceglie variante e luce di ogni campata ------------------------------
 // Dalla qualita' Media la mappa della ruvidita' diventa quella PBR (normale XY, ruvidita', altezza). Da vicino, in Alta:
 // parallasse (il vetro sta 11 cm dentro il muro), ombra del vano calcolata verso il sole, intonaco con la sua grana.
@@ -870,7 +887,7 @@ function modificaFacciata(materiale, atlante, notte, probabilitaLuce, ambiente, 
     },
     uniformi: { uSoleF: { value: ambiente ? ambiente.direzioneLuce : new THREE.Vector3(0, 1, 0) } }
   });
-  return concatena(materiale, function () { return "|facciata-v4" + (livelloPBR.valore > 0 ? strato + livelloPBR.valore : ""); }, function (shader) {
+  return concatena(materiale, function () { return "|facciata-v5" + (livelloPBR.valore > 0 ? strato + livelloPBR.valore : ""); }, function (shader) {
     const livello = livelloPBR.valore;
     shader.uniforms.tLuce = { value: atlante.luce };
     shader.uniforms.tRuvido = { value: atlante.ruvido };     // livello 0
@@ -888,7 +905,7 @@ function modificaFacciata(materiale, atlante, notte, probabilitaLuce, ambiente, 
         uniform float uProb;
         varying vec2 vBay;
         flat varying float vSeme;
-        float h21(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        float h21(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }${livello > 0 ? VARIANTE_GLSL : ""}
         vec2 uvBay;
         vec2 gradX;
         vec2 gradY;
@@ -899,7 +916,7 @@ function modificaFacciata(materiale, atlante, notte, probabilitaLuce, ambiente, 
         bayId = floor(vBay + 0.0005);
         vec2 fp = fract(vBay + 0.0005);
         float sInt = floor(vSeme * 10.0 + 0.5);
-        float variante = floor(h21(bayId + vec2(sInt * 0.37, sInt * 0.73)) * 3.999);
+        float variante = ${livello > 0 ? "varianteF(bayId, sInt)" : "floor(h21(bayId + vec2(sInt * 0.37, sInt * 0.73)) * 3.999)"};
         uvBay = vec2((variante + 0.03 + fp.x * 0.94) * 0.25, 0.03 + fp.y * 0.94);
         gradX = dFdx(vBay) * vec2(0.235, 0.94);
         gradY = dFdy(vBay) * vec2(0.235, 0.94);
