@@ -16,7 +16,7 @@ non contiene il `discard`.
 
 | Cosa | File | Disegno |
 |---|---|---|
-| Alberi | `alberi.js`, `istanze_alberi.js` | ricco (solo bosco) → normale → medio (una chiamata per specie) → sagoma da 25 triangoli (una chiamata per cella da 250 m, tutte le specie) |
+| Alberi | `alberi.js`, `natura_bosco.js` | ricco → vicino → medio → cartellone da 2 triangoli; forme e distanze in [natura.md](natura.md) |
 | Erba | `erba.js` | un campo solo, celle da 20 m |
 | Massi, ghiaioni, tronchi caduti | `istanze_natura.js` | 5 campi, celle da 80 m |
 | Cartelli | `segnali.js`, `arredo.js` | un campo per tipo (pannello + retro), un campo solo per i pali |

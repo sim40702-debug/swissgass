@@ -4,7 +4,7 @@
 //
 // Dove sta il resto (sempre src/grafica/):
 //   istanze_campo.js   il "campo di istanze": blocchi, culling, LOD e dissolvenza (lo usano tutti gli altri file)
-//   istanze_alberi.js  forme medie e sagome lontane degli alberi (i boschi sono in src/alberi.js)
+//   natura_*.js        alberi, erba, massi e tronchi con geometria vera (vedi docs/grafica/natura.md)
 //   istanze_natura.js  massi, ghiaioni e tronchi caduti, distribuiti con seme fisso
 //   istanze_zone.js    zone vietate: binari, torrenti, stagni
 //

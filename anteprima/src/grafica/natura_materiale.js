@@ -4,7 +4,7 @@
 // Foglie: colore e trasparenza dalla foto, normale della chioma piegata da quella delle foglie, luce che le attraversa
 // quando il sole e' dietro. Bordi: alpha-to-coverage (li liscia l'MSAA della scena), niente trasparenza da ordinare.
 // Vento: lo stesso di sempre (alberi.js), ma ogni vertice dice quanto si muove (aNatura.y) e le foglie tremano un po'.
-// Il blu della tinta dell'istanza puo' contenere il codice della specie (istanze_alberi.js): qui si toglie.
+// Il blu della tinta dell'istanza puo' contenere il codice della specie (lo mette alberi.js): qui si toglie.
 
 import * as THREE from "three";
 import { uniformiNatura, PRIMA_CORTECCIA } from "./natura_texture.js";
