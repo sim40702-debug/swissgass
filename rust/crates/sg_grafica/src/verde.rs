@@ -321,6 +321,13 @@ impl Mazzo {
             .flat_map(|(_, v)| v)
             .map(|i| (i.famiglia(), self.angolo + i.xyz().as_dvec3()))
     }
+    /// Come [`Mazzo::piante`], con l'altezza relativa delle zolle.
+    pub fn zolle(&self) -> impl Iterator<Item = (u8, DVec3, f32)> + '_ {
+        self.blocchi.iter().flat_map(|(_, v)| v).map(|i| {
+            let alta = ((i.b >> 16) & 255) as f32 / 127.5;
+            (i.famiglia(), self.angolo + i.xyz().as_dvec3(), alta)
+        })
+    }
     /// Quante piante di ogni famiglia.
     pub fn conta(&self) -> Vec<(u8, usize)> {
         let mut v: std::collections::BTreeMap<u8, usize> = Default::default();

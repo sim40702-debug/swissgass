@@ -1265,11 +1265,11 @@ pub fn erba(mag: &Magazzino, ix: i32, iz: i32) -> Option<Mazzo> {
             // vicino alla strada si taglia
             let ciglio = liscio(0.0, 2.2, (d.min(dn) - margine) as f32);
             let (specie, mut h) = if curato {
-                // tosata, con ciuffi più alti dove la macchina non arriva
-                if macchie(x, z, 5.5, 76) + 0.4 * (c.uno() - 0.5) > 0.40 {
-                    (Specie::ErbaPrato, c.tra(0.45, 0.95))
+                // prato di parco: un solo tipo di filo e altezza quasi uguale, con trifoglio e margherite sparsi
+                if c.capita(0.16) {
+                    (Specie::ErbaTosata, 1.0)
                 } else {
-                    (Specie::ErbaTosata, c.tra(0.85, 1.5))
+                    (Specie::ErbaPrato, c.tra(0.50, 0.62))
                 }
             } else if inc + (c.uno() - 0.5) * 0.35 > 0.55 && foglie < 0.4 && ciglio > 0.3 {
                 (Specie::ErbaAlta, c.tra(0.62, 1.12) * (1.0 - 0.35 * alto))
@@ -1278,13 +1278,22 @@ pub fn erba(mag: &Magazzino, ix: i32, iz: i32) -> Option<Mazzo> {
             };
             h *= (0.45 + 0.55 * ciglio) * (0.35 + 0.65 * vita) * (1.0 - 0.4 * foglie);
             // chiazze: qui più fitta e alta, là più bassa
-            h *= 0.62 + 0.76 * macchie(x, z, 3.4, 72);
+            h *= if curato {
+                0.90 + 0.20 * macchie(x, z, 3.4, 72)
+            } else {
+                0.62 + 0.76 * macchie(x, z, 3.4, 72)
+            };
             let q = (DVec3::new(x, y, z) - cesto.angolo).as_vec3();
             let v = specie.varianti();
             let quale = if specie == Specie::ErbaAlta {
                 (macchie(x, z, 19.0, 73) * 3.0) as usize
             } else {
-                c.intero(v)
+                if specie == Specie::ErbaTosata {
+                    // la variante con trifoglio e margherite
+                    1
+                } else {
+                    c.intero(v)
+                }
             };
             cesto.v.push(Istanza::zolla(
                 Famiglia::di(specie, quale.min(v - 1)),

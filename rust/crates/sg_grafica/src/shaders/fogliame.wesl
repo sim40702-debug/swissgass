@@ -86,7 +86,7 @@ fn vertex(v: Vertice) -> Uscita {
         // alla base il colore del terreno, in punta più chiaro e più secco
         let secco = satura((r.tinta - 0.55) * 1.2 + ramo * 0.35) * select(1.0, 0.25, tosata);
         let punta = mix(suolo * vec3(1.30, 1.34, 1.0), dot(suolo, LUMA) * vec3(2.2, 1.65, 0.75), secco * 0.75 * v.uv.y);
-        tinta = mix(suolo * 0.85, punta, v.uv.y) * (1.0 + 0.55 * ramo * (0.4 + 0.6 * v.uv.y));
+        tinta = mix(suolo * 0.85, punta, v.uv.y) * (1.0 + 0.32 * ramo * (0.4 + 0.6 * v.uv.y));
         autunno = gen.stagione.x * 0.45 * step(0.0, 1.0 - 0.0);
         autunno = max(autunno, smoothstep(1700.0, 2200.0, y) * 0.5);
     } else if v.dati.y != LEGNO {
