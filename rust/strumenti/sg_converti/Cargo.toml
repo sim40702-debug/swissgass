@@ -9,6 +9,13 @@ publish.workspace = true
 
 [dependencies]
 sg_dati.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+# float_roundtrip: le coordinate lette dagli intermedi sono identiche, bit per bit, a quelle calcolate da Node
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+rayon.workspace = true
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+texpresso = "2"
 
 [lints]
 workspace = true

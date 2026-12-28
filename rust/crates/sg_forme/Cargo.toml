@@ -1,0 +1,15 @@
+[package]
+name = "sg_forme"
+description = "Geometrie del mondo costruite dai dati: strade, terreno, case, piante (senza Bevy)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sg_dati.workspace = true
+glam.workspace = true
+
+[lints]
+workspace = true

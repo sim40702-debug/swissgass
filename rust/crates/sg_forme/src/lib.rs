@@ -1,0 +1,11 @@
+//! Geometrie del mondo costruite dai dati di `sg_dati`, senza Bevy: si compilano e si provano in pochi secondi.
+//!
+//! Ogni generatore riempie una o più [`forma::Forma`] con posizioni relative all'angolo nord-ovest del tassello
+//! (x, z in metri da lì; y = quota vera). Stessi dati, stessa geometria: tutto ciò che è "a caso" nasce da un seme.
+
+pub mod caso;
+pub mod forma;
+pub mod rete;
+pub mod strade;
+pub mod strato;
+pub mod terreno;

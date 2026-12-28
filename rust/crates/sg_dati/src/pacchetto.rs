@@ -8,7 +8,7 @@
 //! Ogni blocco viene controllato quando si legge: un file rovinato o incompleto dà un errore chiaro, mai dati sbagliati.
 
 use crate::coord::IdTassello;
-use crate::formato::{Regione, Tassello, VERSIONE_FORMATO, VoceIndice};
+use crate::formato::{QUOTE_LATO, Regione, Tassello, VERSIONE_FORMATO, VoceIndice};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::fs::File;
@@ -58,6 +58,191 @@ fn apri_blocco<T: for<'a> bitcode::Decode<'a>>(byte: &[u8]) -> Option<T> {
     bitcode::decode(&sciolto).ok()
 }
 
+// ---------------------------------------------------------------------------------------- come si riordinano i dati
+//
+// Terreno, colori e bosco sono quasi lisci: si scrive la differenza dal valore previsto dai tre vicini già letti (il piano
+// che passa per sinistra, sopra e sopra-sinistra) e si mettono insieme i byte dello stesso tipo. Non si perde niente, ma
+// zstd li stringe molto di più.
+
+/// Valore previsto dai vicini in una tabella larga `largo`.
+fn prevista(valori: &[u16], i: usize, largo: usize) -> u16 {
+    match (i % largo, i / largo) {
+        (0, 0) => 0,
+        (0, _) => valori[i - largo],
+        (_, 0) => valori[i - 1],
+        _ => valori[i - 1]
+            .wrapping_add(valori[i - largo])
+            .wrapping_sub(valori[i - largo - 1]),
+    }
+}
+
+/// Numeri a 16 bit come differenze: prima tutti i byte bassi, poi tutti quelli alti.
+fn piega_16(valori: &[u16], largo: usize) -> Vec<u8> {
+    let (bassi, alti): (Vec<u8>, Vec<u8>) = (0..valori.len())
+        .map(|i| {
+            let d = valori[i].wrapping_sub(prevista(valori, i, largo)) as i16;
+            // zigzag: 0, -1, 1, -2, 2… diventano 0, 1, 2, 3, 4…
+            let d = ((d << 1) ^ (d >> 15)) as u16;
+            (d as u8, (d >> 8) as u8)
+        })
+        .unzip();
+    [bassi, alti].concat()
+}
+
+fn spiega_16(byte: &[u8], largo: usize) -> Vec<u16> {
+    let n = byte.len() / 2;
+    let mut valori = Vec::with_capacity(n);
+    for i in 0..n {
+        let d = u16::from_le_bytes([byte[i], byte[n + i]]);
+        let d = (d >> 1) ^ (d & 1).wrapping_neg();
+        let v = prevista(&valori, i, largo).wrapping_add(d);
+        valori.push(v);
+    }
+    valori
+}
+
+/// Un piano a 8 bit come differenze.
+fn piega_8(valori: impl Iterator<Item = u8>, largo: usize) -> Vec<u8> {
+    let valori: Vec<u16> = valori.map(u16::from).collect();
+    (0..valori.len())
+        .map(|i| {
+            let d = valori[i].wrapping_sub(prevista(&valori, i, largo)) as u8 as i8;
+            ((d << 1) ^ (d >> 7)) as u8
+        })
+        .collect()
+}
+
+fn spiega_8(byte: &[u8], largo: usize) -> Vec<u16> {
+    let mut valori: Vec<u16> = Vec::with_capacity(byte.len());
+    for (i, d) in byte.iter().enumerate() {
+        let d = (d >> 1) ^ (d & 1).wrapping_neg();
+        let v = (prevista(&valori, i, largo) as u8).wrapping_add(d);
+        valori.push(u16::from(v));
+    }
+    valori
+}
+
+/// Come una regione sta nel file: il terreno lontano a piani separati (quote, verde, rosso - verde, blu - verde, bosco).
+#[derive(bitcode::Encode, bitcode::Decode)]
+struct RegioneSuDisco {
+    quote: Vec<u8>,
+    colori: [Vec<u8>; 3],
+    bosco: Vec<u8>,
+    /// Tutto il resto (`lontano` senza tabelle).
+    resto: Regione,
+}
+
+impl RegioneSuDisco {
+    fn da(regione: &Regione) -> Self {
+        let mut resto = regione.clone();
+        let l = &mut resto.lontano;
+        let largo = l.colonne.max(1) as usize;
+        let quote = piega_16(&std::mem::take(&mut l.quote), largo);
+        let colori = std::mem::take(&mut l.colori);
+        let punti = || colori.as_chunks::<3>().0.iter();
+        let colori = [
+            piega_8(punti().map(|p| p[1]), largo),
+            piega_8(punti().map(|p| p[0].wrapping_sub(p[1])), largo),
+            piega_8(punti().map(|p| p[2].wrapping_sub(p[1])), largo),
+        ];
+        let bosco = piega_8(std::mem::take(&mut l.bosco).into_iter(), largo);
+        Self {
+            quote,
+            colori,
+            bosco,
+            resto,
+        }
+    }
+
+    fn apri(self) -> Regione {
+        let mut regione = self.resto;
+        let l = &mut regione.lontano;
+        let largo = l.colonne.max(1) as usize;
+        l.quote = spiega_16(&self.quote, largo);
+        let [verde, rosso, blu] = self.colori.map(|p| spiega_8(&p, largo));
+        l.colori = verde
+            .iter()
+            .zip(rosso.iter().zip(&blu))
+            .flat_map(|(&v, (&r, &b))| {
+                let v = v as u8;
+                [(r as u8).wrapping_add(v), v, (b as u8).wrapping_add(v)]
+            })
+            .collect();
+        l.bosco = spiega_8(&self.bosco, largo)
+            .into_iter()
+            .map(|v| v as u8)
+            .collect();
+        regione
+    }
+}
+
+/// Come un tassello sta nel file: le quote come differenze, la foto con i colori prima e gli indici dopo.
+#[derive(bitcode::Encode, bitcode::Decode)]
+struct TasselloSuDisco {
+    quote: Vec<u8>,
+    foto: Vec<u8>,
+    /// Tutto il resto (`quote.valori` e `foto_bc1` vuoti).
+    resto: Tassello,
+}
+
+impl TasselloSuDisco {
+    fn da(tassello: &Tassello) -> Self {
+        let mut resto = tassello.clone();
+        let valori = std::mem::take(&mut resto.quote.valori);
+        let foto = std::mem::take(&mut resto.foto_bc1);
+        let (blocchi, coda) = foto.as_chunks::<8>();
+        let mut riordinata: Vec<u8> = blocchi.iter().flat_map(|b| &b[..4]).copied().collect();
+        riordinata.extend(blocchi.iter().flat_map(|b| &b[4..]));
+        riordinata.extend(coda);
+        Self {
+            quote: piega_16(&valori, QUOTE_LATO),
+            foto: riordinata,
+            resto,
+        }
+    }
+
+    fn apri(self) -> Tassello {
+        let Self { quote, foto, resto } = self;
+        let mut tassello = resto;
+        tassello.quote.valori = spiega_16(&quote, QUOTE_LATO);
+        let blocchi = foto.len() / 8;
+        let mut bc1 = Vec::with_capacity(foto.len());
+        for b in 0..blocchi {
+            bc1.extend_from_slice(&foto[b * 4..b * 4 + 4]);
+            bc1.extend_from_slice(&foto[(blocchi + b) * 4..(blocchi + b) * 4 + 4]);
+        }
+        bc1.extend_from_slice(&foto[blocchi * 8..]);
+        tassello.foto_bc1 = bc1;
+        tassello
+    }
+}
+
+/// Comprime i tasselli su tutti i processori; il risultato è nello stesso ordine e non dipende da quanti sono.
+fn comprimi_tasselli(tasselli: &[&(IdTassello, bool, Tassello)]) -> std::io::Result<Vec<Vec<u8>>> {
+    let quanti = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let pezzo = tasselli.len().div_ceil(quanti).max(1);
+    std::thread::scope(|s| {
+        let lavori: Vec<_> = tasselli
+            .chunks(pezzo)
+            .map(|t| {
+                s.spawn(move || {
+                    t.iter()
+                        .map(|(_, _, t)| comprimi(&TasselloSuDisco::da(t)))
+                        .collect::<std::io::Result<Vec<_>>>()
+                })
+            })
+            .collect();
+        let mut tutti = Vec::with_capacity(tasselli.len());
+        for l in lavori {
+            let pezzi = l
+                .join()
+                .map_err(|_| std::io::Error::other("compressione interrotta"))??;
+            tutti.extend(pezzi);
+        }
+        Ok(tutti)
+    })
+}
+
 /// Scrive un pacchetto. Gli stessi dati danno sempre lo stesso file, byte per byte.
 /// Si scrive in un file provvisorio e si rinomina alla fine: un'interruzione non lascia mai un pacchetto a metà.
 pub fn scrivi(
@@ -66,14 +251,14 @@ pub fn scrivi(
     tasselli: &[(IdTassello, bool, Tassello)],
 ) -> Result<u64, Errore> {
     let disco = |e| Errore::Disco(percorso.to_path_buf(), e);
-    let blocco_regione = comprimi(regione).map_err(disco)?;
+    let blocco_regione = comprimi(&RegioneSuDisco::da(regione)).map_err(disco)?;
     let mut ordinati: Vec<_> = tasselli.iter().collect();
     ordinati.sort_by_key(|t| (t.0.iz, t.0.ix));
 
     let mut corpo = blocco_regione.clone();
     let mut voci = Vec::with_capacity(ordinati.len());
-    for (id, cuore, tassello) in ordinati {
-        let blocco = comprimi(tassello).map_err(disco)?;
+    let blocchi = comprimi_tasselli(&ordinati).map_err(disco)?;
+    for ((id, cuore, _), blocco) in ordinati.into_iter().zip(blocchi) {
         voci.push((
             VoceIndice {
                 id: *id,
@@ -186,7 +371,9 @@ impl Pacchetto {
     }
 
     pub fn regione(&self) -> Result<Regione, Errore> {
-        self.leggi_blocco(self.regione.0, self.regione.1, &self.regione.2)
+        let r: RegioneSuDisco =
+            self.leggi_blocco(self.regione.0, self.regione.1, &self.regione.2)?;
+        Ok(r.apri())
     }
 
     pub fn voci(&self) -> impl Iterator<Item = &VoceIndice> {
@@ -202,7 +389,8 @@ impl Pacchetto {
             .voci
             .get(&id)
             .ok_or_else(|| Errore::TasselloMancante(self.percorso.clone()))?;
-        self.leggi_blocco(voce.inizio, voce.lunghezza, attesa)
+        let t: TasselloSuDisco = self.leggi_blocco(voce.inizio, voce.lunghezza, attesa)?;
+        Ok(t.apri())
     }
 
     /// Controlla tutti i blocchi (dopo uno scaricamento, prima di usare il pacchetto).
@@ -284,6 +472,47 @@ mod prove {
             p.tassello(IdTassello::new(9, 9)),
             Err(Errore::TasselloMancante(_))
         ));
+    }
+
+    #[test]
+    fn quote_e_foto_tornano_identiche() {
+        let c = cartella("quote");
+        let valori: Vec<u16> = (0..QUOTE_LATO * QUOTE_LATO)
+            .map(|i| (i as u16).wrapping_mul(40_503) ^ (i as u16 >> 3))
+            .collect();
+        let t = Tassello {
+            quote: crate::formato::Quote {
+                base: 193.25,
+                scala: 1.0 / 64.0,
+                valori: valori.clone(),
+            },
+            foto_bc1: (0..43_691u32).map(|i| (i * 7 + i / 5) as u8).collect(),
+            ..Default::default()
+        };
+        let f = c.join("q.sgr");
+        let id = IdTassello::new(3, 4);
+        let caso = |k: usize| (k as u32).wrapping_mul(2_654_435_761) >> 13;
+        let regione = Regione {
+            lontano: crate::formato::Orizzonte {
+                colonne: 31,
+                righe: 17,
+                quote: (0..31 * 17).map(|k| caso(k) as u16).collect(),
+                colori: (0..31 * 17 * 3).map(|k| caso(k) as u8).collect(),
+                bosco: (0..31 * 17).map(|k| caso(k + 9) as u8).collect(),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        scrivi(&f, &regione, &[(id, false, t.clone())]).unwrap();
+        let p = Pacchetto::apri(&f).unwrap();
+        let l = p.regione().unwrap().lontano;
+        assert_eq!(l.quote, regione.lontano.quote);
+        assert_eq!(l.colori, regione.lontano.colori);
+        assert_eq!(l.bosco, regione.lontano.bosco);
+        let r = p.tassello(id).unwrap();
+        assert_eq!(r.quote.valori, valori);
+        assert_eq!(r.foto_bc1, t.foto_bc1);
+        assert_eq!((r.quote.base, r.quote.scala), (193.25, 1.0 / 64.0));
     }
 
     #[test]

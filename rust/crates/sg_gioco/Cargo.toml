@@ -1,0 +1,23 @@
+[package]
+name = "sg_gioco"
+description = "Swissgass: programma principale"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "swissgass"
+path = "src/main.rs"
+
+[dependencies]
+sg_dati.workspace = true
+sg_grafica.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+bevy = { workspace = true, features = ["bevy_winit", "x11", "wayland", "bevy_window"] }
+
+[lints]
+workspace = true

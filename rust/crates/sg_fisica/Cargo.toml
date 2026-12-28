@@ -9,6 +9,14 @@ publish.workspace = true
 
 [dependencies]
 sg_dati.workspace = true
+# Seno, coseno e compagnia uguali su Windows, macOS e Linux (quelli di sistema cambiano da uno all'altro)
+libm = "0.2"
+
+[dev-dependencies]
+serde.workspace = true
+# float_roundtrip: i numeri delle tracce si rileggono identici fino all'ultima cifra
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+zstd.workspace = true
 
 [lints]
 workspace = true

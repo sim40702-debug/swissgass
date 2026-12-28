@@ -1,0 +1,22 @@
+[package]
+name = "sg_grafica"
+description = "Cielo, luce, materiali, acqua, meteo, post-elaborazione e qualità"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sg_forme.workspace = true
+bytemuck.workspace = true
+half.workspace = true
+bitcode.workspace = true
+rayon.workspace = true
+bevy = { workspace = true, features = [
+  "std", "async_executor", "multi_threaded", "bevy_asset", "bevy_render", "bevy_core_pipeline",
+  "bevy_pbr", "bevy_anti_alias", "bevy_post_process", "bevy_log", "bevy_image", "png", "jpeg", "ktx2", "zstd_rust",
+] }
+
+[lints]
+workspace = true

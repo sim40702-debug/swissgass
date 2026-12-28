@@ -12,6 +12,7 @@ publish = false
 [workspace.dependencies]
 sg_dati = { path = "crates/sg_dati" }
 sg_fisica = { path = "crates/sg_fisica" }
+sg_forme = { path = "crates/sg_forme" }
 sg_mondo = { path = "crates/sg_mondo" }
 sg_grafica = { path = "crates/sg_grafica" }
 sg_audio = { path = "crates/sg_audio" }

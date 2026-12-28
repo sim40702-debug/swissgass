@@ -1,0 +1,144 @@
+// Nuvole: cammina nello strato tra 1300 e 2500 m, con luce del sole che si spegne nella nuvola, luce della volta e cirri in alto.
+
+struct Ambiente {
+    luce_dir: vec4<f32>, luce: vec4<f32>, sh: array<vec4<f32>, 9>, origine: vec4<f32>, aria: vec4<f32>,
+    bruma: vec4<f32>, suolo: vec4<f32>, nuvole: vec4<f32>, vicina: vec4<f32>, lontana: vec4<f32>,
+    strati: vec4<f32>, sole_vero: vec4<f32>, cielo: vec4<f32>, faro_pos: vec4<f32>, faro_dir: vec4<f32>,
+}
+struct Parametri { origine: vec2<u32>, lato: u32, passi: u32, subito: u32, attive: u32, seme: u32, libero: u32 }
+
+@group(0) @binding(0) var<storage, read> amb: Ambiente;
+@group(0) @binding(1) var rumore: texture_2d<f32>;
+@group(0) @binding(2) var cielo: texture_2d<f32>;
+@group(0) @binding(3) var camp: sampler;
+@group(0) @binding(4) var verso: texture_storage_2d<rgba16float, write>;
+@group(0) @binding(5) var<uniform> par: Parametri;
+
+const PI: f32 = 3.14159265;
+const BASE: f32 = 1300.0;
+const CIMA: f32 = 2600.0;
+
+fn satura(x: f32) -> f32 { return clamp(x, 0.0, 1.0); }
+
+fn copertura(q: vec2<f32>) -> f32 {
+    let n = textureSampleLevel(rumore, camp, q, 0.0).x * 0.62 + textureSampleLevel(rumore, camp, q * 3.1 + 0.37, 0.0).y * 0.38;
+    let soglia = 1.0 - amb.nuvole.x * 0.78;
+    return smoothstep(soglia - 0.03, soglia + 0.14, n);
+}
+
+// densità (0-1) nel punto p del mondo
+fn densita(p: vec3<f32>, fine: bool) -> f32 {
+    let h = (p.y - BASE) / (CIMA - BASE);
+    if h <= 0.0 || h >= 1.0 { return 0.0; }
+    let q = (p.xz + amb.nuvole.yz) / 9000.0;
+    let c = copertura(q);
+    if c <= 0.01 { return 0.0; }
+    // base piatta, cima a cavolfiore più alta dove la nuvola è più piena
+    let alto = mix(0.25, 0.95, c * c);
+    let profilo = smoothstep(0.0, 0.07, h) * smoothstep(alto, alto * 0.45, h);
+    var d = c * profilo;
+    if d <= 0.0 { return 0.0; }
+    let r = p.xz + amb.nuvole.yz * 1.15 + vec2(p.y * 0.83, -p.y * 0.61);
+    var e = textureSampleLevel(rumore, camp, r / 2300.0, 0.0).y * 0.6;
+    if fine { e += textureSampleLevel(rumore, camp, r / 610.0 + vec2(0.0, p.y / 900.0), 0.0).y * 0.4; } else { e += 0.2; }
+    return satura((d - e * 0.62 * (1.0 - d * 0.55)) * 2.2);
+}
+
+fn caso(p: vec2<u32>) -> f32 {
+    return fract(52.9829189 * fract(dot(vec2<f32>(p), vec2(0.06711056, 0.00583715))));
+}
+
+@compute @workgroup_size(8, 8)
+fn principale(@builtin(global_invocation_id) id: vec3<u32>) {
+    let pix = par.origine + id.xy;
+    let f = (vec2<f32>(pix) + 0.5) / f32(par.lato) * 2.0 - 1.0;
+    // ottaedro: inverso di verso_cupola
+    let q = vec2(f.x + f.y, f.x - f.y) * 0.5;
+    var d = vec3(q.x, 1.0 - abs(q.x) - abs(q.y), q.y);
+    var ris = vec4(0.0, 0.0, 0.0, 1.0);
+    d = normalize(d);
+    if par.attive == 0u {
+        textureStore(verso, vec2<i32>(pix), ris);
+        return;
+    }
+    let dy = max(d.y, 0.012);
+    let occhio = vec3(amb.origine.x, max(amb.origine.y, 200.0), amb.origine.z);
+    let sole = amb.luce_dir.xyz;
+    let cos_s = dot(d, sole);
+    let volta_su = max(amb.sh[0].rgb * 0.282095 + amb.sh[1].rgb * 0.488603, vec3(0.0));
+    let volta_giu = max(amb.sh[0].rgb * 0.282095 - amb.sh[1].rgb * 0.3, vec3(0.0));
+
+    // --- cumuli
+    let t0 = (BASE - occhio.y) / dy;
+    let t1 = min((CIMA - occhio.y) / dy, t0 + 9000.0);
+    if t0 > 0.0 && t0 < 60000.0 && amb.nuvole.x > 0.04 {
+        let n = par.passi;
+        let dt = (t1 - t0) / f32(n);
+        var t = t0 + dt * caso(pix);
+        var passa = 1.0;
+        var luce = vec3(0.0);
+        var dist = 0.0;
+        // fase a due lobi: bordo argentato verso il sole, corpo morbido dalla parte opposta
+        let g1 = 0.72;
+        let g2 = -0.18;
+        let fase = (0.62 * (1.0 - g1 * g1) / pow(1.0 + g1 * g1 - 2.0 * g1 * cos_s, 1.5)
+            + 0.55 * (1.0 - g2 * g2) / pow(1.0 + g2 * g2 - 2.0 * g2 * cos_s, 1.5)) / (4.0 * PI);
+        let sigma = 0.011;
+        for (var i = 0u; i < n; i++) {
+            let p = occhio + d * t;
+            let dens = densita(p, true);
+            if dens > 0.0 {
+                // verso il sole: quattro passi che si allungano
+                var ottica = 0.0;
+                var s = 60.0;
+                var prima = 0.0;
+                for (var k = 0; k < 4; k++) {
+                    let l = p + sole * (prima + s) * 0.5;
+                    ottica += densita(l, false) * (s - prima);
+                    prima = s;
+                    s *= 2.3;
+                }
+                let h = satura((p.y - BASE) / (CIMA - BASE));
+                // luce che rimbalza dentro: si spegne più piano di quella diretta
+                let dentro = exp(-ottica * sigma) * fase + exp(-ottica * sigma * 0.22) * 0.052 + exp(-ottica * sigma * 0.05) * 0.018;
+                let polvere = 1.0 - 0.55 * exp(-dens * dt * sigma * 6.0);
+                let e = amb.luce.rgb * dentro * polvere * 1.25
+                    + mix(volta_giu * 0.55 + amb.luce.rgb * max(sole.y, 0.0) * 0.02, volta_su * 1.05, 0.25 + 0.75 * h) * 0.30;
+                let a = exp(-dens * sigma * dt);
+                luce += passa * (1.0 - a) * e * 3.4;
+                dist += passa * (1.0 - a) * t;
+                passa *= a;
+                if passa < 0.01 { passa = 0.0; break; }
+            }
+            t += dt;
+        }
+        // lontano le nuvole si perdono nell'aria: prendono il colore del cielo dietro
+        let quanto = 1.0 - passa;
+        if quanto > 0.001 {
+            let km = dist / quanto;
+            let vela = exp(-km / 26000.0);
+            ris = vec4(luce * vela, 1.0 - quanto * vela);
+        }
+    }
+
+    // --- cirri: strisce sottili a 8000 m
+    let tc = (8000.0 - occhio.y) / dy;
+    if tc < 70000.0 {
+        let p = (occhio.xz + d.xz * tc + amb.nuvole.yz * 2.0);
+        let r = vec2(p.x * 0.8 + p.y * 0.6, -p.x * 0.6 + p.y * 0.8);
+        let storta = textureSampleLevel(rumore, camp, r / 60000.0, 0.0).xy - 0.5;
+        let fibra = textureSampleLevel(rumore, camp, vec2(r.x / 52000.0, r.y / 11000.0) + storta * 0.35, 0.0).y;
+        let grana = textureSampleLevel(rumore, camp, vec2(r.x / 14000.0, r.y / 3000.0) + storta * 0.8, 0.0).y;
+        let zona = smoothstep(0.42, 0.75, textureSampleLevel(rumore, camp, r / 90000.0 + 0.21, 0.0).x);
+        var a = smoothstep(0.42, 0.95, fibra * 0.7 + grana * 0.4) * zona * 0.5 * (1.0 - amb.nuvole.x * 0.5);
+        a *= exp(-tc / 38000.0);
+        let g = 0.6;
+        let fase = 0.35 + 0.9 * (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * cos_s, 1.5) * 0.25;
+        let col = amb.luce.rgb * fase * 0.16 + volta_su * 0.55;
+        ris = vec4(ris.rgb + ris.a * col * a, ris.a * (1.0 - a));
+    }
+    // all'orizzonte le nuvole basse sfumano (dietro ci sono i monti e la foschia)
+    let bordo = smoothstep(0.0, 0.05, d.y);
+    ris = vec4(ris.rgb * bordo, mix(1.0, ris.a, bordo));
+    textureStore(verso, vec2<i32>(pix), min(ris, vec4(800.0)));
+}
