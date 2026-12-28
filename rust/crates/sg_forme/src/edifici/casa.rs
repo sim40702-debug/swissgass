@@ -359,13 +359,13 @@ impl Casa {
                     for b in buchi {
                         t.blocco(g, [x, b[0]], y, [0.0, d], v, facce, ao);
                         if imbianca {
-                            t.neve(neve, [x, b[0]], y[1], [0.0, d], 0.04 + d * 0.3);
+                            t.neve(neve, [x, b[0]], y[1], [0.0, d], 0.1 + d * 0.35);
                         }
                         x = b[1].max(x);
                     }
                     t.blocco(g, [x, fine], y, [0.0, d], v, facce, ao);
                     if imbianca {
-                        t.neve(neve, [x, fine], y[1], [0.0, d], 0.04 + d * 0.3);
+                        t.neve(neve, [x, fine], y[1], [0.0, d], 0.1 + d * 0.35);
                     }
                 }
             };
@@ -745,7 +745,7 @@ impl Casa {
             );
         }
         if !v.lettere {
-            t.neve(&mut out.neve, s, y0 + alta, [0.0, d], 0.08);
+            t.neve(&mut out.neve, s, y0 + alta, [0.0, d + 0.02], 0.15);
         }
         let dati = [insegne::TIPO_INSEGNA, n, v.lettere as u8, i.numero];
         let extra = [

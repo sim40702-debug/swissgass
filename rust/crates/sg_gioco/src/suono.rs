@@ -52,7 +52,8 @@ fn racconta(
     scelte: Res<Scelte>,
     vista: Res<Vista>,
     amb: Res<Ambiente>,
-    pausa: Res<Pausa>,
+    (pausa, vita): (Res<Pausa>, Res<crate::vita::TrafficoVivo>),
+    mut suonini: MessageReader<sg_ui::Suonino>,
     mut fiammata: ResMut<Fiammata>,
     suono: Option<NonSendMut<Suono>>,
     mut attesa: Local<f32>,
@@ -64,6 +65,15 @@ fn racconta(
     stato.leggi_veicolo(v);
     for e in guida.sim.eventi() {
         stato.evento_fisica(e);
+    }
+    for m in suonini.read() {
+        use sg_audio::TipoClic as T;
+        stato.eventi.aggiungi(sg_audio::EventoSuono::Clic(match m {
+            sg_ui::Suonino::Passa => T::Passa,
+            sg_ui::Suonino::Conferma => T::Conferma,
+            sg_ui::Suonino::Indietro => T::Indietro,
+            sg_ui::Suonino::Errore => T::Errore,
+        }));
     }
     *attesa -= tempo.delta_secs();
     if *attesa <= 0.0 {
@@ -80,6 +90,7 @@ fn racconta(
     stato.pioggia = amb.pioggia;
     stato.vento = amb.vento;
     stato.bagnato = amb.bagnato;
+    crate::vita::voci::racconta(&vita, &amb, &guida, stato);
     stato.pausa = pausa.0;
     let s = &scelte.0.suono;
     audio.imposta_volumi(Volumi {
@@ -104,6 +115,7 @@ pub struct SuonoPlugin;
 impl Plugin for SuonoPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Pausa>()
+            .add_message::<sg_ui::Suonino>()
             .add_systems(Startup, avvia)
             .add_systems(Update, racconta.after(Muovi));
     }

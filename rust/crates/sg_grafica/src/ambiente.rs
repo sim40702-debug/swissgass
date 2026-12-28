@@ -544,6 +544,11 @@ impl Volta {
         }
     }
 
+    /// Il cielo che si vede è quello di adesso: niente di nuovo in arrivo.
+    pub fn a_posto(&self, amb: &Ambiente) -> bool {
+        self.lavoro.is_none() && !self.da_rifare(amb)
+    }
+
     fn atmosfera(&self, torbida: f32) -> Arc<Atmosfera> {
         match &self.atmosfera {
             Some(a) if (a.aria().torbida - torbida).abs() < 0.2 => a.clone(),
@@ -595,7 +600,11 @@ impl Volta {
 
 /// Prepara i numeri per gli shader.
 pub fn componi(amb: &Ambiente, volta: &CieloPronto, gpu: &mut AmbienteGpu) {
-    let espo = 1.0 / (1.2 * 2f32.powf(amb.ev - amb.correzione_ev));
+    // Il cielo si calcola in secondo piano: finché non arriva quello nuovo (ora cambiata di colpo) si espone per quello che
+    // si vede ancora, se no per un attimo è tutto bianco o tutto nero.
+    let altezza = |sole: Vec3| ev_da_elevazione(sole.y.clamp(-1.0, 1.0).asin().to_degrees());
+    let ev = amb.ev + altezza(volta.sole) - altezza(amb.sole);
+    let espo = 1.0 / (1.2 * 2f32.powf(ev - amb.correzione_ev));
     let c = &amb.adesso;
     // Le nuvole coprono il sole: la media sta qui, la forma delle singole ombre la fa lo shader
     let sole_giorno = volta.diretta * c.sole;

@@ -27,7 +27,7 @@ use std::collections::HashMap;
 /// Lato dei gruppi e distanza a cui finisce ogni livello: gli stessi numeri di `case.wesl`.
 const LATI: [f64; 4] = [62.5, 125.0, 1000.0, 4000.0];
 /// La qualità moltiplica le prime due.
-const FINE: [f64; 4] = [64.0, 200.0, 2400.0, 8200.0];
+const FINE: [f64; 4] = [60.0, 185.0, 2400.0, 8200.0];
 /// Si comincia a costruire tanti metri prima (a 130 km/h sono 36 m al secondo).
 const ANTICIPO: [f64; 4] = [75.0, 130.0, 300.0, 0.0];
 

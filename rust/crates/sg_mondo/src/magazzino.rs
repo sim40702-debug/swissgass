@@ -320,7 +320,8 @@ impl Magazzino {
         drop(morte);
     }
 
-    fn viva_numero(&self, i: usize) -> Option<Arc<RegioneViva>> {
+    /// Una regione dal suo numero, se è caricata. Il numero resta lo stesso; il posto in [`Self::regioni`] no.
+    pub fn viva_numero(&self, i: usize) -> Option<Arc<RegioneViva>> {
         self.regioni().iter().find(|r| r.numero == i).cloned()
     }
 

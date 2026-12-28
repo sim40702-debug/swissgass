@@ -17,7 +17,6 @@ pub mod zona;
 
 use crate::forma::Forma;
 use glam::DVec3;
-use mezzi::Auto;
 use officina::Banco;
 use strada::Sagoma;
 use tavola::Faccia;
@@ -104,11 +103,6 @@ modelli! {
     Palina [16., 60., 220.] 2, 0.3;
     Pensilina [22., 80., 300.] 2, 2.1;
     Chiosco [24., 90., 380.] 2, 1.6;
-    AutoCompatta [14., 45., 350.] 2, 2.2;
-    AutoFamiliare [14., 45., 350.] 2, 2.4;
-    AutoFurgone [14., 45., 350.] 2, 2.5;
-    BusSnodato [20., 65., 600.] 3, 9.0;
-    BusPosta [20., 65., 600.] 3, 6.1;
     TiloTesta [22., 75., 800.] 3, 9.3;
     TiloMezzo [22., 75., 800.] 3, 9.3;
     GottardoTesta [22., 75., 800.] 3, 9.4;
@@ -233,11 +227,6 @@ impl Modello {
                 citta::vetri_pensilina(&mut g);
             }
             M::Chiosco => citta::chiosco(&mut b, liv),
-            M::AutoCompatta => mezzi::auto(&mut b, Auto::Compatta, liv),
-            M::AutoFamiliare => mezzi::auto(&mut b, Auto::Familiare, liv),
-            M::AutoFurgone => mezzi::auto(&mut b, Auto::Furgone, liv),
-            M::BusSnodato => mezzi::bus(&mut b, true, liv),
-            M::BusPosta => mezzi::bus(&mut b, false, liv),
             M::TiloTesta => mezzi::carrozza(&mut b, false, true, 18.2, liv),
             M::TiloMezzo => mezzi::carrozza(&mut b, false, false, 18.2, liv),
             M::GottardoTesta => mezzi::carrozza(&mut b, true, true, 18.5, liv),

@@ -312,8 +312,8 @@ impl Muratore<'_> {
                     self.neve,
                     [a.s[0] - e, a.s[1] + e],
                     a.y[0] - 0.005,
-                    [-0.02, 0.09 + spess],
-                    0.09,
+                    [-0.02, 0.13 + spess],
+                    0.2,
                 );
             }
         } else if a.davanzale {
@@ -321,8 +321,8 @@ impl Muratore<'_> {
                 self.neve,
                 [a.s[0] - 0.07, a.s[1] + 0.07],
                 a.y[0],
-                [0.0, 0.09],
-                0.09,
+                [0.0, 0.14],
+                0.2,
             );
         }
         if !vicino && a.davanzale && a.cornice <= 0.0 {
@@ -812,7 +812,7 @@ impl Muratore<'_> {
                     cardine.min(cardine - segno * w),
                     cardine.max(cardine - segno * w),
                 ];
-                t.neve(self.neve, s, a.y[1], [0.0, 0.08 + sp], 0.045);
+                t.neve(self.neve, s, a.y[1] - 0.01, [0.0, 0.1 + sp], 0.1);
             }
             if g > 5.0 {
                 let bordo = v.modo(Modo::Semplice);
@@ -932,13 +932,13 @@ impl Muratore<'_> {
             }
         }
         // sul bordo della soletta e sul corrimano
-        t.neve(self.neve, b.s, b.y, [d - 0.22, d], 0.14);
+        t.neve(self.neve, b.s, b.y, [d - 0.3, d + 0.03], 0.26);
         let corrimano = if b.tipo == Parapetto::Pieno {
-            [d - 0.11, d + 0.01]
+            [d - 0.13, d + 0.04]
         } else {
-            [d - 0.075, d - 0.005]
+            [d - 0.09, d + 0.015]
         };
-        t.neve(self.neve, b.s, b.y + 1.02, corrimano, 0.08);
+        t.neve(self.neve, b.s, b.y + 1.0, corrimano, 0.13);
         let alto = 1.0;
         let (s0, s1) = (b.s[0] + 0.03, b.s[1] - 0.03);
         let dd = d - 0.04;

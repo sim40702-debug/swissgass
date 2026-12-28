@@ -1,5 +1,6 @@
 //! Il veicolo guidato: comandi, fisica a passo fisso e contatto con il mondo caricato.
 
+use crate::vita::urti::{self, Ostacoli};
 use bevy::input::gamepad::{Gamepad, GamepadAxis, GamepadButton};
 use bevy::math::DVec3;
 use bevy::prelude::*;
@@ -13,10 +14,6 @@ use sg_mondo::{Magazzino, spazio::PosizioneOcchio};
 use sg_ui::{Azione, Tastiera};
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
-
-/// Acceso, la regola di appoggio di Locarno vale dappertutto: la moto sta sull'asfalto che si vede. Spento è come la 0.18.0:
-/// fuori da Locarno in salita le ruote vanno "a scala". Cambia la guida, quindi decide chi gioca.
-const APPOGGIO_PRECISO: bool = false;
 
 /// Fin dove si preparano i tasselli per la fisica, e quando si tolgono (m).
 const TASSELLI: f64 = 700.0;
@@ -44,10 +41,15 @@ pub struct SuoloVivo {
     pub attese: u32,
 }
 
+/// La regola di appoggio di Locarno (la moto sta sull'asfalto che si vede) anche nelle altre regioni. Nella 0.18.0 non era
+/// così: fuori da Locarno le ruote in salita stanno a scala, con salti fino a due metri. Cambia la guida: si accende solo
+/// con il consenso di chi gioca (vedi `docs/DECISIONI.md`).
+const APPOGGIO_PRECISO_OVUNQUE: bool = false;
+
 impl Default for SuoloVivo {
     fn default() -> Self {
         let mut suolo = SuoloMondo::new();
-        suolo.imposta_appoggio_preciso(APPOGGIO_PRECISO);
+        suolo.imposta_appoggio_preciso(APPOGGIO_PRECISO_OVUNQUE);
         Self {
             suolo,
             caricati: HashSet::new(),
@@ -329,6 +331,7 @@ fn avanza(
     occhio: Res<PosizioneOcchio>,
     mut guida: ResMut<Guida>,
     mut suolo: ResMut<SuoloVivo>,
+    ostacoli: Option<Res<Ostacoli>>,
 ) {
     let _orologio = sg_mondo::Orologio::di("fisica");
     let Some(mag) = mag else { return };
@@ -339,7 +342,19 @@ fn avanza(
     let _ = occhio;
     suolo.segui(&mag, p.x, p.z);
     let Guida { sim, comandi, .. } = &mut *guida;
-    sim.avanza(tempo.delta_secs_f64(), comandi, &suolo.suolo);
+    let dt = tempo.delta_secs_f64();
+    match ostacoli.filter(|o| !o.0.is_empty()) {
+        // nessuno vicino: la fisica vede il mondo di sempre
+        None => {
+            sim.avanza(dt, comandi, &suolo.suolo);
+        }
+        Some(o) => {
+            let mezzo = urti::ingombro(sim);
+            let mondo = urti::ConOstacoli::nuovo(&suolo.suolo, &o.0, sim, mezzo);
+            sim.avanza(dt, comandi, &mondo);
+            urti::appoggia(sim, &o.0, mezzo);
+        }
+    }
 }
 
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]

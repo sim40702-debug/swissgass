@@ -511,8 +511,11 @@ impl Stile {
                 }
             }
             Famiglia::Condominio => {
-                let t = if c.capita(0.5) {
-                    *c.scegli(&[0xefece4, 0xe3ddd0, 0xd8cfbf, 0xe9dcc0, 0xcfd3d2, 0xe6cfae])
+                let t = if c.capita(0.72) {
+                    *c.scegli(&[
+                        0xefece4, 0xe3ddd0, 0xd8cfbf, 0xe9dcc0, 0xcfd3d2, 0xf4f3ef, 0xf1efe8,
+                        0xd9dcdc, 0xc3c7c4, 0xd6cdd0, 0xc9d4cc, 0xdcc9b4,
+                    ])
                 } else {
                     *c.scegli(p.colori.muri())
                 };

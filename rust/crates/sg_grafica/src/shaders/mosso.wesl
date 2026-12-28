@@ -32,8 +32,8 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     v *= par.forza;
     let lunga = length(v * dim);
     if lunga < 1.2 { return qui; }
-    // mai più del 4 % dello schermo: a 200 km/h la strada deve restare leggibile
-    v *= min(1.0, 0.04 * dim.y / lunga);
+    // mai più del 2,4 % dello schermo: a 200 km/h la strada deve restare leggibile
+    v *= min(1.0, 0.024 * dim.y / lunga);
     let n = i32(par.campioni);
     var somma = qui.rgb;
     var pesi = 1.0;

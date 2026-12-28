@@ -19,6 +19,7 @@ pub enum Azione {
     Mappa,
     Cantone,
     Garage,
+    Foto,
     Comandi,
     Ora,
     Muto,
@@ -29,7 +30,7 @@ pub enum Azione {
 use KeyCode as K;
 
 impl Azione {
-    pub const TUTTE: [Self; 18] = [
+    pub const TUTTE: [Self; 19] = [
         Self::Gas,
         Self::Freno,
         Self::Sinistra,
@@ -43,6 +44,7 @@ impl Azione {
         Self::Mappa,
         Self::Cantone,
         Self::Garage,
+        Self::Foto,
         Self::Comandi,
         Self::Ora,
         Self::Muto,
@@ -68,6 +70,7 @@ impl Azione {
             Self::Mappa => "mappa",
             Self::Cantone => "cantone",
             Self::Garage => "garage",
+            Self::Foto => "foto",
             Self::Comandi => "comandi",
             Self::Ora => "ora",
             Self::Muto => "muto",
@@ -90,6 +93,7 @@ impl Azione {
             Self::Mappa => "Mappa e partenza",
             Self::Cantone => "Mappa del Ticino",
             Self::Garage => "Garage",
+            Self::Foto => "Modalità foto",
             Self::Comandi => "Elenco dei comandi",
             Self::Ora => "Cambia ora del giorno",
             Self::Muto => "Suono sì / no",
@@ -113,7 +117,8 @@ impl Azione {
             Self::Telecamera => "Dietro, dall'alto, casco, ruota.",
             Self::Mappa => "La mappa della zona: scegli da dove partire.",
             Self::Cantone => "Tutto il cantone con le sue regioni.",
-            Self::Garage => "Scegli la moto o la macchina.",
+            Self::Garage => "Scegli la moto, la macchina e i colori.",
+            Self::Foto => "Ferma il gioco e gira libero con la macchina fotografica.",
             Self::Comandi => "Questo elenco, mentre guidi.",
             Self::Ora => "Mattina, mezzogiorno, tramonto, notte.",
             Self::Muto => "Spegne e riaccende tutti i suoni.",
@@ -139,6 +144,7 @@ impl Azione {
             Self::Mappa => due(K::KeyP, K::KeyN),
             Self::Cantone => uno(K::KeyK),
             Self::Garage => uno(K::KeyG),
+            Self::Foto => uno(K::KeyV),
             Self::Comandi => uno(K::KeyH),
             Self::Ora => uno(K::KeyT),
             Self::Muto => uno(K::KeyM),

@@ -25,3 +25,6 @@ Una riga di motivo per ogni scelta che un altro potrebbe voler cambiare. "Misura
 - Nei pacchetti pubblicati di Locarno e Bellinzona mancano numero di corsie, senso unico e frecce: il codice li prevede, i dati no.
   Le corsie disegnate vengono dalla larghezza.
 - Nella 0.18.0 segni neri e fumo nascono solo in derapata: la frenata forte non li fa, anche se un commento lo dice.
+- Fuori da Locarno, nella 0.18.0 le ruote in salita stanno "a scala" rispetto all'asfalto, con salti fino a circa due metri
+  (28 salti in 39 km tra Locarno e Bellinzona; 6 con la regola di Locarno usata ovunque). È la guida di oggi, quindi resta così:
+  si corregge con la costante `APPOGGIO_PRECISO_OVUNQUE` in `sg_gioco/src/guida.rs`, solo con il consenso dell'utente. **Da chiedere.**

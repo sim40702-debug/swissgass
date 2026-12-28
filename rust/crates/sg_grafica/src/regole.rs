@@ -90,6 +90,25 @@ impl Regole {
         }
     }
 
+    /// Modalità foto a gioco fermo: gli stessi effetti accesi, ma con i campioni di Ultra. Ombre, erba e alberi restano
+    /// quelli del profilo: cambiarli vorrebbe dire ricostruire il mondo a ogni sosta.
+    pub fn per_foto(self, g: &Grafica) -> Self {
+        let u = Self::di(&Grafica {
+            profilo: Some(Profilo::Ultra),
+            ..g.clone()
+        });
+        Self {
+            occlusione: u.occlusione,
+            contatto: u.contatto,
+            riflessi: u.riflessi,
+            foschia: u.foschia,
+            nuvole_passi: u.nuvole_passi,
+            nuvole_riquadri: u.nuvole_riquadri,
+            stanze: u.stanze,
+            ..self
+        }
+    }
+
     /// Ciò che gli shader leggono in `amb.regole`.
     pub fn per_shader(&self) -> Vec4 {
         Vec4::new(
@@ -148,6 +167,19 @@ mod prove {
                 b.sfocatura
             )
         );
+    }
+
+    #[test]
+    fn la_foto_non_riaccende_cio_che_e_spento() {
+        let mut g = Grafica {
+            profilo: Some(Profilo::Bassa),
+            ..default()
+        };
+        g.imposta(Effetto::Riflessi, false);
+        let f = Regole::di(&g).per_foto(&g);
+        assert_eq!(f.riflessi, 0.0);
+        assert!(f.occlusione > 0.0 && f.nuvole_passi > 50);
+        assert_eq!(f.ombre_lato, Regole::di(&g).ombre_lato);
     }
 
     #[test]

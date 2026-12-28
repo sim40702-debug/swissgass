@@ -25,6 +25,11 @@ pub enum Comando {
     Riassegna(Azione, usize),
     TastiDiSempre,
     Veicolo(IdVeicolo),
+    /// Avanti o indietro nell'elenco di una scelta.
+    Passo(Voce, i32),
+    /// Garage: parte del veicolo da colorare, e la tinta (chiave di `colori::TINTE`, vuota = quella di fabbrica).
+    Parte(usize),
+    Tinta(&'static str),
     Mappa(Gesto),
 }
 
@@ -37,6 +42,8 @@ pub enum Veste {
     Secondaria,
     /// Come `Voce`, ma già in evidenza.
     Riga,
+    /// Anello attorno a un disco di colore.
+    Disco,
 }
 
 /// Quello scelto tra tanti.
@@ -55,7 +62,7 @@ pub(crate) struct Pieno(Voce);
 #[derive(Component, Clone, Copy, Debug)]
 pub(crate) struct Manico(Voce);
 #[derive(Component, Clone, Copy, Debug)]
-pub(crate) struct Valore(Voce);
+pub(crate) struct ValoreDi(pub Voce);
 
 /// Cursore da trascinare.
 #[derive(Component, Clone, Copy, Debug)]
@@ -193,6 +200,8 @@ pub fn voce_menu(
 pub fn attiva(v: Voce, i: &Impostazioni) -> bool {
     match v {
         Voce::ScalaFissa => Voce::ScalaDinamica.leggi(i) < 0.5,
+        Voce::Distanza => !i.foto.fuoco_da_solo && i.foto.apertura > 0.0,
+        Voce::FuocoDaSolo => i.foto.apertura > 0.0,
         Voce::MappaRuota | Voce::MappaZoom => {
             !i.schermata.essenziale && !i.schermata.nascondi_mappa
         }
@@ -350,56 +359,7 @@ fn cursore(p: &mut Figli, c: &Caratteri, v: Voce) {
         ..riga(16.0)
     })
     .with_children(|p| {
-        p.spawn((
-            Node {
-                width: px(LARGO_CURSORE),
-                height: px(34),
-                align_items: AlignItems::Center,
-                border: UiRect::all(px(2)),
-                padding: UiRect::horizontal(px(10)),
-                border_radius: BorderRadius::all(px(RAGGIO)),
-                ..default()
-            },
-            Cursore(v),
-            Mostra(v, None),
-            Premibile::default(),
-            BorderColor::all(NIENTE),
-        ))
-        .with_children(|p| {
-            p.spawn((
-                Node {
-                    width: percent(100),
-                    height: px(6),
-                    border_radius: BorderRadius::MAX,
-                    ..default()
-                },
-                BackgroundColor(SUPERFICIE_VIVA),
-            ))
-            .with_children(|p| {
-                p.spawn((
-                    Node {
-                        height: percent(100),
-                        border_radius: BorderRadius::MAX,
-                        ..default()
-                    },
-                    BackgroundColor(ROSSO),
-                    Pieno(v),
-                ));
-                p.spawn((
-                    Node {
-                        position_type: PositionType::Absolute,
-                        width: px(20),
-                        height: px(20),
-                        top: px(-7),
-                        margin: UiRect::left(px(-10)),
-                        border_radius: BorderRadius::MAX,
-                        ..default()
-                    },
-                    BackgroundColor(TESTO),
-                    Manico(v),
-                ));
-            });
-        });
+        guida(p, v, px(LARGO_CURSORE));
         p.spawn(Node {
             width: px(88),
             justify_content: JustifyContent::End,
@@ -408,9 +368,162 @@ fn cursore(p: &mut Figli, c: &Caratteri, v: Voce) {
         .with_child((
             c.testo("", Peso::Medio, NORMALE, TESTO),
             TextLayout::no_wrap(),
-            Valore(v),
+            ValoreDi(v),
         ));
     });
+}
+
+/// La barra di un cursore con il suo manico.
+fn guida(p: &mut Figli, v: Voce, largo: Val) {
+    p.spawn((
+        Node {
+            width: largo,
+            height: px(34),
+            align_items: AlignItems::Center,
+            border: UiRect::all(px(2)),
+            padding: UiRect::horizontal(px(10)),
+            border_radius: BorderRadius::all(px(RAGGIO)),
+            ..default()
+        },
+        Cursore(v),
+        Mostra(v, None),
+        Premibile::default(),
+        BorderColor::all(NIENTE),
+    ))
+    .with_children(|p| {
+        p.spawn((
+            Node {
+                width: percent(100),
+                height: px(6),
+                border_radius: BorderRadius::MAX,
+                ..default()
+            },
+            BackgroundColor(SUPERFICIE_VIVA),
+        ))
+        .with_children(|p| {
+            p.spawn((
+                Node {
+                    height: percent(100),
+                    border_radius: BorderRadius::MAX,
+                    ..default()
+                },
+                BackgroundColor(ROSSO),
+                Pieno(v),
+            ));
+            p.spawn((
+                Node {
+                    position_type: PositionType::Absolute,
+                    width: px(20),
+                    height: px(20),
+                    top: px(-7),
+                    margin: UiRect::left(px(-10)),
+                    border_radius: BorderRadius::MAX,
+                    ..default()
+                },
+                BackgroundColor(TESTO),
+                Manico(v),
+            ));
+        });
+    });
+}
+
+/// Voce per i pannelli stretti: nome e valore sopra, comando sotto. Le scelte lunghe si scorrono con due frecce.
+pub fn voce_stretta(p: &mut Figli, c: &Caratteri, v: Voce) {
+    let nome = |p: &mut Figli| {
+        p.spawn((c.testo(v.nome(), Peso::Medio, 17.0, TESTO), Mostra(v, None)));
+    };
+    let sopra = Node {
+        width: percent(100),
+        justify_content: JustifyContent::SpaceBetween,
+        ..riga(8.0)
+    };
+    match v.tipo() {
+        Tipo::Interruttore => {
+            let nodo = Node {
+                width: percent(100),
+                padding: UiRect::axes(px(8), px(6)),
+                justify_content: JustifyContent::SpaceBetween,
+                ..default()
+            };
+            p.spawn((
+                premi(Comando::Cambia(v), Veste::Voce, Premibile::default(), nodo),
+                Mostra(v, None),
+            ))
+            .with_children(|p| {
+                nome(p);
+                interruttore(p, v);
+            });
+        }
+        Tipo::Cursore { .. } => {
+            p.spawn(Node {
+                width: percent(100),
+                ..colonna(0.0)
+            })
+            .with_children(|p| {
+                p.spawn(Node {
+                    padding: UiRect::new(px(10), px(10), px(6), px(0)),
+                    ..sopra
+                })
+                .with_children(|p| {
+                    nome(p);
+                    p.spawn((
+                        c.testo("", Peso::Medio, 17.0, TESTO_TENUE),
+                        TextLayout::no_wrap(),
+                        ValoreDi(v),
+                    ));
+                });
+                guida(p, v, percent(100));
+            });
+        }
+        Tipo::Scelta(_) => {
+            p.spawn(Node {
+                padding: UiRect::new(px(10), px(2), px(6), px(6)),
+                ..sopra
+            })
+            .with_children(|p| {
+                nome(p);
+                p.spawn(riga(2.0)).with_children(|p| {
+                    for (t, passo) in [("‹", -1), ("›", 1)] {
+                        if passo == 1 {
+                            p.spawn(Node {
+                                width: px(150),
+                                justify_content: JustifyContent::Center,
+                                ..default()
+                            })
+                            .with_child((
+                                c.testo("", Peso::Medio, 16.0, TESTO_TENUE),
+                                TextLayout::no_wrap(),
+                                ValoreDi(v),
+                            ));
+                        }
+                        let nodo = Node {
+                            width: px(34),
+                            height: px(34),
+                            justify_content: JustifyContent::Center,
+                            ..default()
+                        };
+                        p.spawn(premi(
+                            Comando::Passo(v, passo),
+                            Veste::Secondaria,
+                            Premibile::default(),
+                            nodo,
+                        ))
+                        .with_child(c.testo(t, Peso::Forte, 20.0, TESTO));
+                    }
+                });
+            });
+        }
+    }
+}
+
+pub fn titoletto_stretto(p: &mut Figli, c: &Caratteri, t: &str) {
+    p.spawn((
+        Node {
+            margin: UiRect::new(px(10), px(10), px(12), px(2)),
+            ..default()
+        },
+        c.testo(t.to_uppercase(), Peso::Forte, 13.0, TESTO_TENUE),
+    ));
 }
 
 /// Un tasto della tastiera disegnato.
@@ -490,6 +603,9 @@ pub(crate) fn vesti(
         if let (Some(veste), Some(mut fondo)) = (veste, fondo) {
             let scelto = scelto.is_some_and(|s| s.0);
             let voluto = match (veste, vivo) {
+                (Veste::Disco, _) if scelto => TESTO,
+                (Veste::Disco, false) => NIENTE,
+                (Veste::Disco, true) => TESTO_SPENTO,
                 _ if scelto => {
                     if vivo {
                         ROSSO_VIVO
@@ -530,7 +646,7 @@ pub(crate) fn aggiorna_valori(
     )>,
     mut pieni: Query<(&Pieno, &mut Node), Without<Manico>>,
     mut manici: Query<(&Manico, &mut Node, &mut BackgroundColor), Without<Pieno>>,
-    mut valori: Query<(&Valore, &mut Text)>,
+    mut valori: Query<(&ValoreDi, &mut Text)>,
 ) {
     if !scelte.is_changed() && nuovi.is_empty() {
         return;

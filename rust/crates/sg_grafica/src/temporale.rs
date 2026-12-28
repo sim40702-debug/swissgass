@@ -35,6 +35,9 @@ pub struct Temporale {
     pub scala: f32,
     /// Cresce a ogni taglio di inquadratura: la storia si butta.
     pub taglio: u32,
+    /// Modalità foto: da quanti fotogrammi scena e telecamera sono immobili. 0 = gioco normale. Se è di più i fotogrammi
+    /// si sommano in una media vera, senza dimenticare quelli vecchi.
+    pub fermo: u32,
 }
 
 impl Default for Temporale {
@@ -42,6 +45,7 @@ impl Default for Temporale {
         Self {
             scala: 1.0,
             taglio: 0,
+            fermo: 0,
         }
     }
 }
@@ -54,7 +58,7 @@ struct Parametri {
     piena: Vec2,
     scarto: Vec2,
     nuova: f32,
-    fotogramma: f32,
+    fermo: f32,
 }
 
 #[derive(Component)]
@@ -106,7 +110,11 @@ fn prepara_vista(
         };
         let interna = misura_interna(piena, t.scala);
         // più si ingrandisce, più punti diversi servono per ricostruire il pixel
-        let giri = (8.0 / (t.scala * t.scala)).round().clamp(8.0, 32.0) as u32;
+        let giri = if t.fermo > 0 {
+            64
+        } else {
+            (8.0 / (t.scala * t.scala)).round().clamp(8.0, 32.0) as u32
+        };
         let i = fotogramma.0 % giri + 1;
         scarto.offset = Vec2::new(halton(i, 2) - 0.5, halton(i, 3) - 0.5);
         mip.0 = (interna.y as f32 / piena.y as f32).log2() - 0.35;
@@ -171,7 +179,7 @@ fn prepara_storia(
             piena: piena.as_vec2(),
             scarto: scarto.offset,
             nuova: if nuova { 1.0 } else { 0.0 },
-            fotogramma: (fotogramma.0 % 1024) as f32,
+            fermo: t.fermo as f32,
         });
         parametri.write_buffer(&dispositivo, &coda);
         commands.entity(e).insert((
@@ -302,6 +310,10 @@ fn disegna(
     passo.draw(0..3, 0..1);
 }
 
+/// Il passaggio che ricompone l'immagine: chi lavora su quella ridotta sta prima.
+#[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Ricomponi;
+
 pub struct TemporalePlugin;
 
 impl Plugin for TemporalePlugin {
@@ -321,6 +333,11 @@ impl Plugin for TemporalePlugin {
                     prepara_storia.in_set(RenderSystems::PrepareResources),
                 ),
             )
-            .add_systems(Core3d, disegna.in_set(Core3dSystems::EarlyPostProcess));
+            .add_systems(
+                Core3d,
+                disegna
+                    .in_set(Core3dSystems::EarlyPostProcess)
+                    .in_set(Ricomponi),
+            );
     }
 }

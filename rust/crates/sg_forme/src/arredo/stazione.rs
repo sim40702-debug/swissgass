@@ -4,7 +4,6 @@
 
 use super::mezzi::porta_tinta;
 use super::officina::*;
-use super::posti::AUTO;
 use super::tavola::Faccia;
 use super::{Modello, Oggetto, verso};
 use crate::caso::Caso;
@@ -3008,39 +3007,7 @@ impl Lavoro<'_> {
                 verso(t.avanti[0] * s, t.avanti[1] * s),
             ));
         }
-        for t in &st.bus {
-            let m = if t.tipo == "posta" {
-                Modello::BusPosta
-            } else {
-                Modello::BusSnodato
-            };
-            let y = self.suolo(t.centro[0], t.centro[2]);
-            self.out.oggetti.push(Oggetto::nuovo(
-                m,
-                DVec3::new(t.centro[0], y, t.centro[2]),
-                verso(t.avanti[0], t.avanti[1]),
-            ));
-        }
-        let mut caso = Caso::nuovo(88);
-        for t in &st.auto {
-            let y = self
-                .rete
-                .quota_piazza(t.centro[0], t.centro[2], 204.5)
-                .unwrap_or_else(|| (self.terreno)(t.centro[0], t.centro[2]));
-            let m = [
-                Modello::AutoCompatta,
-                Modello::AutoFamiliare,
-                Modello::AutoFurgone,
-            ][caso.pesato(&[0.5, 0.4, 0.1])];
-            self.out.oggetti.push(
-                Oggetto::nuovo(
-                    m,
-                    DVec3::new(t.centro[0], y + 0.01, t.centro[2]),
-                    verso(t.avanti[0], t.avanti[1]),
-                )
-                .tinto(AUTO[(t.variante.max(0) as usize) % 7]),
-            );
-        }
+        // auto e bus del piazzale li disegna la vita del mondo, con i modelli del traffico: `sg_vita::ferme::della_stazione`
     }
 }
 
@@ -3382,7 +3349,8 @@ mod prove {
         let st = z.rete.regione.stazione.clone().expect("stazione");
         let id = tassello(&st).expect("tassello");
         let c = costruisci(&z.rete, &st, id, &|x, y| z.terreno(x, y));
-        assert!(c.lampade.len() > 60 && c.oggetti.len() > 200);
+        println!("{} lampade, {} oggetti", c.lampade.len(), c.oggetti.len());
+        assert!(c.lampade.len() > 60 && c.oggetti.len() > 100);
         let bordo = |p: DVec3| {
             let mut b = f64::MAX;
             z.rete.vicini(p.x, p.z, |s, i| {

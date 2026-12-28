@@ -26,7 +26,7 @@ const NEVE: i32 = 32;
 /// Finestra di foto e maschere: 4 km che si ripetono.
 const FINESTRA: f32 = 4000.0;
 
-struct Macro { colore: vec3<f32>, bosco: f32, uso: i32, abitato: f32, vicino: f32 }
+struct Macro { colore: vec3<f32>, bosco: f32, uso: i32, abitato: f32, vicino: f32, greto: f32 }
 
 /// Colore d'insieme e uso del suolo. `m` = coordinate vere (x, z), `d` = distanza dall'occhio.
 fn macro_suolo(p: vec3<f32>, m: vec2<f32>, d: f32) -> Macro {
@@ -48,6 +48,7 @@ fn macro_suolo(p: vec3<f32>, m: vec2<f32>, d: f32) -> Macro {
         let q = textureSampleLevel(suolo, ripeti, (m + sposta) / FINESTRA, 0.0);
         r.bosco = mix(q.r, far.a, f);
         r.abitato = q.b;
+        r.greto = q.a * (1.0 - f);
         let t = vec2<i32>(fract((m + sposta) / FINESTRA) * 1000.0);
         r.uso = i32(textureLoad(suolo, t, 0).g * 255.0 + 0.5);
     }
@@ -93,6 +94,12 @@ fn materia_suolo(p: vec3<f32>, m: vec2<f32>, n: vec3<f32>, y: f32, d: f32) -> Ma
         // --- riva
         let riva = smoothstep(1.3, 0.35, y - amb.bruma.z + (rf.y - 0.5) * 0.7);
         if riva > 0.01 { a = mescola_altezza(a, leggi_vario(RIVA, uv * strati[RIVA].x, m / 19.0), riva, 0.3); }
+        // --- greto: ciottoli e ghiaia lungo i fiumi
+        let greto = smoothstep(0.08, 0.35, k.greto + (rf.x - 0.5) * 0.2) * (1.0 - riva);
+        if greto > 0.01 {
+            let sassi = mescola_altezza(leggi_vario(RIVA, uv * strati[RIVA].x, m / 19.0), leggi(GHIAIA, uv * strati[GHIAIA].x), smoothstep(0.4, 0.6, ru.y), 0.4);
+            a = mescola_altezza(a, sassi, greto, 0.3);
+        }
         // il colore d'insieme della foto resta nelle grandi macchie, senza farsi riconoscere
         let verso_foto = mix(0.28, 0.75, smoothstep(60.0, 420.0, d));
         let medio = max(dot(a.colore, vec3(0.3, 0.6, 0.1)), 0.004);

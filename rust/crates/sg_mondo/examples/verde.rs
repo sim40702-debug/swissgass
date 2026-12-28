@@ -67,6 +67,39 @@ fn main() {
     let _ = mag.vicinato(id);
     // con una quarta cifra: gli alberi entro quel raggio, uno per uno
     let raggio = n(3, 0.0);
+    // con una quinta cifra: una mappa di 40 x 24 m dell'erba (lettera = famiglia, cifra = altezza in decimi)
+    if n(4, 0.0) > 0.0 {
+        let lato = posti::LATO_ERBA;
+        let mut m: std::collections::HashMap<(i64, i64), (u8, f32)> =
+            std::collections::HashMap::new();
+        for iz in -1..=1 {
+            for ix in -1..=1 {
+                let (cx, cz) = (
+                    (x / lato).floor() as i32 + ix,
+                    (z / lato).floor() as i32 + iz,
+                );
+                for (f, p, alta) in posti::erba(&mag, cx, cz).iter().flat_map(|m| m.zolle()) {
+                    m.insert((p.x.floor() as i64, p.z.floor() as i64), (f, alta));
+                }
+            }
+        }
+        for j in -12..12 {
+            let riga: String = (-20..20)
+                .map(
+                    |i| match m.get(&(x.floor() as i64 + i, z.floor() as i64 + j)) {
+                        Some((f, h)) => format!(
+                            "{}{:01} ",
+                            &nomi[*f as usize][5..6],
+                            (h * 10.0).min(19.0) as u8 % 10
+                        ),
+                        None => " . ".into(),
+                    },
+                )
+                .collect();
+            println!("{riga}");
+        }
+        return;
+    }
     if raggio > 0.0 {
         if let Some(r) = mag.regione_di(id)
             && let Some((s, i, t, _)) = r.rete.piu_vicina(x, z, 60.0)

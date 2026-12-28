@@ -35,6 +35,8 @@ struct Parti {
     faro: Vec<Handle<Carrozzeria>>,
     display: Vec<Handle<Carrozzeria>>,
     retro: Vec<Handle<Carrozzeria>>,
+    /// Materiali che il garage può colorare: nome della parte, materiale, colore di fabbrica.
+    vernici: Vec<(String, Handle<Carrozzeria>, Vec4)>,
     pronta: bool,
     senza_testa: bool,
     /// Movimento morbido del corpo del pilota.
@@ -195,10 +197,20 @@ fn trova(
                 .get(e)
                 .map(|n| n.0.clone())
                 .unwrap_or_default();
+            let nuovo = !fatti.contains_key(&m.0.id());
             let h = fatti
                 .entry(m.0.id())
                 .or_insert_with(|| nuovi.add(da_standard(s, &nm, &comune)))
                 .clone();
+            if nuovo
+                && !e_pilota
+                && let Some(parte) = modello.0.parte_di(&nm)
+                && let Some(c) = nuovi.get(&h)
+            {
+                parti
+                    .vernici
+                    .push((parte.to_string(), h.clone(), c.dati.colore));
+            }
             match nm.as_str() {
                 "luce_stop" => parti.stop.push(h.clone()),
                 "luce_anteriore" => parti.faro.push(h.clone()),
@@ -736,6 +748,49 @@ fn luci(
     gpu.faro_dir = dir.extend(gpu.faro_dir.w);
 }
 
+/// Tinte scelte nel garage sui materiali del modello.
+fn tingi(
+    scelte: Res<crate::qualita::Scelte>,
+    parti: Res<Parti>,
+    mut tingibili: ResMut<sg_ui::Tingibili>,
+    modello: Res<Modello>,
+    mut mat: ResMut<Assets<Carrozzeria>>,
+    mut fatto: Local<Option<(IdVeicolo, Vec<Option<&'static str>>)>>,
+) {
+    let (true, Some(id)) = (parti.pronta, parti.id) else {
+        *fatto = None;
+        return;
+    };
+    let elenco = sg_ui::Tingibili(modello.0.parti());
+    tingibili.set_if_neq(elenco);
+    let sigla = id.scheda().sigla;
+    let volute: Vec<_> = parti
+        .vernici
+        .iter()
+        .map(|v| sg_ui::colori::scelta(&scelte.0, sigla, &v.0))
+        .collect();
+    let chiavi: Vec<_> = volute.iter().map(|t| t.map(|t| t.chiave)).collect();
+    if fatto.as_ref().is_some_and(|f| f.0 == id && f.1 == chiavi) {
+        return;
+    }
+    *fatto = Some((id, chiavi));
+    for ((_, h, fabbrica), t) in parti.vernici.iter().zip(volute) {
+        let Some(mut m) = mat.get_mut(h) else {
+            continue;
+        };
+        m.dati.colore = match t {
+            Some(t) => {
+                let [r, g, b] = t.colore;
+                Color::srgb_u8(r, g, b)
+                    .to_linear()
+                    .to_vec3()
+                    .extend(fabbrica.w)
+            }
+            None => *fabbrica,
+        };
+    }
+}
+
 pub struct VeicoloPlugin;
 
 impl Plugin for VeicoloPlugin {
@@ -743,8 +798,9 @@ impl Plugin for VeicoloPlugin {
         app.init_resource::<Parti>()
             .init_resource::<Modello>()
             .init_resource::<VeicoloPronto>()
+            .init_resource::<sg_ui::Tingibili>()
             .add_systems(Update, (carica, trova).chain().before(Muovi))
-            .add_systems(Update, muovi.after(Muovi).after(trova))
+            .add_systems(Update, (muovi.after(Muovi), tingi).after(trova))
             .add_systems(PostUpdate, luci.after(SeguiOcchio).after(AggiornaAmbiente));
     }
 }

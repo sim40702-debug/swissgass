@@ -33,6 +33,8 @@ pub struct Inquadratura {
     pub fov: f32,
     /// Falso quando la telecamera la muove qualcun altro (fotografie, modalità foto).
     pub segue: bool,
+    /// Al prossimo giro la telecamera va subito al suo posto dietro al veicolo, senza arrivarci piano.
+    pub riparti: bool,
 }
 
 impl Default for Inquadratura {
@@ -43,6 +45,7 @@ impl Default for Inquadratura {
             su: Vec3::Y,
             fov: 65.0,
             segue: true,
+            riparti: false,
         }
     }
 }
@@ -86,7 +89,7 @@ pub fn crea(
         Msaa::Off,
         Temporale {
             scala: scala.0,
-            taglio: 0,
+            ..default()
         },
         bagliore(),
         (
@@ -168,7 +171,7 @@ fn segui(
     let cambiata = *stretta != Some(*vista);
     *stretta = Some(*vista);
     let mut ripartito = guida.sim.eventi().contains(&sg_fisica::Evento::Ripartito);
-    ripartito |= cambiata;
+    ripartito |= cambiata || std::mem::take(&mut inq.riparti);
     let scossa = tel.vibrazione
         * (0.0016 * corsa * corsa + 0.0004 * corsa)
         * if v.in_aria { 0.0 } else { 1.0 };

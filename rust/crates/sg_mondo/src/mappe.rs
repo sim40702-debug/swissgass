@@ -8,7 +8,7 @@ use bevy::tasks::{AsyncComputeTaskPool, Task, block_on, poll_once};
 use glam::Vec2;
 use rayon::prelude::*;
 use sg_dati::coord::IdTassello;
-use sg_dati::formato::{FOTO_LATO, MASCHERA_LATO};
+use sg_dati::formato::{FOTO_LATO, MASCHERA_LATO, Uso};
 use sg_grafica::ambiente::{Ambiente, AmbienteGpu};
 use sg_grafica::comune::{AggiornaAmbiente, CodaScritture, Comune, LATO_MAPPA, Scrittura};
 use sg_grafica::mappe::{Fissa, Griglia, MappaPronta, componi, prepara_fissa};
@@ -86,6 +86,15 @@ fn indice(v: i32) -> i32 {
     v.rem_euclid(RIQUADRI as i32)
 }
 
+/// Quanta acqua c'è nei 10 m intorno a una cella (0-255): lungo i fiumi il suolo diventa ghiaia.
+fn greto(acqua: impl Fn(i64, i64) -> bool) -> u8 {
+    let bagnate = (-2..=2)
+        .flat_map(|j| (-2..=2).map(move |i| (i, j)))
+        .filter(|&(i, j)| acqua(i, j))
+        .count();
+    (bagnate * 255 / 25) as u8
+}
+
 /// Prepara le scritture di foto e maschere di un tassello.
 fn carica_riquadro(
     mag: &Magazzino,
@@ -120,6 +129,11 @@ fn carica_riquadro(
         });
     }
     let (ax, az) = id.angolo();
+    let acqua = |c: i64, r: i64| {
+        let n = MASCHERA_LATO as i64 - 1;
+        let i = r.clamp(0, n) as usize * MASCHERA_LATO + c.clamp(0, n) as usize;
+        t.dati.uso.get(i).copied() == Some(Uso::Acqua as u8)
+    };
     let mut dati = Vec::with_capacity(MASCHERA_LATO * MASCHERA_LATO * 4);
     for r in 0..MASCHERA_LATO {
         for c in 0..MASCHERA_LATO {
@@ -133,7 +147,7 @@ fn carica_riquadro(
                 t.dati.bosco.get(i).copied().unwrap_or(0),
                 t.dati.uso.get(i).copied().unwrap_or(0),
                 (u * 2.5 * 255.0).min(255.0) as u8,
-                0,
+                greto(|i, j| acqua(c as i64 + i, r as i64 + j)),
             ]);
         }
     }
