@@ -154,10 +154,11 @@ export function creaAmbiente(scena, disegnatore, sole, hemi, telecamera) {
   cielo.material.uniforms.uVolta = volta;
   cielo.material.uniforms.uBuio = buio;
   cielo.material.uniforms.uCaldo = { value: 0 };
+  cielo.material.uniforms.uSpento = { value: 0 };
   cielo.material.uniforms.uOrlo = { value: new THREE.Color(0, 0, 0) };
   cielo.material.fragmentShader = cielo.material.fragmentShader
-    .replace("uniform vec3 up;", "uniform vec3 up;\n\t\tuniform vec3 uVolta;\n\t\tuniform vec3 uBuio;\n\t\tuniform float uCaldo;\n\t\tuniform vec3 uOrlo;")
-    .replace("gl_FragColor = vec4( retColor, 1.0 );", "float versoSole = max( cosTheta, 0.0 );\n\t\t\tretColor *= mix( vec3( 1.0 ), vec3( 0.98, 0.74, 0.46 ), uCaldo * versoSole * versoSole * versoSole );\n\t\t\tgl_FragColor = vec4( retColor * uVolta + uBuio * ( 1.0 - 0.6 * sqrt( clamp( direction.y, 0.0, 1.0 ) ) ) + uOrlo * exp( -5.0 * max( direction.y, 0.0 ) ), 1.0 );");
+    .replace("uniform vec3 up;", "uniform vec3 up;\n\t\tuniform vec3 uVolta;\n\t\tuniform vec3 uBuio;\n\t\tuniform float uCaldo;\n\t\tuniform vec3 uOrlo;\n\t\tuniform float uSpento;")
+    .replace("gl_FragColor = vec4( retColor, 1.0 );", "float versoSole = max( cosTheta, 0.0 );\n\t\t\tretColor *= mix( vec3( 1.0 ), vec3( 0.98, 0.74, 0.46 ), uCaldo * versoSole * versoSole * versoSole );\n\t\t\tretColor = mix( retColor, vec3( dot( retColor, vec3( 0.2126, 0.7152, 0.0722 ) ) ), uSpento );\n\t\t\tgl_FragColor = vec4( retColor * uVolta + uBuio * ( 1.0 - 0.6 * sqrt( clamp( direction.y, 0.0, 1.0 ) ) ) + uOrlo * exp( -5.0 * max( direction.y, 0.0 ) ), 1.0 );");
   scena.add(cielo);
 
   // Stelle: 1400 punti su una sfera, visibili solo di notte
@@ -381,8 +382,9 @@ export function aggiornaAmbiente(amb, dt, posizioneCamera) {
   u.rayleigh.value = 1.1 + grigio * 0.9 + (1 - notte) * 0.2;
   u.mieCoefficient.value = 0.004 + grigio * 0.02;
   u.mieDirectionalG.value = 0.8;
+  u.uSpento.value = grigio * 0.75;     // col brutto tempo il cielo perde l'azzurro (in Bassa non c'e' la foschia a velarlo)
   const volta = u.uVolta.value.copy(punto(elevazione, "volta"));
-  volta.lerp(_a.setScalar(volta.r * 0.2126 + volta.g * 0.7152 + volta.b * 0.0722), grigio * 0.7);     // col brutto tempo meno azzurro
+  volta.lerp(_a.setScalar(volta.r * 0.2126 + volta.g * 0.7152 + volta.b * 0.0722), grigio * 0.7);
   u.uCaldo.value = punto(elevazione, "caldo") * (1 - 0.7 * grigio);
   u.uOrlo.value.copy(amb.colore.nebbia).multiplyScalar(punto(elevazione, "orlo"));
   u.uBuio.value.copy(punto(elevazione, "buio")).multiplyScalar(1 - 0.35 * grigio);
