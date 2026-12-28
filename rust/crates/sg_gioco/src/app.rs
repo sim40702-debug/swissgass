@@ -39,6 +39,7 @@ fn comune(app: &mut App) {
         error!("{e}");
     }
     carica_materiali(app);
+    carica_natura(app);
     app.add_plugins((
         sg_grafica::GraficaPlugin,
         sg_mondo::MondoPlugin,
@@ -64,6 +65,19 @@ fn carica_materiali(app: &mut App) {
             app.insert_resource(m);
         }
         Ok(None) => error!("{}: strati diversi da quelli del programma", f.display()),
+        Err(e) => error!("{e}"),
+    }
+}
+
+/// Foglie, rametti e alberi lontani; se mancano il gioco parte senza vegetazione.
+fn carica_natura(app: &mut App) {
+    let f = percorsi::risorse().join("natura.sgn");
+    let mut immagini = app.world_mut().resource_mut::<Assets<Image>>();
+    match sg_dati::pacchetto::leggi_valore(&f).map(|v| sg_grafica::verde::natura_da_file(v, &mut immagini)) {
+        Ok(Some(n)) => {
+            app.insert_resource(n);
+        }
+        Ok(None) => error!("{}: fatto con un'altra versione delle piante", f.display()),
         Err(e) => error!("{e}"),
     }
 }

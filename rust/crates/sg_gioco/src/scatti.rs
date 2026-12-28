@@ -169,7 +169,7 @@ pub fn gira(
     mag: Res<Magazzino>,
     mut inq: ResMut<Inquadratura>,
     mondo: Res<Mondo>,
-    (mappe, acque, veicolo): (Res<MappeVive>, Res<sg_mondo::acque::Acque>, Res<crate::veicolo::VeicoloPronto>),
+    (mappe, acque, veicolo, verde, conti): (Res<MappeVive>, Res<sg_mondo::acque::Acque>, Res<crate::veicolo::VeicoloPronto>, Res<sg_mondo::verde::VerdeVivo>, Res<sg_grafica::verde::ContiVerde>),
     mut tmp: Query<(&mut Temporale, &mut Camera)>,
     mut detto: Local<f32>,
     compila: Res<sg_grafica::comune::InCompilazione>,
@@ -221,7 +221,7 @@ pub fn gira(
     }
     r.contati += 1;
     // il mondo e le mappe devono essere pronti, poi l'upscaling si riempie
-    let pronto = mondo.pronto() && mappe.pronte() && acque.pronte() && veicolo.0;
+    let pronto = mondo.pronto() && mappe.pronte() && acque.pronte() && veicolo.0 && verde.pronto();
     if !pronto && r.contati < 20_000 {
         // finché manca qualcosa non si disegna: si fa prima
         r.contati = 2;
@@ -229,7 +229,7 @@ pub fn gira(
         let ora = r.inizio.elapsed().as_secs_f32();
         if ora - *detto > 5.0 {
             *detto = ora;
-            println!("{:.0} s: {} pezzi in corso, {} da fare, mappe {}", ora, mondo.in_corso, mondo.mancanti, mappe.stato());
+            println!("{:.0} s: {} pezzi in corso, {} da fare, mappe {}, {}", ora, mondo.in_corso, mondo.mancanti, mappe.stato(), verde.stato());
         }
         std::thread::sleep(std::time::Duration::from_millis(5));
         return;
@@ -254,6 +254,11 @@ pub fn gira(
     }
     if r.contati > r.attesa {
         r.in_corso = true;
+        if std::env::var("SG_CONTI").is_ok()
+            && let Ok(c) = conti.0.lock()
+        {
+            println!("{}: {:?}", s.id, *c);
+        }
         let percorso = r.cartella.join(format!("{}.png", s.id));
         scatta(&mut commands, &p, percorso);
     }

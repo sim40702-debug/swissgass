@@ -1,0 +1,9 @@
+{
+  "nota": "Inquadrature nuove della versione Rust, stesso formato di tools/grafica/inquadrature.json. Con cam.assoluto le distanze sono in metri dalla moto.",
+  "inquadrature": [
+    { "id": "bosco_orselina", "nome": "Bosco sopra Orselina, dalla strada", "x": 640, "z": -1420, "ora": 15, "meteo": "sereno", "cam": { "dist": 8, "alt": 1.8, "ang": 25, "guardaAvanti": 18, "guardaAlt": 3.0 } },
+    { "id": "prato_orselina", "nome": "Prati e giardini a Orselina", "x": 780, "z": -1010, "ora": 11, "meteo": "sereno", "cam": { "dist": 7, "alt": 1.6, "ang": -50, "guardaAvanti": 10, "guardaAlt": 1.0 } },
+    { "id": "chioma_vicina", "nome": "Primo piano di una chioma, contro il cielo", "x": 4800, "z": -3100, "ora": 11, "meteo": "sereno", "cam": { "assoluto": true, "dx": 6, "dy": 1.7, "dz": 6, "gx": 13, "gy": 8.5, "gz": 9 } },
+    { "id": "erba_mezzo_metro", "nome": "Erba da mezzo metro a Lavertezzo", "x": 3938, "z": -10048, "ora": 13, "meteo": "sereno", "cam": { "assoluto": true, "dx": -9, "dy": 0.2, "dz": 5, "gx": -13, "gy": -0.8, "gz": 9 } }
+  ]
+}

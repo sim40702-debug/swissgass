@@ -267,6 +267,26 @@ fn crea_rumore() -> Image {
     i
 }
 
+/// Lo stesso rumore degli shader (`rumore4_livello(uv, 0)`) dalla parte del processore: chi mette l'erba deve sapere dove
+/// il terreno mostra terra nuda.
+pub fn rumore_qui(u: f64, v: f64) -> [f32; 4] {
+    static TABELLA: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+    const N: i64 = 256;
+    let t = TABELLA.get_or_init(|| crea_rumore().data.unwrap_or_default());
+    let (x, y) = (u * N as f64 - 0.5, v * N as f64 - 0.5);
+    let (i, j) = (x.floor() as i64, y.floor() as i64);
+    let (fx, fy) = ((x - i as f64) as f32, (y - j as f64) as f32);
+    let q = |a: i64, b: i64, k: usize| {
+        let p = (b.rem_euclid(N) * N + a.rem_euclid(N)) as usize * 4 + k;
+        t.get(p).copied().unwrap_or(128) as f32 / 255.0
+    };
+    std::array::from_fn(|k| {
+        let a = q(i, j, k) * (1.0 - fx) + q(i + 1, j, k) * fx;
+        let b = q(i, j + 1, k) * (1.0 - fx) + q(i + 1, j + 1, k) * fx;
+        a * (1.0 - fy) + b * fy
+    })
+}
+
 /// Rumore a celle e liscio in tre dimensioni (64 punti per lato, si ripete): R cavolfiore largo, G fine.
 fn crea_rumore3() -> Image {
     const N: usize = 64;

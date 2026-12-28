@@ -6,6 +6,7 @@
 pub mod acque;
 pub mod caso;
 pub mod forma;
+pub mod piante;
 pub mod piazze;
 pub mod rete;
 pub mod strade;
