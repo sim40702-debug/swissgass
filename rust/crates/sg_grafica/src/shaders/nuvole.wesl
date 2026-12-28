@@ -36,8 +36,8 @@ fn densita(p: vec3<f32>, fine: bool) -> f32 {
     if c <= 0.02 { return 0.0; }
     let r = vec3(p.x + amb.nuvole.y, p.y, p.z + amb.nuvole.z);
     // torri: sbuffi larghi letti sempre alla stessa quota
-    let torre = textureSampleLevel(rumore3, camp, vec3(r.x / 5200.0, 0.31, r.z / 5200.0), 0.0).r * 0.65
-        + textureSampleLevel(rumore3, camp, vec3(r.x / 1900.0, 0.67, r.z / 1900.0), 0.0).r * 0.35;
+    let torre = textureSampleLevel(rumore3, camp, vec3(r.x / 5200.0, 0.31, r.z / 5200.0), 0.0).r * 0.78
+        + textureSampleLevel(rumore3, camp, vec3(r.x / 2100.0, 0.67, r.z / 2100.0), 0.5).r * 0.22;
     let cima = c * smoothstep(0.22, 0.85, torre + 0.12 * amb.nuvole.x) * 0.95 - 0.05;
     if cima + 0.22 < h { return 0.0; }
     var w = textureSampleLevel(rumore3, camp, r / 1500.0, 0.0).r - 0.5;

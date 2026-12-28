@@ -72,13 +72,18 @@ fn fragment(in: VertexOutput, @builtin(front_facing) davanti: bool) -> @location
     }
     let neve = quanta_neve(mm, s.ng, y) * aperto;
     if neve > 0.01 {
-        // calpestata: a macchie si vede sotto
+        // calpestata: i sassi più alti affiorano con bordi netti, la neve resta nei giunti e negli angoli tranquilli
         let r = rumore4_livello(mm / 9.7, 0.0);
-        let q = satura(neve * 1.35 - 0.12 + (r.y - 0.5) * 0.6 * (1.4 - neve) + (r.z - 0.5) * 0.25 - m.altezza * 0.15);
-        s.colore = mix(s.colore, vec3(0.80, 0.83, 0.88) * mix(0.86, 1.0, r.x), q);
-        s.ruvido = mix(s.ruvido, 0.75, q);
+        let g = rumore4_livello(mm / 1.3, 0.0);
+        let passi = rumore4_livello(mm / 0.42 + r.xy * 0.4, 0.0);
+        let quanta = neve * 1.5 - 0.25 + (r.y - 0.5) * 1.1 + (g.x - 0.5) * 0.45 + (passi.y - 0.5) * 0.25 - m.altezza * 0.35;
+        let q = smoothstep(0.18, 0.42, quanta);
+        // dove è sottile è bagnata e grigia, dove è alta è bianca
+        let alta = smoothstep(0.35, 0.95, quanta);
+        s.colore = mix(s.colore * mix(1.0, 0.55, neve), mix(vec3(0.50, 0.53, 0.58), vec3(0.88, 0.90, 0.93), alta) * mix(0.92, 1.0, passi.x), q);
+        s.ruvido = mix(mix(s.ruvido, 0.35, neve * 0.7), mix(0.45, 0.8, alta), q);
         s.vernice *= 1.0 - q;
-        s.n = normalize(mix(s.n, s.ng + vec3(r.y - 0.5, 0.0, r.z - 0.5) * 0.25, q));
+        s.n = normalize(mix(s.n, s.ng + vec3(passi.x - 0.5, 0.0, passi.y - 0.5) * 0.55 + vec3(g.y - 0.5, 0.0, g.z - 0.5) * 0.35, q));
     }
     if in.uv_b.y >= 10.0 {
         // si accende con i lampioni: il parametro dice quante centinaia di cd/m2
