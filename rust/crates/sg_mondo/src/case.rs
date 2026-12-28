@@ -58,6 +58,8 @@ struct Gruppo {
 pub struct Case {
     gruppi: HashMap<Chiave, Gruppo>,
     mancanti: Option<usize>,
+    /// [`Magazzino::confini`] all'ultimo giro.
+    confini: u32,
     nevica: bool,
     /// Vetrine arrivate e non ancora nella mappa della luce a terra.
     luci_nuove: bool,
@@ -212,6 +214,19 @@ fn aggiorna(
     case.scala = (f64::from(regole.case) / PASSO_SCALA)
         .round()
         .clamp(1.0, 200.0) as u32;
+    // una regione aggiunta adesso: le sagome lontane a cavallo del vecchio bordo sono incomplete
+    if case.confini != mag.confini() {
+        case.confini = mag.confini();
+        case.gruppi.retain(|k, g| {
+            if k.0 < 3 {
+                return true;
+            }
+            for e in [g.muri, g.vetri, g.bianco].into_iter().flatten() {
+                commands.entity(e).despawn();
+            }
+            false
+        });
+    }
     // 1. lavori finiti
     let (mut finiti, mut in_corso) = (0, 0);
     for (k, g) in &mut case.gruppi {

@@ -25,6 +25,8 @@ struct Pronta {
 /// L'acqua di una regione.
 #[derive(Default)]
 struct Bacino {
+    /// [`Magazzino::confini`] con cui si è tagliata.
+    confini: u32,
     lavoro: Option<Task<Vec<Pronta>>>,
     entita: Vec<Entity>,
     /// Fiumi: visibili solo entro qualche chilometro.
@@ -195,14 +197,18 @@ fn aggiorna(
         }
         resta
     });
+    let confini = mag.confini();
     for r in vive.iter() {
-        acque.regioni.entry(r.numero).or_insert_with(|| {
-            let (m, r) = (mag.clone(), r.clone());
-            Bacino {
-                lavoro: Some(AsyncComputeTaskPool::get().spawn(async move { prepara(&m, &r) })),
-                ..default()
-            }
+        let b = acque.regioni.entry(r.numero).or_insert_with(|| Bacino {
+            confini: confini.wrapping_sub(1),
+            ..default()
         });
+        // regione nuova, o una vicina appena aggiunta si prende una parte: l'acqua di prima resta finché non c'è l'altra
+        if b.confini != confini && b.lavoro.is_none() && b.resto.is_empty() {
+            b.confini = confini;
+            let (m, r) = (mag.clone(), r.clone());
+            b.lavoro = Some(AsyncComputeTaskPool::get().spawn(async move { prepara(&m, &r) }));
+        }
     }
     // al caricamento iniziale e nelle fotografie se ne possono mettere di più
     let mut posti = PER_FOTOGRAMMA.max(raggi.per_fotogramma);
@@ -212,6 +218,14 @@ fn aggiorna(
         {
             b.resto = v;
             b.lavoro = None;
+            if !b.entita.is_empty() {
+                // si scambia tutta insieme: metà vecchia e metà nuova si vedrebbero una sull'altra
+                b.fiumi.clear();
+                for e in b.entita.drain(..) {
+                    commands.entity(e).despawn();
+                }
+                posti = usize::MAX;
+            }
         }
         let quanti = posti.min(b.resto.len());
         posti -= quanti;
