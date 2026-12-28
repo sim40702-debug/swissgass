@@ -81,6 +81,11 @@ pub enum FormaTetto {
 pub struct Stile {
     pub famiglia: Famiglia,
     pub muro: Vernice,
+    /// Colore voluto del muro (lineare).
+    pub tinta_muro: [f32; 3],
+    /// Pannelli tra le finestre e colore dell'ultimo piano, nelle case moderne.
+    pub pannelli: Option<Vernice>,
+    pub attico: Option<Vernice>,
     /// Piano terra diverso (bugnato, sasso, altro colore).
     pub terra: Option<Vernice>,
     pub zoccolo: Vernice,
@@ -218,7 +223,7 @@ const OSCURI_VARI: [u32; 8] = [
 ];
 
 /// Tinte dei fronti con il portico, alternate come attorno a Piazza Grande (plausibili, non rilevate casa per casa).
-const TINTE_PIAZZA: [u32; 8] = [
+pub const TINTE_PIAZZA: [u32; 8] = [
     0xf0d38e, 0xe9b7a0, 0xf4efe2, 0xc9d8dc, 0xe6c27a, 0xf2ddc0, 0xd9a688, 0xdfe2c8,
 ];
 
@@ -287,6 +292,9 @@ impl Stile {
         let mut s = Self {
             famiglia,
             muro,
+            tinta_muro: colore,
+            pannelli: None,
+            attico: None,
             terra: None,
             zoccolo: {
                 let v = match c.intero(3) {
@@ -518,6 +526,36 @@ impl Stile {
                 s.negozi = i.zona == 3 || i.zona == 2;
                 s.disordine = 0.05;
                 s.marcapiano = c.capita(0.35);
+                // cinque modi di comporre: pannelli tra le finestre, attico e piano terra di un altro colore
+                let accento = *c.scegli(&[
+                    0x9c5a3c, 0x6f7f86, 0xb99a62, 0x7c6a58, 0x8a9a84, 0x4f5a62, 0xc4b49a,
+                ]);
+                let intonaco = |k: f32| {
+                    Vernice::nuova(Strato::IntonacoLiscio)
+                        .colore(varia(accento, 0.0, 0.0, k))
+                        .modo(Modo::Muro)
+                        .seme(seme)
+                        .extra([80, 0, 0, 0])
+                };
+                match c.intero(5) {
+                    0 => s.pannelli = Some(intonaco(0.0)),
+                    1 => {
+                        s.pannelli = Some(
+                            Vernice::nuova(Strato::Cemento).colore(varia(0x9a968c, 0.0, 0.0, 0.0)),
+                        );
+                        s.attico = Some(intonaco(0.05));
+                    }
+                    2 => s.attico = Some(intonaco(0.0)),
+                    3 => {
+                        s.terra = Some(
+                            Vernice::nuova(Strato::Mattoni)
+                                .modo(Modo::Muro)
+                                .seme(seme)
+                                .extra([80, 0, 0, 0]),
+                        )
+                    }
+                    _ => s.terra = Some(intonaco(-0.08)),
+                }
             }
             Famiglia::Uffici => {
                 let t = *c.scegli(&[0xd3d8da, 0xe3e1d8, 0xb9bfc2, 0xe8e6e0, 0xa8a49a]);

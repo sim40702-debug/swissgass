@@ -5,7 +5,7 @@
 //! swissgass --benchmark                       giro di Locarno misurato, poi si chiude
 //! swissgass --misura                          quanto costa ogni effetto su questa scheda video, poi si chiude
 //! swissgass --foto CARTELLA [ID,ID…] [--misura 960x540] [--scala 0.67] [--attesa 24]
-//!                 [--profilo bassa|media|ultra_portatile|alta|ultra] [--senza effetto,effetto]
+//!                 [--profilo bassa|media|ultra_portatile|alta|ultra] [--senza effetto,effetto] [--veicolo driftgt]
 //!                 [--strumenti]
 //! swissgass --schermate CARTELLA [NOME,NOME…] [--misura 1920x1080] [--sfondo FILE.png]
 //!                                             fotografa menu, mappe e strumenti senza caricare il mondo 3D
@@ -53,6 +53,9 @@ fn main() -> anyhow::Result<()> {
             Some(p) => Some(Profilo::da_chiave(&p).with_context(|| format!("profilo sconosciuto: {p}"))?),
             None => Some(Profilo::Alta),
         };
+        if let Some(v) = dopo("--veicolo") {
+            scelte.partita.veicolo = v;
+        }
         for nome in dopo("--senza").iter().flat_map(|e| e.split(',')) {
             let e: Effetto = serde_json::from_value(nome.into()).with_context(|| format!("effetto sconosciuto: {nome}"))?;
             scelte.grafica.imposta(e, false);

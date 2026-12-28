@@ -53,6 +53,7 @@ fn solleva(
     suolo: Res<SuoloVivo>,
     amb: Res<Ambiente>,
     fiammata: Res<Fiammata>,
+    modello: Res<crate::modello::Modello>,
     mut p: ResMut<Particelle>,
     mut segni: ResMut<Segni>,
     mut r: Local<Resti>,
@@ -242,14 +243,14 @@ fn solleva(
         }
     }
     // fiammata allo scarico
-    if fiammata.0 && !auto {
+    if fiammata.0 {
         r.fiamma += dt * 90.0;
         while r.fiamma >= 1.0 {
             r.fiamma -= 1.0;
-            let s = if r.caso() < 0.5 { -1.0 } else { 1.0 };
-            // uscite degli scarichi della SM 450 (sm450.json)
-            let bocca = giro * Vec3::new(0.158 * s, 0.85, 0.93);
-            let dir = giro * Vec3::new(0.0, 0.35, 0.94);
+            let scarichi = &modello.0.scarichi;
+            let Some(s) = scarichi.get((r.caso() * scarichi.len() as f32) as usize) else { continue };
+            let bocca = giro * Vec3::from(s.uscita);
+            let dir = giro * Vec3::from(s.direzione);
             p.nasci(Particella {
                 genere: Genere::Fiamma,
                 posto: qui + (bocca + dir * 0.05).as_dvec3(),

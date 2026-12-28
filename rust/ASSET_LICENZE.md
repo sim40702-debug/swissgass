@@ -29,7 +29,7 @@ Preparati da `strumenti/sg_materiali`: ridotti a 1024 punti, colore medio e cont
 | `lamiera` | Box Profile Metal Sheet (`box_profile_metal_sheet`) | Amal Kumar | https://polyhaven.com/a/box_profile_metal_sheet | CC0 |
 | `legno` | Weathered Planks (`weathered_planks`) | Dario Barresi, Dimitrios Savva | https://polyhaven.com/a/weathered_planks | CC0 |
 | `legno_verniciato` | Weathered Planks (`weathered_planks`) | Dario Barresi, Dimitrios Savva | https://polyhaven.com/a/weathered_planks | CC0 |
-| `metallo` | Metal Plate (`metal_plate`) | Rob Tuytel | https://polyhaven.com/a/metal_plate | CC0 |
+| `metallo` | Blue Metal Plate (`blue_metal_plate`) | Rob Tuytel | https://polyhaven.com/a/blue_metal_plate | CC0 |
 | `ghiaia` | Floor Pebbles 01 (`floor_pebbles_01`) | Rob Tuytel | https://polyhaven.com/a/floor_pebbles_01 | CC0 |
 | `massicciata` | Gray Rocks (`gray_rocks`) | Dimitrios Savva | https://polyhaven.com/a/gray_rocks | CC0 |
 | `terra` | Brown Mud Dry (`brown_mud_dry`) | Rob Tuytel | https://polyhaven.com/a/brown_mud_dry | CC0 |
@@ -49,6 +49,15 @@ Preparati da `strumenti/sg_materiali`: ridotti a 1024 punti, colore medio e cont
 | `tronco_palma` | Palm Tree Bark (`palm_tree_bark`) | Dimitrios Savva, Rico Cilliers | https://polyhaven.com/a/palm_tree_bark | CC0 |
 | `tessuto` | Rough Linen (`rough_linen`) | colormass, Rico Cilliers | https://polyhaven.com/a/rough_linen | CC0 |
 <!-- fine materiali -->
+
+## Caratteri per le insegne dei negozi
+
+In `crates/sg_grafica/caratteri/`, file originali non modificati, licenza SIL Open Font License 1.1 (non CC0).
+
+| File | Carattere | Autori |
+|---|---|---|
+| `InterDisplay-Bold.otf` | Inter Display Bold | The Inter Project Authors, https://github.com/rsms/inter |
+| `LiberationSerif-Bold.ttf` | Liberation Serif Bold | Red Hat e Google, https://github.com/liberationfonts/liberation-fonts |
 
 <!-- natura -->
 ## Natura (nessuna risorsa esterna)

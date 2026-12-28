@@ -102,6 +102,13 @@ fn luce_a_terra(p: vec2<f32>) -> vec3<f32> {
     return textureSampleLevel(mappa_luci, fermo, uv, i32(amb.strati.x), 0.0).rgb * 40.0;
 }
 
+/// Luce delle vetrine a terra (lux) nel punto.
+fn luce_negozi(p: vec2<f32>) -> f32 {
+    let uv = (p - amb.vicina.xy) * amb.vicina.z;
+    if any(uv < vec2(0.0)) || any(uv > vec2(1.0)) { return 0.0; }
+    return textureSampleLevel(mappa_luci, fermo, uv, i32(amb.strati.x), 0.0).a * 80.0;
+}
+
 /// Lontano (24 m): x = quota d'ombra dei monti, y = cielo visibile, z = quota del terreno, w = sole attorno.
 fn leggi_lontana(p: vec2<f32>) -> vec4<f32> {
     let uv = (p - amb.lontana.xy) * amb.lontana.z;

@@ -292,6 +292,12 @@ impl Guscio {
             self.vertice(*q, nn, Vec2::new(q.dot(u), q.dot(giu)), v, 0.0, ao);
         }
         for [a, b, c] in tri {
+            // un contorno che si accavalla può dare triangoli rovesciati: si raddrizzano, meglio che un buco
+            let (b, c) = if (pianta[b] - pianta[a]).perp_dot(pianta[c] - pianta[a]) > 0.0 {
+                (c, b)
+            } else {
+                (b, c)
+            };
             let (a, b, c) = (base + a as u32, base + b as u32, base + c as u32);
             if su {
                 self.indici.extend_from_slice(&[a, b, c]);

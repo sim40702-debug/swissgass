@@ -103,6 +103,7 @@ pub struct Rullino {
     cartella: PathBuf,
     misura: UVec2,
     attesa: u32,
+    veicolo: sg_fisica::IdVeicolo,
     attuale: usize,
     contati: u32,
     in_corso: bool,
@@ -145,6 +146,7 @@ impl Rullino {
             cartella: o.cartella.clone(),
             misura: o.misura,
             attesa: o.attesa,
+            veicolo: sg_fisica::IdVeicolo::da_sigla(&o.scelte.partita.veicolo).unwrap_or(sg_fisica::IdVeicolo::Sm450),
             attuale: 0,
             contati: 0,
             in_corso: false,
@@ -237,11 +239,20 @@ pub fn gira(
         amb.realistico = !s.meteo.starts_with("neve");
         guida.attiva = false;
         // ogni foto comincia con una moto intera: niente ferite della scena di prima
-        guida.sim = sg_fisica::Simulatore::new(sg_fisica::IdVeicolo::Sm450, 1);
-        let Some(q) = metti_su_strada(&mut guida, &mut suolo, &mag, s.x, s.z) else {
-            error!("{}: nessuna strada vicina", s.id);
-            r.attuale += 1;
-            return;
+        guida.sim = sg_fisica::Simulatore::new(r.veicolo, 1);
+        let trovata = metti_su_strada(&mut guida, &mut suolo, &mag, s.x, s.z);
+        let q = match trovata {
+            Some(q) => q,
+            // senza dati si fotografa solo il cielo: serve a regolare nuvole e luce in pochi secondi
+            None if mag.regioni().is_empty() => sg_fisica::PuntoStrada {
+                posizione: [s.x, 205.0, s.z],
+                direzione: [0.0, -1.0],
+            },
+            None => {
+                error!("{}: nessuna strada vicina", s.id);
+                r.attuale += 1;
+                return;
+            }
         };
         let m = DVec3::from(q.posizione);
         let ang = guida.sim.veicolo().angolo;

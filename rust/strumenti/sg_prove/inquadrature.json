@@ -478,17 +478,36 @@
   },
   {
    "id": "chiesa",
-   "nome": "Chiesa vicino alla strada",
-   "x": 0,
-   "z": 0,
+   "nome": "Sant'Antonio e la Città Vecchia dall'alto",
+   "x": 770,
+   "z": -100,
    "ora": 11,
    "meteo": "sereno",
    "cam": {
-    "dist": 8,
-    "alt": 2.2,
-    "ang": 0,
-    "guardaAvanti": 18,
-    "guardaAlt": 3
+    "assoluto": true,
+    "dx": -78,
+    "dy": 26,
+    "dz": 125,
+    "gx": -118,
+    "gy": 12,
+    "gz": 83
+   }
+  },
+  {
+   "id": "vetrina_vicina",
+   "nome": "Vetrine in Piazza Grande da vicino",
+   "x": 804,
+   "z": -18,
+   "ora": 14,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 19,
+    "dy": 1.7,
+    "dz": -2,
+    "gx": 22,
+    "gy": 2.0,
+    "gz": 10
    }
   },
   {
@@ -661,6 +680,74 @@
      551,
      -1102
     ]
+   }
+  },
+  {
+   "id": "cielo_giorno",
+   "nome": "Solo cielo, pomeriggio",
+   "x": 1247,
+   "z": 70,
+   "ora": 15,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 0,
+    "dy": 4,
+    "dz": 0,
+    "gx": -40,
+    "gy": 24,
+    "gz": -60
+   }
+  },
+  {
+   "id": "cielo_variabile",
+   "nome": "Solo cielo, variabile",
+   "x": 1247,
+   "z": 70,
+   "ora": 11,
+   "meteo": "variabile",
+   "cam": {
+    "assoluto": true,
+    "dx": 0,
+    "dy": 4,
+    "dz": 0,
+    "gx": 40,
+    "gy": 20,
+    "gz": 60
+   }
+  },
+  {
+   "id": "cielo_sera",
+   "nome": "Solo cielo, tramonto",
+   "x": 1247,
+   "z": 70,
+   "ora": 18.5,
+   "meteo": "variabile",
+   "cam": {
+    "assoluto": true,
+    "dx": 0,
+    "dy": 4,
+    "dz": 0,
+    "gx": -60,
+    "gy": 14,
+    "gz": 10
+   }
+  },
+  {
+   "id": "cielo_notte",
+   "nome": "Solo cielo, notte",
+   "x": 1247,
+   "z": 70,
+   "ora": 23,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 0,
+    "dy": 4,
+    "dz": 0,
+    "gx": -40,
+    "gy": 30,
+    "gz": -60
    }
   }
  ]
