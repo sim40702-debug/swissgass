@@ -60,6 +60,13 @@ fn premuti(
             .unwrap_or(TAPPE[0]);
         scelte.0.partita.ora = dopo;
     }
+    if appena(Azione::Meteo) {
+        // in tondo tra quelli scelti a mano: «Automatico» sta solo nelle impostazioni
+        let v = sg_ui::voci::Voce::Meteo;
+        let quanti = sg_grafica::ambiente::Meteo::TUTTI.len() - 1;
+        let dopo = (v.leggi(&scelte.0) as usize + 1) % quanti;
+        v.scrivi(&mut scelte.0, dopo as f32);
+    }
 }
 
 pub struct TastiPlugin;

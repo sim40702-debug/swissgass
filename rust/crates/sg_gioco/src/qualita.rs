@@ -34,9 +34,14 @@ pub struct CieloSubito(pub bool);
 #[derive(Resource, Default)]
 pub struct QualitaFoto(pub bool);
 
+/// Una mappa a tutto schermo copre la scena: disegnarla sarebbe lavoro buttato.
+fn in_mappa(s: &sg_ui::Schermo) -> bool {
+    matches!(s.pagina(), sg_ui::Pagina::Mappa | sg_ui::Pagina::Cantone)
+}
+
 fn applica(
     scelte: Res<Scelte>,
-    foto: Res<QualitaFoto>,
+    (foto, schermo): (Res<QualitaFoto>, Option<Res<sg_ui::Schermo>>),
     mut commands: Commands,
     mut regole: ResMut<Regole>,
     mut nuvole: ResMut<Nuvole>,
@@ -50,6 +55,9 @@ fn applica(
     let mut nuove = Regole::di(&scelte.0.grafica);
     if foto.0 {
         nuove = nuove.per_foto(&scelte.0.grafica);
+    }
+    if schermo.is_some_and(|s| in_mappa(&s)) {
+        nuove = nuove.coperta();
     }
     let prima = !scelte.is_changed() && *regole == nuove;
     if prima {
@@ -254,20 +262,21 @@ fn dinamica(
     regole: Res<Regole>,
     prova: Res<Prova>,
     carico: Option<Res<sg_ui::Avanzamento>>,
-    foto: Res<QualitaFoto>,
+    (foto, schermo): (Res<QualitaFoto>, Option<Res<sg_ui::Schermo>>),
     mut d: ResMut<Dinamica>,
     mut occhi: Query<(&mut Temporale, &Camera)>,
 ) {
     if prova.0 {
         return;
     }
-    if carico.is_some_and(|c| !c.finito) {
-        // la scena è coperta dal caricamento: si disegna piccolissima e il mondo arriva prima
+    if carico.is_some_and(|c| !c.finito) || schermo.is_some_and(|s| in_mappa(&s)) {
+        // la scena è coperta dal caricamento o da una mappa: si disegna piccolissima
         for (mut t, _) in &mut occhi {
             if t.scala != 0.1 {
                 t.scala = 0.1;
             }
         }
+        d.media = 0.0;
         return;
     }
     if foto.0 {

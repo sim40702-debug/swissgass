@@ -66,7 +66,8 @@ fn visibilita(p: vec3<f32>, ng: vec3<f32>, pixel: vec4<f32>, sole_serve: bool) -
     r.sole = 0.0;
     if sole_serve {
         // monti: ombra larga con penombra
-        r.sole = smoothstep(l.x - 6.0, l.x + 14.0, y + 4.0);
+        let lontane = amb.luogo.z < 0.5;
+        r.sole = select(1.0, smoothstep(l.x - 6.0, l.x + 14.0, y + 4.0), lontane);
         if r.sole > 0.0 {
             r.sole *= ombra_nuvole(p);
             let n_cascate = vb::lights.directional_lights[0].num_cascades;
@@ -76,7 +77,9 @@ fn visibilita(p: vec3<f32>, ng: vec3<f32>, pixel: vec4<f32>, sole_serve: bool) -
             if f < 1.0 && n_cascate > 0u {
                 ombra = fetch_directional_shadow(0u, vec4(p, 1.0), ng, -vista, pixel.xy);
             }
-            if f > 0.0 {
+            if f > 0.0 && !lontane {
+                ombra = mix(ombra, 1.0, f);
+            } else if f > 0.0 {
                 let larga = smoothstep(v.x - 0.6, v.x + 1.4, y + 0.6);
                 ombra = mix(ombra, larga, f);
             }

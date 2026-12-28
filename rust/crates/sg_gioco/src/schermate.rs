@@ -46,6 +46,8 @@ struct Banco<'a> {
     i: &'a mut Impostazioni,
     avvisi: &'a mut Avvisi,
     foto: &'a mut sg_ui::StatoFoto,
+    carico: &'a mut Avanzamento,
+    novita: &'a mut sg_ui::Aggiornamento,
     /// Gesti da fare sulla mappa quando è aperta.
     poi: Vec<Poi>,
 }
@@ -113,6 +115,22 @@ fn prove() -> Vec<Prova> {
             caduta(b, "Sei finito contro un edificio", 97.0, Gravita::Morto)
         }),
         p("caricamento", P::Caricamento, niente),
+        p("caricamento_errore", P::Caricamento, |b| {
+            b.carico.errore = Some(
+                "Mancano i dati del mondo. Scarica di nuovo il gioco e installalo da capo: le tue impostazioni restano.".into(),
+            );
+        }),
+        p("aggiornamenti", P::Aggiornamenti, |b| {
+            *b.novita = sg_ui::Aggiornamento::Nuova {
+                versione: "0.20.0".into(),
+                note: "Novità\nTreni sulla linea del Gottardo\nPiù paesi con il loro cartello".into(),
+                megabyte: 412,
+                a_mano: String::new(),
+            };
+        }),
+        p("aggiornamenti_niente", P::Aggiornamenti, |b| {
+            *b.novita = sg_ui::Aggiornamento::Niente("Non ci sono ancora versioni pubblicate di questo gioco.".into());
+        }),
         p("menu", P::Menu, niente),
         p("grafica", P::Impostazioni(Scheda::Grafica), niente),
         p("suono", P::Impostazioni(Scheda::Suono), niente),
@@ -280,7 +298,7 @@ fn gira(
         ResMut<Avvisi>,
         ResMut<sg_ui::StatoFoto>,
     ),
-    mut a: ResMut<Avanzamento>,
+    (mut a, mut novita): (ResMut<Avanzamento>, ResMut<sg_ui::Aggiornamento>),
     carte: Res<Carte>,
     mut esci: MessageWriter<AppExit>,
 ) {
@@ -306,12 +324,16 @@ fn gira(
             parte: 0.63,
             testo: "Costruisco strade, case e monti".into(),
             finito: false,
+            secondi: 12.0,
+            errore: None,
         };
         let mut b = Banco {
             s: &mut s,
             i: &mut scelte.0,
             avvisi: &mut avvisi,
             foto: &mut foto,
+            carico: &mut a,
+            novita: &mut novita,
             poi: Vec::new(),
         };
         prepara(&mut b);
@@ -640,6 +662,7 @@ mod prove {
             Pagina::Foto,
             Pagina::Comandi,
             Pagina::Attribuzioni,
+            Pagina::Aggiornamenti,
         ] {
             p.preme(B::Start);
             assert_eq!(p.pagina(), Pagina::Menu);

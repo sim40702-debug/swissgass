@@ -462,7 +462,7 @@ pub struct AmbienteGpu {
     /// Regole di qualità: x campioni dell'occlusione, y passi dell'ombra di contatto, z passi dei riflessi sullo
     /// schermo, w stanze dietro i vetri (0 o 1).
     pub regole: Vec4,
-    /// x dentro una galleria 0-1, y ora del giorno 0-24 (orologi), zw liberi.
+    /// x dentro una galleria 0-1, y ora del giorno 0-24 (orologi), z = 1 senza ombre dei monti e lontane, w libero.
     pub luogo: Vec4,
 }
 

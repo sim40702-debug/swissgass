@@ -8,6 +8,7 @@ pub mod comune;
 pub mod dietro;
 pub mod effetti;
 pub mod finale;
+pub mod look;
 pub mod foschia;
 pub mod fuoco;
 pub mod libreria;

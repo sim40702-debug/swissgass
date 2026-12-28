@@ -148,7 +148,7 @@ impl Default for Grafica {
             scala: Scala::Dinamica,
             limite_fps: 0,
             sincronia: true,
-            schermo_intero: true,
+            schermo_intero: false,
             luminosita: 0.0,
         }
     }

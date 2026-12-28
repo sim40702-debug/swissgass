@@ -22,6 +22,7 @@ pub enum Azione {
     Foto,
     Comandi,
     Ora,
+    Meteo,
     Muto,
     Diagnosi,
     SchermoIntero,
@@ -30,7 +31,7 @@ pub enum Azione {
 use KeyCode as K;
 
 impl Azione {
-    pub const TUTTE: [Self; 19] = [
+    pub const TUTTE: [Self; 20] = [
         Self::Gas,
         Self::Freno,
         Self::Sinistra,
@@ -47,6 +48,7 @@ impl Azione {
         Self::Foto,
         Self::Comandi,
         Self::Ora,
+        Self::Meteo,
         Self::Muto,
         Self::Diagnosi,
         Self::SchermoIntero,
@@ -73,6 +75,7 @@ impl Azione {
             Self::Foto => "foto",
             Self::Comandi => "comandi",
             Self::Ora => "ora",
+            Self::Meteo => "meteo",
             Self::Muto => "muto",
             Self::Diagnosi => "diagnosi",
             Self::SchermoIntero => "schermo_intero",
@@ -96,6 +99,7 @@ impl Azione {
             Self::Foto => "Modalità foto",
             Self::Comandi => "Elenco dei comandi",
             Self::Ora => "Cambia ora del giorno",
+            Self::Meteo => "Cambia meteo",
             Self::Muto => "Suono sì / no",
             Self::Diagnosi => "FPS e tempi",
             Self::SchermoIntero => "Schermo intero",
@@ -121,6 +125,7 @@ impl Azione {
             Self::Foto => "Ferma il gioco e gira libero con la macchina fotografica.",
             Self::Comandi => "Questo elenco, mentre guidi.",
             Self::Ora => "Mattina, mezzogiorno, tramonto, notte.",
+            Self::Meteo => "Sereno, nuvole, nebbia, pioggia, neve.",
             Self::Muto => "Spegne e riaccende tutti i suoni.",
             Self::Diagnosi => "Mostra la velocità del gioco e della scheda video.",
             Self::SchermoIntero => "Passa dalla finestra allo schermo intero.",
@@ -147,6 +152,7 @@ impl Azione {
             Self::Foto => uno(K::KeyV),
             Self::Comandi => uno(K::KeyH),
             Self::Ora => uno(K::KeyT),
+            Self::Meteo => uno(K::KeyB),
             Self::Muto => uno(K::KeyM),
             Self::Diagnosi => uno(K::KeyF),
             Self::SchermoIntero => uno(K::F11),

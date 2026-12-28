@@ -52,7 +52,11 @@ fn racconta(
     scelte: Res<Scelte>,
     vista: Res<Vista>,
     amb: Res<Ambiente>,
-    (pausa, vita): (Res<Pausa>, Res<crate::vita::TrafficoVivo>),
+    (pausa, vita, bench): (
+        Res<Pausa>,
+        Res<crate::vita::TrafficoVivo>,
+        Res<crate::benchmark::Benchmark>,
+    ),
     mut suonini: MessageReader<sg_ui::Suonino>,
     mut fiammata: ResMut<Fiammata>,
     suono: Option<NonSendMut<Suono>>,
@@ -91,7 +95,8 @@ fn racconta(
     stato.vento = amb.vento;
     stato.bagnato = amb.bagnato;
     crate::vita::voci::racconta(&vita, &amb, &guida, stato);
-    stato.pausa = pausa.0;
+    // durante la misura silenzio: anche il suono costa
+    stato.pausa = pausa.0 || bench.in_corso();
     let s = &scelte.0.suono;
     audio.imposta_volumi(Volumi {
         generale: s.generale,

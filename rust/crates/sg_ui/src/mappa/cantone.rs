@@ -10,7 +10,7 @@ use crate::pagine::Attrezzi;
 use crate::tema::Peso;
 use bevy::prelude::{Commands, Vec2};
 use serde::Deserialize;
-use sg_dati::coord::da_lv95;
+use sg_dati::coord::{IdTassello, da_lv95};
 use sg_dati::formato::Orizzonte;
 use sg_mondo::Magazzino;
 use std::path::Path as Cartella;
@@ -627,10 +627,10 @@ impl Carta for Cantone {
         }
         righe.push(format!("LV95: {}", super::testo_lv95(x, z)));
         let in_ticino = dentro(&self.confine, x as f32, z as f32);
-        let pronta = in_ticino && self.mag.regione_qui(x, z).is_some();
+        let pronta = in_ticino && self.mag.esiste(IdTassello::che_contiene(x, z));
         let nota = match (in_ticino, pronta) {
             (false, _) => "Fuori dal Canton Ticino.",
-            (true, false) => "Questa regione non è ancora su questo computer.",
+            (true, false) => "Questa regione non è su questo computer.",
             (true, true) => "",
         };
         SchedaPunto {

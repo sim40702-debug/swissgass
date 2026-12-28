@@ -42,7 +42,7 @@ impl Scheda {
             Self::Grafica => "Grafica",
             Self::Suono => "Suono",
             Self::Telecamera => "Telecamera",
-            Self::Meteo => "Meteo e ora",
+            Self::Meteo => "Meteo, ora, traffico",
             Self::Schermo => "Strumenti e mappa",
             Self::Tasti => "Comandi",
         }
@@ -63,6 +63,8 @@ pub enum Pagina {
     Foto,
     Comandi,
     Attribuzioni,
+    /// Cerca, scarica e installa la versione nuova.
+    Aggiornamenti,
     /// Risultato del benchmark.
     Esito,
 }
@@ -153,6 +155,10 @@ pub struct Avanzamento {
     pub parte: f32,
     pub testo: String,
     pub finito: bool,
+    /// Da quanti secondi si carica.
+    pub secondi: f32,
+    /// Qualcosa non va e bisogna dirlo a chi gioca: in rosso, con parole semplici.
+    pub errore: Option<String>,
 }
 
 impl Default for Avanzamento {
@@ -161,6 +167,8 @@ impl Default for Avanzamento {
             parte: 0.0,
             testo: "Apro i dati del Ticino".into(),
             finito: false,
+            secondi: 0.0,
+            errore: None,
         }
     }
 }
@@ -180,6 +188,44 @@ pub struct Risultato {
     pub righe: Vec<RigaEsito>,
     /// Dove sta il file completo.
     pub file: String,
+    /// Il testo completo, da copiare.
+    pub testo: String,
+}
+
+/// A che punto sono gli aggiornamenti. Lo scrive il gioco.
+#[derive(Resource, Clone, Debug, Default, PartialEq)]
+pub enum Aggiornamento {
+    /// Non si è ancora cercato.
+    #[default]
+    Fermo,
+    Cerco,
+    /// Nessuna versione pubblicata, o nessuna più nuova di questa.
+    Niente(String),
+    Nuova {
+        versione: String,
+        note: String,
+        megabyte: u32,
+        /// Perché qui non si installa da sola; vuoto = si può.
+        a_mano: String,
+    },
+    /// Parti 0-100.
+    Scarico(u8),
+    /// Scaricata e controllata: si installa solo se chi gioca dice di sì.
+    Pronta(String),
+    Installo,
+    Errore(String),
+}
+
+impl Aggiornamento {
+    /// Da segnalare nel menu.
+    pub fn nota(&self) -> String {
+        match self {
+            Self::Nuova { versione, .. } => format!("c'è la {versione}"),
+            Self::Scarico(n) => format!("{n} %"),
+            Self::Pronta(_) => "da installare".into(),
+            _ => String::new(),
+        }
+    }
 }
 
 /// Quello che l'interfaccia chiede al gioco.
@@ -193,8 +239,13 @@ pub enum Richiesta {
     CambiaVeicolo(IdVeicolo),
     Benchmark,
     MisuraScheda,
-    /// Arriva solo se il gioco l'ha accesa in `pagine::Collegati`.
-    Aggiorna,
+    CercaAggiornamenti,
+    ScaricaAggiornamento,
+    InstallaAggiornamento,
+    /// Apre nel browser la pagina delle versioni.
+    PaginaVersioni,
+    /// Copia il risultato del benchmark negli appunti.
+    CopiaRisultato,
     /// Scatta la fotografia.
     Scatta,
     Esci,

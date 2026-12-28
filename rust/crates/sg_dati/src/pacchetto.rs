@@ -37,6 +37,18 @@ pub enum Errore {
     TasselloMancante(PathBuf),
 }
 
+impl Errore {
+    /// Nome del file che non va, da dire a chi gioca.
+    pub fn file(&self) -> Option<String> {
+        let (Self::Disco(f, _)
+        | Self::FirmaSbagliata(f)
+        | Self::Rovinato(f)
+        | Self::TasselloMancante(f)
+        | Self::Versione { file: f, .. }) = self;
+        f.file_name().map(|n| n.to_string_lossy().into_owned())
+    }
+}
+
 #[derive(bitcode::Encode, bitcode::Decode)]
 struct Indice {
     regione: (u64, u32, [u8; 32]),
