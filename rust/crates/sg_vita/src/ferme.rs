@@ -6,6 +6,7 @@ use glam::{DVec2, DVec3};
 use sg_dati::formato::TipoStrada;
 use sg_forme::arredo::posti::Luogo;
 use sg_forme::caso::Caso;
+use sg_forme::rete::Rete;
 use sg_forme::strade::{campiona_a, marciapiede_qui};
 use sg_dati::coord::IdTassello;
 
@@ -44,6 +45,34 @@ fn abitata(t: TipoStrada) -> f32 {
         TipoStrada::Terziaria => 0.22,
         _ => 0.0,
     }
+}
+
+/// Le auto nei posteggi della stazione: ci sono sempre, anche con il traffico spento.
+pub fn della_stazione(rete: &Rete) -> Vec<Ferma> {
+    let Some(st) = &rete.regione.stazione else { return Vec::new() };
+    // i colori dei dati (0-6): bianco, nero, grigio chiaro, rosso, blu, grigio scuro, bianco
+    const COLORI: [u8; 7] = [0, 1, 3, 7, 5, 2, 0];
+    let mut caso = Caso::nuovo(88);
+    st.auto
+        .iter()
+        .map(|t| {
+            let mezzo = [Mezzo::Utilitaria, Mezzo::Berlina, Mezzo::Familiare, Mezzo::Suv, Mezzo::Furgone][caso.pesato(&[30.0, 20.0, 18.0, 24.0, 6.0])];
+            let m = mezzo.misure();
+            let avanti = DVec2::new(t.avanti[0], t.avanti[1]).normalize_or(DVec2::X);
+            let p = DVec2::new(t.centro[0], t.centro[2]) + avanti * (m.lungo / 2.0 - m.sbalzo - m.passo / 2.0);
+            let y = rete.quota_piazza(t.centro[0], t.centro[2], 204.5).unwrap_or(204.5);
+            Ferma {
+                mezzo,
+                colore: COLORI[t.variante.max(0) as usize % 7],
+                caso: caso.intero(16) as u8,
+                posa: Posa {
+                    p: DVec3::new(p.x, y + 0.01, p.y),
+                    angolo: (-avanti.x).atan2(-avanti.y),
+                    ..Posa::default()
+                },
+            }
+        })
+        .collect()
 }
 
 /// Le auto ferme di un tassello. `ingombri`: oggetti già posati (centro, raggio).

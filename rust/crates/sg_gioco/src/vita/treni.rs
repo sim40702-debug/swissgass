@@ -45,6 +45,7 @@ fn disegna(
     mut pose: Query<(&mut Transform, &mut CellCoord)>,
 ) {
     let Some(mat) = mat else { return };
+    let _conta = super::tempi::conta();
     let vicini = vivo.treni.iter().any(|t| t.distanza_da(glam::DVec3::from_array(inq.occhio.to_array())) < f64::from(VISTA * regole.case));
     if !vicini {
         for c in vive.drain(..).flatten() {

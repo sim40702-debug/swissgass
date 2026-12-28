@@ -36,6 +36,7 @@ struct Parti {
     display: Vec<Handle<Carrozzeria>>,
     retro: Vec<Handle<Carrozzeria>>,
     pronta: bool,
+    senza_testa: bool,
     /// Movimento morbido del corpo del pilota.
     corpo: Corpo,
 }
@@ -352,6 +353,9 @@ fn muovi(
         c.set_if_neq(cella);
         *t = Transform::from_translation(s - g * bacino).with_rotation(g);
     }
+    // dal casco si vedono braccia, mani e gambe: sparisce solo la testa, ridotta a un punto dentro il collo
+    let casco = *vista == Vista::Casco && inq.segue && !volo;
+    parti.senza_testa = casco;
     if !volo {
         posa_pilota(parti, &mut pose, &corpo, sterzo, if auto { 0.0 } else { piega }, &modello.0);
     }
@@ -360,10 +364,9 @@ fn muovi(
     let d = inq.occhio.distance(DVec3::from(posa.posizione)) as f32;
     let [l0, l1] = modello.0.distanze_lod;
     let livello = if d < l0 { 0 } else if d < l1 { 1 } else { 2 };
-    let casco = *vista == Vista::Casco && inq.segue && !volo;
-    for (l, pil, e) in &parti.livelli {
+    for (l, _, e) in &parti.livelli {
         if let Ok(mut x) = vis.get_mut(*e) {
-            let si = *l == livello && !(*pil && casco);
+            let si = *l == livello;
             x.set_if_neq(if si { Visibility::Inherited } else { Visibility::Hidden });
         }
     }
@@ -420,7 +423,7 @@ fn posa_pilota(parti: &Parti, pose: &mut Query<&mut Transform, Without<Occhio>>,
             let spalla = Vec3::from((gc * br.locale.compute_affine()).translation);
             let mano = gira(Vec3::from(ma.riposo.translation));
             // gomiti larghi, da supermotard
-            let (r1, r2) = due_ossa(br, av, ma, spalla, mano, Vec3::new(segno * 1.0, 0.25, 0.25));
+            let (r1, r2) = due_ossa(br, av, ma, spalla, mano, Vec3::new(segno * 0.8, -0.05, 0.35));
             let a1 = Affine3A::from_rotation_translation(r1, spalla);
             let gomito = Vec3::from((a1 * av.locale.compute_affine()).translation);
             nuove.insert(kb, a1);
@@ -448,18 +451,22 @@ fn posa_pilota(parti: &Parti, pose: &mut Query<&mut Transform, Without<Occhio>>,
             nuove.insert(kp, Affine3A::from_rotation_translation(rp, caviglia));
         }
     }
+    // Dal casco si vedono solo braccia, mani e gambe. Busto e testa si riducono a un punto dietro la telecamera: la pelle
+    // delle spalle si tende verso quel punto, fuori dall'inquadratura.
+    let nascosto = |n: &str| parti.senza_testa && (n.starts_with("colonna") || n.starts_with("clavicola") || matches!(n, "testa" | "collo"));
+    let dietro = Affine3A::from_scale_rotation_translation(Vec3::splat(0.001), Quat::IDENTITY, Vec3::new(0.0, 1.15, 0.85));
+    let globale = |n: &str| if nascosto(n) { Some(dietro) } else { nuove.get(n).copied() };
     // dallo spazio del modello a quello dell'osso padre
-    for (n, g) in &nuove {
-        let Some(o) = ossa.get(*n) else { continue };
+    for n in nuove.keys() {
+        let (Some(o), Some(g)) = (ossa.get(*n), globale(n)) else { continue };
         let padre = o
             .padre
             .as_deref()
-            .map(|p| nuove.get(p).copied().or_else(|| ossa.get(p).map(|o| o.riposo)).unwrap_or(Affine3A::IDENTITY))
+            .map(|p| globale(p).or_else(|| ossa.get(p).map(|o| o.riposo)).unwrap_or(Affine3A::IDENTITY))
             .unwrap_or(Affine3A::IDENTITY);
-        let l = padre.inverse() * *g;
         if let Ok(mut t) = pose.get_mut(o.e) {
-            let (_, r, p) = l.to_scale_rotation_translation();
-            *t = Transform { translation: p, rotation: r, scale: o.locale.scale };
+            let (scala, r, p) = (padre.inverse() * g).to_scale_rotation_translation();
+            *t = Transform { translation: p, rotation: r, scale: scala };
         }
     }
 }

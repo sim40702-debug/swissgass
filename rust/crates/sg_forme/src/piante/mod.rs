@@ -18,7 +18,7 @@ pub mod scheletro;
 use glam::{Vec2, Vec3};
 
 /// Cambia quando cambia la forma delle piante: le immagini lontane di `natura.sgn` vanno rifatte.
-pub const VERSIONE_PIANTE: u32 = 2;
+pub const VERSIONE_PIANTE: u32 = 3;
 
 /// Che cosa rappresenta un vertice: lo shader si comporta di conseguenza.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -74,7 +74,11 @@ impl FormaVerde {
         if self.indici.is_empty() || !self.indici.len().is_multiple_of(3) {
             return Err("indici vuoti o spaiati".into());
         }
-        if self.indici.iter().any(|i| *i as usize >= self.vertici.len()) {
+        if self
+            .indici
+            .iter()
+            .any(|i| *i as usize >= self.vertici.len())
+        {
             return Err("indice fuori".into());
         }
         for (i, v) in self.vertici.iter().enumerate() {
@@ -92,7 +96,8 @@ impl FormaVerde {
     }
 }
 
-/// Una pianta pronta, dal livello più ricco al più semplice. Il quarto livello, dove c'è, serve solo per fare ombra.
+/// Una pianta pronta, dal livello più ricco al più semplice. Il quarto livello, dove c'è, serve solo per fare
+/// ombra e il quinto per le ombre lontane.
 #[derive(Clone, Debug, Default)]
 pub struct Pianta {
     pub livelli: Vec<FormaVerde>,
@@ -110,7 +115,11 @@ impl Pianta {
                 raggio = raggio.max(v.p.x.hypot(v.p.z));
             }
         }
-        Self { livelli, altezza, raggio }
+        Self {
+            livelli,
+            altezza,
+            raggio,
+        }
     }
 }
 
@@ -160,12 +169,17 @@ specie! {
     Masso = "masso", 4, 0;
     TroncoCaduto = "tronco_caduto", 2, 0;
     Ceppo = "ceppo", 2, 0;
+    /// Canneto delle rive naturali.
+    Canna = "canna", 3, 0;
 }
 
 impl Specie {
     /// Erba: una zolla da un metro che segue la pendenza e si dirada con la distanza invece di cambiare livello di colpo.
     pub fn erba(self) -> bool {
-        matches!(self, Specie::ErbaTosata | Specie::ErbaPrato | Specie::ErbaAlta)
+        matches!(
+            self,
+            Specie::ErbaTosata | Specie::ErbaPrato | Specie::ErbaAlta
+        )
     }
     /// Perde le foglie d'inverno.
     pub fn caduca(self) -> bool {
@@ -190,10 +204,18 @@ impl Specie {
 pub fn costruisci(s: Specie, variante: usize) -> Pianta {
     let seme = 1000 * (s as u64 + 1) + variante as u64;
     let livelli = match s {
-        Specie::Abete | Specie::Larice | Specie::Cipresso => conifere::costruisci(s, variante, seme),
+        Specie::Abete | Specie::Larice | Specie::Cipresso => {
+            conifere::costruisci(s, variante, seme)
+        }
         Specie::PalmaCinese | Specie::PalmaPennata => palme::costruisci(s, variante, seme),
-        Specie::ErbaTosata | Specie::ErbaPrato | Specie::ErbaAlta | Specie::Felce => erba::costruisci(s, variante, seme),
-        Specie::Masso | Specie::TroncoCaduto | Specie::Ceppo => sassi::costruisci(s, variante, seme),
+        Specie::ErbaTosata
+        | Specie::ErbaPrato
+        | Specie::ErbaAlta
+        | Specie::Felce
+        | Specie::Canna => erba::costruisci(s, variante, seme),
+        Specie::Masso | Specie::TroncoCaduto | Specie::Ceppo => {
+            sassi::costruisci(s, variante, seme)
+        }
         _ => latifoglie::costruisci(s, variante, seme),
     };
     Pianta::da_livelli(livelli)
@@ -212,13 +234,23 @@ mod prove {
                 let mut prima = usize::MAX;
                 let mut conti = Vec::new();
                 for (l, f) in p.livelli.iter().enumerate() {
-                    f.controlla().unwrap_or_else(|e| panic!("{s:?} {v} livello {l}: {e}"));
+                    f.controlla()
+                        .unwrap_or_else(|e| panic!("{s:?} {v} livello {l}: {e}"));
                     let t = f.triangoli();
-                    assert!(t < prima, "{s:?} {v}: il livello {l} non è più leggero ({t})");
+                    // l'ombra lontana ha gli stessi triangoli di quella vicina: costa meno perché è piena
+                    assert!(
+                        t < prima || (l == 4 && t == prima),
+                        "{s:?} {v}: il livello {l} non è più leggero ({t})"
+                    );
                     prima = t;
                     conti.push(t);
                 }
-                println!("{:14} {v}  alta {:5.1}  raggio {:4.1}  triangoli {conti:?}", s.chiave(), p.altezza, p.raggio);
+                println!(
+                    "{:14} {v}  alta {:5.1}  raggio {:4.1}  triangoli {conti:?}",
+                    s.chiave(),
+                    p.altezza,
+                    p.raggio
+                );
                 assert!(conti[0] <= 12_000, "{s:?} troppo pesante: {}", conti[0]);
             }
         }
@@ -226,9 +258,18 @@ mod prove {
 
     #[test]
     fn stessa_richiesta_stessa_pianta() {
-        let (a, b) = (costruisci(Specie::Castagno, 1), costruisci(Specie::Castagno, 1));
+        let (a, b) = (
+            costruisci(Specie::Castagno, 1),
+            costruisci(Specie::Castagno, 1),
+        );
         assert_eq!(a.livelli[0].vertici.len(), b.livelli[0].vertici.len());
-        assert!(a.livelli[0].vertici.iter().zip(&b.livelli[0].vertici).all(|(x, y)| x.p == y.p));
+        assert!(
+            a.livelli[0]
+                .vertici
+                .iter()
+                .zip(&b.livelli[0].vertici)
+                .all(|(x, y)| x.p == y.p)
+        );
         let c = costruisci(Specie::Castagno, 2);
         assert_ne!(a.livelli[0].vertici.len(), c.livelli[0].vertici.len());
     }

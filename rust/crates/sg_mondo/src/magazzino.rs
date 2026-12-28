@@ -35,7 +35,9 @@ pub struct TasselloVivo {
 }
 
 impl TasselloVivo {
-    fn nuovo(id: IdTassello, dati: Tassello, regione: usize) -> Self {
+    fn nuovo(id: IdTassello, mut dati: Tassello, regione: usize) -> Self {
+        // da qui passano disegno, ombre e fisica: ciò che si aggiunge vale per tutti
+        dati.edifici.extend(sg_forme::edifici::monumenti::aggiunti(id));
         let piante = dati
             .edifici
             .iter()

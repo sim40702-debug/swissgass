@@ -124,9 +124,14 @@ struct Nastro {
     sempre: bool,
 }
 
+/// Quanto un edificio può sporgere fuori dal suo tassello (m).
+const SPORGE: f64 = 90.0;
+
 /// Il suolo di un rettangolo, con tutto ciò che impedisce a una pianta di crescere.
 struct Suolo {
     tasselli: Vec<Arc<TasselloVivo>>,
+    /// Case che toccano il rettangolo: (tassello, edificio). Anche quelle dei tasselli accanto che sporgono fin qui.
+    case: Vec<(usize, usize)>,
     regione: Arc<crate::magazzino::RegioneViva>,
     nastri: Vec<Nastro>,
     specchi: Vec<usize>,
@@ -137,14 +142,30 @@ impl Suolo {
     /// `da`-`a`: rettangolo in metri. Legge dal disco i tasselli che servono.
     fn nuovo(mag: &Magazzino, da: DVec2, a: DVec2) -> Option<Self> {
         let (i0, i1) = (
-            IdTassello::che_contiene(da.x, da.y),
-            IdTassello::che_contiene(a.x - 0.01, a.y - 0.01),
+            IdTassello::che_contiene(da.x - SPORGE, da.y - SPORGE),
+            IdTassello::che_contiene(a.x + SPORGE, a.y + SPORGE),
         );
         let mut tasselli = Vec::new();
         for iz in i0.iz..=i1.iz {
             for ix in i0.ix..=i1.ix {
                 tasselli.extend(mag.tassello(IdTassello::new(ix, iz)));
             }
+        }
+        let mut case = Vec::new();
+        for (i, t) in tasselli.iter().enumerate() {
+            let t: &Arc<TasselloVivo> = t;
+            let (x, z) = t.id.angolo();
+            let (min, max) = (
+                (da - DVec2::new(x, z)).as_vec2() - 6.0,
+                (a - DVec2::new(x, z)).as_vec2() + 6.0,
+            );
+            case.extend(
+                t.piante
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, e)| e.max.cmpge(min).all() && e.min.cmple(max).all())
+                    .map(|(k, _)| (i, k)),
+            );
         }
         let regione = mag.regione_qui((da.x + a.x) * 0.5, (da.y + a.y) * 0.5)?;
         let r = &regione.regione;
@@ -210,6 +231,7 @@ impl Suolo {
             .collect();
         Some(Self {
             tasselli,
+            case,
             lago: r.livello_lago,
             nastri,
             specchi,
@@ -270,31 +292,30 @@ impl Suolo {
         })
     }
     fn edificio(&self, x: f64, z: f64, y: f64, margine: f32) -> bool {
-        self.tasselli.iter().any(|t| {
+        self.case.iter().any(|(i, k)| {
+            let t = &self.tasselli[*i];
             let (a, b) = t.id.angolo();
             let p = Vec2::new((x - a) as f32, (z - b) as f32);
-            t.piante.iter().any(|e| {
-                if p.x < e.min.x - margine
-                    || p.x > e.max.x + margine
-                    || p.y < e.min.y - margine
-                    || p.y > e.max.y + margine
-                {
-                    return false;
-                }
-                if y > e.cima as f64 || y < e.base as f64 - 4.0 {
-                    return false;
-                }
-                if sg_forme::forma::dentro(&e.contorno, p) {
-                    return true;
-                }
-                margine > 0.0
-                    && (0..e.contorno.len()).any(|i| {
-                        let (q, r) = (e.contorno[i], e.contorno[(i + 1) % e.contorno.len()]);
-                        let d = r - q;
-                        let t = ((p - q).dot(d) / d.length_squared().max(1e-6)).clamp(0.0, 1.0);
-                        p.distance(q + d * t) < margine
-                    })
-            })
+            let e = &t.piante[*k];
+            if p.x < e.min.x - margine
+                || p.x > e.max.x + margine
+                || p.y < e.min.y - margine
+                || p.y > e.max.y + margine
+                || y > e.cima as f64
+                || y < e.base as f64 - 4.0
+            {
+                return false;
+            }
+            if sg_forme::forma::dentro(&e.contorno, p) {
+                return true;
+            }
+            margine > 0.0
+                && (0..e.contorno.len()).any(|i| {
+                    let (q, r) = (e.contorno[i], e.contorno[(i + 1) % e.contorno.len()]);
+                    let d = r - q;
+                    let t = ((p - q).dot(d) / d.length_squared().max(1e-6)).clamp(0.0, 1.0);
+                    p.distance(q + d * t) < margine
+                })
         })
     }
     fn acqua(&self, x: f64, z: f64, y: f64) -> bool {
@@ -341,11 +362,12 @@ impl Suolo {
         let p = DVec2::new(x, z);
         self.rete().vicini(x, z, |s, i| {
             let st = &strade[s as usize];
-            if st.galleria {
-                return;
-            }
             let (a, b) = self.rete().segmento(s, i);
             let (t, d) = sul_segmento(p, a, b);
+            // sopra una galleria si pianta; all'imbocco, dove il terreno è ancora alla quota della strada, no
+            if st.galleria && y - (a.y + (b.y - a.y) * t) > 5.2 {
+                return;
+            }
             let bordo = d - st.larghezza_in(i as usize) as f64 * 0.5;
             // un ponte alto non impedisce niente a chi sta sotto… se è basso sì
             if bordo < m.0 && (a.y + (b.y - a.y) * t - y).abs() < 6.0 {
@@ -373,13 +395,16 @@ impl Suolo {
         let (d, marciapiede) = self.strada(x, z, y);
         if d < dalla_strada.max(marciapiede + 0.4)
             || self.rete().in_piazza(x, z)
-            || self.edificio(x, z, y + 1.0, dalla_casa)
+            || (self.edificio(x, z, y, dalla_casa) || self.edificio(x, z, y + 1.0, dalla_casa))
         {
             return None;
         }
         Some(y)
     }
 }
+
+/// Orlo attorno al tassello (m): le siepi di una strada sul confine possono cadere appena fuori.
+const ORLO: f64 = 6.0;
 
 /// Raccoglie le piante di un'area.
 struct Cesto {
@@ -420,6 +445,11 @@ impl Cesto {
         c: &mut Caso,
     ) {
         let q = (p - self.angolo).as_vec3();
+        // fuori dall'area che le posizioni a 16 bit sanno dire: meglio niente che una pianta nel posto sbagliato
+        let lato = sg_grafica::verde::LATO_PEZZO;
+        if q.x < 0.0 || q.z < 0.0 || q.x > lato || q.z > lato {
+            return;
+        }
         self.v.push(Istanza::pianta(
             Famiglia::di(s, variante),
             q,
@@ -503,11 +533,12 @@ pub fn alberi(mag: &Magazzino, id: IdTassello) -> Option<Mazzo> {
     let (ax, az) = id.angolo();
     let l = LATO_TASSELLO;
     let s = Suolo::nuovo(mag, DVec2::new(ax, az), DVec2::new(ax + l, az + l))?;
-    let t = s.tasselli.first()?.clone();
-    let mut cesto = Cesto::nuovo(ax, az);
+    let t = s.tasselli.iter().find(|t| t.id == id)?.clone();
+    let mut cesto = Cesto::nuovo(ax - ORLO, az - ORLO);
     bosco(&s, &mut cesto, ax, az);
     singoli(&s, &t, &mut cesto, ax, az);
     paese(&s, &mut cesto, id);
+    riva(&s, &mut cesto, id);
     Some(cesto.mazzo(62.5))
 }
 
@@ -582,6 +613,124 @@ fn bosco(s: &Suolo, cesto: &mut Cesto, ax: f64, az: f64) {
                 tinta,
                 &mut c,
             );
+        }
+    }
+}
+
+/// Il bordo dei laghi: scogliera di massi come a Locarno, canneti e sassi sparsi dove la riva è naturale.
+fn riva(s: &Suolo, cesto: &mut Cesto, id: IdTassello) {
+    let (ax, az) = id.angolo();
+    let qui =
+        |p: DVec2| p.x >= ax && p.y >= az && p.x < ax + LATO_TASSELLO && p.y < az + LATO_TASSELLO;
+    const PASSO: f64 = 0.7;
+    let mut gia = std::collections::HashSet::new();
+    for i in &s.specchi {
+        let lago = &s.reg().specchi[*i];
+        let Some(pelo) = lago.quota else { continue };
+        for (anello, buco) in
+            std::iter::once((&lago.contorno, false)).chain(lago.buchi.iter().map(|b| (b, true)))
+        {
+            let n = anello.len();
+            let area: f64 = (0..n)
+                .map(|k| DVec2::from(anello[k]).perp_dot(DVec2::from(anello[(k + 1) % n])))
+                .sum();
+            // verso la terraferma: fuori dal contorno, dentro nelle isole
+            let segno = if (area > 0.0) != buco { 1.0 } else { -1.0 };
+            for k in 0..n {
+                let (a, b) = (DVec2::from(anello[k]), DVec2::from(anello[(k + 1) % n]));
+                let lunga = a.distance(b);
+                if lunga < 1e-3 || (!qui(a) && !qui(b) && lunga < LATO_TASSELLO) {
+                    continue;
+                }
+                let dir = (b - a) / lunga;
+                let terra = DVec2::new(dir.y, -dir.x) * segno;
+                for j in 0..(lunga / PASSO).ceil() as usize {
+                    let p = a + dir * (j as f64 * PASSO);
+                    if !qui(p) {
+                        continue;
+                    }
+                    // il bordo dei dati non è una riva: a pochi metri ci deve essere terra
+                    let dentro = p + terra * 5.0;
+                    if s.quota(dentro.x, dentro.y).is_none_or(|q| q < pelo + 0.2) {
+                        continue;
+                    }
+                    let mut c =
+                        Caso::da_posto((p.x * 4.0).round() as i64, (p.y * 4.0).round() as i64, 91);
+                    let citta = s.reg().urbano.qui(p.x, p.y).0 > 0.035;
+                    let tratto = macchie(p.x, p.y, 38.0, 92);
+                    let canne = !citta && tratto > 0.52;
+                    let fitta = if citta {
+                        0.92
+                    } else if canne {
+                        0.10
+                    } else {
+                        0.55 * liscio(0.1, 0.5, tratto) + 0.15
+                    };
+                    if canne && c.capita(0.8) {
+                        let q = p + terra * c.tra(-1.9, 0.7) as f64 + dir * c.tra(-0.4, 0.4) as f64;
+                        if s.nastro(q.x, q.y, pelo) > 1.0
+                            && s.strada(q.x, q.y, pelo).0 > 1.0
+                            && !s.edificio(q.x, q.y, pelo, 0.6)
+                            && !s.edificio(q.x, q.y, pelo + 1.4, 0.6)
+                        {
+                            let y = s
+                                .quota(q.x, q.y)
+                                .unwrap_or(pelo)
+                                .clamp(pelo - 0.35, pelo + 0.5);
+                            cesto.pianta(
+                                Specie::Canna,
+                                c.intero(3),
+                                DVec3::new(q.x, y, q.y),
+                                c.tra(0.75, 1.2),
+                                c.tra(0.85, 1.15),
+                                c.uno(),
+                                &mut c,
+                            );
+                        }
+                    }
+                    // la riva vera è dove il terreno incontra l'acqua, anche a qualche metro dal contorno dei dati: si cerca lì
+                    for t in -8..=8 {
+                        let q = p + terra * (t as f64 * 1.05);
+                        let cella = ((q.x / 1.05).floor() as i64, (q.y / 1.05).floor() as i64);
+                        if !gia.insert(cella) {
+                            continue;
+                        }
+                        let mut c = Caso::da_posto(cella.0, cella.1, 93);
+                        let q = DVec2::new(
+                            cella.0 as f64 + c.uno() as f64,
+                            cella.1 as f64 + c.uno() as f64,
+                        ) * 1.05;
+                        let Some(h) = s.quota(q.x, q.y) else { continue };
+                        let su = h - pelo;
+                        if !(-0.8..2.0).contains(&su) {
+                            continue;
+                        }
+                        // dove è piatto resta spiaggia o prato, con qualche sasso
+                        let ripido = liscio(0.10, 0.28, s.pendenza(q.x, q.y, 1.5).length());
+                        let cima = 1.0 - liscio(1.0, 2.0, su as f32);
+                        if !c.capita(fitta * (0.10 + 0.80 * ripido * cima))
+                            || s.nastro(q.x, q.y, h) < 0.7
+                            || s.strada(q.x, q.y, h).0 < 0.7
+                            || s.rete().in_piazza(q.x, q.y)
+                            || s.edificio(q.x, q.y, h, 0.4)
+                            || s.edificio(q.x, q.y, h + 1.2, 0.4)
+                        {
+                            continue;
+                        }
+                        // pochi massi grandi, molti medi
+                        let grande = 0.55 + 0.50 * c.uno() + 0.80 * c.uno().powi(3);
+                        cesto.pianta(
+                            Specie::Masso,
+                            c.intero(4),
+                            DVec3::new(q.x, h - 0.16 * grande as f64, q.y),
+                            grande,
+                            c.tra(0.7, 1.1),
+                            c.uno(),
+                            &mut c,
+                        );
+                    }
+                }
+            }
         }
     }
 }
@@ -951,8 +1100,9 @@ pub fn sottobosco(mag: &Magazzino, ix: i32, iz: i32) -> Option<Mazzo> {
         let dentro = liscio(0.35, 0.7, b);
         // felci a colonie, all'ombra e al fresco; rovi al bordo e nelle radure
         let colonia = macchie(x, z, 13.0, 62);
-        let felci = dentro * liscio(0.50, 0.78, colonia) * 0.62;
-        let rovi = bordo * 0.30 + dentro * liscio(0.62, 0.85, macchie(x, z, 17.0, 63)) * 0.16;
+        let felci = dentro * (0.10 + 0.62 * liscio(0.40, 0.72, colonia));
+        let rovi =
+            bordo * 0.30 + dentro * (0.03 + 0.18 * liscio(0.55, 0.82, macchie(x, z, 17.0, 63)));
         let massi = 0.0022
             + dentro * 0.007
             + liscio(0.55, 1.1, ripido) * 0.05
@@ -977,7 +1127,7 @@ pub fn sottobosco(mag: &Magazzino, ix: i32, iz: i32) -> Option<Mazzo> {
             (Specie::Ceppo, 0.8, c.tra(0.8, 1.3))
         } else if r < felci + rovi + massi + dentro * 0.0085 {
             (Specie::TroncoCaduto, 2.2, c.tra(0.8, 1.25))
-        } else if r < felci + rovi + massi + dentro * 0.030 {
+        } else if r < felci + rovi + massi + dentro * 0.050 {
             // rinnovo del bosco
             (
                 *c.scegli(&[Specie::Alberello, Specie::Nocciolo, Specie::Betulla]),
@@ -1083,7 +1233,7 @@ pub fn erba(mag: &Magazzino, ix: i32, iz: i32) -> Option<Mazzo> {
                     ru[0] * 0.45 + rf[1] * 0.35 + mossa * 0.25 + (abitato - 0.5) * 0.35,
                 ));
             }
-            let vita = (1.0 - roccia) * (1.0 - foglie * 0.80) * (1.0 - nuda.min(1.0));
+            let vita = (1.0 - roccia) * (1.0 - foglie * 0.62) * (1.0 - nuda.min(1.0) * 0.85);
             if vita < 0.12 || matches!(uso, 10 | 11) {
                 continue;
             }
@@ -1115,7 +1265,12 @@ pub fn erba(mag: &Magazzino, ix: i32, iz: i32) -> Option<Mazzo> {
             // vicino alla strada si taglia
             let ciglio = liscio(0.0, 2.2, (d.min(dn) - margine) as f32);
             let (specie, mut h) = if curato {
-                (Specie::ErbaTosata, c.tra(0.8, 1.25))
+                // tosata, con ciuffi più alti dove la macchina non arriva
+                if macchie(x, z, 5.5, 76) + 0.4 * (c.uno() - 0.5) > 0.40 {
+                    (Specie::ErbaPrato, c.tra(0.45, 0.95))
+                } else {
+                    (Specie::ErbaTosata, c.tra(0.85, 1.5))
+                }
             } else if inc + (c.uno() - 0.5) * 0.35 > 0.55 && foglie < 0.4 && ciglio > 0.3 {
                 (Specie::ErbaAlta, c.tra(0.62, 1.12) * (1.0 - 0.35 * alto))
             } else {

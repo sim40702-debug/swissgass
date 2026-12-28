@@ -231,6 +231,16 @@ impl Quadro {
         o
     }
 
+    /// Tutti i livelli con la copertura vera (media): per chi la confronta con i puntini invece che con una soglia.
+    pub fn livelli_veri(self, n: usize) -> Vec<Self> {
+        let mut v = vec![self];
+        for k in 1..n {
+            let q = v[k - 1].meta(true);
+            v.push(q);
+        }
+        v
+    }
+
     /// Tutti i livelli fino a `n`. Con `soglia` la parte di punti che supera la prova resta quella del livello pieno:
     /// da lontano le foglie non spariscono. `riquadri` = quante immagini separate ci sono in (x, y).
     pub fn livelli(self, n: usize, soglia: Option<f32>, riquadri: (usize, usize)) -> Vec<Self> {

@@ -27,6 +27,27 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use urti::Ostacoli;
 
+/// Tempo di processore speso dalla vita, sommato tra i sistemi: lo scrivono le fotografie.
+pub mod tempi {
+    use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+    static NANO: AtomicU64 = AtomicU64::new(0);
+
+    /// Conta finché resta in vita.
+    pub struct Conta(std::time::Instant);
+    pub fn conta() -> Conta {
+        Conta(std::time::Instant::now())
+    }
+    impl Drop for Conta {
+        fn drop(&mut self) {
+            NANO.fetch_add(self.0.elapsed().as_nanos() as u64, Relaxed);
+        }
+    }
+    /// Millisecondi dall'ultima lettura.
+    pub fn leggi() -> f64 {
+        NANO.swap(0, Relaxed) as f64 / 1e6
+    }
+}
+
 /// Quanta vita chiede una fotografia (`None` = niente). Nel gioco comandano le impostazioni.
 #[derive(Resource, Default)]
 pub struct VitaDellaFoto(pub Option<f32>);
@@ -58,8 +79,6 @@ pub struct TrafficoVivo {
     pub lago: Option<Arc<Lago>>,
     /// Quanto si è tra un passo e l'altro.
     pub tra: f64,
-    /// Millisecondi dell'ultimo aggiornamento (per `SG_TEMPI_VITA`).
-    pub ms: f32,
     ultimo: Option<DVec3>,
     pronto: bool,
 }
@@ -124,15 +143,15 @@ fn traffico(
 ) {
     let Some(mag) = mag else { return };
     let vivo = &mut *vivo;
-    vivo.pronto = d.0 <= 0.0
-        || (vivo.traffico.is_some() && fermi.completi && modelli.is_some_and(|m| m.pronte(&mesh)) && altri.is_some_and(|m| m.pronte(&mesh)));
+    vivo.pronto = modelli.is_some_and(|m| m.pronte(&mesh))
+        && (d.0 <= 0.0 || vivo.traffico.is_some() && fermi.completi && altri.is_some_and(|m| m.pronte(&mesh)));
     if d.0 <= 0.0 {
         if vivo.traffico.is_some() {
             *vivo = TrafficoVivo::default();
         }
         return;
     }
-    let inizio = std::time::Instant::now();
+    let _conta = tempi::conta();
     // nelle fotografie si guarda da un'altra parte: la vita sta attorno all'occhio
     let centro = if prova.0 { inq.occhio } else { guida.posizione() };
     let Some(r) = regione(&mag, vivo.regione, centro) else { return };
@@ -182,7 +201,6 @@ fn traffico(
         t.prepara(&q, 12.0);
     }
     vivo.tra = t.avanza(tempo.delta_secs_f64(), &q);
-    vivo.ms = inizio.elapsed().as_secs_f32() * 1000.0;
 }
 
 fn giocatore(guida: &Guida) -> Giocatore {
@@ -216,6 +234,7 @@ fn ostacoli(
     if d.0 <= 0.0 && o.0.is_empty() {
         return;
     }
+    let _conta = tempi::conta();
     o.0.clear();
     let p = glam::DVec3::from_array(guida.posizione().to_array());
     if let Some(t) = &vivo.traffico {

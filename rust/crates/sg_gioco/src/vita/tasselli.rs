@@ -19,7 +19,7 @@ use sg_mondo::Magazzino;
 use sg_mondo::arredo::con_luogo;
 use sg_mondo::magazzino::distanza;
 use sg_mondo::spazio::{Radice, SeguiOcchio};
-use sg_vita::ferme::{Ferma, ferme};
+use sg_vita::ferme::{Ferma, della_stazione, ferme};
 use sg_vita::passanti::{Sentiero, sentieri};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -156,6 +156,7 @@ fn disegna(
     if fatto.is_some_and(|(v, p)| v == t.versione && p.distance(inq.occhio) < 1.5) {
         return;
     }
+    let _conta = super::tempi::conta();
     *fatto = Some((t.versione, inq.occhio));
     let a = Attrezzi { forme: &forme, vita: &vita, vetro: &vetro, radice: radice.0, occhio: inq.occhio, k: regole.case * 0.75 };
     let copie = t.pronti().flat_map(|(id, t)| {
@@ -180,11 +181,40 @@ pub fn sagome(t: &TasselliVivi, d: &Densita, p: glam::DVec3, raggio: f64) -> Vec
         .collect()
 }
 
+/// Le auto della stazione: ferme, sempre al loro posto, anche con la vita spenta.
+fn stazione(
+    mut commands: Commands,
+    mag: Option<Res<Magazzino>>,
+    inq: Res<Inquadratura>,
+    regole: Res<Regole>,
+    radice: Res<Radice>,
+    (vetro, vita, forme): (Option<Res<MaterialiArredo>>, Option<Res<MaterialiVita>>, Option<Res<FormeMezzi>>),
+    mut mostra: Local<Mostra>,
+    mut auto: Local<Option<Vec<Ferma>>>,
+    mut fatto: Local<Option<DVec3>>,
+    mut pose: Query<(&mut Transform, &mut CellCoord, Option<&mut MeshTag>)>,
+) {
+    let (Some(mag), Some(vetro), Some(vita), Some(forme)) = (mag, vetro, vita, forme) else { return };
+    if fatto.is_some_and(|p| p.distance(inq.occhio) < 1.5) {
+        return;
+    }
+    *fatto = Some(inq.occhio);
+    let auto = auto.get_or_insert_with(|| mag.regioni().iter().flat_map(|r| della_stazione(&r.rete)).collect());
+    let a = Attrezzi { forme: &forme, vita: &vita, vetro: &vetro, radice: radice.0, occhio: inq.occhio, k: regole.case * 0.75 };
+    let copie = auto.iter().enumerate().map(|(i, f)| Copia {
+        id: i as u64,
+        mezzo: f.mezzo,
+        posa: f.posa,
+        segno: Segno::mezzo(f.colore, f.caso, false, false, 0, 0.0, 0.3, 0.0),
+    });
+    mostra.disegna(&mut commands, &a, copie, &mut pose);
+}
+
 pub struct TasselliPlugin;
 
 impl Plugin for TasselliPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<TasselliVivi>()
-            .add_systems(Update, (aggiorna.before(Vive), disegna.after(Vive)).before(SeguiOcchio));
+            .add_systems(Update, (aggiorna.before(Vive), disegna.after(Vive), stazione).before(SeguiOcchio));
     }
 }

@@ -85,11 +85,13 @@ fn vivono(
         }
         return;
     }
+    let _conta = super::tempi::conta();
     let v = &mut *v;
     let centro = if prova.0 { inq.occhio } else { guida.posizione() };
     let salto = v.ultimo.is_none_or(|u| u.distance(centro) > 120.0);
     v.ultimo = Some(centro);
-    if v.versione != tasselli.versione {
+    let arrivati = v.versione != tasselli.versione;
+    if arrivati {
         v.versione = tasselli.versione;
         for id in &tasselli.tolti {
             v.gente.togli(*id);
@@ -101,7 +103,8 @@ fn vivono(
         }
         v.uccelli.piazze(piazze);
     }
-    if salto {
+    // nelle fotografie si aspettano tutti i tasselli: a ogni arrivo si riempie da capo
+    if salto || (prova.0 && arrivati) {
         v.gente.svuota();
         v.uccelli.svuota();
         v.uccelli.piazze(tasselli.pronti().flat_map(|(_, t)| t.piazze.iter().copied()).collect());
@@ -125,6 +128,39 @@ fn vivono(
     v.uccelli.avanza(dt, c, Some(&g), acque, lago.map_or(0.0, |l| l.quota));
 }
 
+/// Solo per le fotografie: ogni figura, uccello e barca in fila, in pose diverse.
+fn in_fila(
+    commands: &mut Commands,
+    copie: &mut Copie,
+    pose: &mut Query<(&mut Transform, &mut CellCoord, Option<&mut MeshTag>)>,
+    radice: Entity,
+    vita: &MaterialiVita,
+    forme: &FormeVivi,
+    p: DVec3,
+) {
+    let mut metti = |id: usize, mesh: usize, x: f64, y: f64, z: f64, giro: f32, scala: Vec3, segno: Segno| {
+        let (cella, mut t) = trasforma(glam::DVec3::new(p.x + x, p.y + y, p.z + z), Quat::from_rotation_y(giro), 1.0);
+        t.scale = scala;
+        copie.metti(commands, pose, radice, id as u64, &forme.0[mesh], vita, mesh == SCIA, cella, t, segno.0, true);
+    };
+    for i in 0..FIGURE {
+        let passo = if i == 0 { 0.0 } else { 1.0 };
+        let s = Segno::persona(i as u8 * 3, 9 + i as u8, i as u8, i as f32 / 8.0, passo, (i % 3 == 2).then_some(i as u8));
+        metti(i, i * 3, -3.6 + i as f64 * 1.05, 0.0, -5.5, 2.4 - i as f32 * 0.5, Vec3::ONE, s);
+    }
+    for i in 0..9 {
+        let (fase, apre) = if i % 3 == 0 { (0.0, 0.0) } else { (i as f32 * 0.31, 1.0) };
+        let mesh = UCCELLI + i / 3 * 2;
+        metti(20 + i, mesh, -2.2 + i as f64 * 0.55, if i % 3 == 0 { 0.0 } else { 0.55 }, -3.0, 2.2, Vec3::ONE, Segno::uccello(fase, apre));
+    }
+    for (i, z) in [-60.0, -24.0, -26.0, -20.0, -26.0].into_iter().enumerate() {
+        let x = [0.0, -14.0, -5.0, 5.0, 14.0][i];
+        metti(40 + i, BARCHE + i * 2, x, 0.0, z, 2.0, Vec3::ONE, Segno::mezzo(5, 3, false, false, 0, 0.0, 1.0, 0.0));
+    }
+    metti(50, SCIA, 0.0, 0.05, -60.0, 2.0, Vec3::new(28.0, 1.0, 28.0), Segno(255));
+    copie.finite(commands);
+}
+
 /// Fin dove si vedono le barche, e da dove sono fatte di poco.
 const VISTA_BARCHE: f64 = 3500.0;
 
@@ -138,6 +174,7 @@ fn disegna(
     mut commands: Commands,
     d: Res<Densita>,
     v: Res<Viventi>,
+    (vetrina, guida): (Res<super::vetrina::Vetrina>, Res<Guida>),
     vivo: Res<TrafficoVivo>,
     amb: Res<Ambiente>,
     inq: Res<Inquadratura>,
@@ -148,10 +185,15 @@ fn disegna(
     mut pose: Query<(&mut Transform, &mut CellCoord, Option<&mut MeshTag>)>,
 ) {
     let (Some(vita), Some(forme)) = (vita, forme) else { return };
+    if vetrina.0.as_deref() == Some("vivi") {
+        in_fila(&mut commands, &mut copie, &mut pose, radice.0, &vita, &forme, guida.posizione());
+        return;
+    }
     if d.0 <= 0.0 || v.ultimo.is_none() {
         copie.vuota(&mut commands);
         return;
     }
+    let _conta = super::tempi::conta();
     let o = glam::DVec3::from_array(inq.occhio.to_array());
     let k = f64::from(regole.case);
     let mut metti = |id: u64, mesh: usize, (cella, t): (CellCoord, Transform), segno: u32, ombra: bool| {
@@ -163,7 +205,7 @@ fn disegna(
             continue;
         }
         let l = if dist < 11.0 { 0 } else if dist < 38.0 { 1 } else { 2 };
-        let s = Segno::persona(p.sopra, p.sotto, p.testa, p.fase as f32, p.ampiezza() as f32, p.ombrello);
+        let s = Segno::persona(p.sopra, p.sotto, p.testa, p.fase as f32, p.ampiezza() as f32, p.ombrello.filter(|_| amb.pioggia > 0.05));
         metti(1 << 40 | u64::from(p.id), usize::from(p.figura) * 3 + l, trasforma(p.p, Quat::from_rotation_y(p.angolo as f32), p.alta as f32), s.0, l < 2);
     }
     let notte = luci_accese(&amb);

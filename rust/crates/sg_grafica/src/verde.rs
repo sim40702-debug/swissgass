@@ -59,6 +59,7 @@ use sg_forme::piante::rametti::Rametto;
 use sg_forme::piante::{Specie, VERSIONE_PIANTE, Vertice, costruisci};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
+use wgpu::{PipelineStatisticsTypes, QuerySet, QuerySetDescriptor, QueryType};
 
 /// Piante per blocco.
 pub const PER_BLOCCO: usize = 64;
@@ -70,6 +71,8 @@ const PEZZI: usize = 4096;
 pub const LATO_PEZZO: f32 = 512.0;
 /// Disegni possibili per famiglia: tre livelli di geometria e l'immagine lontana (nelle ombre: la forma che fa ombra).
 const LIVELLI: usize = 4;
+/// Forme di una famiglia: tre livelli, ombra vicina (con le foglie), ombra lontana (piena).
+const FORME: usize = 5;
 
 // ------------------------------------------------------------------------------------------------ parti pubbliche
 
@@ -311,6 +314,13 @@ impl Mazzo {
             .collect();
         Self { angolo, blocchi }
     }
+    /// Famiglia e posizione vera di ogni pianta (per le prove).
+    pub fn piante(&self) -> impl Iterator<Item = (u8, DVec3)> + '_ {
+        self.blocchi
+            .iter()
+            .flat_map(|(_, v)| v)
+            .map(|i| (i.famiglia(), self.angolo + i.xyz().as_dvec3()))
+    }
     /// Quante piante di ogni famiglia.
     pub fn conta(&self) -> Vec<(u8, usize)> {
         let mut v: std::collections::BTreeMap<u8, usize> = Default::default();
@@ -385,6 +395,9 @@ pub enum Macchia {
 }
 const MACCHIE: usize = 5;
 
+/// Da questa cascata in poi le ombre usano forme piene.
+const CASCATA_PIENA: usize = 2;
+
 /// Una forma da disegnare: specie e variante.
 #[derive(Clone, Copy, Debug)]
 pub struct Famiglia {
@@ -450,7 +463,7 @@ struct Piante {
     vertici: Vec<VerticeGpu>,
     indici: Vec<u32>,
     /// Per famiglia: i tre livelli e la forma che fa ombra.
-    forme: Vec<[Forma; LIVELLI]>,
+    forme: Vec<[Forma; FORME]>,
     misure: Vec<Famiglia>,
     specie: Vec<Option<Specie>>,
     varianti: Vec<usize>,
@@ -478,8 +491,8 @@ impl Piante {
             quadro: Forma::default(),
         };
         for ((s, v), f) in elenco.iter().zip(&fatte) {
-            let mut forme = [Forma::default(); LIVELLI];
-            for (l, q) in f.livelli.iter().take(LIVELLI).enumerate() {
+            let mut forme = [Forma::default(); FORME];
+            for (l, q) in f.livelli.iter().take(FORME).enumerate() {
                 forme[l] = Forma {
                     primo: p.indici.len() as u32,
                     indici: q.indici.len() as u32,
@@ -491,6 +504,9 @@ impl Piante {
             if forme[3].indici == 0 {
                 forme[3] = forme[2];
             }
+            if forme[4].indici == 0 {
+                forme[4] = forme[3];
+            }
             p.forme.push(forme);
             p.misure.push(Famiglia {
                 raggio: f.raggio,
@@ -501,7 +517,7 @@ impl Piante {
             p.varianti.push(*v);
         }
         for _ in 0..MACCHIE {
-            p.forme.push([Forma::default(); LIVELLI]);
+            p.forme.push([Forma::default(); FORME]);
             p.misure.push(Famiglia {
                 raggio: 20.0,
                 altezza: 28.0,
@@ -594,12 +610,13 @@ fn famiglia_gpu(p: &Piante, i: usize, file: Option<&Immagini>, q: &QualitaVerde)
         [
             cambia(resto(1)),
             cambia(resto(2)),
-            if s == Specie::ErbaTosata { e * 0.62 } else { e },
+            if s == Specie::ErbaTosata { e * 0.8 } else { e },
             0.0,
         ]
     } else {
         match s {
-            Specie::Felce => [7.0 * d, 18.0 * d, 46.0 * d, 0.0],
+            Specie::Felce => [7.0 * d, 18.0 * d, 62.0 * d, 0.0],
+            Specie::Canna => [14.0 * d, 38.0 * d, 190.0 * d, 0.0],
             Specie::Rovo => [9.0 * d, 26.0 * d, 110.0 * d, 0.0],
             Specie::Oleandro | Specie::Siepe => [14.0 * d, 36.0 * d, 230.0 * d, 0.0],
             Specie::Masso => [12.0 * d, 34.0 * d, 260.0 * d, 0.0],
@@ -607,9 +624,9 @@ fn famiglia_gpu(p: &Piante, i: usize, file: Option<&Immagini>, q: &QualitaVerde)
             _ => {
                 // l'immagine lontana arriva più vicina negli alberi piccoli
                 [
-                    30.0 * d * k.max(0.4),
-                    78.0 * d * k.max(0.45),
-                    165.0 * d * k.max(0.45),
+                    29.0 * d * k.max(0.4),
+                    64.0 * d * k.max(0.45),
+                    122.0 * d * k.max(0.45),
                     if immagine[0] >= 0.0 {
                         if m.altezza < 6.0 {
                             q.alberi * 0.35
@@ -634,6 +651,7 @@ fn famiglia_gpu(p: &Piante, i: usize, file: Option<&Immagini>, q: &QualitaVerde)
         Specie::Alberello => ([0.170, 0.040, 0.014], 1.0),
         Specie::Rovo => ([0.085, 0.050, 0.018], 1.0),
         Specie::Felce => ([0.130, 0.070, 0.018], 0.0),
+        Specie::Canna => ([0.170, 0.135, 0.062], 0.0),
         q if q.erba() => ([0.130, 0.105, 0.042], 2.0),
         Specie::Masso | Specie::TroncoCaduto | Specie::Ceppo => ([0.0; 3], 3.0),
         _ => ([0.0; 3], 0.0),
@@ -867,6 +885,9 @@ pub struct Conti {
     pub triangoli: [usize; 2],
     pub piante: [usize; 2],
     pub per_livello: [usize; LIVELLI],
+    /// Punti elaborati (fragment shader): profondità, colore, poi le cascate di ombra. Il primo diviso i punti dello schermo dice quante
+    /// volte in media si ridisegna.
+    pub punti: [usize; 6],
 }
 
 struct Disegno {
@@ -885,6 +906,7 @@ struct VistaViva {
     vista: UniformBuffer<VistaGpu>,
     gruppo: Option<BindGroup>,
     quanti_blocchi: u32,
+    cascata: u8,
     disegni: Vec<Disegno>,
     usata: bool,
 }
@@ -920,7 +942,8 @@ struct Tubi {
     prima: Option<(DVec3, f32)>,
     colore: HashMap<MeshPipelineKey, CachedRenderPipelineId>,
     profondita: Option<CachedRenderPipelineId>,
-    ombra: Option<CachedRenderPipelineId>,
+    /// Ombre con le foglie ritagliate, e piene (senza fragment shader).
+    ombra: [Option<CachedRenderPipelineId>; 2],
     /// Vero da quando tutti i programmi della scena sono compilati la prima volta: prima si perderebbe solo tempo.
     avviato: bool,
 }
@@ -1012,7 +1035,7 @@ fn prepara_tubi(
         prima: None,
         colore: HashMap::default(),
         profondita: None,
-        ombra: None,
+        ombra: [None; 2],
         avviato: false,
     });
     commands.init_resource::<Viste>();
@@ -1168,13 +1191,20 @@ fn prepara_viste(
         let v = viste.0.entry(cam.retained_view_entity).or_default();
         v.usata = true;
         v.quanti_blocchi = scelti.len() as u32;
+        v.cascata = ombra.map_or(0, |c| c.min(3) as u8);
         v.disegni.clear();
         // un disegno per famiglia e livello; tutte le immagini lontane insieme
         let mut tabella = vec![[u32::MAX, 0u32]; nf * LIVELLI];
         let mut da = 0;
         for l in if ombra.is_some() { 3..4u8 } else { 0..3 } {
             for f in 0..nf {
-                let forma = piante.forme[f][l as usize];
+                // dalla terza cascata in poi le ombre sono piene: niente immagini da leggere
+                let quale = if ombra.is_some_and(|c| c >= CASCATA_PIENA) {
+                    4
+                } else {
+                    l as usize
+                };
+                let forma = piante.forme[f][quale];
                 if quante[f] == 0 || forma.indici == 0 || (ombra.is_some() && piante.misure[f].erba)
                 {
                     continue;
@@ -1454,10 +1484,14 @@ fn accoda(
                 continue;
             };
             fase.remove(chi.1);
-            if !viva || !matches!(luce, LightEntity::Directional { .. }) {
+            let LightEntity::Directional { cascade_index, .. } = luce else {
+                continue;
+            };
+            if !viva {
                 continue;
             }
-            let pipeline = *tubi.ombra.get_or_insert_with(|| {
+            let piena = *cascade_index >= CASCATA_PIENA;
+            let pipeline = *tubi.ombra[piena as usize].get_or_insert_with(|| {
                 cache.queue_render_pipeline(RenderPipelineDescriptor {
                     label: Some("verde_ombra".into()),
                     layout: vec![
@@ -1473,7 +1507,7 @@ fn accoda(
                         buffers: tamponi_vertici(),
                         ..default()
                     },
-                    fragment: Some(FragmentState {
+                    fragment: (!piena).then(|| FragmentState {
                         shader: tubi.shader_prima.clone(),
                         shader_defs: vec!["OMBRA".into()],
                         entry_point: Some("fragment".into()),
@@ -1625,21 +1659,26 @@ type Colore = (
     SetItemPipeline,
     SetMeshViewBindGroup<0>,
     SetMeshViewBindingArrayBindGroup<1>,
-    DisegnaVerde,
+    DisegnaVerde<1>,
 );
 type Prima = (
     SetItemPipeline,
     SetPrepassViewBindGroup<0>,
     SetPrepassViewEmptyBindGroup<1>,
-    DisegnaVerde,
+    DisegnaVerde<0>,
 );
-type Ombre = Prima;
+type Ombre = (
+    SetItemPipeline,
+    SetPrepassViewBindGroup<0>,
+    SetPrepassViewEmptyBindGroup<1>,
+    DisegnaVerde<2>,
+);
 
 /// Tutti i disegni di una vista, uno dopo l'altro, senza cambiare programma né immagini.
-struct DisegnaVerde;
+struct DisegnaVerde<const CHE: u8>;
 
-impl<P: PhaseItem> RenderCommand<P> for DisegnaVerde {
-    type Param = (SRes<Tubi>, SRes<Viste>);
+impl<P: PhaseItem, const CHE: u8> RenderCommand<P> for DisegnaVerde<CHE> {
+    type Param = (SRes<Tubi>, SRes<Viste>, Option<SRes<Contapunti>>);
     type ViewQuery = Read<ExtractedView>;
     type ItemQuery = ();
 
@@ -1647,7 +1686,7 @@ impl<P: PhaseItem> RenderCommand<P> for DisegnaVerde {
         _: &P,
         vista: ROQueryItem<'w, '_, Self::ViewQuery>,
         _: Option<()>,
-        (tubi, viste): SystemParamItem<'w, '_, Self::Param>,
+        (tubi, viste, contapunti): SystemParamItem<'w, '_, Self::Param>,
         passo: &mut TrackedRenderPass<'w>,
     ) -> RenderCommandResult {
         let (tubi, viste) = (tubi.into_inner(), viste.into_inner());
@@ -1665,15 +1704,64 @@ impl<P: PhaseItem> RenderCommand<P> for DisegnaVerde {
         passo.set_bind_group(3, &gv.bind_group, &[]);
         passo.set_vertex_buffer(0, tubi.vertici.slice(..));
         passo.set_index_buffer(tubi.indici.slice(..), IndexFormat::Uint32);
+        let domanda = contapunti.map(|c| c.into_inner()).and_then(|c| {
+            let mut q = c.quali.lock().unwrap_or_else(PoisonError::into_inner);
+            let n = q.len() as u32;
+            (n < DOMANDE)
+                .then(|| q.push(CHE + v.cascata))
+                .map(|()| (&c.domande, n))
+        });
+        if let Some((d, n)) = domanda {
+            passo.wgpu_pass().begin_pipeline_statistics_query(d, n);
+        }
         for (i, d) in v.disegni.iter().enumerate() {
             passo.set_vertex_buffer(1, vi.slice(d.da as u64 * 4..));
             passo.draw_indexed_indirect(a, i as u64 * 20);
+        }
+        if domanda.is_some() {
+            passo.wgpu_pass().end_pipeline_statistics_query();
         }
         RenderCommandResult::Success
     }
 }
 
 // --------------------------------------------------------------------------------------------- conteggi per le prove
+
+/// Contatori della scheda video attorno a ogni nostro disegno: quanti punti passano davvero dal fragment shader.
+#[derive(Resource)]
+struct Contapunti {
+    domande: QuerySet,
+    /// Che cosa misura ogni domanda di questo fotogramma: 0 profondità, 1 colore, 2 ombra.
+    quali: Mutex<Vec<u8>>,
+}
+const DOMANDE: u32 = 16;
+
+fn prepara_contapunti(mut commands: Commands, disp: Res<RenderDevice>) {
+    if disp
+        .features()
+        .contains(WgpuFeatures::PIPELINE_STATISTICS_QUERY)
+    {
+        commands.insert_resource(Contapunti {
+            domande: disp.wgpu_device().create_query_set(&QuerySetDescriptor {
+                label: Some("verde_punti"),
+                ty: QueryType::PipelineStatistics(
+                    PipelineStatisticsTypes::FRAGMENT_SHADER_INVOCATIONS,
+                ),
+                count: DOMANDE,
+            }),
+            quali: default(),
+        });
+    }
+}
+
+fn azzera_contapunti(c: Option<Res<Contapunti>>) {
+    if let Some(c) = c {
+        c.quali
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clear();
+    }
+}
 
 /// Un tampone di argomenti in viaggio verso il processore: è un'ombra?, tampone, (livello, indici) dei disegni, arrivato?
 struct InViaggio {
@@ -1691,7 +1779,9 @@ fn conta(
     disp: Res<RenderDevice>,
     mut ctx: RenderContext,
     conti: Res<ContiVerde>,
+    contapunti: Option<Res<Contapunti>>,
     mut viaggio: Local<Vec<InViaggio>>,
+    mut punti: Local<Option<(Buffer, Vec<u8>)>>,
 ) {
     let Some(viste) = viste else { return };
     if viaggio.is_empty() {
@@ -1723,6 +1813,36 @@ fn conta(
                 arrivato: default(),
             });
         }
+        let quali = contapunti.as_ref().map_or_else(Vec::new, |c| {
+            c.quali
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .clone()
+        });
+        if let (Some(c), false, false) = (&contapunti, quali.is_empty(), viaggio.is_empty()) {
+            let n = quali.len() as u64 * 8;
+            let crea = |usage| {
+                disp.create_buffer(&BufferDescriptor {
+                    label: Some("verde_punti"),
+                    size: n,
+                    usage,
+                    mapped_at_creation: false,
+                })
+            };
+            let mezzo = crea(BufferUsages::QUERY_RESOLVE | BufferUsages::COPY_SRC);
+            let tampone = crea(BufferUsages::MAP_READ | BufferUsages::COPY_DST);
+            let e = ctx.command_encoder();
+            e.resolve_query_set(&c.domande, 0..quali.len() as u32, &mezzo, 0);
+            e.copy_buffer_to_buffer(&mezzo, 0, &tampone, 0, n);
+            *punti = Some((tampone.clone(), quali));
+            viaggio.push(InViaggio {
+                ombra: false,
+                tampone,
+                disegni: Vec::new(),
+                chiesto: false,
+                arrivato: default(),
+            });
+        }
         return;
     }
     for q in viaggio.iter_mut().filter(|q| !q.chiesto) {
@@ -1737,7 +1857,15 @@ fn conta(
         return;
     }
     if let Ok(mut c) = conti.0.lock() {
-        (c.triangoli, c.piante, c.per_livello) = default();
+        (c.triangoli, c.piante, c.per_livello, c.punti) = default();
+        if let Some((t, quali)) = punti.take()
+            && let Ok(dati) = t.slice(..).get_mapped_range()
+        {
+            for (che, d) in quali.iter().zip(dati.chunks_exact(8)) {
+                c.punti[*che as usize] +=
+                    d.iter().rev().fold(0u64, |s, b| (s << 8) | *b as u64) as usize;
+            }
+        }
         for q in viaggio.iter() {
             let Ok(dati) = q.tampone.slice(..).get_mapped_range() else {
                 continue;
@@ -1795,6 +1923,8 @@ impl Plugin for VerdePlugin {
             )
             .add_systems(RenderGraph, scarta.before(camera_driver));
         if std::env::var("SG_CONTI").is_ok() {
+            r.add_systems(RenderStartup, prepara_contapunti)
+                .add_systems(Render, azzera_contapunti.in_set(RenderSystems::Prepare));
             r.add_systems(
                 RenderGraph,
                 conta
@@ -1802,5 +1932,80 @@ impl Plugin for VerdePlugin {
                     .in_set(RenderGraphSystems::Render),
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod prove {
+    use super::*;
+
+    #[test]
+    fn istanza_va_e_torna() {
+        let p = Vec3::new(123.4, 456.7, 499.9);
+        let i = Istanza::pianta(77, p, 0.25, 1.0, 1.2, 0.5, 0.5, 0.3);
+        assert_eq!(i.famiglia(), 77);
+        assert!((i.xyz() - p).length() < 0.02);
+        let z = Istanza::zolla(5, p, Vec2::new(-0.5, 1.5), 1.0, 7, 0.2, 0.9);
+        let salita = |b: u32| (b as f32 / 255.0 - 0.50196) * 4.0;
+        assert!((salita(z.b & 255) + 0.5).abs() < 0.02);
+        assert!((salita((z.b >> 8) & 255) - 1.5).abs() < 0.02);
+    }
+
+    #[test]
+    fn i_blocchi_si_prendono_e_si_restituiscono() {
+        let mut v = Verde::default();
+        let liberi = v.blocchi_liberi.len();
+        let piante: Vec<Istanza> = (0..200)
+            .map(|i| {
+                Istanza::pianta(
+                    0,
+                    Vec3::new(i as f32, 300.0, 5.0),
+                    0.0,
+                    1.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                )
+            })
+            .collect();
+        let n = v
+            .metti(Mazzo::nuovo(DVec3::ZERO, &piante))
+            .expect("c'è posto");
+        assert_eq!((v.quante, liberi - v.blocchi_liberi.len()), (200, 4));
+        v.togli(n);
+        assert_eq!((v.quante, v.blocchi_liberi.len()), (0, liberi));
+    }
+
+    #[test]
+    fn stagioni() {
+        // 23 agosto: estate piena
+        assert_eq!(stagione(235.0), Vec3::ZERO);
+        // gennaio: spogli; fine ottobre: colori ma foglie ancora sui rami
+        assert!(stagione(15.0).y > 0.9);
+        let ottobre = stagione(300.0);
+        assert!(ottobre.x > 0.8 && ottobre.y < 0.05);
+        assert!(stagione(120.0).z > 0.9);
+    }
+
+    #[test]
+    fn le_famiglie_stanno_nel_byte_e_hanno_una_forma() {
+        let p = Piante::pronte();
+        assert!(p.misure.len() < 256);
+        for s in Specie::TUTTE {
+            for v in 0..s.varianti() {
+                let f = Famiglia::di(*s, v) as usize;
+                assert_eq!(p.specie[f], Some(*s));
+                assert!(p.forme[f].iter().all(|q| q.indici > 0), "{s:?}");
+            }
+        }
+        // tutta la vegetazione in memoria sta larga nei 250 MB
+        let byte = p.vertici.len() * size_of::<VerticeGpu>() + p.indici.len() * 4;
+        println!(
+            "forme: {} vertici, {:.1} MB",
+            p.vertici.len(),
+            byte as f64 / 1e6
+        );
+        assert!(byte < 40_000_000);
     }
 }

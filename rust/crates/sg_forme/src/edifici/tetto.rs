@@ -354,6 +354,7 @@ pub struct Copertura {
     pub canale: Option<Vernice>,
     pub spesso: f32,
     pub colmi: bool,
+    pub travetti: bool,
 }
 
 impl Copertura {
@@ -365,6 +366,7 @@ impl Copertura {
             canale: Some(Vernice::nuova(Strato::Metallo).esa(0x7a5a48)),
             spesso: 0.16,
             colmi: true,
+            travetti: false,
         }
     }
 }
@@ -403,6 +405,26 @@ pub fn disegna(g: &mut Guscio, t: &Tetto, c: &Copertura, liv: Livello) {
     if liv != Livello::Vicino {
         return;
     }
+    if c.travetti {
+        // le teste dei travetti, una ogni 65 cm: da sotto la gronda si legge la struttura
+        for b in t.bordi.iter().filter(|b| b.gronda) {
+            let l = b.a.distance(b.b);
+            let n = ((l - 1.4) / 0.65).floor().max(0.0) as usize;
+            let u = (b.b - b.a) / l.max(1e-3);
+            let dentro_ = -Vec3::new(b.n.x, 0.0, b.n.y);
+            let pend = t.falde.first().map_or(0.4, |f| f.pendenza);
+            let sale = (dentro_ + Vec3::Y * pend).normalize();
+            let giu = u.cross(sale);
+            let giu = if giu.y > 0.0 { -giu } else { giu };
+            for k in 0..n {
+                let s = (l - (n - 1) as f32 * 0.65) / 2.0 + k as f32 * 0.65;
+                let m = b.a + u * s + sale * 0.4 + giu * 0.06;
+                // terna destrorsa: u, giù, il resto
+                let z = u.cross(giu);
+                g.scatola(m, u * 0.045, giu * 0.06, z * 0.38, &c.sotto, 0b01_1111, 0.6);
+            }
+        }
+    }
     if let Some(can) = &c.canale {
         for b in t
             .bordi
@@ -423,6 +445,19 @@ pub fn disegna(g: &mut Guscio, t: &Tetto, c: &Copertura, liv: Livello) {
         for (a, b) in &t.colmi {
             colmo(g, *a + su, *b + su, &c.sopra);
         }
+    }
+}
+
+/// Coltre di neve sulle falde, con il suo spessore lungo i bordi.
+pub fn neve(g: &mut Guscio, t: &Tetto, spesso: f32) {
+    const ALTA: f32 = 0.2;
+    let su = Vec3::Y * spesso;
+    for f in &t.falde {
+        let p: Vec<Vec3> = f.punti.iter().map(|p| *p + su).collect();
+        g.neve_falda(&p, f.asse, ALTA);
+    }
+    for b in &t.bordi {
+        g.neve_bordo(b.a + su, b.b + su, ALTA);
     }
 }
 

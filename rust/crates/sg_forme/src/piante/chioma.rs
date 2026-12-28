@@ -123,6 +123,19 @@ pub fn metti(
                 fase: c.fase,
             }
         };
+        // la carta è tagliata sul disegno: vedi `Rametto::sagoma`
+        let [v0, v1, l0, l1, r0, r1] = c.strato.sagoma();
+        let vertice = |a: f32, b: f32, su: f32| {
+            let (l, r) = (l0 + (l1 - l0) * b, r0 + (r1 - r0) * b);
+            let u = l + (r - l) * a;
+            // i bordi della piega scendono quanto sono lontani dal gambo
+            let piega = if su < 0.0 && a != 0.5 {
+                su * ((u - 0.5).abs() * 2.0).min(1.3)
+            } else {
+                su
+            };
+            vertice(u, v0 + (v1 - v0) * b, piega)
+        };
         let b = f.vertici.len() as u32;
         match come {
             Carte::Piatte => {
@@ -160,6 +173,28 @@ pub fn metti(
                 ]);
             }
         }
+    }
+}
+
+/// Le stesse carte come rombi pieni, grandi quanto la parte coperta dalle foglie (solo per le ombre lontane).
+pub fn rombi(f: &mut FormaVerde, carte: &[Carta], cima: f32) {
+    for c in carte {
+        let destra = c.verso.cross(c.faccia).normalize_or(Vec3::X);
+        let v = |u: f32, v: f32| {
+            let p = c.p + destra * ((u - 0.5) * c.largo) + c.verso * (v * c.lungo);
+            Vertice {
+                p,
+                flette: ((p.y / cima.max(1.0)).clamp(0.0, 1.0).powi(2) * 0.5 + 0.35)
+                    .clamp(0.0, 1.0),
+                n: Vec3::Y,
+                ao: 1.0,
+                genere: Genere::Legno,
+                tono: 128,
+                fase: c.fase,
+                ..Default::default()
+            }
+        };
+        f.quadro([v(0.5, 0.06), v(0.94, 0.5), v(0.5, 0.96), v(0.06, 0.5)]);
     }
 }
 

@@ -4,7 +4,6 @@
 
 use super::mezzi::porta_tinta;
 use super::officina::*;
-use super::posti::AUTO;
 use super::tavola::Faccia;
 use super::{Modello, Oggetto, verso};
 use crate::caso::Caso;
@@ -2867,6 +2866,68 @@ impl Lavoro<'_> {
                 }
             }
         });
+        // piazzale dei bus: lampioni con lo sbraccio, sul marciapiede appena fuori dalla tettoia, rivolti alla corsia
+        for (x, z, dx, dz) in PIAZZALE {
+            let y = self.suolo(x, z);
+            let verso = DVec2::new(dx, dz).normalize();
+            let l = Lampione {
+                piede: DVec3::new(x, y, z),
+                lampada: DVec3::new(x + verso.x * 1.9, y + 8.0, z + verso.y * 1.9),
+                verso,
+                antico: false,
+                neon: false,
+            };
+            self.opera(0.0, 420.0, true, |io, b, _| {
+                let c = io.p(x, y, z);
+                let d = Vec3::new(verso.x as f32, 0.0, verso.y as f32);
+                b.tornio(
+                    c,
+                    &[
+                        [0.15, -0.1],
+                        [0.15, 0.02],
+                        [0.09, 0.05],
+                        [0.085, 1.1],
+                        [0.06, 1.16],
+                        [0.05, 7.5],
+                    ],
+                    12,
+                    &zinco(),
+                );
+                let braccio: Vec<Vec3> = (0..=6)
+                    .map(|k| {
+                        let (s, co) = (k as f32 / 6.0 * std::f32::consts::FRAC_PI_2).sin_cos();
+                        c + Vec3::Y * (7.45 + 0.6 * s) + d * (1.6 * (1.0 - co))
+                    })
+                    .collect();
+                b.curva(&braccio, 0.042, 8, &zinco());
+                b.con(
+                    glam::Affine3A::from_rotation_translation(
+                        glam::Quat::from_rotation_arc(Vec3::NEG_Z, d),
+                        c + Vec3::Y * 8.05 + d * 1.9,
+                    ),
+                    |b| {
+                        b.cassa(
+                            Vec3::new(-0.16, -0.045, -0.34),
+                            Vec3::new(0.16, 0.05, 0.34),
+                            0.03,
+                            &vernice(0x54595d),
+                        );
+                        b.quadro(
+                            [
+                                Vec3::new(-0.12, -0.047, -0.28),
+                                Vec3::new(0.12, -0.047, -0.28),
+                                Vec3::new(0.12, -0.047, 0.28),
+                                Vec3::new(-0.12, -0.047, 0.28),
+                            ],
+                            &Pennello::nuovo(Strato::Bianco)
+                                .tinto([1.0, 0.86, 0.66])
+                                .con(acceso(120.0)),
+                        );
+                    },
+                );
+            });
+            self.out.lampade.push(l);
+        }
         // lampioni alti del posteggio e del piazzale
         for (x, z, h) in [
             (1204.0, -327.4, 4.5),
@@ -2959,28 +3020,19 @@ impl Lavoro<'_> {
                 verso(t.avanti[0], t.avanti[1]),
             ));
         }
-        let mut caso = Caso::nuovo(88);
-        for t in &st.auto {
-            let y = self
-                .rete
-                .quota_piazza(t.centro[0], t.centro[2], 204.5)
-                .unwrap_or_else(|| (self.terreno)(t.centro[0], t.centro[2]));
-            let m = [
-                Modello::AutoCompatta,
-                Modello::AutoFamiliare,
-                Modello::AutoFurgone,
-            ][caso.pesato(&[0.5, 0.4, 0.1])];
-            self.out.oggetti.push(
-                Oggetto::nuovo(
-                    m,
-                    DVec3::new(t.centro[0], y + 0.01, t.centro[2]),
-                    verso(t.avanti[0], t.avanti[1]),
-                )
-                .tinto(AUTO[(t.variante.max(0) as usize) % 7]),
-            );
-        }
+        // le auto della piazza le disegna la vita del mondo, con i modelli del traffico: `sg_vita::ferme::della_stazione`
     }
 }
+
+/// Lampioni del piazzale dei bus: piede (x, z) e verso dello sbraccio.
+const PIAZZALE: [(f64, f64, f64, f64); 6] = [
+    (1183.5, -356.8, -0.44, -0.9),
+    (1194.0, -359.95, -0.44, -0.9),
+    (1213.6, -369.5, -0.44, -0.9),
+    (1228.8, -376.55, -0.44, -0.9),
+    (1247.0, -378.0, 0.0, -1.0),
+    (1285.0, -376.2, 0.0, -1.0),
+];
 
 /// Le due rotaie tra due progressive: `q(s)` = piano del ferro e direzione.
 pub fn rotaie(
@@ -3283,4 +3335,54 @@ pub fn costruisci(
     l.verde();
     l.mezzi();
     l.out
+}
+
+#[cfg(test)]
+mod prove {
+    use super::*;
+    use crate::arredo::zona::Zona;
+    use crate::rete::sul_segmento;
+    use std::path::Path;
+
+    /// Lampioni e mezzi fermi della stazione non stanno sulla carreggiata (dati veri, se ci sono).
+    #[test]
+    fn niente_della_stazione_in_strada() {
+        let radice = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let Some(z) = ["dati", "uscite/loc"].iter().find_map(|c| {
+            Zona::apri(
+                &radice.join(c).join("R_2696_1106.sgr"),
+                1250.0,
+                -350.0,
+                500.0,
+            )
+        }) else {
+            println!("dati di Locarno assenti: prova saltata");
+            return;
+        };
+        let st = z.rete.regione.stazione.clone().expect("stazione");
+        let id = tassello(&st).expect("tassello");
+        let c = costruisci(&z.rete, &st, id, &|x, y| z.terreno(x, y));
+        println!("{} lampade, {} oggetti", c.lampade.len(), c.oggetti.len());
+        assert!(c.lampade.len() > 60 && c.oggetti.len() > 100);
+        let bordo = |p: DVec3| {
+            let mut b = f64::MAX;
+            z.rete.vicini(p.x, p.z, |s, i| {
+                let st = &z.rete.regione.strade[s as usize];
+                let (a, e) = z.rete.segmento(s, i);
+                let (t, d) = sul_segmento(DVec2::new(p.x, p.z), a, e);
+                if !st.galleria && (a.y + (e.y - a.y) * t - p.y).abs() < 2.5 {
+                    b = b.min(d - f64::from(st.larghezza_in(i as usize)) / 2.0);
+                }
+            });
+            b
+        };
+        for l in c.lampade.iter().filter(|l| !l.neon) {
+            let b = bordo(l.piede);
+            assert!(b > 0.25, "lampione in strada a {}: {b:.2} m", l.piede);
+        }
+        for o in &c.oggetti {
+            let b = bordo(o.p);
+            assert!(b > 0.0, "{:?} in strada a {}: {b:.2} m", o.modello, o.p);
+        }
+    }
 }

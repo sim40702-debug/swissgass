@@ -233,10 +233,11 @@ pub fn gira(
         ResMut<crate::vita::vetrina::Vetrina>,
         Res<crate::vita::TrafficoVivo>,
     ),
-    (compila, scala, mut sole): (
+    (compila, scala, mut sole, dispositivo): (
         Res<sg_grafica::comune::InCompilazione>,
         Res<crate::occhio::ScalaInterna>,
         Query<&mut DirectionalLight, With<crate::occhio::LuceDelCielo>>,
+        Option<Res<bevy::render::renderer::RenderDevice>>,
     ),
     mut esci: MessageWriter<AppExit>,
 
@@ -418,11 +419,20 @@ pub fn gira(
     }
     if r.contati == 8 {
         r.ottavo = std::time::Instant::now();
+        crate::vita::tempi::leggi();
     }
     if r.contati > attesa {
         if r.contati > 10 {
             let ms = r.ottavo.elapsed().as_secs_f32() * 1000.0 / (r.contati - 8) as f32;
             println!("{}: {ms:.1} ms a fotogramma", s.id);
+            if vita.0.is_some() {
+                let n = f64::from(r.contati - 8);
+                println!("{}: vita {:.3} ms di processore a fotogramma, {} mezzi", s.id, crate::vita::tempi::leggi() / n, traffico.traffico.as_ref().map_or(0, |t| t.veicoli.len()));
+            }
+            if let Some((usata, riservata, voci)) = dispositivo.as_ref().and_then(|d| crate::diagnosi::memoria_video(d)) {
+                let cosa: Vec<String> = voci.iter().take(14).map(|(n, m)| format!("{n} {m:.0}")).collect();
+                println!("{}: memoria video {usata:.0} MB (riservati {riservata:.0}): {}", s.id, cosa.join(", "));
+            }
         }
         r.in_corso = true;
         if std::env::var("SG_CONTI").is_ok()

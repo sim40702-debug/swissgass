@@ -102,15 +102,29 @@ pub fn sentieri(l: &Luogo, ingombri: &[(DVec2, f64)]) -> Vec<Sentiero> {
     // 3. piazze: linee dritte da un punto all'altro
     for (n, p) in rete.regione.piazze.iter().enumerate().filter(|(_, p)| p.nome != "Binari") {
         let facce = p.indici.as_chunks::<3>().0;
-        let centro = |t: &[u32; 3]| t.iter().map(|i| DVec3::from(p.vertici[*i as usize])).sum::<DVec3>() / 3.0;
-        let miei: Vec<DVec3> = facce.iter().map(centro).filter(|c| IdTassello::che_contiene(c.x, c.z) == l.id).collect();
-        if miei.len() < 2 {
+        // i punti si scelgono per area: vicino ai bordi i triangoli sono tanti e piccoli
+        let vertici = |t: &[u32; 3]| t.map(|i| DVec3::from(p.vertici[i as usize]));
+        let miei: Vec<[DVec3; 3]> = facce
+            .iter()
+            .map(vertici)
+            .filter(|v| {
+                let c = (v[0] + v[1] + v[2]) / 3.0;
+                IdTassello::che_contiene(c.x, c.z) == l.id
+            })
+            .collect();
+        if miei.is_empty() {
             continue;
         }
+        let aree: Vec<f32> = miei.iter().map(|v| ((v[1] - v[0]).cross(v[2] - v[0]).length() * 0.5) as f32).collect();
         let mut caso = Caso::da_posto(n as i64, i64::from(l.id.ix) * 1000 + i64::from(l.id.iz), 0x9A);
-        let quanti = (miei.len() / 6).clamp(2, 14);
-        for _ in 0..quanti * 5 {
-            let (a, b) = (*caso.scegli(&miei), *caso.scegli(&miei));
+        let quanti = ((aree.iter().sum::<f32>() / 220.0) as usize).clamp(2, 34);
+        let mut punto = || {
+            let v = &miei[caso.pesato(&aree)];
+            let (a, b) = (f64::from(caso.uno()).sqrt(), f64::from(caso.uno()));
+            v[0] * (1.0 - a) + v[1] * (a * (1.0 - b)) + v[2] * (a * b)
+        };
+        for _ in 0..quanti * 12 {
+            let (a, b) = (punto(), punto());
             let lungo = a.distance(b);
             if !(9.0..90.0).contains(&lungo) {
                 continue;

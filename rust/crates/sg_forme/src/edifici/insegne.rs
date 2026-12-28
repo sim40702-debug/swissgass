@@ -158,6 +158,14 @@ pub const INSEGNE: [Voce; 60] = [
     ),
 ];
 
+/// Che cosa vende ogni insegna, nello stesso ordine: 0 abbigliamento, 1 libri, 2 vini, 3 salumi e formaggi, 4 pane e
+/// dolci, 5 fiori, 6 farmacia, 7 ottica e gioielli, 8 ferramenta e casalinghi, 9 bar e ristoranti, 10 frutta,
+/// 11 uffici, 12 scarpe, 13 apparecchi, 14 lavanderia, 15 arredo. I numeri sono quelli di `negozi.wesl`.
+#[rustfmt::skip]
+pub const MERCE: [u8; INSEGNE.len()] = [
+    4, 6, 9, 4, 1, 7, 9, 5, 3, 1, 9, 8, 9, 6, 4, 12, 7, 3, 3, 1, 9, 14, 0, 7, 2, 13, 9, 11, 0, 8, 12, 8, 6, 9, 9, 8, 6, 15, 0, 9, 13, 3, 10, 9, 6, 9, 15, 11, 11, 13, 1, 4, 15, 15, 4, 1, 9, 3, 8, 11,
+];
+
 #[cfg(test)]
 mod prove {
     use super::*;

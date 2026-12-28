@@ -264,6 +264,7 @@ fn disegna(
         mostra.vuota(&mut commands);
         return;
     };
+    let _conta = super::tempi::conta();
     let a = Attrezzi { forme: &forme, vita: &vita, vetro: &vetro, radice: radice.0, occhio: inq.occhio, k: regole.case };
     let copie = t.veicoli.iter().map(|v| {
         let p = t.posa(v, vivo.tra);
@@ -289,6 +290,7 @@ fn fari(
     radice: Res<Radice>,
     mut luci: Query<(Entity, &mut Transform, &mut CellCoord, &mut SpotLight), With<Faro>>,
 ) {
+    let _conta = super::tempi::conta();
     let buio = luci_accese(&amb).max(amb.al_coperto);
     let mut vicini: Vec<(f64, DVec3, Quat, f32)> = Vec::new();
     if buio > 0.01

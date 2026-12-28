@@ -82,6 +82,12 @@ pub struct SpazioPlugin;
 impl Plugin for SpazioPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(BigSpaceDefaultPlugins)
+            // La telecamera va messa al suo posto PRIMA che si calcolino le posizioni di disegno: dopo, tutto il resto
+            // sarebbe avanti di un fotogramma (mezzo metro a 60 km/h) e la moto tremerebbe.
+            .configure_sets(
+                PostUpdate,
+                SeguiOcchio.before(BigSpaceSystems::Init).before(TransformSystems::Propagate),
+            )
             .init_resource::<PosizioneOcchio>()
             .add_systems(PreStartup, prepara)
             .add_systems(

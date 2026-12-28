@@ -73,7 +73,12 @@ fn comune(app: &mut App) {
 /// La libreria dei materiali; se manca si parte con tinte piatte.
 fn carica_materiali(app: &mut App) {
     use sg_grafica::libreria::{ImmaginiMateriali, materiali_da_file};
-    let f = percorsi::risorse().join("materiali.sgm");
+    // quelli pieni se ci sono (si scaricano a parte), altrimenti quelli dell'installatore
+    let f = ["materiali.sgm", "materiali_base.sgm"]
+        .map(|n| percorsi::risorse().join(n))
+        .into_iter()
+        .find(|f| f.is_file())
+        .unwrap_or_else(|| percorsi::risorse().join("materiali_base.sgm"));
     let letto = sg_dati::pacchetto::leggi_valore(&f);
     match letto.map(materiali_da_file) {
         Ok(Some((c, r))) => {
