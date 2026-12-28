@@ -21,6 +21,7 @@ struct Ambiente {
     faro_dir: vec4<f32>,
     vicina_prima: vec4<f32>,
     regole: vec4<f32>,
+    luogo: vec4<f32>,
 }
 
 @group(3) @binding(0) var<storage, read> amb: Ambiente;
@@ -117,6 +118,11 @@ fn leggi_lontana(p: vec2<f32>) -> vec4<f32> {
     return m;
 }
 
+/// Quanto un punto è dentro la montagna (gallerie): 0 all'aperto, 1 al chiuso. Agli imbocchi passa piano.
+fn sottoterra(p: vec3<f32>) -> f32 {
+    return smoothstep(1.5, 6.5, leggi_lontana(p.xz).z - quota(p));
+}
+
 // ------------------------------------------------------------------------------------------------ cielo
 
 /// Luce del cielo sereno (già esposta) nella direzione d.
@@ -190,5 +196,7 @@ fn aria(colore: vec3<f32>, p: vec3<f32>) -> vec3<f32> {
     let nebbia = volta * 0.72 + amb.luce.rgb * avanti * 0.25;
     let quota_bassa = bassa / max(bassa + sereno.g, 1e-6);
     luce = mix(luce, nebbia, quota_bassa * 0.7);
+    // dentro una galleria l'aria non vede il cielo
+    luce *= 1.0 - amb.luogo.x;
     return colore * passa + luce * (vec3(1.0) - passa);
 }

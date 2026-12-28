@@ -1,5 +1,5 @@
 // Moto, auto e piloti: metalli, vernici con trasparente, plastica, gomma, pelle.
-import package::shaders::mondo::{amb, satura, rumore4, esposizione, mat_rilievo, ripeti};
+import package::shaders::mondo::{sottoterra, amb, satura, rumore4, esposizione, mat_rilievo, ripeti};
 import package::shaders::luce::{Punto, punto_nuovo, colore_finale, bagna};
 import package::shaders::strati::terna;
 import bevy_pbr::render::{forward_io::VertexOutput, mesh_view_bindings::view};
@@ -45,5 +45,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) davanti: bool) -> @location
     s.colore *= mix(0.55, 1.0, ombra);
     s.luce_propria = dati.luce.rgb * esposizione();
     bagna(&s, amb.suolo.x * 0.7 * satura(s.ng.y * 0.7 + 0.5), 0.15);
+    if amb.luogo.x > 0.0 {
+        // in galleria la luce viene dalla volta e rimbalza sulle pareti chiare
+        let b = amb.luogo.x * sottoterra(s.p);
+        let su = 0.5 + 0.5 * s.n.y;
+        let base = s.colore * (1.0 - s.metallo) + s.colore * s.metallo * 0.6 + vec3(0.03);
+        s.luce_propria += base * (mix(65.0, 240.0, su * su) * 0.3183 * esposizione() * b * s.ao);
+        s.ao *= 1.0 - b;
+    }
     return colore_finale(s);
 }

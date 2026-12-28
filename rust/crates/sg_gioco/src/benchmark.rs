@@ -91,7 +91,7 @@ struct InCorso {
 
 #[derive(Resource, Default)]
 pub struct Benchmark {
-    corso: Option<InCorso>,
+    pub(crate) corso: Option<InCorso>,
     /// Chi vuole farlo partire scrive qui.
     pub richiesto: Option<Tipo>,
     /// Alla fine si chiude il gioco (avvio da riga di comando).

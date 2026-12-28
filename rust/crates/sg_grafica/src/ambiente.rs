@@ -451,6 +451,8 @@ pub struct AmbienteGpu {
     /// Regole di qualità: x campioni dell'occlusione, y passi dell'ombra di contatto, z passi dei riflessi sullo
     /// schermo, w stanze dietro i vetri (0 o 1).
     pub regole: Vec4,
+    /// x dentro una galleria 0-1, y ora del giorno 0-24 (orologi), zw liberi.
+    pub luogo: Vec4,
 }
 
 impl Default for AmbienteGpu {
@@ -626,6 +628,7 @@ pub fn componi(amb: &Ambiente, volta: &CieloPronto, gpu: &mut AmbienteGpu) {
         ((amb.ora - 12.0) / 24.0 + amb.giorno / 365.25) * std::f32::consts::TAU,
     ];
     gpu.luce = (luce * espo3).extend(amb.notte);
+    gpu.luogo = Vec4::new(amb.al_coperto, amb.ora, 0.0, 0.0);
     for k in 0..9 {
         let mut v = volta.sh[k] * spento;
         if k == 0 {

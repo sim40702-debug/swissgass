@@ -15,6 +15,8 @@ pub struct Lampioni {
     pub per_tassello: HashMap<IdTassello, Vec<Lampione>>,
     /// Vetrine accese, per gruppo di case.
     pub negozi: HashMap<(i32, i32), Vec<Negozio>>,
+    /// Lampade che non stanno lungo le strade: stazione, giardini (le mette `arredo`).
+    pub arredo: HashMap<IdTassello, Vec<Lampione>>,
     /// Cresce quando ne arrivano o se ne vanno.
     pub versione: u32,
 }
@@ -26,6 +28,12 @@ pub struct Negozio {
     /// Verso la strada.
     pub fuori: Vec2,
     pub larga: f32,
+}
+
+impl Lampioni {
+    pub fn tutti(&self) -> impl Iterator<Item = (&IdTassello, &Vec<Lampione>)> {
+        self.per_tassello.iter().chain(&self.arredo)
+    }
 }
 
 /// Quante luci vere al massimo e fin dove (m): lo decide la qualità.
@@ -49,11 +57,19 @@ struct LuceViva;
 
 /// Candele della lampada verso il basso.
 pub fn candele(l: &Lampione) -> f32 {
-    if l.antico { 330.0 } else { 1300.0 }
+    if l.neon {
+        190.0
+    } else if l.antico {
+        330.0
+    } else {
+        1300.0
+    }
 }
 
 pub fn colore(l: &Lampione) -> Vec3 {
-    if l.antico {
+    if l.neon {
+        Vec3::new(0.86, 0.95, 1.0)
+    } else if l.antico {
         Vec3::new(1.0, 0.70, 0.38)
     } else {
         Vec3::new(1.0, 0.80, 0.55)
@@ -74,7 +90,7 @@ fn accendi(
     let o = occhio.0;
     let mut vicini: Vec<(f64, &Lampione)> = Vec::new();
     if accese > 0.0 {
-        for (id, v) in &lampioni.per_tassello {
+        for (id, v) in lampioni.tutti() {
             if crate::magazzino::distanza(*id, o.x, o.z) > quante.raggio {
                 continue;
             }
@@ -117,9 +133,9 @@ fn luce(l: &Lampione, d: f64, ultimo: f64, accese: f32) -> (Transform, CellCoord
         SpotLight {
             color: Color::linear_rgb(col.x, col.y, col.z),
             intensity: candele(l) * 4.0 * std::f32::consts::PI * accese * sfuma,
-            range: if l.antico { 17.0 } else { 26.0 },
-            outer_angle: if l.antico { 1.55 } else { 1.25 },
-            inner_angle: if l.antico { 0.9 } else { 0.55 },
+            range: if l.neon { 12.0 } else if l.antico { 17.0 } else { 26.0 },
+            outer_angle: if l.antico || l.neon { 1.5 } else { 1.25 },
+            inner_angle: if l.antico || l.neon { 0.9 } else { 0.55 },
             shadow_maps_enabled: false,
             ..default()
         },
