@@ -322,7 +322,7 @@ impl Macchia {
         let mut prove = 0;
         while posti.len() < 20 && prove < 4000 {
             prove += 1;
-            let a = c.tra(0.0, 6.283);
+            let a = c.tra(0.0, std::f32::consts::TAU);
             let r = 14.5 * c.uno().sqrt();
             let p = Vec3::new(a.cos() * r, 0.0, a.sin() * r);
             if posti.iter().all(|q| q.distance(p) > 4.6) {
@@ -341,7 +341,7 @@ impl Macchia {
                         variante: c.intero(s.varianti()),
                         livello: 1,
                         p,
-                        giro: c.tra(0.0, 6.283),
+                        giro: c.tra(0.0, std::f32::consts::TAU),
                         scala: c.tra(0.68, 1.10),
                         tono: Vec3::new(l * (1.0 + caldo), l, l * (1.0 - caldo)),
                     }

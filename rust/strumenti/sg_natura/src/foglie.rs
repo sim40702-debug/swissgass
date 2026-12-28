@@ -102,7 +102,7 @@ pub fn dentro(t: Tipo, u: f32, v: f32) -> Option<(f32, f32)> {
                 nerva = nerva.max(0.45 * (1.0 - (fil / 0.10).min(1.0)));
             }
         }
-        massimo = massimo.max(0.74 - 0.25 * (a.abs() / 3.14).powi(3));
+        massimo = massimo.max(0.74 - 0.25 * (a.abs() / std::f32::consts::PI).powi(3));
         return (r < massimo).then(|| (nerva, (r / massimo).powi(4)));
     }
     let w = profilo(t, v);

@@ -1,0 +1,56 @@
+# Fotografie della versione Rust su un Mac di GitHub, che ha una scheda video (virtuale): qui bastano pochi minuti.
+# Parte quando cambia rust/strumenti/sg_prove/richiesta.txt: ogni riga è "cartella id,id,… opzioni di swissgass --foto".
+# Non pubblica niente: le immagini sono artefatti temporanei.
+name: Rust (fotografie)
+
+on:
+  push:
+    branches: ["claude/**"]
+    paths: ["rust/strumenti/sg_prove/richiesta.txt"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  foto:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - id: salvati
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            rust/dati
+            rust/risorse/materiali.sgm
+          key: mondo-${{ hashFiles('rust/crates/sg_dati/src/**', 'rust/strumenti/sg_converti/src/**', 'rust/strumenti/estrai/**', 'rust/strumenti/converti_regione.sh', 'rust/strumenti/sg_materiali/**', 'rust/crates/sg_forme/src/strato.rs') }}
+          restore-keys: mondo-
+          enableCrossOsArchive: true
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          key: foto
+      - run: ls -la dati risorse; system_profiler SPDisplaysDataType; cargo build -p sg_gioco --profile prova
+      - name: Fotografie
+        run: |
+          grep -vE '^#|^$' strumenti/sg_prove/richiesta.txt | while read -r cartella quali opzioni; do
+            mkdir -p "uscite/$cartella"
+            echo "== $cartella $quali $opzioni"
+            # shellcheck disable=SC2086
+            perl -e 'alarm 1500; exec @ARGV' ./target/prova/swissgass --foto "uscite/$cartella" "$quali" $opzioni > "uscite/$cartella/registro.txt" 2>&1 < /dev/null || echo "esito $?"
+            tail -5 "uscite/$cartella/registro.txt"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: foto
+          path: rust/uscite
+          retention-days: 7
