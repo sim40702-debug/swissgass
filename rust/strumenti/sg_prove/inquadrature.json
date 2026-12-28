@@ -927,6 +927,50 @@
     "gy": 17,
     "gz": 8
    }
+  },
+  {
+   "id": "maggia",
+   "nome": "La Maggia e il delta dall'alto",
+   "x": 437,
+   "z": 253,
+   "ora": 15,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": -300,
+    "dy": 160,
+    "dz": 200,
+    "gx": 300,
+    "gy": -160,
+    "gz": 1500
+   }
+  },
+  {
+   "id": "veicolo_casco",
+   "nome": "Vista dal casco, senza mondo",
+   "x": 1247,
+   "z": 70,
+   "ora": 15,
+   "meteo": "sereno",
+   "moto": {
+    "kmh": 0,
+    "secondi": 0.7,
+    "vista": "casco"
+   }
+  },
+  {
+   "id": "veicolo_casco_corsa",
+   "nome": "Vista dal casco in corsa, senza mondo",
+   "x": 1247,
+   "z": 70,
+   "ora": 15,
+   "meteo": "sereno",
+   "moto": {
+    "kmh": 60,
+    "secondi": 0.7,
+    "gas": 0.5,
+    "vista": "casco"
+   }
   }
  ]
 }

@@ -51,10 +51,15 @@ fn vertex(v: Vertice) -> Uscita {
     return o;
 }
 
-/// Prova di trasparenza: bordo largo un punto, con i puntini che l'upscaling temporale scioglie.
-fn pieno(a: f32, pixel: vec2<f32>) -> bool {
+/// Prova di trasparenza. Da vicino bordo netto, largo un punto. Quando le foglie diventano più piccole di un punto l'alfa dice
+/// che parte del punto è coperta: si tiene quella parte dei puntini, così un rametto lontano resta un velo bucato e non
+/// diventa una foglia sola enorme.
+fn pieno(a: f32, uv: vec2<f32>, pixel: vec2<f32>) -> bool {
+    let n = puntini(pixel + vec2(11.0, 5.0));
+    let livello = log2(max(length(dpdx(uv)), length(dpdy(uv))) * 512.0 + 1e-6) + view.mip_bias;
     let netto = (a - 0.5) / max(fwidth(a), 0.02) + 0.5;
-    return netto > 0.15 + 0.7 * puntini(pixel + vec2(11.0, 5.0));
+    let k = satura((livello - 0.4) / 1.6);
+    return mix(netto, a, k) > mix(0.15 + 0.7 * n, 0.03 + 0.94 * n, k);
 }
 
 @if(!OMBRA)
@@ -65,7 +70,7 @@ struct Fatto { @location(1) moto: vec2<f32> }
 fn fragment(in: Uscita) -> Fatto {
     let pixel = in.posizione.xy;
     if in.che.y == FOGLIA {
-        if !pieno(textureSampleBias(carte, camp, in.uv, i32(in.che.x), view.mip_bias).a, pixel) { discard; }
+        if !pieno(textureSampleBias(carte, camp, in.uv, i32(in.che.x), view.mip_bias).a, in.uv, pixel) { discard; }
     } else if in.che.y == IMMAGINE {
         // i riquadri sono accanto: il livello si calcola prima di saltare dall'uno all'altro
         let dx = dpdx(in.uv);
@@ -89,5 +94,7 @@ fn fragment(in: Uscita) -> Fatto {
 @if(OMBRA)
 @fragment
 fn fragment(in: Uscita) {
-    if in.che.y == FOGLIA && textureSampleBias(carte, camp, in.uv, i32(in.che.x), -0.5).a < 0.5 { discard; }
+    // qui i puntini stanno fermi: li sfuma il filtro delle ombre
+    let n = fract(52.9829189 * fract(dot(in.posizione.xy, vec2(0.06711056, 0.00583715))));
+    if in.che.y == FOGLIA && textureSampleBias(carte, camp, in.uv, i32(in.che.x), -0.5).a < 0.2 + 0.6 * n { discard; }
 }

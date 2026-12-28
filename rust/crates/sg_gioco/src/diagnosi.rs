@@ -219,7 +219,11 @@ pub struct DiagnosiPlugin;
 
 impl Plugin for DiagnosiPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(RenderDiagnosticsPlugin)
+        // con `SG_CONTI` i contatori della scheda li usa la vegetazione: due insieme non si possono
+        if std::env::var("SG_CONTI").is_err() {
+            app.add_plugins(RenderDiagnosticsPlugin);
+        }
+        app
             .init_resource::<Tempi>()
             .init_resource::<Aperto>()
             .init_resource::<sg_ui::Digitando>()

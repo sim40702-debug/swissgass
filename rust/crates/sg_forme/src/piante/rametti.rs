@@ -51,6 +51,36 @@ rametti! {
 }
 
 impl Rametto {
+    /// Il trapezio che contiene il disegno della carta: v basso e alto (dal piede), bordo sinistro in basso e in alto, bordo
+    /// destro in basso e in alto. La geometria taglia qui: i punti vuoti attorno alle foglie costano come quelli pieni.
+    /// I numeri li stampa `sg_natura carte`.
+    pub fn sagoma(self) -> [f32; 6] {
+        match self {
+            Rametto::Abete => [0.000, 0.867, -0.090, 0.255, 1.030, 0.964],
+            Rametto::AbeteRamo => [0.000, 0.912, -0.050, 0.058, 1.000, 1.000],
+            Rametto::Alberello => [0.000, 0.998, 0.000, 0.000, 1.110, 0.714],
+            Rametto::Alloro => [0.000, 0.936, 0.470, -0.046, 0.820, 0.867],
+            Rametto::Betulla => [0.000, 0.891, 0.300, 0.245, 0.840, 1.035],
+            Rametto::BetullaFronda => [0.000, 0.986, 0.170, 0.079, 0.990, 0.892],
+            Rametto::Castagno => [0.000, 0.924, 0.160, 0.091, 0.890, 1.057],
+            Rametto::CastagnoFronda => [0.000, 0.984, 0.050, 0.244, 0.900, 0.780],
+            Rametto::Cipresso => [0.000, 1.000, 0.050, -0.025, 1.000, 1.000],
+            Rametto::Faggio => [0.000, 0.834, 0.170, -0.039, 0.710, 0.884],
+            Rametto::FaggioFronda => [0.000, 0.975, 0.120, -0.057, 0.760, 1.171],
+            Rametto::Larice => [0.000, 0.889, -0.200, 0.308, 1.200, 0.749],
+            Rametto::LariceRamo => [0.000, 0.908, -0.200, 0.257, 1.000, 1.000],
+            Rametto::Oleandro => [0.000, 0.961, 0.000, 0.123, 1.000, 1.000],
+            Rametto::Platano => [0.000, 0.896, 0.180, 0.146, 0.650, 1.284],
+            Rametto::PlatanoFronda => [0.000, 1.000, 0.030, 0.038, 1.020, 0.973],
+            Rametto::Robinia => [0.000, 0.982, 0.000, 0.000, 1.020, 0.979],
+            Rametto::RobiniaFronda => [0.000, 1.000, -0.020, 0.037, 1.200, 0.776],
+            Rametto::Rovo => [0.000, 0.873, -0.060, 0.152, 0.970, 0.952],
+            Rametto::Siepe => [0.000, 0.922, 0.390, -0.153, 1.000, 0.974],
+            Rametto::Tiglio => [0.000, 1.000, 0.150, 0.031, 1.160, 0.822],
+            Rametto::TiglioFronda => [0.000, 0.994, 0.320, -0.296, 1.040, 0.914],
+            _ => [0.0, 1.0, 0.0, 0.0, 1.0, 1.0],
+        }
+    }
     /// La fronda grande della stessa pianta, per i livelli lontani.
     pub fn fronda(self) -> Rametto {
         match self {

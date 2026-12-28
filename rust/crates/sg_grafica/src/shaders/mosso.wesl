@@ -6,6 +6,7 @@ struct Parametri { interna: vec2<f32>, forza: f32, campioni: f32 }
 @group(0) @binding(1) var moto: texture_2d<f32>;
 @group(0) @binding(2) var lineare: sampler;
 @group(0) @binding(3) var<uniform> par: Parametri;
+@group(0) @binding(4) var profondita: texture_depth_2d;
 
 fn trema(p: vec2<f32>) -> f32 { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 
@@ -16,12 +17,17 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     // l'immagine dei movimenti è piena, ma usata solo in un angolo: si legge sfumata, se no i bordi vengono a scalini
     let scala = par.interna / vec2<f32>(textureDimensions(moto));
     var v = textureSampleLevel(moto, lineare, in.uv * scala, 0.0).xy;
-    // vale il movimento più forte lì attorno: il bordo di una casa si sfuma anche sul cielo fermo, senza scalini
+    // Se lì accanto c'è qualcosa di più vicino che corre, vale il suo movimento: il bordo di una casa si sfuma anche sul
+    // cielo. Il contrario no: lo specchio della moto, fermo, non deve sparire nella strada che gli passa dietro.
+    let limite = vec2<i32>(par.interna) - 1;
+    let z0 = textureLoad(profondita, clamp(vec2<i32>(in.uv * par.interna), vec2(0), limite), 0);
     let vicino = 2.0 / par.interna;
     for (var k = 0; k < 4; k++) {
         let o = vec2(f32(k & 1) * 2.0 - 1.0, f32(k >> 1u) * 2.0 - 1.0) * vicino;
-        let a = textureSampleLevel(moto, lineare, clamp(in.uv + o, vec2(0.0), vec2(0.999)) * scala, 0.0).xy;
-        if dot(a, a) > dot(v, v) { v = a; }
+        let q = clamp(in.uv + o, vec2(0.0), vec2(0.999));
+        let z = textureLoad(profondita, clamp(vec2<i32>(q * par.interna), vec2(0), limite), 0);
+        let a = textureSampleLevel(moto, lineare, q * scala, 0.0).xy;
+        if z > z0 * 1.05 && dot(a, a) > dot(v, v) { v = a; }
     }
     v *= par.forza;
     let lunga = length(v * dim);
