@@ -3,7 +3,24 @@
 Versione giocabile **leggera** di **tutto il Canton Ticino** (2 812 km², 19 regioni), con il terreno vero di swisstopo e le strade vere di OpenStreetMap.
 La versione principale del gioco resta quella in Unreal Engine 5.
 
-### Novità di questa versione (0.17.2) – Pulsante Aggiorna più affidabile
+### Novità di questa versione (0.18.0) – Grafica nuova
+
+- **Natura**: alberi, erba, felci, massi e tronchi con geometria vera e texture fotografiche.
+- **Materiali**: asfalto, roccia, pavé, intonaci e cemento con rilievo, usura e sporco.
+- **Edifici e arredo**: persiane, cornici, balconi con ringhiera, tende, guardrail e ringhiere veri da vicino.
+- **Acqua e strada bagnata**: riflessi veri sul lago e sull'asfalto con la pioggia; riva del lago rifatta.
+- **Luci**: finestre, vetrine, lampioni, semafori e gallerie illuminate, con bagliore.
+- **Aria e colore**: foschia nelle valli e sul lago, cielo, tramonto e notte più credibili.
+- **Gallerie più veloci**: dentro non si disegna più il mondo esterno.
+- **Effetti a scelta**: in Impostazioni > Effetti grafici ogni effetto si può spegnere; la qualità Bassa è più veloce di prima.
+
+**Da sapere**
+- Non ancora provata su un PC con scheda video dedicata: se in qualità Alta il gioco va a scatti, spegni nell'ordine "Materiali: rilievo, usura e sporco", "Riflessi", "Raggi di luce e foschia", oppure scegli Media o Bassa.
+- La qualità Ultra disegna in 4K ed è molto pesante.
+- Le insegne dei negozi sono fasce luminose senza scritta. In qualità Bassa il lago è molto scuro.
+- Provata solo la regione di Locarno; l'app installata su Mac e Windows non è stata avviata prima della pubblicazione.
+
+### Novità della 0.17.2 – Pulsante Aggiorna più affidabile
 
 - **Aggiorna** ora distingue i casi: versione nuova pronta, versione **in preparazione** (esce dopo qualche minuto), file mancante per il tuo computer. Prima diceva sempre "Hai già l'ultima versione".
 - Se GitHub limita le richieste, il gioco cerca la versione nuova per un'altra strada. Ricontrolla da solo ogni mezz'ora.
