@@ -214,6 +214,7 @@ mod prove {
             apertura,
             distanza: 0.0,
             campioni: 32,
+            fermo: false,
             vicino: 0.08,
         };
         assert_eq!(l(50.0, 1.8).raggio(4.0, 4.0), 0.0);
