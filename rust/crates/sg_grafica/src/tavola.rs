@@ -74,14 +74,14 @@ impl Tela<'_> {
                     }
                 }
                 tagli.sort_by(f32::total_cmp);
-                for k in tagli.chunks_exact(2) {
-                    let (da, a) = (k[0].max(0.0), k[1].min(l));
+                for [k0, k1] in tagli.as_chunks::<2>().0 {
+                    let (da, a) = (k0.max(0.0), k1.min(l));
                     if a <= da {
                         continue;
                     }
-                    for x in da as usize..(a.ceil() as usize).min(l as usize) {
-                        copre[x] +=
-                            ((a.min(x as f32 + 1.0) - da.max(x as f32)).max(0.0)) / S as f32;
+                    let fine = (a.ceil() as usize).min(l as usize);
+                    for (x, c) in copre.iter_mut().enumerate().take(fine).skip(da as usize) {
+                        *c += (a.min(x as f32 + 1.0) - da.max(x as f32)).max(0.0) / S as f32;
                     }
                 }
             }
