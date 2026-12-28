@@ -2,7 +2,7 @@
 import package::shaders::mondo::{esposizione, sottoterra, amb, satura, quota, rumore4, rumore4_livello, caso2, tempo, pioggia, tab_rumore, ripeti};
 import package::shaders::luce::{Punto, punto_nuovo, colore_finale, bagna};
 import package::shaders::strati::{Materia, leggi, leggi_vario, mescola, mescola_altezza};
-import package::shaders::suolo::{materia_suolo, quanta_neve, strati, NEVE, GHIAIA, TERRA};
+import package::shaders::suolo::{materia_suolo_su, quanta_neve, strati, NEVE, GHIAIA, TERRA};
 import bevy_pbr::render::{forward_io::VertexOutput, mesh_view_bindings::view};
 
 const S_ASFALTO: i32 = 0;
@@ -181,7 +181,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     var erba = 0.0;
     if fuori > -0.55 && !speciale && mezza < 40.0 {
         let morso = (r2.x - 0.5) * 0.55 + (rumore4(m / 2.1).y - 0.5) * 0.22;
-        let q = fuori + morso * 0.6 + 0.12;
+        // dove comincia altro asfalto (incroci, raccordi) il bordo non c'è
+        let q = fuori + morso * 0.6 + 0.12 - (1.0 - in.color.a) * 1.6;
         // polvere e ghiaietto sul bordo
         let polvere = smoothstep(-0.5, 0.05, q) * 0.45;
         t.colore = mix(t.colore, vec3(0.17, 0.15, 0.125), polvere * (0.4 + r2.y * 0.6));
@@ -195,7 +196,12 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         }
         erba = smoothstep(0.25, 0.75, q + (r2.w - 0.5) * 0.4);
         if erba > 0.0 {
-            t = mescola_altezza(t, materia_suolo(p, m, ng, y, d), erba, 0.25);
+            // sulla scarpata il disegno segue il pendio: metri lungo la strada e metri veri di traverso
+            let pende = in.color.b > 0.12 || ng.y < 0.93;
+            let uv = select(m, vec2(lungo, lat + sign(lat) * in.color.b), pende);
+            // e la terra del ciglio resta erbosa anche se ripida
+            let n = normalize(vec3(ng.x, max(ng.y, 2.0 * length(ng.xz)), ng.z));
+            t = mescola_altezza(t, materia_suolo_su(p, m, uv, n, y, d), erba, 0.25);
         }
     }
 

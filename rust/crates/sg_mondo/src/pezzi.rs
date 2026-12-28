@@ -162,7 +162,14 @@ fn costruisci_terreno(mag: &Magazzino, id: IdTassello, livello: u8) -> Fatto {
         )
     } else {
         let vic = mag.vicinato(id);
-        let fine_q = |x: f64, z: f64| vic.quota(ax + x, az + z) as f32;
+        let reg = mag.regione_di(id);
+        let ponti = reg.as_ref().map_or(Vec::new(), |r| r.rete.ponti(id));
+        let fine_q = |x: f64, z: f64| {
+            let (x, z) = (ax + x, az + z);
+            let y = vic.quota(x, z);
+            reg.as_ref()
+                .map_or(y, |r| y.min(r.rete.sotto_ponte(&ponti, x, z, y))) as f32
+        };
         let mut fori = vec![false; MASCHERA_LATO * MASCHERA_LATO];
         if let Some(t) = vic.centro() {
             for f in &t.dati.fori {
@@ -239,7 +246,9 @@ fn costruisci_strade(mag: &Magazzino, id: IdTassello) -> Fatto {
         });
     }
     let mut superfici = s.superfici;
-    superfici.unisci(&sg_forme::piazze::piazze(&reg.rete, id));
+    superfici.unisci(&sg_forme::piazze::piazze(&reg.rete, id, &|x, z| {
+        vic.quota(x, z)
+    }));
     superfici.unisci(&sg_forme::piazze::pedonali(&reg.rete, id, &|x, z| {
         vic.quota(x, z)
     }));

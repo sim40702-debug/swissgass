@@ -28,7 +28,7 @@ fn main() {
     for id in z.tasselli.keys() {
         let (x, y) = id.angolo();
         let ang = DVec3::new(x, 0.0, y);
-        let p = sg_forme::piazze::piazze(&z.rete, *id);
+        let p = sg_forme::piazze::piazze(&z.rete, *id, &|_, _| f64::MAX);
         pezzi.push((ang, p, 0.0, 1e9, Vec3::splat(-1e9), Vec3::splat(1e9)));
         let (o, fili) = z
             .con(*id, |l| {
