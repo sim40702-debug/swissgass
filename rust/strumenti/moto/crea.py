@@ -96,6 +96,11 @@ def ombre(pezzi, raggi):
         for p in lista:
             N = finitura.normali_angoli(p)
             P = p.V[p.F].reshape(-1, 3)
+            if LEGGERO:                                # niente normali nulle o contrarie alla faccia (schegge molto sottili)
+                fu = unita(np.cross(P[1::3] - P[0::3], P[2::3] - P[0::3]))[:, None]
+                male = (np.linalg.norm(N, axis=2) < 0.9) | (np.sum(N * fu, axis=2) < 0.02)
+                N = np.where(male[..., None], np.repeat(fu, 3, 1), N)
+                N = finitura.accorpa_normali(P, N.reshape(-1, 3)).reshape(-1, 3, 3)
             n = N.reshape(-1, 3)
             primo, inv = finitura.salda(P, n, decimali=3)
             a = finitura.ombra(P[primo], n[primo], ost, raggi)
@@ -194,9 +199,36 @@ def riduci(pezzi, massimo, lod):
     """Toglie triangoli dove si vede meno: tutti i pezzi insieme, cosi' le zone piatte cedono per prime.
     Da vicino viti e minuterie non si toccano."""
     from scipy.spatial import cKDTree
-    piccolo = {0: 260, 1: 0, 2: 0}[lod]
-    fermi = [p for p in pezzi if len(p.F) <= piccolo]
-    altri = [p for p in pezzi if len(p.F) > piccolo]
+    piccolo = {0: 170 if VEICOLO == "driftgt" else 260, 1: 0, 2: 0}[lod]
+    # a livello 0 le carrozzerie disegnate con normali esatte restano come sono (riflessi puliti)
+    tieni = lambda p: len(p.F) <= piccolo or (lod == 0 and (p.normali is not None and p.mat in ("vernice_carena", "vernice_fascia", "vetro", "vernice_grafica", "sella")
+                                                         or p.mat == "bordo_cerchio"
+                                                         or p.nodo in ("volante", "cupolino") or p.nodo == "sterzo" and p.mat in ("gomma", "manopole", "display") and LEGGERO))
+    if lod == 2 and LEGGERO:                           # da lontano contano le sagome: gomme rotonde e carrozzeria intera
+        tieni = lambda p: p.nodo.startswith("ruota") and p.mat == "gomma" or p.mat in ("vernice_carena", "vernice_fascia", "sella", "targa", "luce_stop", "vetro") or len(p.F) < (100 if p.nodo.startswith("ruota") else 24)
+    fermi = [p for p in pezzi if tieni(p)]
+    altri = [p for p in pezzi if not tieni(p)]
+    print("  livello %d: protetti %d, da ridurre %d (massimo %d)" % (lod, sum(len(p.F) for p in fermi), sum(len(p.F) for p in altri), massimo), flush=True)
+    if "--conta" in ARG:
+        for nome_, lista in (("protetti", fermi), ("da ridurre", altri)):
+            conta = {}
+            for p in lista:
+                conta[p.nodo, p.mat] = conta.get((p.nodo, p.mat), 0) + len(p.F)
+            print(nome_, sorted(((v, *k) for k, v in conta.items()), reverse=True)[:26], flush=True)
+    if lod == 2 and LEGGERO:                           # ognuno per conto suo: nessun pezzo sparisce
+        k = max(0.10, (massimo - sum(len(p.F) for p in fermi)) / max(1, sum(len(p.F) for p in altri)))
+        for p in altri:
+            V, inv = np.unique(np.round(p.V, 5), axis=0, return_inverse=True)
+            f = inv.reshape(-1)[p.F]
+            f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])]
+            V, f, _ = sdf.alleggerisci(V, f, max(20, int(len(f) * k)))
+            if not len(f):
+                continue
+            q = p.copia()
+            q.V, q.F, q.normali, q.tinta, q.angolo = V[f].reshape(-1, 3), np.arange(len(f) * 3).reshape(-1, 3), None, None, 50
+            q.uv = None if p.uv is None else uv_scatola_pezzo(q)
+            fermi.append(q)
+        return fermi
     V, F, U, G, base = [], [], [], [], 0
     for i, p in enumerate(altri):
         u = p.uv if p.uv is not None else np.zeros((len(p.V), 2))
@@ -219,6 +251,11 @@ def riduci(pezzi, massimo, lod):
         q = p.copia()
         f = F2[m]
         q.V, q.F, q.normali, q.tinta = V2[f].reshape(-1, 3), np.arange(len(f) * 3).reshape(-1, 3), None, None
+        if p.mat == "gomma" and p.nodo.startswith("ruota"):       # la riduzione non deve allargare la gomma (tocca terra!)
+            c = (p.V.min(axis=0) + p.V.max(axis=0)) / 2
+            d = (q.V - c) * [1, 0, 1]
+            r, rm = np.linalg.norm(d, axis=1), np.linalg.norm((p.V - c) * [1, 0, 1], axis=1).max()
+            q.V = q.V - d * np.maximum(1 - rm / np.maximum(r, 1e-6), 0)[:, None]
         q.uv = U2[m].reshape(-1, 2) if p.mat in CON_GRAFICA else (None if p.uv is None else uv_scatola_pezzo(q))
         if p.tinta is not None:
             q.tinta = p.tinta[cKDTree(p.V).query(q.V)[1]]

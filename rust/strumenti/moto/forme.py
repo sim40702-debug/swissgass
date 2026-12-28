@@ -96,8 +96,19 @@ def terna(asse, su=(0, 0, 1)):
     return np.stack([x, np.cross(z, x), z], axis=1)
 
 
+def raddrizza(p):
+    """Per i solidi chiusi: se il volume viene negativo le facce guardano dentro, quindi si girano."""
+    a, b, c = p.V[p.F[:, 0]], p.V[p.F[:, 1]], p.V[p.F[:, 2]]
+    m = p.V.mean(axis=0)
+    if np.sum((a - m) * np.cross(b - m, c - m)) < 0:
+        p.F = p.F[:, ::-1].copy()
+    return p
+
+
 def sposta(pezzo, R=None, t=None):
     if R is not None:
+        if np.linalg.det(np.asarray(R)) < 0:                # assi specchiati: si gira anche il verso delle facce
+            pezzo.F = pezzo.F[:, ::-1].copy()
         pezzo.V = pezzo.V @ np.asarray(R).T
         if pezzo.normali is not None:
             pezzo.normali = pezzo.normali @ np.asarray(R).T
@@ -114,7 +125,9 @@ def giro(asse, gradi):
 
 
 def specchio(pezzo):
-    """Copia a destra (Y negativo) di un pezzo di sinistra."""
+    """Copia a destra (Y negativo) di un pezzo di sinistra (o di una lista di pezzi)."""
+    if isinstance(pezzo, (list, tuple)):
+        return [specchio(p) for p in pezzo]
     p = pezzo.copia()
     p.V[:, 1] *= -1
     if p.normali is not None:
@@ -322,6 +335,8 @@ def lofto(anelli, mat, tappi=True, chiuso=True, angolo=38.0, uv_scala=1.0, inver
     if inverti:
         F = F[:, ::-1]
     p = Pezzo(V, F, mat, uv, T, angolo)
+    if tappi and chiuso:
+        raddrizza(p)
     return pulisci(p)
 
 
@@ -353,7 +368,10 @@ def tornio(profilo, base, asse, mat, lati=32, angolo=50.0, chiudi=False, su=(0, 
     l = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))])
     rm = max(P[:, 0].max(), 1e-4)
     uv = np.stack([np.repeat((a * rm)[None], len(P), 0), np.repeat(l[:, None], lati + 1, 1)], 2).reshape(-1, 2)
-    return pulisci(Pezzo(V, F, mat, uv, None, angolo))
+    p = Pezzo(V, F, mat, uv, None, angolo)
+    if arco is None and (chiudi or np.allclose(P[0], P[-1]) or max(P[0, 0], P[-1, 0]) < 1e-9):
+        raddrizza(p)
+    return pulisci(p)
 
 
 def profilo_tondo(punti, raggio, n=3):
@@ -488,7 +506,7 @@ def scatola(centro, misure, raggio, mat, assi=None, seg=2, angolo=50.0):
             nucleo[..., w] = segno[J] * (m[w] - r)
             p = nucleo + r * unita(d)
             V.append(p.reshape(-1, 3))
-            F.append((f if s > 0 else f[:, ::-1]) + base)
+            F.append((f[:, ::-1] if s > 0 else f) + base)
             base += k * k
     del g
     V = np.concatenate(V)
@@ -572,7 +590,7 @@ def guscio(griglia, spessore, mat, uv_fn=None, bordo=True, angolo=40.0, uv_sotto
     m, n = G.shape[:2]
     du, dv = np.gradient(G, axis=0), np.gradient(G, axis=1)
     N = unita(np.cross(dv, du))
-    f = strisce(m, n, chiuso=False)[:, ::-1]
+    f = strisce(m, n, chiuso=False)
     k = m * n
     sotto = G - N * spessore
     fuori = Pezzo(G.reshape(-1, 3), f, mat, None, None, angolo)
@@ -603,13 +621,18 @@ def guscio(griglia, spessore, mat, uv_fn=None, bordo=True, angolo=40.0, uv_sotto
     return pulisci(p)
 
 
+from misure import LEGGERO  # noqa: E402
+
+LATI_VITE = 10 if LEGGERO else 14
+
+
 def vite(pos, dir, r=0.004, mat="acciaio", testa=None, rondella=False):
     """Vite a testa cilindrica con incavo esagonale; `pos` = superficie su cui appoggia."""
     d = unita(v3(dir))
     h = testa or r * 0.95
     s = r * 0.18
     prof = [(r, -r * 0.4), (r, h - s), (r - s, h), (r * 0.55, h)]
-    corpo = tornio(prof, pos, d, mat, 14)
+    corpo = tornio(prof, pos, d, mat, LATI_VITE)
     prof2 = [(r * 0.55, h), (r * 0.50, h - r * 0.55), (0, h - r * 0.6)]
     q = O.q
     O.q = 1.0 if O.lod == 0 else 0.01
@@ -618,7 +641,7 @@ def vite(pos, dir, r=0.004, mat="acciaio", testa=None, rondella=False):
     O.q = q
     r_ = [corpo, incavo]
     if rondella:
-        r_.append(tornio([(r * 1.5, -r * 0.2), (r * 1.5, r * 0.18), (r * 0.9, r * 0.2)], pos, d, mat, 14))
+        r_.append(tornio([(r * 1.5, -r * 0.2), (r * 1.5, r * 0.18), (r * 0.9, r * 0.2)], pos, d, mat, LATI_VITE))
     return r_
 
 
