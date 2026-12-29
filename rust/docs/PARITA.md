@@ -131,11 +131,11 @@ Riletta sul codice il 28 dicembre 2026 (commit `0182b52`), senza compilare né a
 | Strisce pedonali gialle | `dettagli.js:245` | Posizioni di OpenStreetMap; larghe 50 cm, lunghe 3 m | 1 | fatto (`sg_forme/src/strade.rs`; lunghe 4 m) |
 | Cartello STOP | `segnali.js:43` | Ottagono; a destra di chi va verso l'incrocio, mai sull'asfalto o in un muro | 1 | fatto (`sg_forme/src/arredo/posti.rs`, messo nel mondo da `sg_mondo/src/arredo.rs`) |
 | Cartello dare precedenza | `segnali.js:58` | Triangolo con la punta in basso; anche 14 m prima delle rotonde | 1 | fatto (`sg_forme/src/arredo/posti.rs`; 9 m prima delle rotonde) |
-| Cartello strada con precedenza | `segnali.js:74` | Rombo giallo ai bordi dei paesi | 1 | in corso (`sg_forme/src/arredo/posti.rs`: 22 m dopo il cartello del paese, quindi solo negli 8 paesi attorno a Locarno) |
-| Limite 50 e Zona 30 | `segnali.js:88` | 50 agli ingressi dei paesi, Zona 30 nelle vie residenziali | 1 | in corso (`sg_forme/src/arredo/posti.rs`: Zona 30 ovunque; il 50 è sotto il cartello del paese, quindi solo negli 8 paesi attorno a Locarno) |
+| Cartello strada con precedenza | `segnali.js:74` | Rombo giallo ai bordi dei paesi | 1 | fatto (`sg_forme/src/arredo/posti.rs`: 22 m dopo il cartello di ogni paese) |
+| Limite 50 e Zona 30 | `segnali.js:88` | 50 agli ingressi dei paesi, Zona 30 nelle vie residenziali | 1 | fatto (`sg_forme/src/arredo/posti.rs`: il 50 è sotto il cartello di ogni paese) |
 | Cartello rotonda | `segnali.js:115` | Cerchio blu con tre frecce | 1 | fatto (`sg_forme/src/arredo/posti.rs`; sullo stesso palo della precedenza) |
 | Cartello attenzione pedoni | `arredo.js:270` | Davanti alle strisce | 1 | fatto (`sg_forme/src/arredo/posti.rs`; non dove c'è il semaforo) |
-| Cartello con il nome del paese | `arredo.js:288` | A 650 m dal centro delle città, 500 m delle cittadine, 380 m dei paesi | 1 | in corso (`sg_forme/src/arredo/posti.rs`: solo 8 nomi, Locarno, Muralto, Minusio, Orselina, Losone, Ascona, Tenero, Brione; mancano tutti gli altri paesi) |
+| Cartello con il nome del paese | `arredo.js:288` | A 650 m dal centro delle città, 500 m delle cittadine, 380 m dei paesi | 1 | fatto (`posti.rs` e `nomi` in `sg_forme/src/arredo/opere.rs`: città, cittadine e paesi; le frazioni no) |
 | Semafori | `dettagli.js:231` | Solo luci: nessuna regola e nessun traffico | 1 | fatto (`sg_forme/src/arredo/semafori.rs`, `sg_mondo/src/arredo.rs`; il traffico li rispetta) |
 | Lampioni | `dettagli.js:223` | Alti 6 m, posizioni di OpenStreetMap | 1 | fatto (`sg_forme/src/lampioni.rs`; posizioni a passo regolare, non quelle dei dati) |
 | Panchine, cestini, pensiline | `arredo.js:226` | Lungo le strade abitate, ogni 45–120 m, fuori dalle zone industriali | 1 | fatto (`sg_forme/src/arredo/posti.rs`; le panchine sono solo quelle vere di OpenStreetMap) |
@@ -249,7 +249,7 @@ Riletta sul codice il 28 dicembre 2026 (commit `0182b52`), senza compilare né a
 | Cartelli che riflettono il faro | `grafica/emissive_cartelli.js:10` | Si leggono da lontano di notte | 1 | fatto (`arredo.wesl`) |
 | Lampade e luce nelle gallerie | `opere.js:192` | Una ogni 24 m circa; accese sempre | 3 | fatto (`sg_forme/src/arredo/opere.rs`, `strada.wesl`; una ogni 12 m) |
 | Luci delle città lontane | `grafica/emissive_lontano.js:10` | Non in Bassa | 1 | fatto (`casa.wesl`) |
-| Finestrini accesi di treni e cabine | `grafica/emissive_semafori.js:66` |  | 3 | in corso (`arredo.wesl`: treni e funicolari sì; le cabine delle funivie hanno il vetro scuro, `sg_forme/src/arredo/mezzi.rs`) |
+| Finestrini accesi di treni e cabine | `grafica/emissive_semafori.js:66` |  | 3 | fatto (`arredo.wesl`, `sg_forme/src/arredo/mezzi.rs`) |
 
 ## Effetti
 
@@ -292,7 +292,7 @@ Riletta sul codice il 28 dicembre 2026 (commit `0182b52`), senza compilare né a
 | Ingresso FART, chiosco, deposito bici, ascensori, cabine d'attesa | `stazione_disegno.js:456` | Portale blu, volta di vetro sulle scale mobili | 1 | fatto (`sg_forme/src/arredo/stazione.rs`) |
 | Magazzino merci | `stazione_disegno.js:532` | Fine Ottocento, lesene di mattoni | 1 | fatto (`sg_forme/src/arredo/stazione.rs`) |
 | Cartelli "Locarno", tabelloni, panchine, taxi, insegna | `stazione_disegno.js:696` |  | 1 | fatto (`sg_forme/src/arredo/stazione.rs`) |
-| Palma, cedro, aiuola e bandiere | `stazione_disegno.js:837` | Cedro alto 30 m; cinque bandiere | 1 | in corso (`sg_forme/src/arredo/stazione.rs`: palma, aiuola e bandiere; manca il cedro alto 30 m) |
+| Palma, cedro, aiuola e bandiere | `stazione_disegno.js:837` | Cedro alto 30 m; cinque bandiere | 1 | fatto (`sg_forme/src/arredo/stazione.rs`; il cedro è una pianta, `piante/conifere.rs` e `verde_posti.rs`) |
 
 ## Ferrovie, funivie e dighe
 
@@ -303,7 +303,7 @@ Riletta sul codice il 28 dicembre 2026 (commit `0182b52`), senza compilare né a
 | Funivie "va e vieni" | `trasporti.js:259` | Due cabine rosse, 8 m/s | 3 | fatto (`sg_forme/src/arredo/opere.rs`, `sg_mondo/src/arredo.rs`) |
 | Cabinovie e seggiovie | `trasporti.js:267` | 5 e 2,5 m/s; una cabina ogni 70 m, un seggiolino ogni 22 m | 3 | fatto (`sg_forme/src/arredo/opere.rs`, `sg_mondo/src/arredo.rs`; una cabina ogni 90 m) |
 | Funi, piloni e stazioni | `trasporti.js:195` | Piloni da 9 a 22 m; funi con la pancia | 3 | fatto (`sg_forme/src/arredo/opere.rs`) |
-| Diga di Contra | `opere.js:328` | Muro alto oltre 200 m, camminamento, parapetti da 1,1 m | 3 | da fare (il contorno è nei dati, `dighe` in `sg_dati/src/formato.rs`; nessuno lo disegna: il lago c'è, il muro no) |
+| Diga di Contra | `opere.js:328` | Muro alto oltre 200 m, camminamento, parapetti da 1,1 m | 3 | fatto (`dighe` in `sg_forme/src/arredo/opere.rs`, con tutte le altre dighe dei dati; si vede da 8 km) |
 
 ## Suono
 
@@ -459,5 +459,4 @@ Queste cose nella 0.18.0 non esistono, quindi non hanno una riga. In Rust, colle
 - **Modalità foto** (V): `sg_gioco/src/foto.rs`, `sg_ui/src/foto.rs`.
 - **Colori nel garage**, **tasti da cambiare**, **quarta telecamera** accanto alla ruota, **gocce sulla visiera**, **sfocatura di movimento**.
 
-Solo in parte: **suoni della natura**. `sg_audio` sa fare lago, fiumi, animali e campane, ma il gioco gli passa solo vento, pioggia, eco delle
-case, traffico e treni (`sg_gioco/src/suono.rs`, `vita/voci.rs`).
+- **Suoni della natura**: lago, fiumi, bosco, uccelli o grilli, campane, con le distanze vere (`sg_gioco/src/dintorni.rs`).

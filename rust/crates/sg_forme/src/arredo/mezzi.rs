@@ -687,7 +687,7 @@ pub fn cabina(b: &mut Banco, liv: u8) {
     let (w, l, y0, y1) = (1.15, 1.9, -6.6, -4.2);
     b.cassa(v(-w, y0, -l), v(w, y0 + 1.0, l), 0.12, &r);
     b.cassa(v(-w, y1 - 0.25, -l), v(w, y1, l), 0.1, &r);
-    // finestrini con la luce dentro: lo shader vuole la quota come in una carrozza (pavimento a 0,35 m)
+    // finestrini con la luce dentro: lo shader vuole la quota come in una carrozza (più in basso: le lampade restano sopra il finestrino)
     let (basso, alto) = (y0 + 0.9, y1 - 0.2);
     for s in [-1.0f32, 1.0] {
         let (x, z) = (s * (w - 0.03), s * (l - 0.03));
@@ -709,7 +709,7 @@ pub fn cabina(b: &mut Banco, liv: u8) {
                 .iter()
                 .enumerate()
             {
-                b.f.uv[n + k] = [p.0.x + p.0.z, p.1 - y0 + 0.35];
+                b.f.uv[n + k] = [p.0.x + p.0.z, p.1 - y0 - 0.05];
             }
         }
     }

@@ -222,7 +222,7 @@ fn cedro(k: f32, c: &mut Caso) -> Impalcatura {
             .collect(),
         ordine: 0,
     }];
-    let (rl, ra) = Rametto::Abete.misura();
+    let (rl, ra) = Rametto::AbeteRamo.misura();
     let mut carte = Vec::new();
     let palchi = 17;
     let mut giro = c.tra(0.0, std::f32::consts::TAU);
@@ -271,14 +271,14 @@ fn cedro(k: f32, c: &mut Caso) -> Impalcatura {
                 } else {
                     (Vec3::Y + sfera(c) * 0.55).normalize_or(Vec3::Y)
                 };
-                let sc = c.tra(1.75, 2.5);
+                let sc = c.tra(0.62, 0.95);
                 carte.push(Carta {
                     p: dove - verso * ra * sc * 0.4,
                     verso,
                     faccia,
                     largo: rl * sc,
                     lungo: ra * sc,
-                    strato: Rametto::Abete,
+                    strato: Rametto::AbeteRamo,
                     tono: (tono + c.tra(-28.0, 28.0)).clamp(0.0, 255.0) as u8,
                     fase: (c.uno() * 255.0) as u8,
                     ciuffo: punto(u * 0.8) - Vec3::Y * 0.8,
@@ -293,9 +293,9 @@ fn cedro(k: f32, c: &mut Caso) -> Impalcatura {
             p: asse(alta - 0.9) + sfera(c) * 0.5,
             verso: v,
             faccia: sfera(c),
-            largo: rl,
-            lungo: ra,
-            strato: Rametto::Abete,
+            largo: rl * 0.5,
+            lungo: ra * 0.5,
+            strato: Rametto::AbeteRamo,
             tono: 140,
             fase: 100,
             ciuffo: asse(alta - 2.0),

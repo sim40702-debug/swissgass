@@ -49,3 +49,10 @@ Auto e bus fermi sul piazzale usano gli stessi modelli del traffico (`sg_vita::f
 anche con il traffico a zero. Gli urti sono quelli già scritti nei dati. Lo snodato da 17,8 m è l'autobus normale più una
 seconda cassa con il soffietto (`Mezzo::Coda`), che esiste solo lì. La destinazione la sceglie `caso`: pari "1 ASCONA",
 dispari "315 VALLEMAGGIA". L'interno è finto, disegnato nello shader (`abitacolo` in `vita.wesl`).
+
+## Lamiere del livello vicino
+
+`strumenti/vita/lamiera.py` stende la carrozzeria come superficie liscia e ci taglia dentro il disegno: fari (incasso con
+riflettore, due proiettori, freccia, vetro trasparente), fanali, griglia, cofano e porte. Le linee sono spigoli veri della
+maglia, le normali vengono dalla superficie. Triangoli da vicino: auto 13-15 mila, furgone 14 mila, camion 11 mila, autobus
+8 mila, scooter 7 mila.

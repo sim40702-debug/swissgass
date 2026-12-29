@@ -9,6 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from base import *  # noqa: E402,F403
 import numpy as np  # noqa: E402
+from lamiera import Lamiera, allarga, striscia, tondo  # noqa: E402
 
 ARG = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 FUORI = Path(ARG[ARG.index("--fuori") + 1]) if "--fuori" in ARG else QUI.parents[1] / "risorse" / "vita"
@@ -76,6 +77,8 @@ class Scocca:
         self.f, self.d = self.x1 - self.bomba[0], self.x0 + self.bomba[1]      # dove cominciano frontale e coda
         self.m = Modello()
         self.vetri = Modello()
+        self.disegni = dict(lato=[], fronte=[], coda=[], cofano=[], baule=[])     # che cosa si taglia nella lamiera (livello 0)
+        self.liscia = lod == 0 and nome not in ("bus", "coda")
 
     # --- forma di base
     def sopra(self, x):
@@ -98,7 +101,7 @@ class Scocca:
         zs = self.zs
         fianco = self.q.get("fianco", [(0.0, -0.055), (0.10, -0.018), (0.30, -0.002), (0.52, 0.0), (0.70, -0.012), (0.80, -0.006), (0.93, -0.022), (1.0, -0.055)])
         t = np.linspace(0, 1, n) if n > 5 else np.array([0, 0.12, 0.5, 1.0])[:n] if n == 4 else np.array([0, 0.12, 0.5, 0.82, 1.0])
-        y = w + np.interp(t, [p[0] for p in fianco], [p[1] for p in fianco])
+        y = w + tra([p[0] for p in fianco], [p[1] for p in fianco], t)
         z = zs + (zb - zs) * t
         if arco:
             for xr in (self.xa, self.xp):
@@ -139,9 +142,218 @@ class Scocca:
         s = self.sezione(x, 24, arco=False)
         w = np.interp(z, s[:, 1], s[:, 0])
         t = np.clip((z - s[0, 1]) / (s[-1, 1] - s[0, 1]), 0, 1)
-        g = np.interp(t, *self.q.get("muso" if davanti else "coda", ([0, 0.15, 0.4, 0.7, 0.88, 1.0], [0.55, 0.95, 1.0, 0.82, 0.48, 0.0])))
-        b = self.bomba[0 if davanti else 1] * g * (1 - abs(k) ** 3)
+        g = tra(*self.q.get("muso" if davanti else "coda", ([0, 0.15, 0.4, 0.7, 0.88, 1.0], [0.55, 0.95, 1.0, 0.82, 0.48, 0.0])), t)
+        b = self.bomba[0 if davanti else 1] * g * max(1 - abs(k) ** 3, 0.0) ** 0.7
         return np.array([x + (b + fuori) * (1 if davanti else -1), w * k, z])
+
+    # --- lamiere del livello vicino: superfici lisce, tagliate sul disegno
+    def pelle_lato(self):
+        """Fiancata: (x, z) -> punto, senza sapere dei passaruota."""
+        xx = np.linspace(self.d - 0.02, self.f + 0.02, 160)
+        F = self.q.get("fianco") or [(0.0, -0.055), (0.10, -0.018), (0.30, -0.002), (0.52, 0.0), (0.70, -0.012), (0.80, -0.006), (0.93, -0.022), (1.0, -0.055)]
+        from scipy.interpolate import PchipInterpolator, CubicSpline
+        alto = CubicSpline(xx, self.sopra(xx) - self.q.get("spalla", 0.05))
+        fi = PchipInterpolator([p[0] for p in F], [p[1] for p in F], extrapolate=True)
+        def S(x, z):
+            t = (z - self.zs) / (alto(x) - self.zs)
+            return np.stack([x, self.largo(x) + fi(np.clip(t, -0.02, 1.02)), z], -1)
+        return S, alto
+
+    def pelle_capo(self, davanti):
+        """Frontale o coda: (y in piano, z) -> punto."""
+        x = self.f if davanti else self.d
+        s = self.sezione(x, 60, arco=False)
+        w0 = s[:, 0].max()
+        P = self.q.get("muso" if davanti else "coda", ([0, 0.15, 0.4, 0.7, 0.88, 1.0], [0.55, 0.95, 1.0, 0.82, 0.48, 0.0]))
+        verso, b = (1 if davanti else -1), self.bomba[0 if davanti else 1]
+        gobba = self.q.get("gobba", 0.035)
+        def S(y, z):
+            k = np.abs(np.clip(y / w0, -1, 1))
+            t = np.clip((z - s[0, 1]) / (s[-1, 1] - s[0, 1]), 0, 1)
+            w = np.interp(z, s[:, 1], s[:, 0])
+            g = tra(P[0], P[1], t)
+            # in alto il bordo segue il cofano
+            zt = float(self.sopra(x))
+            su = s[-1, 1] + (zt - s[-1, 1]) * self.spalla_tonda(k) + gobba * (1 - k * k)
+            zz = z + (su - s[-1, 1]) * np.clip((t - 0.6) / 0.4, 0, 1) ** 2
+            return np.stack([x + verso * b * g * np.maximum(1 - k ** 3, 0) ** 0.7, w * y / w0, zz], -1)
+        return S, w0, s[0, 1], s[-1, 1]
+
+    @staticmethod
+    def spalla_tonda(k):
+        """0 sul bordo del parafango, 1 verso il mezzo: un quarto d'ellisse."""
+        t = np.clip((1 - np.abs(k)) * 4, 0, 1)
+        return np.sqrt(np.maximum(1 - (1 - t) ** 2, 0))
+
+    def pelle_sopra(self):
+        """Cofano e baule: (x, y in piano) -> punto."""
+        S, alto = self.pelle_lato()
+        gobba = self.q.get("gobba", 0.035)
+        W = self.W / 2
+        def T(x, y):
+            k = np.clip(y / W, -1, 1)
+            z1 = alto(x)
+            y1 = S(x, z1)[..., 1]
+            return np.stack([x, y1 * k, z1 + (self.sopra(x) - z1) * self.spalla_tonda(k) + gobba * (1 - k * k)], -1)
+        return T
+
+    def lamiere(self):
+        """Mette fiancata, frontale, coda, cofano e baule tagliati sui disegni raccolti; poi lo specchio."""
+        m = self.m
+        i0, j0 = len(m.pezzi), len(self.vetri.pezzi)
+        # fiancata
+        S, alto = self.pelle_lato()
+        R = self.r + self.q.get("aria", 0.055)
+        giu = [(self.d, self.zs)]
+        ruote = sorted({self.xp, self.xa})
+        archi = []
+        for xr in ruote:
+            h = self.zs - self.r
+            a0 = np.arcsin(np.clip(h / R, -1, 1))
+            A = [(xr - R * np.cos(a), self.r + R * np.sin(a)) for a in np.linspace(a0, np.pi - a0, 25)]
+            archi.append(np.array(A))
+            giu += A
+        giu.append((self.f, self.zs))
+        giu = np.array(giu)
+        su = np.array([(x, float(alto(x))) for x in np.linspace(self.f, self.d, 34)])
+        lati = lambda x, a, b: np.array([(x, z) for z in np.linspace(a, b, 14)[1:-1]])
+        base = [giu[0]]
+        for a, b in zip(giu[:-1], giu[1:]):
+            n = max(1, int(np.ceil(np.hypot(*(b - a)) / 0.12)))
+            base += [a + (b - a) * k / n for k in range(1, n + 1)]
+        bordo = np.vstack([base, lati(self.f, self.zs, su[0, 1]), su, lati(self.d, su[-1, 1], self.zs)])
+        P = np.array([(x, self.zs + (float(alto(x)) - self.zs) * t) for x in np.arange(self.d + 0.05, self.f, 0.105) for t in (0.07, 0.16, 0.28, 0.42, 0.56, 0.68, 0.78, 0.87, 0.95)])
+        self.stendi(Lamiera(S, bordo, P, (0, 1, 0)), "lato")
+        # labbro del passaruota e sottoporta verso dentro
+        L = Lamiera(S, bordo, P, (0, 1, 0))
+        C = np.array(base)
+        Q, N = L.S(C[:, 0], C[:, 1]), L.normale(C)
+        m.griglia(np.stack([Q - N * 0.018, Q], 1), "vernice", 0xffffff, 0, 30, gira=True)
+        m.griglia(np.stack([Q - np.array([0, 0.30, 0]), Q - N * 0.018], 1), "opaco", NERO, 0, 30, gira=True)
+        # frontale e coda, mezzi
+        for davanti in (True, False):
+            S, w0, z0, z1 = self.pelle_capo(davanti)
+            K = np.sin(np.linspace(0, np.pi / 2, 17))
+            Z = np.linspace(z0, z1, 14)
+            bordo = np.array([(w0 * k, z0) for k in K] + [(w0, z) for z in Z[1:-1]] + [(w0 * k, z1) for k in K[::-1]] + [(0, z) for z in Z[::-1][1:-1]])
+            P = np.array([(w0 * k, z) for k in K[1:-1] for z in np.linspace(z0, z1, 17)[1:-1]])
+            self.stendi(Lamiera(S, bordo, P, (1 if davanti else -1, 0, 0)), "fronte" if davanti else "coda")
+        # cofano e baule
+        T, W = self.pelle_sopra(), self.W / 2
+        K = np.concatenate([np.linspace(0, 0.7, 6), 1 - 0.25 * (1 - np.sin(np.linspace(0.1, np.pi / 2, 7)))])
+        K = np.unique(np.round(np.append(K, 1.0), 4))
+        for a, b, nome in ((self.q["cruscotto"] - 0.06, self.f, "cofano"), (self.d, self.q["lunotto"] + 0.06, "baule")):
+            if b - a < 0.02:
+                continue
+            X = np.linspace(a, b, max(3, int((b - a) / 0.085)))
+            bordo = np.array([(x, 0) for x in X] + [(b, W * k) for k in K[1:-1]] + [(x, W) for x in X[::-1]] + [(a, W * k) for k in K[::-1][1:-1]])
+            P = np.array([(x, W * k) for x in X[1:-1] for k in K[1:-1]]).reshape(-1, 2)
+            self.stendi(Lamiera(T, bordo, P, (0, 0, 1)), nome)
+        # dietro i fanali un pannello: dai finestrini non si vede il rovescio della lamiera
+        xd, wd, zd = self.d + 0.035, self.W / 2 * 0.80, float(self.sopra(self.d)) - 0.045
+        m.metti([(xd, 0, self.zs), (xd, wd, self.zs), (xd, wd, zd), (xd, 0, zd)], [(0, 1, 2), (0, 2, 3)], "tessuto", 0x17181a, due_facce=True)
+        m.specchia(i0)
+        self.vetri.specchia(j0)
+
+    def stendi(self, L, dove):
+        """Taglia una lamiera: fughe nere, incassi con fondo, fari con riflettore e vetro."""
+        m = self.m
+        for d in self.disegni[dove]:
+            if d["che"] in ("faro", "fanale", "griglia"):
+                L.zona(allarga(d["bordo"], 0.007), "guarnizione")
+            L.zona(d["bordo"], id(d))
+            for k, z in enumerate(d.get("zone", [])):
+                L.zona(z[0], (id(d), k))
+        pezzi = L.taglia()
+        if None in pezzi:
+            L.pezzo(m, *pezzi[None], "vernice", 0xffffff)
+        if "guarnizione" in pezzi:
+            L.pezzo(m, *pezzi["guarnizione"], "opaco", 0x08080a)
+        for d in self.disegni[dove]:
+            if id(d) not in pezzi:
+                continue
+            Q, F = pezzi[id(d)]
+            if d["che"] == "fuga":
+                L.pezzo(m, Q, F, "opaco", 0x030304, 0.002)
+            elif d["che"] == "tinta":
+                L.pezzo(m, Q, F, d["parte"], d["col"])
+            elif d["che"] == "griglia":
+                L.parete(m, d["bordo"], 0.035, "opaco", 0x0a0a0b)
+                L.pezzo(m, Q, F, "opaco", 0x050506, 0.035)
+                self.stecche(L, d)
+            elif d["che"] == "fanale":
+                L.parete(m, d["bordo"], 0.006, "opaco", 0x08080a)
+                L.pezzo(m, Q, F, "stop", 0xffffff, 0.006)
+                for k, (_, parte, col) in enumerate(d["zone"]):
+                    if (id(d), k) in pezzi:
+                        L.pezzo(m, *pezzi[id(d), k], parte, col, 0.006)
+            elif d["che"] == "faro":
+                L.parete(m, d["bordo"], 0.055, "metallo", 0x55585c)
+                L.pezzo(m, Q, F, "metallo", 0x2a2c30, 0.055)
+                if self.q.get("aperto", True):
+                    L.pezzo(self.vetri, Q, F, "vetro", 0xffffff, 0.001)
+                self.ottiche(L, d)
+
+    def stecche(self, L, d):
+        """Stecche orizzontali della griglia, a mezza profondita'."""
+        B = d["bordo"]
+        z0, z1 = B[:, 1].min(), B[:, 1].max()
+        n = max(1, int(round((z1 - z0) / 0.034)) - 1)
+        for z in np.linspace(z0, z1, n + 2)[1:-1]:
+            a, b = B, np.roll(B, -1, 0)
+            t = (a[:, 1] > z) != (b[:, 1] > z)
+            y1 = max(a[t, 0] + (z - a[t, 1]) / (b[t, 1] - a[t, 1]) * (b[t, 0] - a[t, 0]))
+            Y = np.linspace(0, y1, 7)
+            P = L.S(Y, np.full(7, z)) - np.array([0.010, 0, 0])
+            h = 0.0045
+            sez = [(-0.012, h), (0, h), (0, -h), (-0.012, -h)]
+            self.m.griglia([[p + np.array([x, 0, k]) for x, k in sez] for p in P], "opaco", 0x1c1d20, 0, 30, gira=True)
+
+    def ottiche(self, L, d):
+        """Due proiettori con la loro parabola e una lama di luce sotto; la freccia in alto verso l'esterno."""
+        m = self.m
+        for y, z, r in d["lampade"]:
+            q = np.array([[y, z]])
+            c = L.S(q[:, 0], q[:, 1])[0] - np.array([0.012, 0, 0])
+            m.pezzo(tornio([(r, 0.0), (r * 0.92, -0.006), (r * 0.70, -0.024), (r * 0.52, -0.032)], c, (1, 0, 0), "x", 20), "cromo", 0xd8dadd)
+            m.pezzo(tornio([(r * 0.54, -0.030), (r * 0.50, -0.020), (r * 0.30, -0.013), (0.0, -0.010)], c, (1, 0, 0), "x", 16), "faro", 0xffffff)
+            m.pezzo(tornio([(r * 1.10, -0.010), (r * 1.08, 0.002), (r, 0.0)], c, (1, 0, 0), "x", 20), "metallo", 0x3a3d42)
+        for nome, col, a, b in (("faro", 0xffffff, d["lama"], 0.006), ("freccia_s", 0xffffff, d["freccia"], 0.005)):
+            P = np.array([a[0] + (a[1] - a[0]) * t for t in np.linspace(0, 1, 8)])
+            c = L.S(P[:, 0], P[:, 1]) - L.normale(P) * 0.014
+            sez = [(-0.010, b), (0, b), (0, -b), (-0.010, -b)]
+            m.griglia([[p + np.array([x, 0, k]) for x, k in sez] for p in c], nome, col, 0, 30, gira=a[1][0] > a[0][0])
+
+    def disegna(self, dove, che, bordo, **k):
+        self.disegni[dove].append(dict(che=che, bordo=np.asarray(bordo, float), **k))
+
+    def faro(self, k0, k1, z, basso, alto, tondo_=0.022):
+        """Faro sul frontale tra k0 (dentro) e k1 (fuori), attorno a z: sale verso l'esterno."""
+        w = self.pelle_capo(True)[1]
+        a, b = w * k0, w * k1
+        B = tondo([(a, z - basso * 0.72), (b, z - basso * 0.35), (b, z + alto), (a + (b - a) * 0.30, z + alto * 0.72), (a, z + alto * 0.10)], tondo_)
+        h = basso * 0.5 + alto * 0.55
+        r = min(h * 0.62, (b - a) * 0.17)
+        zc = z + (alto - basso) * 0.12
+        self.disegna("fronte", "faro", B, lampade=[(a + (b - a) * 0.38, zc - r * 0.12, r), (a + (b - a) * 0.72, zc + r * 0.10, r)],
+                     lama=np.array([(a + 0.025, z - basso * 0.72 + 0.016), (b - 0.02, z - basso * 0.35 + 0.012)]),
+                     freccia=np.array([(a + (b - a) * 0.42, z + alto * 0.76 - 0.012), (b - 0.02, z + alto - 0.014)]))
+
+    def fanale(self, k0, k1, z, h, freccia=0.32):
+        """Fanale dietro: lente rossa con dentro la freccia e la retromarcia."""
+        w = self.pelle_capo(False)[1]
+        a, b = w * k0, w * k1
+        B = tondo([(a, z - h * 0.75), (b, z - h), (b, z + h), (a, z + h * 0.75)], 0.018)
+        A = allarga(B, -0.009)
+        zf = z - h * (1 - 2 * freccia)
+        def fetta(y0, y1, z0, z1):
+            q = np.column_stack([np.clip(A[:, 0], y0, y1), np.clip(A[:, 1], z0, z1)])
+            return q[np.concatenate([[True], np.linalg.norm(np.diff(q, axis=0), axis=1) > 1e-4])]
+        c = a + (b - a) * 0.42
+        self.disegna("coda", "fanale", B, zone=[(fetta(c + 0.003, b, z - h, zf), "freccia_s", 0xffffff), (fetta(a, c - 0.003, z - h, zf), "opaco", 0xd4d6d8)])
+
+    def fuga(self, dove, punti, larga=0.007):
+        self.disegna(dove, "fuga", striscia(punti, larga))
 
     # --- carrozzeria
     def corpo(self):
@@ -160,6 +372,9 @@ class Scocca:
             k = np.linspace(1, 0, nc)
             sopra.append([(x, y1 * a, z1 + (zt - z1) * min((1 - a) * 5, 1) + gobba * (1 - a * a)) if a < 1 else (x, y1, z1) for a in k])
         fianco, sopra = np.array(fianco), np.array(sopra)
+        if self.liscia:
+            self.fondo()
+            return
         i0 = len(m.pezzi)
         col = 0xffffff
         m.griglia(fianco, "vernice", col, 0, 50, gira=True)
@@ -188,7 +403,10 @@ class Scocca:
             G[-1] = alto
             m.griglia(G, "vernice", col, 0, 50, gira=davanti is False)
         m.specchia(i0)
-        # fondo
+        self.fondo()
+
+    def fondo(self):
+        m = self.m
         w = self.W / 2 - 0.2
         zf = self.zs + 0.02
         F = [(self.d, w, zf), (self.f, w, zf), (self.f, -w, zf), (self.d, -w, zf)]
@@ -196,6 +414,11 @@ class Scocca:
 
     def toppa(self, punti, parte, col, nu=5, nv=4, fuori=0.006, dove="lato", angolo=40, due=True):
         """Quadrilatero appoggiato sulla carrozzeria: quattro angoli in giro (x, z) sul fianco oppure (k, z) su fronte/coda."""
+        if self.liscia and parte in ("opaco", "freccia_s"):                   # dentro la lamiera; `due` = False: attraversa il mezzo
+            w = 1.0 if dove == "lato" else self.pelle_capo(dove == "fronte")[1]
+            P = [(max(p[0], 0.0) * w if dove != "lato" else p[0], p[1]) for p in punti]
+            self.disegna(dove, "tinta", tondo(P, 0.006 if parte == "opaco" else 0.010), parte=parte, col=col)
+            return
         if dove != "lato" and abs(punti[0][0] - punti[1][0]) > 0.8:
             nu = 17                                                           # come la griglia che c'e' sotto
         if self.lod:
@@ -222,6 +445,10 @@ class Scocca:
     def riga(self, punti, larga=0.007, fuori=0.0015, col=0x050506, dove="lato"):
         """Fuga tra due pannelli: una striscia scura sottile lungo una spezzata."""
         if self.lod:
+            return
+        if self.liscia:
+            w = 1.0 if dove == "lato" else self.pelle_capo(dove == "fronte")[1]
+            self.fuga(dove, [(p[0] * w, p[1]) for p in punti], larga)
             return
         P = [np.array(p, float) for p in punti]
         for a, b in zip(P[:-1], P[1:]):
@@ -425,22 +652,33 @@ def auto(nome, lod, spalla_z, **q):
     s.ruote()
     zf, zd = q["fari"], q["fanali"]
     kf = q.get("k_fari", (0.42, 0.99))
-    # fari: sul frontale e girano sul fianco; dentro la luce, fuori la freccia
     a = 0.055 if nome != "suv" else 0.045
-    s.toppa([(kf[1], zf - a * 0.7), (kf[0], zf - a), (kf[0], zf + a * 0.5), (kf[1], zf + a * 1.2)], "faro", 0xffffff, 6, 3, 0.008, "fronte")
-    s.toppa([(s.f, zf - a * 0.7), (s.f - 0.24, zf + a * 0.35), (s.f - 0.28, zf + a * 1.5), (s.f, zf + a * 1.2)], "freccia_s", 0xffffff, 4, 3, 0.004)
     b = q.get("alti_fanali", 0.07)
-    s.toppa([(0.99, zd - b), (q.get("k_fanali", 0.62), zd - b * 0.7), (q.get("k_fanali", 0.62), zd + b * 0.7), (0.99, zd + b)], "stop", 0xffffff, 5, 3, 0.008, "coda")
-    s.toppa([(s.d, zd - b), (s.d + 0.20, zd - b * 0.3), (s.d + 0.24, zd + b * 0.9), (s.d, zd + b)], "stop", 0xffffff, 4, 3, 0.004)
+    if s.liscia:
+        zf = min(zf, s.pelle_capo(True)[3] - 0.014 - a * 1.25)                # tutto sotto il bordo del cofano
+        zd = min(zd, s.pelle_capo(False)[3] - 0.012 - b)
+        s.faro(kf[0] + 0.02, 0.965, zf, a * 1.25, a * 1.25)
+        s.fanale(q.get("k_fanali", 0.62), 0.965, zd, b)
+        x = s.xa + s.r + 0.16                                                 # ripetitore sul parafango
+        s.disegna("lato", "tinta", tondo([(x, zf + 0.085), (x + 0.07, zf + 0.085), (x + 0.07, zf + 0.108), (x, zf + 0.108)], 0.010), parte="freccia_s", col=0xffffff)
+    else:
+        s.toppa([(kf[1], zf - a * 0.7), (kf[0], zf - a), (kf[0], zf + a * 0.5), (kf[1], zf + a * 1.2)], "faro", 0xffffff, 6, 3, 0.008, "fronte")
+        s.toppa([(s.f, zf - a * 0.7), (s.f - 0.24, zf + a * 0.35), (s.f - 0.28, zf + a * 1.5), (s.f, zf + a * 1.2)], "freccia_s", 0xffffff, 4, 3, 0.004)
+        s.toppa([(0.99, zd - b), (q.get("k_fanali", 0.62), zd - b * 0.7), (q.get("k_fanali", 0.62), zd + b * 0.7), (0.99, zd + b)], "stop", 0xffffff, 5, 3, 0.008, "coda")
+        s.toppa([(s.d, zd - b), (s.d + 0.20, zd - b * 0.3), (s.d + 0.24, zd + b * 0.9), (s.d, zd + b)], "stop", 0xffffff, 4, 3, 0.004)
     if lod < 2:
-        s.toppa([(0.985, zd - b - 0.05), (0.72, zd - b - 0.045), (0.72, zd - b - 0.008), (0.985, zd - b - 0.008)], "freccia_s", 0xffffff, 3, 2, 0.008, "coda")
+        if not s.liscia:
+            s.toppa([(0.985, zd - b - 0.05), (0.72, zd - b - 0.045), (0.72, zd - b - 0.008), (0.985, zd - b - 0.008)], "freccia_s", 0xffffff, 3, 2, 0.008, "coda")
         # presa d'aria, griglia, paraurti dietro
         s.toppa([(0.72, s.zs + 0.045), (-0.72, s.zs + 0.045), (-0.62, s.zs + 0.17), (0.62, s.zs + 0.17)], "opaco", NERO, 9, 5, 0.007, "fronte", due=False)
         g = q.get("griglia", (0.40, zf - 0.05, zf + 0.03))
-        s.toppa([(g[0] * 0.9, g[1]), (-g[0] * 0.9, g[1]), (-g[0], g[2]), (g[0], g[2])], "opaco", NERO, 9, 5, 0.007, "fronte", due=False)
+        if s.liscia:                                                          # griglia vera, che arriva a un dito dal faro
+            w = s.pelle_capo(True)[1]
+            k = min(g[0], kf[0] - 0.02)
+            s.disegna("fronte", "griglia", tondo([(0, g[1]), (w * k * 0.94, g[1]), (w * k, g[2]), (0, g[2])], [0, 0.015, 0.015, 0]))
+        else:
+            s.toppa([(g[0] * 0.9, g[1]), (-g[0] * 0.9, g[1]), (-g[0], g[2]), (g[0], g[2])], "opaco", NERO, 9, 5, 0.007, "fronte", due=False)
         s.toppa([(0.85, s.zs + 0.01), (-0.85, s.zs + 0.01), (-0.80, s.zs + 0.13), (0.80, s.zs + 0.13)], "opaco", SCURO, 9, 5, 0.007, "coda", due=False)
-        if lod == 0:                                                          # filo cromato della griglia
-            s.toppa([(g[0], g[2]), (-g[0], g[2]), (-g[0], g[2] + 0.012), (g[0], g[2] + 0.012)], "cromo", 0xb0b3b6, 9, 2, 0.011, "fronte", due=False)
         s.targhe(q.get("targa_f", s.zs + 0.22), q.get("targa_d", zd - 0.06))
     if q.get("plastica"):                                                     # fascia grezza in basso (SUV)
         for a, b in ((s.xp + s.r + 0.07, s.xa - s.r - 0.07),):
@@ -461,8 +699,14 @@ def auto(nome, lod, spalla_z, **q):
         xs = [x_giu if v == x else v for v in xs]
     s.riga([(min(xs), z0), (max(xs), z0)])
     s.maniglie(q["maniglie"])
-    s.riga([(0.93, zf + 0.085), (0.5, zf + 0.10), (0, zf + 0.105)], dove="fronte") if q.get("cofano_riga", True) else None
+    if s.liscia:                                                              # il cofano: davanti e su per i parafanghi
+        _, w, _, z1 = s.pelle_capo(True)
+        zc = z1 - 0.007                                                       # tra il faro e il bordo
+        s.fuga("fronte", [(0, zc), (w * 0.86, zc)], 0.004)
+        s.fuga("cofano", [(s.f, s.W / 2 * 0.88), (q["cruscotto"] - 0.06, s.W / 2 * 0.88)])
     s.riga([(0.97, q["baule"]), (0, q["baule"])], dove="coda")
+    if s.liscia:
+        s.lamiere()
     s.specchietti(q["cruscotto"] - 0.30, spalla_z)
     if lod == 0:
         s.interni()
@@ -513,11 +757,17 @@ def furgone(lod):
     s.corpo()
     s.abitacolo()
     s.ruote(0.225, 0.02, col=0x7f8286)
-    s.toppa([(0.99, 0.70), (0.60, 0.66), (0.60, 0.77), (0.99, 0.82)], "faro", 0xffffff, 5, 3, 0.008, "fronte")
-    s.toppa([(s.f, 0.70), (s.f - 0.20, 0.76), (s.f - 0.24, 0.86), (s.f, 0.82)], "freccia_s", 0xffffff, 3, 3)
-    s.toppa([(0.995, 0.78), (0.90, 0.78), (0.90, 1.12), (0.995, 1.12)], "stop", 0xffffff, 2, 3, 0.012, "coda")
+    if s.liscia:
+        s.faro(0.60, 0.965, 0.745, 0.075, 0.085)
+        s.fanale(0.885, 0.985, 0.90, 0.20, 0.22)
+        s.fuga("fronte", [(0, 0.86), (s.pelle_capo(True)[1] * 0.98, 0.86)])
+    else:
+        s.toppa([(0.99, 0.70), (0.60, 0.66), (0.60, 0.77), (0.99, 0.82)], "faro", 0xffffff, 5, 3, 0.008, "fronte")
+        s.toppa([(s.f, 0.70), (s.f - 0.20, 0.76), (s.f - 0.24, 0.86), (s.f, 0.82)], "freccia_s", 0xffffff, 3, 3)
+        s.toppa([(0.995, 0.78), (0.90, 0.78), (0.90, 1.12), (0.995, 1.12)], "stop", 0xffffff, 2, 3, 0.012, "coda")
+        if lod < 2:
+            s.toppa([(0.995, 0.68), (0.90, 0.68), (0.90, 0.77), (0.995, 0.77)], "freccia_s", 0xffffff, 2, 2, 0.012, "coda")
     if lod < 2:
-        s.toppa([(0.995, 0.68), (0.90, 0.68), (0.90, 0.77), (0.995, 0.77)], "freccia_s", 0xffffff, 2, 2, 0.012, "coda")
         s.toppa([(0.52, 0.66), (-0.52, 0.66), (-0.55, 0.75), (0.55, 0.75)], "opaco", NERO, 9, 5, 0.007, "fronte", due=False)
         s.toppa([(0.98, s.zs + 0.01), (-0.98, s.zs + 0.01), (-0.98, 0.62), (0.98, 0.62)], "opaco", 0x1c1d1f, 11, 3, 0.008, "fronte", due=False)
         s.toppa([(0.98, s.zs), (-0.98, s.zs), (-0.98, 0.52), (0.98, 0.52)], "opaco", 0x1c1d1f, 5, 2, 0.05, "coda", due=False)
@@ -526,7 +776,11 @@ def furgone(lod):
     for x in (1.42, 0.42, -0.72):
         s.riga([(x, 0.36), (x, 1.17)])
     s.riga([(-0.72, 0.36), (1.42, 0.36)])
-    s.riga([(0, 0.56), (0, 1.15)], dove="coda", larga=0.02)
+    if not s.liscia:
+        s.riga([(0, 0.56), (0, 1.15)], dove="coda", larga=0.02)
+    else:
+        s.fuga("coda", [(0.004, 0.56), (0.004, 1.15)])
+        s.lamiere()
     if lod == 0:                                                              # guida della porta scorrevole e porte dietro
         m = s.m
         i = len(m.pezzi)
@@ -576,8 +830,11 @@ def camion(lod):
     # telaio, cassone, paraincastro
     m.pezzo(scatola(((x0 + 1.6) / 2, 0, 0.80), (1.6 - x0 - 0.1, 0.86, 0.26), 0.02, "x", seg=1), "opaco", 0x1a1b1d)
     scatolone(m, x0 + 0.02, 1.38, 1.225, 1.02, 3.40, 0.03, "opaco", 0xd9dbdc, lod, 30)
-    s.toppa([(0.97, 0.66), (0.60, 0.66), (0.60, 0.84), (0.97, 0.88)], "faro", 0xffffff, 3, 2, 0.006, "fronte")
-    s.toppa([(s.f, 0.68), (s.f - 0.10, 0.70), (s.f - 0.10, 0.86), (s.f, 0.88)], "freccia_s", 0xffffff, 2, 2, 0.006)
+    if s.liscia:
+        s.faro(0.62, 0.955, 0.76, 0.095, 0.095, 0.03)
+    else:
+        s.toppa([(0.97, 0.66), (0.60, 0.66), (0.60, 0.84), (0.97, 0.88)], "faro", 0xffffff, 3, 2, 0.006, "fronte")
+        s.toppa([(s.f, 0.68), (s.f - 0.10, 0.70), (s.f - 0.10, 0.86), (s.f, 0.88)], "freccia_s", 0xffffff, 2, 2, 0.006)
     i = len(m.pezzi)
     X = x0 - 0.005
     m.metti([(X, 1.16, 0.74), (X, 0.72, 0.74), (X, 0.72, 0.90), (X, 1.16, 0.90)], [(0, 1, 2), (0, 2, 3)], "stop", 0xffffff)
@@ -603,6 +860,10 @@ def camion(lod):
         m.specchia(i)
     s.riga([(2.42, 0.95), (2.42, 1.58)])
     s.riga([(3.18, 1.20), (3.18, 1.58)])
+    if s.liscia:
+        xp, s.xp, d, s.d = s.xp, s.xa, s.d, 1.58
+        s.lamiere()
+        s.xp, s.d = xp, d
     s.maniglie([(2.56, 1.30)])
     s.specchietti(3.30, 1.75, 2.2)
     return s
@@ -666,7 +927,7 @@ def bus(lod, coda=False):
             m.pezzi[-1].F = m.pezzi[-1].F[:, ::-1]
     m.specchia(i)
     # muso e coda
-    nk = {0: 7, 1: 4, 2: 2}[lod]
+    nk = {0: 15, 1: 4, 2: 2}[lod]
     if coda:                                                                  # soffietto
         pieghe = {0: 23, 1: 11, 2: 2}[lod]
         G = []
@@ -697,13 +958,20 @@ def bus(lod, coda=False):
         # luci
         zl = 0.62 if verso > 0 else 0.85
         def quadro(k0, k1, z0, z1, parte, fuori=0.008, col=0xffffff):
-            P = lambda k, z: (xb + verso * (b * (1 - k ** 4) + fuori), W * k, z)
-            m.metti([P(k0, z0), P(k1, z0), P(k1, z1), P(k0, z1)], [(0, 2, 1), (0, 3, 2)] if verso > 0 else [(0, 1, 2), (0, 2, 3)], parte, col)
-            if verso > 0:
-                m.pezzi[-1].F = m.pezzi[-1].F[:, ::-1]
+            n = 9 if lod == 0 else 3                                          # segue la curva del muso
+            G = [[(xb + verso * (b * (1 - k ** 4) + fuori), W * k, z) for z in (z0, z1)] for k in np.linspace(k0, k1, n)]
+            m.griglia(G, parte, col, 0, 60, gira=(verso > 0) == (k0 < k1))
         if verso > 0:
-            quadro(0.95, 0.62, zl - 0.08, zl + 0.09, "faro")
-            quadro(0.60, 0.50, zl - 0.07, zl + 0.08, "freccia_s")
+            if lod == 0:                                                      # mascherina nera con due proiettori
+                quadro(0.965, 0.50, zl - 0.115, zl + 0.125, "opaco", 0.010, 0x0a0a0b)
+                for k in (0.87, 0.69):
+                    c = np.array([xb + b * (1 - k ** 4) + 0.034, W * k, zl + 0.005])
+                    m.pezzo(tornio([(0.092, -0.06), (0.092, 0.0), (0.084, 0.004), (0.078, -0.004), (0.058, -0.022), (0.044, -0.028)], c, (1, 0, 0), "x", 22), "cromo", 0xd8dadd)
+                    m.pezzo(tornio([(0.046, -0.026), (0.040, -0.016), (0.022, -0.009), (0.0, -0.007)], c, (1, 0, 0), "x", 16), "faro", 0xffffff)
+                quadro(0.59, 0.52, zl - 0.085, zl + 0.095, "freccia_s", 0.016)
+            else:
+                quadro(0.95, 0.62, zl - 0.08, zl + 0.09, "faro")
+                quadro(0.60, 0.50, zl - 0.07, zl + 0.08, "freccia_s")
         else:
             quadro(0.97, 0.80, zl - 0.12, zl + 0.16, "stop")
             quadro(0.97, 0.80, zl + 0.18, zl + 0.30, "freccia_s")
@@ -850,6 +1118,10 @@ def scooter(lod):
             F = acc(p["indices"]).astype(int).reshape(-1, 3)
             perno = base if n["name"].startswith("ruota_davanti") else base + 2 if n["name"].startswith("ruota_dietro") else 0
             metti(posto(V), F, (che, perno))
+    if lod == 0:                                                              # nel cerchio cromato: parabola e lampada
+        c = (0.374, 0, 0.952)
+        m.pezzo(tornio([(0.064, 0.0), (0.050, -0.014), (0.028, -0.024)], c, (1, 0, 0), "x", 20), "cromo", 0xd8dadd)
+        m.pezzo(tornio([(0.031, -0.024), (0.026, -0.008), (0.0, 0.0)], c, (1, 0, 0), "x", 14), "faro", 0xffffff)
     # il pilota nella posa dello scooter
     j, acc = leggi_glb(RIS / "pilota.glb")
     posa = json.loads((RIS / "scooter125.json").read_text())["pilota"]["ossa"]
