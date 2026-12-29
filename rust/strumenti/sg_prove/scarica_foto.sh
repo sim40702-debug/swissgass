@@ -7,6 +7,8 @@ gh api "$r/actions/runs/$1/artifacts?per_page=100" --jq '.artifacts[]|select(.na
   [ -d "$2/.$nome" ] && continue
   gh api "$r/actions/artifacts/$id/zip" > "$2/x.zip"
   mkdir -p "$2/.$nome" && unzip -q -o "$2/x.zip" -d "$2/.$nome" && rm "$2/x.zip"
+  # le righe con più inquadrature sono prove di altri profili: restano nella loro cartella, se no coprono le foto in Alta
+  case "$nome" in *+*) continue ;; esac
   cp "$2/.$nome"/*.png "$2/" 2>/dev/null || true
 done
 grep -h "ms a fotogramma" "$2"/.*/registro.txt || true
