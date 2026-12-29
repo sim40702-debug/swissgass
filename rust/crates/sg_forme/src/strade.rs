@@ -203,6 +203,8 @@ struct Tratto {
     unito: [bool; 2],
 }
 
+/// Lunghezza (m) in cui un capo libero si stringe fino al cordolo.
+const SMUSSO: f64 = 3.0;
 /// In quante parti si divide il fianco di un pezzo di marciapiede.
 const PARTI: usize = 4;
 
@@ -1287,7 +1289,12 @@ impl Cantiere<'_> {
         };
         // la rampa comincia dove deve, non al campione più vicino
         let mut sez = t.sezioni.clone();
-        for (k, q) in [(0, s0 + RAMPA), (1, s1 - RAMPA)] {
+        for (k, q) in [
+            (0, s0 + RAMPA),
+            (0, s0 + SMUSSO),
+            (1, s1 - RAMPA),
+            (1, s1 - SMUSSO),
+        ] {
             if t.unito[k] || q <= s0 || q >= s1 {
                 continue;
             }
@@ -1298,6 +1305,17 @@ impl Cantiere<'_> {
                 let y = a.2 + (b.2 - a.2) * f;
                 sez.insert(j, (a.0.lerp(b.0, f), a.1.lerp(b.1, f), y, q));
             }
+        }
+        // ai capi liberi si stringe verso il cordolo: finisce a punta, non con un gradino largo quanto il marciapiede
+        for v in &mut sez {
+            let mut largo: f64 = 1.0;
+            if !t.unito[0] {
+                largo = largo.min((v.3 - s0) / SMUSSO);
+            }
+            if !t.unito[1] {
+                largo = largo.min((s1 - v.3) / SMUSSO);
+            }
+            v.1 = v.0.lerp(v.1, largo.clamp(0.1, 1.0));
         }
         let ultima = sez.len() - 2;
         for (j, w) in sez.windows(2).enumerate() {

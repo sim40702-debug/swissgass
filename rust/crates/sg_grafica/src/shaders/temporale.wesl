@@ -57,6 +57,10 @@ fn leggi_storia(uv: vec2<f32>) -> vec4<f32> {
     return max(r / peso, vec4(0.0));
 }
 
+// Quanto è lontano un punto, a gradini del 26 % (1-62; 0 = non si sa). Sta nell'alfa della storia insieme alla durata:
+// alfa = gradino * 32 + durata (0-31).
+fn gradino(z: f32) -> f32 { return select(62.0, 1.0 + clamp(round(-3.0 * log2(z)), 0.0, 60.0), z > 0.0); }
+
 @fragment
 fn fragment(in: FullscreenVertexOutput) -> Uscita {
     let uv = in.uv;
@@ -134,6 +138,7 @@ fn fragment(in: FullscreenVertexOutput) -> Uscita {
     }
     var ris = ora;
     var accumulo = 0.0;
+    let qui = gradino(textureLoad(profondita, clamp(vec2<i32>(base), vec2(0), limite), 0));
     let fuori = any(uv_prima < vec2(0.0)) || any(uv_prima > vec2(1.0));
     if par.nuova < 0.5 && !fuori {
         let s = leggi_storia(uv_prima);
@@ -153,17 +158,23 @@ fn fragment(in: FullscreenVertexOutput) -> Uscita {
             vecchio = centro + (vecchio - centro) / k;
             tagliato = clamp((k - 1.0) * 0.5, 0.0, 1.0);
         }
-        accumulo = s.a * (1.0 - tagliato * 0.6);
+        let segnato = textureLoad(storia, clamp(vec2<i32>(uv_prima * par.piena), vec2(0), vec2<i32>(par.piena) - 1), 0).a;
+        let prima = floor(segnato / 32.0);
+        accumulo = (segnato - prima * 32.0) / 31.0 * (1.0 - tagliato * 0.6);
+        // Qui prima c'era qualcosa di molto più vicino (un palo che si è spostato): il suo colore non c'entra più. Si
+        // confronta con il punto più vicino dei nove attorno, così il bordo di ciò che sta fermo non perde la sua storia.
+        let scoperto = prima > 0.0 && prima + 1.5 < gradino(vicino);
+        if scoperto { accumulo = 0.0; }
         // quanto conta il campione di adesso: poco dove la storia è lunga e il campione è lontano dal centro
         let n = accumulo * 32.0;
         let minimo = mix(0.045, 0.12, clamp(velocita * 0.04, 0.0, 1.0));
         let alfa = clamp(max(migliore / (n + 1.0), minimo * migliore) + 0.004, 0.0, 1.0);
-        ris = mix(vecchio, ora, max(alfa, clamp(mosso, 0.0, 1.0) * 0.55));
+        ris = mix(vecchio, ora, max(select(alfa, 0.9, scoperto), clamp(mosso, 0.0, 1.0) * 0.55));
     }
     let lunga = min(accumulo + migliore / 32.0, 1.0);
     let c = allarga(clamp(da_ycc(ris), vec3(0.0), vec3(0.9995)));
     var u: Uscita;
     u.colore = vec4(c, 1.0);
-    u.storia = vec4(c, lunga);
+    u.storia = vec4(c, qui * 32.0 + round(lunga * 31.0));
     return u;
 }

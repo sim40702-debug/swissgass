@@ -1109,7 +1109,8 @@ pub fn tenda(
     ];
     g.quattro(q, uv, &v, [0.2, 0.2, 0.05, 0.05], [1.0; 4]);
     g.quattro(
-        [q[1], q[0], q[3], q[2]],
+        // il rovescio sta due centimetri sotto: nello stesso posto le due facce si contenderebbero lo schermo
+        [q[1], q[0], q[3], q[2]].map(|p| p - Vec3::Y * 0.02),
         [uv[1], uv[0], uv[3], uv[2]],
         &v.per(0.55),
         [0.0; 4],
