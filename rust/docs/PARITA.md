@@ -3,7 +3,7 @@
 Tutto ciò che nella versione 0.18.0 si può vedere, sentire o fare, e a che punto è nella versione Rust.
 Riletta sul codice il 28 dicembre 2026 (commit `0182b52`), senza compilare né avviare niente.
 
-**Conto**: 282 voci. 251 fatte, 23 in corso, 8 da fare.
+**Conto**: 282 voci. 260 fatte, 17 in corso, 5 da fare.
 
 **Come si legge**
 
@@ -123,11 +123,11 @@ Riletta sul codice il 28 dicembre 2026 (commit `0182b52`), senza compilare né a
 | Incroci con angoli raccordati | `incroci.js:62` | Curva di 3,5–9 m tra i bordi; cordolo e marciapiede girano l'angolo | 1 | fatto (`sg_forme/src/rete.rs`, `strade.rs`) |
 | Marciapiedi con cordolo | `strade.js:1764` | 12 cm; solo nelle zone abitate, più stretti dove c'è un muro | 1 | fatto (`sg_forme/src/strade.rs`) |
 | Banchine di terra e ghiaia | `strade.js:1866` | 50 cm tra asfalto e prato, fuori dal centro | 1 | fatto (`strada.wesl`: bordo che si sbriciola) |
-| Rotonde: isola centrale erbosa | `strade.js:1927` | Solo per un anello chiuso e rotondo; quelle enormi tengono il terreno vero | 1 | da fare (il campo `rotonda` c'è in `sg_dati/src/formato.rs`; nessuno disegna isola e cordolo) |
-| Rotonde: isole spartitraffico all'entrata | `incroci.js:186` | Sui rami a due sensi | 1 | da fare (il cartello "tieni la destra" ha già il modello in `sg_forme/src/arredo/mod.rs`, ma nessuno lo posa) |
+| Rotonde: isola centrale erbosa | `strade.js:1927` | Solo per un anello chiuso e rotondo; quelle enormi tengono il terreno vero | 1 | fatto (`sg_forme/src/strade.rs`) |
+| Rotonde: isole spartitraffico all'entrata | `incroci.js:186` | Sui rami a due sensi | 1 | fatto (`sg_forme/src/strade.rs`) |
 | Frecce di corsia | `incroci.js:335` | Solo dove OpenStreetMap ha `turn:lanes` | 3 | da fare (il campo c'è in `sg_dati/src/formato.rs`; nei pacchetti pubblicati è vuoto, vedi `DECISIONI.md`) |
 | Linee di STOP | `dettagli.js:182` | Dove i dati hanno lo stop o il semaforo | 1 | fatto (`sg_forme/src/strade.rs`: stop e semafori) |
-| Linee di precedenza | `incroci.js:278` | Denti di squalo; anche all'entrata delle rotonde | 1 | in corso (`sg_forme/src/strade.rs`: quadretti invece dei triangoli; mancano all'entrata delle rotonde) |
+| Linee di precedenza | `incroci.js:278` | Denti di squalo; anche all'entrata delle rotonde | 1 | fatto (`sg_forme/src/strade.rs`: triangoli, anche alle rotonde) |
 | Strisce pedonali gialle | `dettagli.js:245` | Posizioni di OpenStreetMap; larghe 50 cm, lunghe 3 m | 1 | fatto (`sg_forme/src/strade.rs`; lunghe 4 m) |
 | Cartello STOP | `segnali.js:43` | Ottagono; a destra di chi va verso l'incrocio, mai sull'asfalto o in un muro | 1 | fatto (`sg_forme/src/arredo/posti.rs`, messo nel mondo da `sg_mondo/src/arredo.rs`) |
 | Cartello dare precedenza | `segnali.js:58` | Triangolo con la punta in basso; anche 14 m prima delle rotonde | 1 | fatto (`sg_forme/src/arredo/posti.rs`; 9 m prima delle rotonde) |
@@ -403,9 +403,9 @@ Riletta sul codice il 28 dicembre 2026 (commit `0182b52`), senza compilare né a
 
 | Funzione | Dove (file:riga) | Regola o numeri importanti | Tappa | Stato |
 |---|---|---|---|---|
-| App per Mac (.dmg) | `package.json:43` | Apple Silicon e Intel | 5 | in corso (`rust/strumenti/consegna/prepara.sh`, `.github/workflows/rust.yml`; non verificata; mancano i file di `risorse/vita`) |
-| Windows con installazione | `package.json:62` | Si sceglie la cartella | 5 | in corso (`rust/strumenti/consegna/Swissgass.iss`, usato da `prepara.sh`; non verificata; mancano i file di `risorse/vita`) |
-| Windows portatile | `package.json:80` | Un solo .exe | 5 | in corso (`prepara.sh`: una cartella da aprire, non un solo .exe; non verificata; mancano i file di `risorse/vita`) |
+| App per Mac (.dmg) | `package.json:43` | Apple Silicon e Intel | 5 | in corso (`rust/strumenti/consegna/prepara.sh`, `.github/workflows/rust.yml`; non verificata) |
+| Windows con installazione | `package.json:62` | Si sceglie la cartella | 5 | in corso (`rust/strumenti/consegna/Swissgass.iss`, usato da `prepara.sh`; non verificata) |
+| Windows portatile | `package.json:80` | Un solo .exe | 5 | in corso (`prepara.sh`: una cartella da aprire, non un solo .exe; non verificata) |
 | Finestra 1280 × 800, scura all'apertura, con icona | `main.js:35` | Niente lampo chiaro | 5 | fatto (`sg_gioco/src/app.rs`) |
 | Dati del vecchio nome tenuti | `main.js:15` | Rinomina la cartella di "MOTO RACING WORLD" | 5 | da fare |
 | Messaggio se mancano i dati | `terreno.js:159` | Dice di riscaricare l'app | 5 | fatto (`sg_gioco/src/interfaccia.rs`) |
