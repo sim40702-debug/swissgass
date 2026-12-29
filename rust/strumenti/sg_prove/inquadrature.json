@@ -1558,6 +1558,8 @@
      -131
     ]
    }
-  }
+  },
+  {"id": "ruscello_valle", "nome": "Ruscello che scende accanto alla strada in Val Verzasca", "x": 4150, "z": -9688.4, "ora": 12, "meteo": "sereno", "cam": {"assoluto": true, "dx": 7, "dy": 2.4, "dz": 4, "gx": 13, "gy": 1.2, "gz": -10}},
+  {"id": "ruscello_prato", "nome": "Ruscello nei prati del Piano di Magadino, accanto alla strada", "x": 8470, "z": -430, "ora": 15, "meteo": "sereno", "cam": {"assoluto": true, "dx": 4, "dy": 2.6, "dz": 6, "gx": -14, "gy": -0.5, "gz": 11}}
  ]
 }

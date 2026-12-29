@@ -170,6 +170,17 @@ fn prepara(mag: &Magazzino, r: &RegioneViva) -> Vec<Pronta> {
     v
 }
 
+pub fn a_mesh(a: Acqua) -> Mesh {
+    Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::RENDER_WORLD,
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, a.posizioni)
+    .with_inserted_attribute(CORRENTE, a.corrente)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, a.uv)
+    .with_inserted_indices(Indices::U32(a.indici))
+}
+
 #[allow(clippy::too_many_arguments)]
 fn aggiorna(
     mut commands: Commands,
@@ -232,14 +243,7 @@ fn aggiorna(
         let quanti = posti.min(b.resto.len());
         posti -= quanti;
         for p in b.resto.split_off(b.resto.len() - quanti) {
-            let m = Mesh::new(
-                PrimitiveTopology::TriangleList,
-                RenderAssetUsages::RENDER_WORLD,
-            )
-            .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, p.acqua.posizioni)
-            .with_inserted_attribute(CORRENTE, p.acqua.corrente)
-            .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, p.acqua.uv)
-            .with_inserted_indices(Indices::U32(p.acqua.indici));
+            let m = a_mesh(p.acqua);
             let (cella, scarto) = posto(DVec3::new(p.origine.x, 0.0, p.origine.y));
             let e = commands
                 .spawn((

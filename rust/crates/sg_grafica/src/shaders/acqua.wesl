@@ -2,10 +2,14 @@
 // case, luccichio del sole, schiuma a riva.
 import package::shaders::mondo::{amb, satura, quota, rumore4, rumore4_livello, aria, tempo, vento, luce_volta, pioggia, caso2, qualita, puntini, PI, esposizione};
 import package::shaders::luce::{visibilita, riflesso, riflesso_monti, ggx, smith, faro_moto, Punto, punto_nuovo, lampade};
+import package::shaders::strati::leggi;
 import bevy_pbr::render::{
     mesh_functions, mesh_view_bindings as vb, mesh_view_bindings::view,
     view_transformations::{position_world_to_clip, position_ndc_to_world, uv_to_ndc, position_world_to_ndc},
 };
+
+// numero dello strato: ordine di sg_forme::strato::Strato
+const S_RIVA: i32 = 31;
 
 struct Entra {
     @builtin(instance_index) instance_index: u32,
@@ -60,8 +64,59 @@ fn lunghezza_a(uv: vec2<f32>) -> vec3<f32> {
     return position_ndc_to_world(vec3(uv_to_ndc(uv), max(z, 1e-7)));
 }
 
+/// Un ruscello: letto di ciottoli bagnati che si perde nell'erba, in mezzo un velo d'acqua che corre. È posato sul terreno
+/// (5 cm sopra) e si dissolve da lontano, prima che il terreno perda dettaglio.
+fn ruscello(in: Esce) -> vec4<f32> {
+    let p = in.p;
+    let m = p.xz + amb.origine.xz;
+    let d = distance(p, view.world_position);
+    let uv = in.clip.xy / view.main_pass_viewport.zw;
+    let scala_tex = view.main_pass_viewport.zw / view.viewport.zw;
+    let dietro = textureSampleLevel(vb::view_transmission_texture, vb::view_transmission_sampler, uv * scala_tex, 0.0).rgb;
+    // il letto è sassoso; rive mosse a due scale: mai un nastro dai bordi dritti
+    let sassi = leggi(S_RIVA, m * 0.45);
+    let r1 = rumore4(m / 9.0);
+    let r2 = rumore4(m / 2.3);
+    let riva = -1.0 - in.uv.x + (r1.x - 0.5) * 0.9 + (r2.y - 0.5) * 0.5;
+    let letto = smoothstep(-0.05, 0.40, riva + (sassi.altezza - 0.5) * 0.35);
+    let vicino = 1.0 - smoothstep(180.0, 260.0, d);
+    if vicino * letto < 0.003 { return vec4(dietro, 1.0); }
+    var g = normalize(cross(dpdy(p), dpdx(p)));
+    g *= sign(g.y);
+    let t = tempo();
+    let v = (view.world_position - p) / d;
+    let vis = visibilita(p, g, in.clip, true);
+    let l = amb.luce_dir.xyz;
+    let entra = luce_volta(g) * vis.cielo + amb.luce.rgb * vis.sole * max(dot(g, l), 0.0) / PI;
+    let fuori = sassi.colore * mix(vec3(0.62, 0.60, 0.55), vec3(0.42), smoothstep(0.1, 0.7, riva)) * sassi.ao * entra;
+    // i sassi più alti restano all'asciutto
+    let bagno = smoothstep(0.28, 0.62, riva - (sassi.altezza - 0.45) * 0.7);
+    // increspature che scorrono con la corrente, in due fasi
+    let f1 = fract(t * 0.6);
+    let f2 = fract(t * 0.6 + 0.5);
+    let q1 = (m - in.corrente * f1 * 1.67) / 1.1;
+    let q2 = (m - in.corrente * f2 * 1.67) / 1.1 + 0.43;
+    let onda = mix(rumore4(q1), rumore4(q2), abs(f1 * 2.0 - 1.0));
+    let corre = length(in.corrente);
+    let n = normalize(g + vec3(onda.y - 0.5, 0.0, onda.z - 0.5) * (0.35 + corre * 0.12));
+    let nv = max(dot(n, v), 0.02);
+    let fr = (0.02 + 0.98 * pow(1.0 - nv, 5.0)) * 0.6;
+    var r = reflect(-v, n);
+    r = normalize(vec3(r.x, abs(r.y) + 0.002, r.z));
+    let fondo = sassi.colore * vec3(0.30, 0.35, 0.31) * entra;
+    var acqua = mix(fondo, riflesso_monti(p, r, riflesso(p, r, 0.2)) * mix(0.25, 1.0, vis.cielo), fr);
+    let h = normalize(l + v);
+    acqua += amb.luce.rgb * vis.sole * ggx(satura(dot(n, h)), 0.05) * smith(nv, satura(dot(n, l)), 0.05) * 0.03 * satura(dot(n, l));
+    // spuma solo dove l'acqua corre, a ciuffi dietro i sassi
+    let spuma = satura((corre - 1.2) * 0.45) * smoothstep(0.56, 0.74, onda.x * 0.6 + sassi.altezza * 0.35 + r2.z * 0.15);
+    acqua = mix(acqua, entra * 0.6, spuma * 0.75);
+    let colore = aria(mix(fuori, acqua, bagno), p);
+    return vec4(min(mix(dietro, colore, letto * vicino), vec3(600.0)), 1.0);
+}
+
 @fragment
 fn fragment(in: Esce) -> @location(0) vec4<f32> {
+    if in.uv.x < -0.5 { return ruscello(in); }
     let p = in.p;
     let m = p.xz + amb.origine.xz;
     let t = tempo();

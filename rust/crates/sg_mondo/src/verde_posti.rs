@@ -185,14 +185,16 @@ impl Suolo {
                 || p.y.min(q.y) > a.y + m
         };
         let mut nastri = Vec::new();
-        for f in r.fiumi.iter().filter(|f| f.larghezza >= RUSCELLO) {
+        for f in &r.fiumi {
             for w in f.punti.windows(2) {
                 let (p, q) = (DVec2::from(w[0]), DVec2::from(w[1]));
                 if !fuori(p, q, 30.0) {
                     nastri.push(Nastro {
                         a: p.extend(0.0).xzy(),
                         b: q.extend(0.0).xzy(),
-                        mezza: f.larghezza as f64 * 0.5 + 0.4,
+                        // sulla riva dei ruscelli l'erba arriva fino all'acqua
+                        mezza: f.larghezza as f64 * 0.5
+                            + if f.larghezza < RUSCELLO { -0.75 } else { 0.4 },
                         sempre: true,
                     });
                 }

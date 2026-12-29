@@ -46,7 +46,9 @@ fn sfoltisci(mut f: Forma) -> Forma {
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let n: Vec<f64> = a[1..].iter().map(|v| v.parse().unwrap()).collect();
-    let (m, _) = Magazzino::apri(std::path::Path::new("uscite/loc"));
+    let (m, _) = Magazzino::apri(std::path::Path::new(
+        &std::env::var("SG_DATI").unwrap_or_else(|_| "uscite/loc".into()),
+    ));
     let (l, h) = (800, 450);
     let mut tutto: Vec<u8> = Vec::new();
     for v in n.chunks_exact(6) {
@@ -127,7 +129,18 @@ fn main() {
                 altro.unisci(&sg_forme::piazze::pedonali(&reg.rete, id, &|x, z| {
                     vic.quota(x, z)
                 }));
-                for f in [s.strada, s.superfici, altro] {
+                let q = sg_mondo::pezzi::ruscelli_di(&m, id);
+                let n = q.posizioni.len();
+                println!("{id:?}: ruscelli {} triangoli", q.indici.len() / 3);
+                let acqua = Forma {
+                    normali: vec![[0.0, 1.0, 0.0]; n],
+                    uv1: vec![[numero(Strato::Cemento), 0.0]; n],
+                    colori: vec![[0.15, 0.7, 1.6, 1.0]; n],
+                    uv: q.uv,
+                    posizioni: q.posizioni,
+                    indici: q.indici,
+                };
+                for f in [s.strada, s.superfici, altro, acqua] {
                     forme.push(sfoltisci(sposta(f, ang)));
                 }
             }

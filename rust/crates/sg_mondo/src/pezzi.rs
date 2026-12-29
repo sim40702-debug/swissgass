@@ -10,8 +10,10 @@ use bevy::math::DVec3;
 use bevy::mesh::{Indices, MeshTag, PrimitiveTopology};
 use bevy::prelude::*;
 use bevy::tasks::{AsyncComputeTaskPool, Task, block_on, poll_once};
+use glam::DVec2;
 use sg_dati::coord::{IdTassello, LATO_TASSELLO};
 use sg_dati::formato::MASCHERA_LATO;
+use sg_forme::acque::{Acqua, RUSCELLO, ruscello};
 use sg_forme::forma::Forma;
 use sg_forme::strade::{self, Attorno};
 use sg_forme::terreno::{Maglia, maglia};
@@ -27,11 +29,15 @@ pub enum Genere {
     Strade,
     /// Le strade principali viste da lontano: un nastro senza righe né marciapiedi.
     StradeLontane,
+    /// I corsi d'acqua più stretti del passo delle quote, posati sul terreno fine.
+    Ruscelli,
 }
 
 /// Fin dove arriva ogni livello del terreno (m) e con quale passo.
 pub const LIVELLI_TERRENO: [(f64, usize); 3] = [(600.0, 125), (1800.0, 50), (5000.0, 25)];
 const RIQUADRO: i32 = 4;
+/// Fin dove si fanno i ruscelli (m): lo shader li dissolve tra 180 e 260.
+pub const RUSCELLI: f64 = 280.0;
 
 /// Quanto lontano si vede il dettaglio: lo decide la qualità.
 #[derive(Resource, Clone, Debug)]
@@ -62,6 +68,7 @@ pub enum Tinta {
     Terreno,
     Strada,
     Superficie,
+    Acqua,
 }
 
 /// Una geometria pronta da mettere nel mondo, relativa a un angolo dato.
@@ -353,6 +360,119 @@ fn nastro(f: &mut Forma, a: Vec3, b: Vec3, mezza: f32) {
     f.indici.extend([0, 1, 2, 1, 3, 2].map(|k| base + k));
 }
 
+/// L'acqua dei ruscelli di un tassello, rispetto al suo angolo.
+pub fn ruscelli_di(mag: &Magazzino, id: IdTassello) -> Acqua {
+    let mut a = Acqua::default();
+    let Some(reg) = mag.regione_di(id) else {
+        return a;
+    };
+    let da = DVec2::from(id.angolo());
+    let r = &reg.regione;
+    let entro = |p: DVec2, q: DVec2, m: f64| {
+        p.max(q).cmpge(da - m).all() && p.min(q).cmple(da + LATO_TASSELLO + m).all()
+    };
+    let vicini: Vec<_> = r
+        .fiumi
+        .iter()
+        .filter(|f| f.larghezza < RUSCELLO)
+        .filter(|f| {
+            f.punti
+                .windows(2)
+                .any(|w| entro(DVec2::from(w[0]), DVec2::from(w[1]), 3.0))
+        })
+        .collect();
+    if vicini.is_empty() {
+        return a;
+    }
+    // vie pedonali e binari: il ruscello ci passa sotto in un tubo
+    let piano = |p: &[f64; 3]| DVec2::new(p[0], p[2]);
+    let mut nastri: Vec<(DVec3, DVec3, f64)> = Vec::new();
+    let vie = r
+        .pedonali
+        .iter()
+        .map(|s| (&s.punti, f64::from(s.larghezza) / 2.0 + 0.3));
+    let binari = r
+        .ferrovie
+        .iter()
+        .filter(|f| !f.galleria)
+        .map(|f| (&f.punti, 2.6));
+    for (punti, mezza) in vie.chain(binari) {
+        for w in punti
+            .windows(2)
+            .filter(|w| entro(piano(&w[0]), piano(&w[1]), mezza))
+        {
+            nastri.push((DVec3::from(w[0]), DVec3::from(w[1]), mezza));
+        }
+    }
+    let laghi: Vec<_> = r
+        .specchi
+        .iter()
+        .filter(|s| {
+            let (mn, mx) = s
+                .contorno
+                .iter()
+                .fold((DVec2::MAX, DVec2::MIN), |(a, b), p| {
+                    (a.min(DVec2::from(*p)), b.max(DVec2::from(*p)))
+                });
+            entro(mn, mx, 0.0)
+        })
+        .map(|s| {
+            let c: Vec<glam::Vec2> = s
+                .contorno
+                .iter()
+                .map(|p| (DVec2::from(*p) - da).as_vec2())
+                .collect();
+            (c, s.quota)
+        })
+        .collect();
+    let vic = mag.vicinato(id);
+    let vietato = |p: DVec2, y: f64| {
+        reg.rete.sotto_strada(p.x, p.y, y)
+            || reg.rete.in_piazza(p.x, p.y)
+            || vic.dentro_edificio(p.x, p.y, y + 0.5)
+            || nastri.iter().any(|(a, b, mezza)| {
+                let (t, d) = sg_forme::rete::sul_segmento(p, *a, *b);
+                d < *mezza && (a.y + (b.y - a.y) * t - y).abs() < 1.5
+            })
+            || laghi.iter().any(|(c, q)| {
+                q.is_none_or(|q| y < q + 0.05) && sg_forme::forma::dentro(c, (p - da).as_vec2())
+            })
+    };
+    let terreno = |x: f64, z: f64| vic.quota(x, z);
+    let larga = mag.larga();
+    for f in vicini {
+        // i capi possono stare lontano dai tasselli caricati: per il verso bastano le quote larghe
+        let capo = |p: Option<&[f64; 2]>| p.map_or(0.0, |p| larga.quota(p[0], p[1]));
+        let verso = if capo(f.punti.first()) >= capo(f.punti.last()) {
+            1.0
+        } else {
+            -1.0
+        };
+        ruscello(&mut a, f, verso, da, LATO_TASSELLO, &terreno, &vietato);
+    }
+    a
+}
+
+fn costruisci_ruscelli(mag: &Magazzino, id: IdTassello) -> Fatto {
+    let (ax, az) = id.angolo();
+    let a = ruscelli_di(mag, id);
+    let mut pezzi = Vec::new();
+    if !a.indici.is_empty() {
+        pezzi.push(Pezzo {
+            forma: crate::acque::a_mesh(a),
+            tinta: Tinta::Acqua,
+            tag: 0,
+            ombra: false,
+        });
+    }
+    Fatto {
+        pezzi,
+        angolo: DVec3::new(ax, 0.0, az),
+        marciapiedi: Vec::new(),
+        lampioni: Vec::new(),
+    }
+}
+
 /// I soli piani dei marciapiedi di un tassello, per le prove senza disegno.
 pub fn marciapiedi_di(mag: &Magazzino, id: IdTassello) -> Vec<[DVec3; 3]> {
     costruisci_strade(mag, id).marciapiedi
@@ -364,6 +484,7 @@ fn costruisci(mag: &Magazzino, genere: Genere, id: IdTassello, livello: u8) -> F
         Genere::TerrenoLontano => costruisci_lontano(mag, id),
         Genere::Strade => costruisci_strade(mag, id),
         Genere::StradeLontane => costruisci_strade_lontane(mag, id),
+        Genere::Ruscelli => costruisci_ruscelli(mag, id),
     }
 }
 
@@ -457,6 +578,20 @@ fn elenca(
                     urgenza: 1500.0 + d,
                 });
             }
+            // un poco di margine per non farli e disfarli camminando avanti e indietro
+            let m2 = if attuale(Genere::Ruscelli).is_some() {
+                60.0
+            } else {
+                0.0
+            };
+            if d < RUSCELLI + m2 {
+                v.push(Voglia {
+                    genere: Genere::Ruscelli,
+                    id,
+                    livello: 0,
+                    urgenza: 300.0 + d,
+                });
+            }
             if d < raggi.strade + m {
                 v.push(Voglia {
                     genere: Genere::Strade,
@@ -546,6 +681,7 @@ pub(crate) fn aggiorna(
                     Tinta::Terreno => e.insert(MeshMaterial3d(mat.terreno.clone())),
                     Tinta::Strada => e.insert(MeshMaterial3d(mat.strada.clone())),
                     Tinta::Superficie => e.insert(MeshMaterial3d(mat.superficie.clone())),
+                    Tinta::Acqua => e.insert(MeshMaterial3d(mat.acqua.clone())),
                 };
                 if !p.ombra {
                     e.insert(NotShadowCaster);
@@ -584,7 +720,10 @@ pub(crate) fn aggiorna(
             Some(p) if p.livello == v.livello && !p.entita.is_empty() => {}
             Some(p)
                 if p.livello == v.livello
-                    && matches!(v.genere, Genere::Strade | Genere::StradeLontane) => {}
+                    && matches!(
+                        v.genere,
+                        Genere::Strade | Genere::StradeLontane | Genere::Ruscelli
+                    ) => {}
             _ => da_fare.push(v),
         }
     }

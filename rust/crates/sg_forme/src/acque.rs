@@ -5,8 +5,8 @@ use glam::{DVec2, Vec2};
 use sg_dati::formato::{Fiume, Specchio};
 use std::collections::HashMap;
 
-/// Sotto questa larghezza (m) un corso d'acqua non si disegna: il suo letto è più stretto del passo delle quote (4 m), non
-/// c'è nel terreno, e l'acqua affiorerebbe a pezzi bianchi nei prati e lungo le strade.
+/// Sotto questa larghezza (m) un corso d'acqua è un ruscello: il suo letto è più stretto del passo delle quote (4 m) e nel
+/// terreno non c'è. Si posa sulla superficie disegnata, tassello per tassello e solo da vicino ([`ruscello`]).
 pub const RUSCELLO: f32 = 4.0;
 
 /// Acqua: posizioni (x, z rispetto all'origine data, y = quota), corrente (m/s nel piano), profondità stimata a riva.
@@ -15,7 +15,7 @@ pub struct Acqua {
     pub posizioni: Vec<[f32; 3]>,
     /// Velocità della corrente (x, z); zero per i laghi.
     pub corrente: Vec<[f32; 2]>,
-    /// x = distanza laterale dal bordo in metri (99 per i laghi), y = metri lungo il fiume.
+    /// x = distanza laterale dal bordo in metri (99 per i laghi, da -1 in giù per i ruscelli), y = metri lungo il fiume.
     pub uv: Vec<[f32; 2]>,
     pub indici: Vec<u32>,
 }
@@ -247,6 +247,151 @@ pub fn fiume(
     a
 }
 
+/// Quanto il velo d'acqua di un ruscello sta sopra il terreno (m).
+const VELO: f64 = 0.05;
+/// Passo delle quote: le linee x, z e x + z multiple di questo sono gli spigoli del terreno disegnato.
+const GRIGLIA: f64 = sg_dati::formato::PASSO_QUOTE;
+
+/// Punto di un ruscello: posizione vera, distanza dal bordo, metri lungo il corso.
+type Goccia = (DVec2, f64, f64);
+
+/// Divide un poligono convesso lungo tutte le linee `asse · p = k * GRIGLIA`.
+fn affetta(pezzi: Vec<Vec<Goccia>>, asse: DVec2) -> Vec<Vec<Goccia>> {
+    let mut fatti = Vec::with_capacity(pezzi.len());
+    for mut p in pezzi {
+        let c = |g: &Goccia| g.0.dot(asse) / GRIGLIA;
+        let (mn, mx) = p
+            .iter()
+            .fold((f64::MAX, f64::MIN), |(a, b), g| (a.min(c(g)), b.max(c(g))));
+        for k in (mn + 1e-6).ceil() as i64..=(mx - 1e-6).floor() as i64 {
+            let (mut giu, mut su) = (Vec::new(), Vec::new());
+            for i in 0..p.len() {
+                let (a, b) = (p[i], p[(i + 1) % p.len()]);
+                let (da, db) = (c(&a) - k as f64, c(&b) - k as f64);
+                if da <= 0.0 {
+                    giu.push(a);
+                }
+                if da >= 0.0 {
+                    su.push(a);
+                }
+                if da * db < 0.0 {
+                    let t = da / (da - db);
+                    let m = (
+                        a.0.lerp(b.0, t),
+                        a.1 + (b.1 - a.1) * t,
+                        a.2 + (b.2 - a.2) * t,
+                    );
+                    giu.push(m);
+                    su.push(m);
+                }
+            }
+            if giu.len() > 2 {
+                fatti.push(giu);
+            }
+            p = su;
+        }
+        if p.len() > 2 {
+            fatti.push(p);
+        }
+    }
+    fatti
+}
+
+/// Un ruscello dentro il quadrato di angolo `da` e lato `lato`. Il nastro è tagliato lungo gli spigoli del terreno, così
+/// ogni triangolo ci sta sopra esatto: niente si interra e niente resta sospeso. `verso` = +1 se scende nel verso dei
+/// punti; dove `vietato` (strade, case, laghi) si interrompe.
+pub fn ruscello(
+    a: &mut Acqua,
+    f: &Fiume,
+    verso: f64,
+    da: DVec2,
+    lato: f64,
+    terreno: &dyn Fn(f64, f64) -> f64,
+    vietato: &dyn Fn(DVec2, f64) -> bool,
+) {
+    let h = f64::from(f.larghezza) / 2.0;
+    let mut punti: Vec<DVec2> = f.punti.iter().map(|q| DVec2::from(*q)).collect();
+    punti.dedup_by(|a, b| a.distance(*b) < 0.2);
+    let n = punti.len();
+    if n < 2 {
+        return;
+    }
+    let traverso = |i: usize| {
+        let d = (punti[(i + 1).min(n - 1)] - punti[i.saturating_sub(1)]).normalize_or(DVec2::X);
+        DVec2::new(-d.y, d.x)
+    };
+    let mut lunga = 0.0;
+    for i in 0..n - 1 {
+        let (p, q) = (punti[i], punti[i + 1]);
+        let l = p.distance(q);
+        let inizio = lunga;
+        lunga += l;
+        let (mn, mx) = (p.min(q) - h - 1.0, p.max(q) + h + 1.0);
+        if mx.cmplt(da).any() || mn.cmpgt(da + lato).any() {
+            continue;
+        }
+        let (na, nb) = (traverso(i), traverso(i + 1));
+        let d = (q - p) / l;
+        let pezzi = (l / 3.0).ceil() as usize;
+        let sez = |k: usize| {
+            let t = k as f64 / pezzi as f64;
+            (
+                p.lerp(q, t),
+                na.lerp(nb, t).normalize_or(na),
+                inizio + l * t,
+            )
+        };
+        for k in 0..pezzi {
+            let ((c0, n0, s0), (c1, n1, s1)) = (sez(k), sez(k + 1));
+            let m = (c0 + c1) / 2.0;
+            // corrente: dalla pendenza media di qualche metro
+            let salto = terreno(m.x - d.x * 5.0, m.y - d.y * 5.0)
+                - terreno(m.x + d.x * 5.0, m.y + d.y * 5.0);
+            let v = (0.35 + 5.0 * (salto.abs() / 10.0).min(0.5).sqrt()) * verso;
+            for riva in [-1.0, 1.0] {
+                let quadro = vec![
+                    (c0, h, s0),
+                    (c1, h, s1),
+                    (c1 + n1 * (h * riva), 0.0, s1),
+                    (c0 + n0 * (h * riva), 0.0, s0),
+                ];
+                let mut pezzi = vec![quadro];
+                for asse in [DVec2::X, DVec2::Y, DVec2::ONE] {
+                    pezzi = affetta(pezzi, asse);
+                }
+                for g in pezzi {
+                    let m = g.iter().map(|g| g.0).sum::<DVec2>() / g.len() as f64;
+                    let r = m - da;
+                    if r.cmplt(DVec2::ZERO).any() || r.cmpge(DVec2::splat(lato)).any() {
+                        continue;
+                    }
+                    if vietato(m, terreno(m.x, m.y)) {
+                        continue;
+                    }
+                    let base = a.posizioni.len() as u32;
+                    for (q, bordo, s) in &g {
+                        let r = *q - da;
+                        let y = terreno(q.x, q.y) + VELO;
+                        a.posizioni.push([r.x as f32, y as f32, r.y as f32]);
+                        a.corrente.push([(d.x * v) as f32, (d.y * v) as f32]);
+                        a.uv.push([(-1.0 - bordo) as f32, *s as f32]);
+                    }
+                    for j in 1..g.len() as u32 - 1 {
+                        let (x, y) = (g[j as usize].0 - g[0].0, g[j as usize + 1].0 - g[0].0);
+                        // antiorario visto dall'alto (z verso sud)
+                        let t = if x.perp_dot(y) < 0.0 {
+                            [0, j, j + 1]
+                        } else {
+                            [0, j + 1, j]
+                        };
+                        a.indici.extend(t.map(|k| base + k));
+                    }
+                }
+            }
+        }
+    }
+}
+
 impl Acqua {
     pub fn unisci(&mut self, b: Acqua) {
         let n = self.posizioni.len() as u32;
@@ -370,6 +515,49 @@ mod prove {
         for w in a.posizioni.chunks(3).collect::<Vec<_>>().windows(2) {
             assert!(w[1][1][1] <= w[0][1][1] + 1e-4);
         }
+    }
+
+    #[test]
+    fn un_ruscello_sta_sul_terreno_e_passa_i_confini() {
+        // terreno a triangoli come quello disegnato: quote a caso ogni 4 m, diagonale nord-est sud-ovest
+        let q = |i: f64, j: f64| 100.0 + 3.0 * (i * 1.7 + j * 2.3).sin() - i;
+        let terreno = |x: f64, z: f64| {
+            let (i, j) = ((x / 4.0).floor(), (z / 4.0).floor());
+            let (fx, fz) = (x / 4.0 - i, z / 4.0 - j);
+            let (no, ne, so, se) = (q(i, j), q(i + 1.0, j), q(i, j + 1.0), q(i + 1.0, j + 1.0));
+            if fx + fz <= 1.0 {
+                no + (ne - no) * fx + (so - no) * fz
+            } else {
+                se + (so - se) * (1.0 - fx) + (ne - se) * (1.0 - fz)
+            }
+        };
+        let f = Fiume {
+            larghezza: 2.5,
+            punti: vec![[-43.0, 7.0], [3.0, 21.0], [31.0, 18.0], [77.0, 55.0]],
+        };
+        let mut area = 0.0;
+        for da in [DVec2::new(-100.0, 0.0), DVec2::ZERO] {
+            let mut a = Acqua::default();
+            ruscello(&mut a, &f, 1.0, da, 100.0, &terreno, &|_, _| false);
+            assert_eq!(a.posizioni.len(), a.uv.len());
+            for t in a.indici.chunks(3) {
+                let v = [t[0], t[1], t[2]]
+                    .map(|i| glam::DVec3::from(glam::Vec3::from(a.posizioni[i as usize])));
+                let n = (v[1] - v[0]).cross(v[2] - v[0]);
+                assert!(n.y > -1e-3);
+                area += n.y / 2.0;
+                // anche dentro il triangolo la distanza dal terreno resta quella
+                let m = (v[0] + v[1] + v[2]) / 3.0;
+                let sopra = m.y - terreno(m.x + da.x, m.z + da.y);
+                assert!((sopra - VELO).abs() < 2e-3, "{m} {sopra}");
+            }
+        }
+        let lungo: f64 = f
+            .punti
+            .windows(2)
+            .map(|w| DVec2::from(w[0]).distance(DVec2::from(w[1])))
+            .sum();
+        assert!((area / (lungo * 2.5) - 1.0).abs() < 0.03, "{area} {lungo}");
     }
 
     #[test]

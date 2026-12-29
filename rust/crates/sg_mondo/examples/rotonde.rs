@@ -2,7 +2,9 @@
 //! Diagnosi: dove sono le isole delle rotonde e gli ingressi, vicino a un punto (x z raggio).
 use sg_mondo::Magazzino;
 fn main() {
-    let (m, _) = Magazzino::apri(std::path::Path::new("uscite/loc"));
+    let (m, _) = Magazzino::apri(std::path::Path::new(
+        &std::env::var("SG_DATI").unwrap_or_else(|_| "uscite/loc".into()),
+    ));
     let a: Vec<f64> = std::env::args()
         .skip(1)
         .filter_map(|v| v.parse().ok())
