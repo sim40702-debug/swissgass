@@ -4,6 +4,7 @@ Una riga per ogni passo finito, la più recente in alto.
 
 | Data | Tappa | Cosa |
 |---|---|---|
+| 2026-12-29 | 3 | **Grafica di tutto il Ticino promossa**: 25 inquadrature su 25 |
 | 2026-12-29 | 3 | 19 regioni convertite, viaggio di 180 km, tutti i ponti, gallerie, rotonde e svincoli percorsi |
 | 2026-12-29 | 5 | Ultime funzioni, menu da 720p a 4K, 248 prove verdi |
 | 2026-12-29 | 1 | **Grafica di Locarno promossa** dal giudizio esterno; restano le misure sul portatile |

@@ -120,18 +120,20 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
             let bordo = max(abs(q.x) - in.color.r, abs(q.y) - in.color.g);
             vernice = smoothstep(px * 0.5 + 0.004, -px * 0.5 - 0.004, bordo + (r2.z - 0.5) * 0.015);
             if sigla > 1.5 { col_vernice = vec3(0.78, 0.47, 0.035); }
-            if vernice < 0.02 { discard; }
+            // niente buchi: dove la vernice manca resta l'asfalto (il primo passaggio ha già segnato tutto il riquadro)
         } else if sigla < 3.5 {
             // tombino di ghisa: disco con rilievo a rombi e anello
             let r = length(q);
-            if r > 1.0 { discard; }
             let ghisa = leggi(S_METALLO, q * 0.4);
             let rombi = max(abs(fract((q.x + q.y) * 4.0) - 0.5), abs(fract((q.x - q.y) * 4.0) - 0.5));
             let alto = smoothstep(0.32, 0.4, rombi) * step(r, 0.8);
-            t.colore = mix(vec3(0.07, 0.066, 0.062), vec3(0.15, 0.145, 0.14), alto) * (0.7 + ghisa.colore.r * 0.6);
-            t.colore *= mix(0.25, 1.0, smoothstep(0.0, 0.035, abs(r - 0.86)));
-            t.ruvido = mix(0.6, 0.38, alto);
-            metallo = 0.35;
+            let disco = smoothstep(1.0, 1.0 - max(px * 3.0, 0.01), r);
+            var ferro = mix(vec3(0.07, 0.066, 0.062), vec3(0.15, 0.145, 0.14), alto) * (0.7 + ghisa.colore.r * 0.6);
+            ferro *= mix(0.25, 1.0, smoothstep(0.0, 0.035, abs(r - 0.86)));
+            // attorno al disco resta l'asfalto
+            t.colore = mix(t.colore, ferro, disco);
+            t.ruvido = mix(t.ruvido, mix(0.6, 0.38, alto), disco);
+            metallo = 0.35 * disco;
         } else {
             // caditoia: griglia
             let e = max(abs(q.x), abs(q.y));
