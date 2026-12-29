@@ -32,14 +32,16 @@ fn copertura(q: vec2<f32>) -> f32 {
 fn densita(p: vec3<f32>, fine: bool) -> f32 {
     let h = (p.y - BASE) / (CIMA - BASE);
     if h <= 0.0 || h >= 1.0 { return 0.0; }
-    let c = copertura((p.xz + amb.nuvole.yz) / 9000.0);
+    // cielo tutto coperto: uno strato continuo, senza buchi chiari
+    let chiuso = smoothstep(0.88, 0.99, amb.nuvole.x);
+    let c = max(copertura((p.xz + amb.nuvole.yz) / 9000.0), chiuso);
     if c <= 0.02 { return 0.0; }
     let r = vec3(p.x + amb.nuvole.y, p.y, p.z + amb.nuvole.z);
     // torri: sbuffi larghi letti sempre alla stessa quota
     let torre = textureSampleLevel(rumore3, camp, vec3(r.x / 5200.0, 0.31, r.z / 5200.0), 0.0).r * 0.78
         + textureSampleLevel(rumore3, camp, vec3(r.x / 2100.0, 0.67, r.z / 2100.0), 0.5).r * 0.22;
     // cime larghe e tonde, non a cono; più il cielo è coperto più salgono
-    let cima = sqrt(c * smoothstep(0.24, 0.80, torre + 0.12 * amb.nuvole.x)) * (0.42 + 0.45 * amb.nuvole.x) - 0.07;
+    let cima = max(chiuso * 0.42, sqrt(c * smoothstep(0.24, 0.80, torre + 0.12 * amb.nuvole.x)) * (0.42 + 0.45 * amb.nuvole.x) - 0.07);
     if cima + 0.22 < h { return 0.0; }
     var w = textureSampleLevel(rumore3, camp, r / 1500.0, 0.0).r - 0.5;
     if fine { w += (textureSampleLevel(rumore3, camp, r / 480.0 + 0.71, 0.0).g - 0.5) * 0.45; }

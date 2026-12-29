@@ -48,13 +48,13 @@ foto; il giudizio non riguarda velocità e stabilità, che si misurano solo sul 
 | Fisica uguale alle tracce, a qualsiasi FPS | **sì** (SM 450) / aperta | Gli altri veicoli hanno 61 tracce uguali; mancano prove nel mondo disegnato |
 | Tasto → schermo sotto 60 ms | non misurato | |
 | 8 veicoli con tastiera e gamepad, riconoscibili dal suono | aperta | Voci fatte e diverse nei numeri; nessuno le ha ascoltate |
-| 100 km di strade senza incastri | **sì** (Locarno) / aperta | Locarno: 8 veicoli, nessun incastro. Tutto il Ticino, 166 km con la regola di oggi: 502 salti, 10 cadute, 1 blocco; con la regola di Locarno 15, 1, 0. Decide l'utente (`DECISIONI.md`) |
+| 100 km di strade senza incastri | **sì** | Tutto il Ticino, 8 veicoli, 318 km: 0 cadute, 0 blocchi, 3 piccoli salti a moto; il Drift GT tocca 10 volte appena sotto l'asfalto (fino a 0,74 m) in tre punti |
 | 25 inquadrature migliori | **sì** | Giudizio esterno del 29 dicembre 2026: 25 su 25 chiaramente migliori della 0.18.0 (tre di misura: lampioni di notte, lampioni con nebbia, raggi nel bosco). Immagini ferme, profilo Alta, 1280x720 |
 | Tabella dei difetti | **sì** a Locarno / aperta altrove | 14 su 14 a Locarno; nelle altre regioni le 25 inquadrature sono promosse, ma la tabella non è stata rigiudicata voce per voce |
 | Niente oggetti che appaiono, sfarfallii, fessure | aperta | Due sequenze a Locarno guardate fotogramma per fotogramma: niente che appare, niente scie. Altrove e a velocità vera va guardato sul portatile |
 | Profili coerenti | **sì** | Vedi Tappa 1 |
 | 19 regioni, nessun caricamento visibile | **sì** (senza scheda video) | Tutte le 19 convertite e verificate; `SG_GIRO=1 viaggio`: Locarno, Bellinzona, Lugano, Mendrisio, Biasca, Airolo, 180,7 km in 141 minuti di gioco, 9 confini, scalino 0,000 m, 0 attese del disco, caricamento nel fotogramma 99,9 % sotto 0,12 ms (massimo 10,7), memoria massima 598 MB senza grafica. Da rivedere a occhio sul portatile |
-| Ponti, gallerie, rotonde, svincoli nei due sensi | **sì** con la regola di Locarno / aperta | `opere_due_sensi`, tutti quelli delle 19 regioni, 3423 passaggi, 491 km, nei due sensi dove è permesso. Regola di oggi: 11 cadute, 1 blocco, 1368 salti. Regola di Locarno: 1 caduta, 1 blocco, 115 salti. Decide l'utente |
+| Ponti, gallerie, rotonde, svincoli nei due sensi | **sì** | `opere_due_sensi`, tutti quelli delle 19 regioni, 3423 passaggi, 491 km, nei due sensi dove è permesso: 1 caduta (contro un edificio, -37370 2466), 1 blocco (ponticello di 25 m, 5801 43999), 115 piccoli salti. Regola di Locarno ovunque, accettata dall'utente |
 | Menu con mouse, tastiera, gamepad, da 720p a 4K | **sì**, con riserva | 36 schermate guardate a 1280x720, 1920x1080, 2560x1440, 3840x2160; prova automatica su scritte tagliate o sovrapposte in 17 pagine; ogni voce raggiunta con un gamepad finto. Mai provato un gamepad vero |
 | Audio senza clic, volumi separati | aperta | Provato nei numeri (`docs/AUDIO.md`); da ascoltare |
 | Senza internet, disco pieno, file rovinato: lo dice e continua | **sì** (simulato) | Prove a livello di gioco: senza rete, disco pieno, regione arrivata rovinata, dati installati rovinati |
@@ -66,9 +66,7 @@ foto; il giudizio non riguarda velocità e stabilità, che si misurano solo sul 
 
 | Dove | Che cosa | Gravità |
 |---|---|---|
-| Lavertezzo, dietro il tetto di un fienile lontano | Un buco nero di pochi punti, che la nebbia non copre | 2 |
-| Cielo con pioggia intensa sull'A13 | Una macchia più chiara con un bordo dritto | 2 |
 | Piazza Grande con la neve | Ringhiere lontane un po' spezzate | 2 |
 | Strada bagnata di notte | Riflessi delle vetrine più deboli da quando i lampioni sono più forti | 2 |
 | Ovunque | I ruscelli larghi meno di 4 m non si disegnano: uscivano dal prato a pezzi | 3 |
-| Fondo della regione di Locarno (-11170, 11730) | Il Drift GT resta fino a 1,5 m sotto la strada con la regola di oggi | 3 |
+| Tre punti in montagna (-11941 1153, 3683 -59192, -11915 1147) | Il Drift GT scende per un attimo fino a 0,7 m sotto l'asfalto | 2 |
