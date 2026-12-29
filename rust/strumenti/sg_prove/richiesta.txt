@@ -1,27 +1,13 @@
 # Vedi .github/workflows/rust-foto.yml
-# undicesimo giro: quinto giudizio della Tappa 1
+# dodicesimo giro: conferma della Tappa 1
 piazza_giorno --misura 1280x720 --attesa 16
-piazza_neve --misura 1280x720 --attesa 16
-panorama --misura 1280x720 --attesa 16
-maggia --misura 1280x720 --attesa 16
-nebbia_valle --misura 1280x720 --attesa 16
-lungolago_tramonto --misura 1280x720 --attesa 16
-riva_giorno --misura 1280x720 --attesa 16
-viale_vicino --misura 1280x720 --attesa 16
-semaforo_crepuscolo --misura 1280x720 --attesa 16
 vetrine_notte --misura 1280x720 --attesa 16
-stazione_notte --misura 1280x720 --attesa 16
-strada_bagnata_notte --misura 1280x720 --attesa 16
-bosco_orselina --misura 1280x720 --attesa 16
 prato_orselina --misura 1280x720 --attesa 16
-portici --misura 1280x720 --attesa 16
-stazione_piazza --misura 1280x720 --attesa 16
-bordo_solo --misura 1280x720 --attesa 16
-ombra_fondovalle --misura 1280x720 --attesa 16
-corsa_casco --misura 960x540
-corsa_ruota --misura 960x540
-corsa_dietro --misura 960x540
+panorama --misura 1280x720 --attesa 16
+lungolago_tramonto --misura 1280x720 --attesa 16
+stazione_notte --misura 1280x720 --attesa 16
 film_salita --misura 960x540
 film_continuo --misura 960x540
-vetrine_notte,riva_giorno --misura 960x540 --attesa 12 --profilo bassa
-vetrine_notte,riva_giorno --misura 960x540 --attesa 12 --profilo media
+vetrine_notte,piazza_giorno --misura 960x540 --attesa 12 --profilo bassa
+vetrine_notte,piazza_giorno --misura 960x540 --attesa 12 --profilo media
+vetrine_notte,piazza_giorno --misura 960x540 --attesa 12 --profilo ultra_portatile

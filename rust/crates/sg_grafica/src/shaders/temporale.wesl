@@ -169,7 +169,9 @@ fn fragment(in: FullscreenVertexOutput) -> Uscita {
         let n = accumulo * 32.0;
         let minimo = mix(0.045, 0.12, clamp(velocita * 0.04, 0.0, 1.0));
         let alfa = clamp(max(migliore / (n + 1.0), minimo * migliore) + 0.004, 0.0, 1.0);
-        ris = mix(vecchio, ora, max(select(alfa, 0.9, scoperto), clamp(mosso, 0.0, 1.0) * 0.55));
+        // appena scoperto c'è un campione solo: si prende la media dei vicini, se no resta una grana
+        let adesso_qui = select(ora, mix(ora, media, 0.7), scoperto);
+        ris = mix(vecchio, adesso_qui, max(select(alfa, 0.9, scoperto), clamp(mosso, 0.0, 1.0) * 0.55));
     }
     let lunga = min(accumulo + migliore / 32.0, 1.0);
     let c = allarga(clamp(da_ycc(ris), vec3(0.0), vec3(0.9995)));
