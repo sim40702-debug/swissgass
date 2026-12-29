@@ -688,3 +688,51 @@ impl Plugin for PezziPlugin {
             );
     }
 }
+
+#[cfg(test)]
+mod prove {
+    use super::*;
+    use std::path::Path;
+
+    #[test]
+    fn il_nastro_guarda_in_su() {
+        let mut f = Forma::default();
+        for b in [Vec3::X, Vec3::NEG_X, Vec3::Z, Vec3::new(-1.0, 0.4, 2.0)] {
+            nastro(&mut f, Vec3::ZERO, b * 30.0, 4.0);
+        }
+        for t in f.indici.as_chunks::<3>().0 {
+            let [a, b, c] = t.map(|i| Vec3::from(f.posizioni[i as usize]));
+            assert!((b - a).cross(c - a).y > 0.0);
+        }
+        nastro(&mut f, Vec3::ZERO, Vec3::ZERO, 4.0);
+        assert_eq!(f.posizioni.len(), 16, "un pezzo lungo zero non si disegna");
+    }
+
+    /// Con i dati veri, se ci sono: attorno a Locarno le strade lontane sono poche e leggere.
+    #[test]
+    fn strade_lontane_leggere() {
+        let dati = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dati");
+        let (mag, _) = Magazzino::apri(&dati);
+        if mag.vuoto() {
+            return;
+        }
+        mag.prepara(804.0, -18.0);
+        let c = IdTassello::che_contiene(804.0, -18.0);
+        let (mut pezzi, mut vertici) = (0, 0);
+        for iz in -12..=12 {
+            for ix in -12..=12 {
+                let id = IdTassello::new(c.ix + ix, c.iz + iz);
+                if !mag.viva(id) {
+                    continue;
+                }
+                for p in costruisci_strade_lontane(&mag, id).pezzi {
+                    pezzi += 1;
+                    vertici += p.forma.count_vertices();
+                }
+            }
+        }
+        println!("strade lontane: {pezzi} pezzi, {vertici} vertici");
+        assert!((20..300).contains(&pezzi), "{pezzi}");
+        assert!(vertici < 150_000, "{vertici}");
+    }
+}
