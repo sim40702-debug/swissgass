@@ -5,17 +5,26 @@
 #![allow(clippy::unwrap_used)]
 
 use bevy::asset::RenderAssetUsages;
+use bevy::ecs::schedule::SingleThreadedExecutor;
 use bevy::math::DVec2;
 use bevy::mesh::PrimitiveTopology;
 use bevy::prelude::*;
 use sg_gioco::guida::{Guida, SuoloVivo, metti_su_strada};
 use sg_grafica::comune::CodaScritture;
 use sg_mondo::percorso::{Grafo, PilotaAutomatico};
-use sg_mondo::{Magazzino, Mondo};
+use sg_mondo::{Magazzino, Mondo, processore_ms};
 use std::time::{Duration, Instant};
 
 const DA: DVec2 = DVec2::new(5200.0, -900.0);
 const A: DVec2 = DVec2::new(12_500.0, -900.0);
+
+/// Millisecondi che il filo ha passato in coda per un processore occupato da altri (Linux).
+fn coda_ms() -> f64 {
+    std::fs::read_to_string("/proc/thread-self/schedstat")
+        .ok()
+        .and_then(|s| s.split(' ').nth(1)?.parse::<f64>().ok())
+        .map_or(0.0, |ns| ns / 1e6)
+}
 
 fn memoria() -> f64 {
     let s = std::fs::read_to_string("/proc/self/statm").unwrap_or_default();
@@ -60,6 +69,11 @@ fn main() {
     .add_systems(Last, butta);
     app.finish();
     app.cleanup();
+    // tutti i sistemi su questo filo: così il tempo di processore del filo è tutto il lavoro del fotogramma, e il carico degli
+    // altri programmi non conta. Nel gioco i sistemi vanno in parallelo: il fotogramma vero dura meno.
+    for (_, s) in app.world_mut().resource_mut::<Schedules>().iter_mut() {
+        s.set_executor(SingleThreadedExecutor::new());
+    }
     let w = app.world_mut();
     let mag = w.resource::<Magazzino>().clone();
     let percorso = PilotaAutomatico::nuovo(
@@ -99,15 +113,26 @@ fn main() {
     let mut generazione = mag.generazione();
     let partito = Instant::now();
     let mut tempo = 0.0;
+    let (mut peggio_fermo, mut fermi) = ((0.0f64, 0.0), 0);
     loop {
         tempo += dt;
         let anticipo = tempo / fretta - partito.elapsed().as_secs_f64();
         if anticipo > 0.0 {
             std::thread::sleep(Duration::from_secs_f64(anticipo));
         }
-        let t = Instant::now();
+        let (t, c, o) = (processore_ms(), coda_ms(), Instant::now());
         app.update();
-        tempi.push((t.elapsed().as_secs_f64() * 1000.0, tempo));
+        let ms = processore_ms() - t;
+        // né al lavoro né in coda: fermo ad aspettare un altro filo (un lucchetto, un compito)
+        let fermo = o.elapsed().as_secs_f64() * 1000.0 - ms - (coda_ms() - c);
+        if fermo > peggio_fermo.0 {
+            peggio_fermo = (fermo, tempo);
+        }
+        fermi += usize::from(fermo > 8.0);
+        if ms > 25.0 {
+            println!("  fotogramma da {ms:.1} ms a {tempo:.1} s");
+        }
+        tempi.push((ms, tempo));
         let w = app.world();
         let m = w.resource::<Mondo>();
         indietro.push(m.mancanti + m.in_corso);
@@ -137,7 +162,7 @@ fn main() {
         mag.quanti()
     );
     println!(
-        "filo principale per fotogramma: media {media:.2} ms, mediana {:.2}, 99 % {:.2}, 99,9 % {:.2}; i peggiori {:?}",
+        "processore per fotogramma, tutti i sistemi in fila: media {media:.2} ms, mediana {:.2}, 99 % {:.2}, 99,9 % {:.2}; i peggiori {:?}",
         q(0.5),
         q(0.99),
         q(0.999),
@@ -147,6 +172,10 @@ fn main() {
             .take(6)
             .map(|t| format!("{:.1} ms a {:.0} s", t.0, t.1))
             .collect::<Vec<_>>()
+    );
+    println!(
+        "fermo ad aspettare altri fili: al massimo {:.1} ms (a {:.0} s), {fermi} fotogrammi oltre 8 ms",
+        peggio_fermo.0, peggio_fermo.1
     );
     indietro.sort_unstable();
     println!(

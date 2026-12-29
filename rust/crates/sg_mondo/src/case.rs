@@ -58,6 +58,8 @@ struct Gruppo {
 pub struct Case {
     gruppi: HashMap<Chiave, Gruppo>,
     mancanti: Option<usize>,
+    /// [`Magazzino::confini`] all'ultimo giro.
+    confini: u32,
     nevica: bool,
     /// Vetrine arrivate e non ancora nella mappa della luce a terra.
     luci_nuove: bool,
@@ -160,6 +162,16 @@ fn lavora(mag: &Magazzino, k: Chiave) -> Uscita {
     costruisci(&m, o, lato, dettaglio)
 }
 
+/// Il gruppo di case (62,5 m, dettaglio pieno) che contiene il punto, con la sua origine: per gli esempi.
+pub fn gruppo_vicino(mag: &Magazzino, x: f64, z: f64) -> (DVec2, Uscita) {
+    let k = (
+        0,
+        (x / LATI[0]).floor() as i32,
+        (z / LATI[0]).floor() as i32,
+    );
+    (origine(k), lavora(mag, k))
+}
+
 /// I gruppi che servono, con la loro urgenza. Quelli di una regione non ancora caricata arriveranno con lei.
 fn elenca(mag: &Magazzino, case: &Case, o: DVec3) -> Vec<(Chiave, f64)> {
     let mut v = Vec::new();
@@ -204,6 +216,7 @@ fn aggiorna(
     (regole, mut lampioni, gpu): (Res<Regole>, ResMut<Lampioni>, Res<AmbienteGpu>),
     mut visibili: Query<&mut Visibility>,
 ) {
+    let _orologio = crate::Orologio::di("case");
     let (Some(mag), Some(mat)) = (mag, mat) else {
         return;
     };
@@ -211,6 +224,19 @@ fn aggiorna(
     case.scala = (f64::from(regole.case) / PASSO_SCALA)
         .round()
         .clamp(1.0, 200.0) as u32;
+    // una regione aggiunta adesso: le sagome lontane a cavallo del vecchio bordo sono incomplete
+    if case.confini != mag.confini() {
+        case.confini = mag.confini();
+        case.gruppi.retain(|k, g| {
+            if k.0 < 3 {
+                return true;
+            }
+            for e in [g.muri, g.vetri, g.bianco].into_iter().flatten() {
+                commands.entity(e).despawn();
+            }
+            false
+        });
+    }
     // 1. lavori finiti
     let (mut finiti, mut in_corso) = (0, 0);
     for (k, g) in &mut case.gruppi {

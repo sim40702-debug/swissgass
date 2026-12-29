@@ -42,7 +42,7 @@ impl Scheda {
             Self::Grafica => "Grafica",
             Self::Suono => "Suono",
             Self::Telecamera => "Telecamera",
-            Self::Meteo => "Meteo e ora",
+            Self::Meteo => "Meteo, ora, traffico",
             Self::Schermo => "Strumenti e mappa",
             Self::Tasti => "Comandi",
         }
@@ -63,6 +63,8 @@ pub enum Pagina {
     Foto,
     Comandi,
     Attribuzioni,
+    /// Cerca, scarica e installa la versione nuova.
+    Aggiornamenti,
     /// Risultato del benchmark.
     Esito,
 }
@@ -153,6 +155,10 @@ pub struct Avanzamento {
     pub parte: f32,
     pub testo: String,
     pub finito: bool,
+    /// Da quanti secondi si carica.
+    pub secondi: f32,
+    /// Qualcosa non va e bisogna dirlo a chi gioca: in rosso, con parole semplici.
+    pub errore: Option<String>,
 }
 
 impl Default for Avanzamento {
@@ -161,6 +167,8 @@ impl Default for Avanzamento {
             parte: 0.0,
             testo: "Apro i dati del Ticino".into(),
             finito: false,
+            secondi: 0.0,
+            errore: None,
         }
     }
 }
@@ -180,6 +188,89 @@ pub struct Risultato {
     pub righe: Vec<RigaEsito>,
     /// Dove sta il file completo.
     pub file: String,
+    /// Il testo completo, da copiare.
+    pub testo: String,
+}
+
+/// A che punto sono gli aggiornamenti. Lo scrive il gioco.
+#[derive(Resource, Clone, Debug, Default, PartialEq)]
+pub enum Aggiornamento {
+    /// Non si è ancora cercato.
+    #[default]
+    Fermo,
+    Cerco,
+    /// Nessuna versione pubblicata, o nessuna più nuova di questa.
+    Niente(String),
+    Nuova {
+        versione: String,
+        note: String,
+        megabyte: u32,
+        /// Perché qui non si installa da sola; vuoto = si può.
+        a_mano: String,
+    },
+    /// Parti 0-100.
+    Scarico(u8),
+    /// Scaricata e controllata: si installa solo se chi gioca dice di sì.
+    Pronta(String),
+    Installo,
+    Errore(String),
+}
+
+impl Aggiornamento {
+    /// Da segnalare nel menu.
+    pub fn nota(&self) -> String {
+        match self {
+            Self::Nuova { versione, .. } => format!("c'è la {versione}"),
+            Self::Scarico(n) => format!("{n} %"),
+            Self::Pronta(_) => "da installare".into(),
+            _ => String::new(),
+        }
+    }
+}
+
+/// Regioni che non sono su questo computer. Lo scrive il gioco.
+#[derive(Resource, Clone, Debug, Default, PartialEq)]
+pub struct Regioni {
+    pub stati: std::collections::BTreeMap<String, StatoRegione>,
+    /// Perché l'elenco non c'è (ancora).
+    pub nota: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum StatoRegione {
+    /// Megabyte.
+    DaScaricare(u32),
+    InFila,
+    /// Parti 0-100.
+    Scarico(u8),
+    /// Cominciata e fermata: riprende da dove era.
+    Ferma(u32),
+    /// Sul disco e pronta.
+    Arrivata,
+    Errore(String),
+}
+
+impl StatoRegione {
+    /// Cosa dire, e il pulsante (testo, vero = scarica, falso = ferma).
+    pub fn racconto(&self) -> (String, Option<(&'static str, bool)>) {
+        match self {
+            Self::DaScaricare(m) => (
+                format!("Questa regione si può scaricare: {m} MB."),
+                Some(("Scarica", true)),
+            ),
+            Self::InFila => (
+                "In attesa: prima finisce l'altra.".into(),
+                Some(("Togli", false)),
+            ),
+            Self::Scarico(n) => (format!("Scarico la regione: {n} %"), Some(("Ferma", false))),
+            Self::Ferma(m) => (
+                format!("Scaricamento fermo ({m} MB in tutto): riprende da dove era."),
+                Some(("Riprendi", true)),
+            ),
+            Self::Arrivata => ("Regione scaricata: ora puoi partire da qui.".into(), None),
+            Self::Errore(e) => (e.clone(), Some(("Riprova", true))),
+        }
+    }
 }
 
 /// Quello che l'interfaccia chiede al gioco.
@@ -193,8 +284,17 @@ pub enum Richiesta {
     CambiaVeicolo(IdVeicolo),
     Benchmark,
     MisuraScheda,
-    /// Arriva solo se il gioco l'ha accesa in `pagine::Collegati`.
-    Aggiorna,
+    CercaAggiornamenti,
+    ScaricaAggiornamento,
+    InstallaAggiornamento,
+    /// Apre nel browser la pagina delle versioni.
+    PaginaVersioni,
+    /// Quali regioni si possono scaricare (si chiede aprendo la mappa del Ticino).
+    ElencoRegioni,
+    ScaricaRegione(String),
+    FermaRegione(String),
+    /// Copia il risultato del benchmark negli appunti.
+    CopiaRisultato,
     /// Scatta la fotografia.
     Scatta,
     Esci,

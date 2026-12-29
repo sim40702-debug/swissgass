@@ -23,8 +23,8 @@ fn strato_di(s: Superficie) -> Strato {
 }
 
 /// Le piazze sono fatte di triangoli già pronti: si dà loro una normale liscia e il materiale giusto.
-/// Il bordo esterno riceve un piccolo fianco verticale: la piazza ha uno spessore, non galleggia.
-pub fn piazze(rete: &Rete, id: IdTassello) -> Forma {
+/// Il bordo esterno riceve un fianco verticale che arriva fino al terreno: la piazza non galleggia e sotto non si vede.
+pub fn piazze(rete: &Rete, id: IdTassello, terreno: &dyn Fn(f64, f64) -> f64) -> Forma {
     let (ox, oz) = id.angolo();
     let mut f = Forma::default();
     for p in &rete.regione.piazze {
@@ -70,24 +70,26 @@ pub fn piazze(rete: &Rete, id: IdTassello) -> Forma {
             } else {
                 f.triangolo(i[0], i[2], i[1]);
             }
-            for (a, b) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
+            for (a, b, c) in [(t[0], t[1], t[2]), (t[1], t[2], t[0]), (t[2], t[0], t[1])] {
                 if lati.get(&(a.min(b), a.max(b))) == Some(&1) {
-                    let l = |i: u32, giu: f64| {
+                    let l = |i: u32, y: f64| {
                         let q = v[i as usize];
-                        Vec3::new((q.x - ox) as f32, (q.y - giu) as f32, (q.z - oz) as f32)
+                        Vec3::new((q.x - ox) as f32, y as f32, (q.z - oz) as f32)
                     };
-                    // i due versi: il fianco si vede da fuori qualunque sia il verso del contorno
+                    // guarda dalla parte opposta al terzo vertice; una faccia sola, se no le due si contendono i pixel
+                    let (p, q, r) = (v[a as usize], v[b as usize], v[c as usize]);
+                    let gira = (q.x - p.x) * (r.z - p.z) - (q.z - p.z) * (r.x - p.x) > 0.0;
+                    let (a, b) = if gira { (b, a) } else { (a, b) };
+                    let giu = |i: u32| {
+                        let q = v[i as usize];
+                        (terreno(q.x, q.z) - 0.15).clamp(q.y - 6.0, q.y - 0.3)
+                    };
+                    let (ya, yb) = (v[a as usize].y, v[b as usize].y);
                     f.quadro(
-                        [l(a, 0.3), l(b, 0.3), l(b, 0.0), l(a, 0.0)],
+                        [l(a, giu(a)), l(b, giu(b)), l(b, yb), l(a, ya)],
                         Vec2::ZERO,
                         &fianco,
-                        [0.5, 0.5, 1.0, 1.0],
-                    );
-                    f.quadro(
-                        [l(b, 0.3), l(a, 0.3), l(a, 0.0), l(b, 0.0)],
-                        Vec2::ZERO,
-                        &fianco,
-                        [0.5, 0.5, 1.0, 1.0],
+                        [0.6, 0.6, 1.0, 1.0],
                     );
                 }
             }

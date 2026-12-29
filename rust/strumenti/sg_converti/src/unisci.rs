@@ -66,6 +66,11 @@ impl Vicina {
     fn apri(percorso: &Path) -> Result<Self> {
         let p = Pacchetto::apri(percorso)?;
         let regione = p.regione()?;
+        ensure!(
+            p.voci().count() == crate::griglia::tasselli_in(regione.area).len(),
+            "{} è un pacchetto ridotto: le cuciture si fanno prima di ridurre",
+            percorso.display()
+        );
         let (mut quote, mut aspetto) = (HashMap::new(), HashMap::new());
         for v in p.voci() {
             let (x, z) = v.id.centro();

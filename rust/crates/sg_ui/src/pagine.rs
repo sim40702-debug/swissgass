@@ -19,18 +19,11 @@ pub(crate) struct PaginaAperta;
 #[derive(Resource, Default)]
 pub struct Attende(pub Option<(Azione, usize)>);
 
-/// Voci del menu che esistono solo se il gioco le ha collegate.
-#[derive(Resource, Clone, Default)]
-pub struct Collegati {
-    /// Versione nuova pronta da installare: finché nessuno la cerca il pulsante "Aggiorna" non compare.
-    pub aggiornamento: Option<String>,
-}
-
 pub(crate) struct Attrezzi<'a> {
     pub c: &'a Caratteri,
     pub tasti: &'a Tastiera,
     pub nomi: &'a Etichette,
-    pub collegati: &'a Collegati,
+    pub novita: &'a Aggiornamento,
     pub risultato: &'a Risultato,
     pub monti: Handle<Image>,
     /// C'è un gamepad collegato.
@@ -41,11 +34,11 @@ pub(crate) fn monta(
     schermo: Res<Schermo>,
     mut prima: Local<Option<Pagina>>,
     vecchie: Query<Entity, With<PaginaAperta>>,
-    (c, tasti, nomi, collegati, risultato, monti): (
+    (c, tasti, nomi, novita, risultato, monti): (
         Res<Caratteri>,
         Res<Tastiera>,
         Res<Etichette>,
-        Res<Collegati>,
+        Res<Aggiornamento>,
         Res<Risultato>,
         Res<Monti>,
     ),
@@ -77,7 +70,7 @@ pub(crate) fn monta(
         c: &c,
         tasti: &tasti,
         nomi: &nomi,
-        collegati: &collegati,
+        novita: &novita,
         risultato: &risultato,
         monti: monti.0.clone(),
         gamepad: !pad.is_empty(),
@@ -91,6 +84,7 @@ pub(crate) fn monta(
         Pagina::Attribuzioni => attribuzioni(&mut commands, &a),
         Pagina::Garage => garage(&mut commands, &a),
         Pagina::Foto => crate::foto::monta(&mut commands, &a),
+        Pagina::Aggiornamenti => aggiornamenti(&mut commands, &a),
         Pagina::Esito => esito(&mut commands, &a),
         Pagina::Mappa => crate::mappa::grande::monta(&mut commands, &a),
         Pagina::Cantone => crate::mappa::cantone::monta(&mut commands, &a),
@@ -243,6 +237,16 @@ fn menu(commands: &mut Commands, a: &Attrezzi) {
                         apri(Pagina::Foto),
                         true,
                     );
+                    // il cielo si cambia al volo: dietro il menu si vede subito
+                    p.spawn(Node {
+                        width: percent(100),
+                        padding: UiRect::new(px(6), px(6), px(10), px(4)),
+                        ..colonna(0.0)
+                    })
+                    .with_children(|p| {
+                        voce_stretta(p, c, crate::voci::Voce::Ora);
+                        voce_stretta(p, c, crate::voci::Voce::Meteo);
+                    });
                     stacco(p);
                     voce_menu(
                         p,
@@ -269,6 +273,14 @@ fn menu(commands: &mut Commands, a: &Attrezzi) {
                         true,
                     );
                     voce_menu(p, c, "Attribuzioni", "", apri(Pagina::Attribuzioni), true);
+                    voce_menu(
+                        p,
+                        c,
+                        "Aggiornamenti",
+                        &a.novita.nota(),
+                        apri(Pagina::Aggiornamenti),
+                        true,
+                    );
                     stacco(p);
                     voce_menu(p, c, "Esci", "", Comando::Chiedi(Richiesta::Esci), true);
                 });
@@ -284,17 +296,6 @@ fn menu(commands: &mut Commands, a: &Attrezzi) {
                         PICCOLO,
                         TESTO_TENUE,
                     ));
-                    if let Some(v) = &a.collegati.aggiornamento {
-                        let c = Comando::Chiedi(Richiesta::Aggiorna);
-                        pulsante(
-                            p,
-                            a.c,
-                            &format!("Aggiorna alla {v}"),
-                            c,
-                            Veste::Primaria,
-                            true,
-                        );
-                    }
                 });
             });
         });
@@ -720,7 +721,7 @@ fn esito(commands: &mut Commands, a: &Attrezzi) {
                 ));
                 p.spawn(Node {
                     margin: UiRect::left(px(16)),
-                    ..default()
+                    ..riga(12.0)
                 })
                 .with_children(|p| {
                     let e = pulsante(
@@ -732,8 +733,212 @@ fn esito(commands: &mut Commands, a: &Attrezzi) {
                         true,
                     );
                     p.commands().entity(e).insert(PrimoFuoco);
+                    pulsante(
+                        p,
+                        c,
+                        "Copia il risultato",
+                        Comando::Chiedi(Richiesta::CopiaRisultato),
+                        Veste::Secondaria,
+                        true,
+                    );
                 });
             });
+        });
+}
+
+// ------------------------------------------------------------------------------------------------------ aggiornamenti
+
+#[derive(Component)]
+pub(crate) struct CorpoAggiornamenti;
+
+fn aggiornamenti(commands: &mut Commands, a: &Attrezzi) {
+    let c = a.c;
+    commands
+        .spawn(radice(Node::default(), Color::BLACK.with_alpha(0.35)))
+        .with_children(|p| {
+            p.spawn(laterale(760.0)).with_children(|p| {
+                titolo(p, c, "Aggiornamenti");
+                p.spawn((
+                    Node {
+                        margin: UiRect::new(px(16), px(16), px(0), px(18)),
+                        ..default()
+                    },
+                    c.testo(
+                        concat!("Questa è la versione ", env!("CARGO_PKG_VERSION"), "."),
+                        Peso::Medio,
+                        NORMALE,
+                        TESTO_TENUE,
+                    ),
+                ));
+                p.spawn(scorre()).with_child((
+                    CorpoAggiornamenti,
+                    Node {
+                        width: percent(100),
+                        padding: UiRect::axes(px(16), px(0)),
+                        ..colonna(16.0)
+                    },
+                ));
+                p.spawn(Node {
+                    margin: UiRect::new(px(16), px(0), px(18), px(0)),
+                    ..default()
+                })
+                .with_children(|p| {
+                    let e = pulsante(p, c, "Indietro", Comando::Indietro, Veste::Secondaria, true);
+                    p.commands().entity(e).insert(PrimoFuoco);
+                });
+            });
+        });
+}
+
+/// Il corpo della pagina segue lo stato: cerco, c'è, scarico, pronta.
+pub(crate) fn aggiorna_aggiornamenti(
+    stato: Res<Aggiornamento>,
+    c: Res<Caratteri>,
+    corpo: Query<(Entity, Has<Children>), With<CorpoAggiornamenti>>,
+    mut commands: Commands,
+) {
+    let Ok((e, pieno)) = corpo.single() else {
+        return;
+    };
+    if pieno && !stato.is_changed() {
+        return;
+    }
+    use Aggiornamento as A;
+    let c = &*c;
+    commands
+        .entity(e)
+        .despawn_children()
+        .with_children(|p| {
+            let grande = |p: &mut Figli, t: String| {
+                p.spawn(c.testo(t, Peso::Forte, GRANDE, TESTO));
+            };
+            let detto = |p: &mut Figli, t: String, k: Color| {
+                p.spawn(c.testo(t, Peso::Medio, NORMALE, k));
+            };
+            let bottoni = |p: &mut Figli, v: &[(&str, Richiesta, Veste)]| {
+                p.spawn(riga(12.0)).with_children(|p| {
+                    for (t, r, veste) in v {
+                        pulsante(p, c, t, Comando::Chiedi(r.clone()), *veste, true);
+                    }
+                });
+            };
+            let cerca = (
+                "Cerca aggiornamenti",
+                Richiesta::CercaAggiornamenti,
+                Veste::Primaria,
+            );
+            match &*stato {
+                A::Fermo => bottoni(p, &[cerca]),
+                A::Cerco => detto(p, "Cerco versioni nuove…".into(), TESTO_TENUE),
+                A::Niente(t) => {
+                    detto(p, t.clone(), TESTO);
+                    bottoni(
+                        p,
+                        &[(
+                            "Cerca di nuovo",
+                            Richiesta::CercaAggiornamenti,
+                            Veste::Secondaria,
+                        )],
+                    );
+                }
+                A::Nuova {
+                    versione,
+                    note,
+                    megabyte,
+                    a_mano,
+                } => {
+                    grande(p, format!("C'è la versione {versione}"));
+                    if !note.is_empty() {
+                        detto(p, note.clone(), TESTO_TENUE);
+                    }
+                    if a_mano.is_empty() {
+                        detto(
+                            p,
+                            format!(
+                                "Sono {megabyte} MB. Prima di installarla te lo chiedo ancora: per ora puoi continuare a guidare."
+                            ),
+                            TESTO,
+                        );
+                        bottoni(
+                            p,
+                            &[(
+                                "Scarica",
+                                Richiesta::ScaricaAggiornamento,
+                                Veste::Primaria,
+                            )],
+                        );
+                    } else {
+                        detto(p, a_mano.clone(), TESTO);
+                        bottoni(
+                            p,
+                            &[(
+                                "Apri la pagina",
+                                Richiesta::PaginaVersioni,
+                                Veste::Primaria,
+                            )],
+                        );
+                    }
+                }
+                A::Scarico(n) => {
+                    detto(p, format!("Scarico: {n} %"), TESTO);
+                    p.spawn((
+                        Node {
+                            width: percent(100),
+                            height: px(6),
+                            border_radius: BorderRadius::MAX,
+                            ..default()
+                        },
+                        BackgroundColor(SUPERFICIE_VIVA),
+                    ))
+                    .with_child((
+                        Node {
+                            width: percent(f32::from(*n)),
+                            height: percent(100),
+                            border_radius: BorderRadius::MAX,
+                            ..default()
+                        },
+                        BackgroundColor(ROSSO),
+                    ));
+                    detto(p, "Puoi chiudere questa pagina e guidare.".into(), TESTO_TENUE);
+                }
+                A::Pronta(v) => {
+                    grande(p, format!("La versione {v} è pronta"));
+                    detto(
+                        p,
+                        "Il file è arrivato intero e controllato. Installandola il gioco si chiude e si riapre da solo. Le tue \
+                         impostazioni restano."
+                            .into(),
+                        TESTO,
+                    );
+                    bottoni(
+                        p,
+                        &[(
+                            "Installa e riapri",
+                            Richiesta::InstallaAggiornamento,
+                            Veste::Primaria,
+                        )],
+                    );
+                }
+                A::Installo => detto(p, "Installo…".into(), TESTO),
+                A::Errore(t) => {
+                    detto(p, t.clone(), ROSSO_VIVO);
+                    bottoni(
+                        p,
+                        &[
+                            (
+                                "Riprova",
+                                Richiesta::CercaAggiornamenti,
+                                Veste::Primaria,
+                            ),
+                            (
+                                "Apri la pagina",
+                                Richiesta::PaginaVersioni,
+                                Veste::Secondaria,
+                            ),
+                        ],
+                    );
+                }
+            }
         });
 }
 
@@ -1039,6 +1244,8 @@ pub(crate) struct BarraCarica;
 pub(crate) struct TestoCarica;
 #[derive(Component)]
 pub(crate) struct Percento;
+#[derive(Component)]
+pub(crate) struct ErroreCarica;
 
 /// Profili di monti per lo sfondo del caricamento.
 #[derive(Resource)]
@@ -1112,6 +1319,55 @@ fn caricamento(commands: &mut Commands, a: &Attrezzi) {
                 p.spawn((TestoCarica, c.testo("", Peso::Medio, 17.0, TESTO)));
                 p.spawn((Percento, c.testo("0 %", Peso::Medio, 17.0, TESTO_TENUE)));
             });
+            // resta nascosto finché va tutto bene
+            p.spawn((
+                ErroreCarica,
+                Node {
+                    display: Display::None,
+                    width: px(620),
+                    margin: UiRect::top(px(26)),
+                    align_items: AlignItems::Center,
+                    ..colonna(18.0)
+                },
+            ))
+            .with_children(|p| {
+                p.spawn((
+                    c.testo("", Peso::Medio, 19.0, ROSSO_VIVO),
+                    TextLayout::justify(Justify::Center),
+                ));
+                p.spawn(riga(12.0)).with_children(|p| {
+                    pulsante(
+                        p,
+                        c,
+                        "Esci",
+                        Comando::Chiedi(Richiesta::Esci),
+                        Veste::Primaria,
+                        true,
+                    );
+                    pulsante(
+                        p,
+                        c,
+                        "Vai avanti lo stesso",
+                        Comando::Continua,
+                        Veste::Secondaria,
+                        true,
+                    );
+                });
+            });
+            p.spawn((
+                Node {
+                    position_type: PositionType::Absolute,
+                    bottom: px(34),
+                    right: px(34),
+                    ..default()
+                },
+                c.testo(
+                    concat!("Versione ", env!("CARGO_PKG_VERSION")),
+                    Peso::Medio,
+                    PICCOLO,
+                    TESTO_TENUE,
+                ),
+            ));
             p.spawn(Node {
                 position_type: PositionType::Absolute,
                 bottom: px(34),
@@ -1143,27 +1399,47 @@ pub(crate) fn avanza_caricamento(
     tempo: Res<Time<Real>>,
     mut schermo: ResMut<Schermo>,
     mut visto: Local<f32>,
-    mut barra: Query<&mut Node, With<BarraCarica>>,
+    mut barra: Query<(&mut Node, &mut BackgroundColor), With<BarraCarica>>,
+    mut errore: Query<(&mut Node, &Children), (With<ErroreCarica>, Without<BarraCarica>)>,
     mut testi: ParamSet<(
         Query<&mut Text, With<TestoCarica>>,
         Query<&mut Text, With<Percento>>,
+        Query<&mut Text>,
     )>,
 ) {
     if schermo.pagina() != Pagina::Caricamento {
+        *visto = 0.0;
         return;
     }
     // la barra non torna mai indietro e raggiunge piano il punto vero
     let k = 1.0 - (-tempo.delta_secs() * 9.0).exp();
     *visto = visto.max(*visto + (a.parte.clamp(0.0, 1.0) - *visto) * k);
-    for mut n in &mut barra {
+    for (mut n, mut b) in &mut barra {
         n.width = percent(*visto * 100.0);
+        b.set_if_neq(BackgroundColor(if a.errore.is_some() {
+            TESTO_SPENTO
+        } else {
+            ROSSO
+        }));
+    }
+    if let Some(e) = &a.errore {
+        for (mut n, figli) in &mut errore {
+            n.display = Display::Flex;
+            for f in figli.iter() {
+                if let Ok(mut t) = testi.p2().get_mut(f)
+                    && t.0 != *e
+                {
+                    t.0.clone_from(e);
+                }
+            }
+        }
     }
     for mut t in &mut testi.p0() {
         if t.0 != a.testo {
             t.0.clone_from(&a.testo);
         }
     }
-    let p = format!("{:.0} %", *visto * 100.0);
+    let p = format!("{:.0} %   {:.0} s", *visto * 100.0, a.secondi);
     for mut t in &mut testi.p1() {
         if t.0 != p {
             t.0.clone_from(&p);

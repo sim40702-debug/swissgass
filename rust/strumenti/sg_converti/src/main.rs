@@ -12,6 +12,7 @@ mod griglia;
 mod immagine;
 mod lontano;
 mod orizzonte;
+mod riduci;
 mod suolo;
 mod unisci;
 
@@ -25,6 +26,9 @@ Uso:
   sg_converti verifica <file.sgr>...
   sg_converti unisci <cartella con i .sgr>          sfuma le quote ai confini tra regioni vicine
   sg_converti cuciture <cartella con i .sgr>        le controlla soltanto
+  sg_converti snello <file.sgr> <uscita.sgr>        solo il cuore e 1 km attorno (installatore)
+  sg_converti scarico <file.sgr> <uscita.sgr> <cantone/regioni.json>   senza il margine che portano le vicine
+  sg_converti manifesto <cartella con i .sgr> <uscita.json>   elenco per lo scaricamento
   sg_converti orizzonte <cartella cantone> <uscita.sgo> [cartella con i .sgr, per i colori delle foto]
   sg_converti immagine <file.sgr> <foto|quote|uso|bosco|lontano> <x min> <z min> <lato in metri> <uscita.ppm>";
 
@@ -51,6 +55,23 @@ fn esegui(argomenti: &[&str]) -> Result<bool> {
         }
         ["unisci", cartella] => unisci::unisci(Path::new(cartella), false),
         ["cuciture", cartella] => unisci::unisci(Path::new(cartella), true),
+        ["snello", entrata, uscita] => {
+            riduci::riduci(Path::new(entrata), Path::new(uscita), riduci::BORDO, None)?;
+            Ok(true)
+        }
+        ["scarico", entrata, uscita, elenco] => {
+            riduci::riduci(
+                Path::new(entrata),
+                Path::new(uscita),
+                riduci::BORDO,
+                Some(Path::new(elenco)),
+            )?;
+            Ok(true)
+        }
+        ["manifesto", cartella, uscita] => {
+            riduci::manifesto(Path::new(cartella), Path::new(uscita))?;
+            Ok(true)
+        }
         ["orizzonte", cantone, uscita] => {
             orizzonte::crea(Path::new(cantone), Path::new(uscita), None)?;
             Ok(true)

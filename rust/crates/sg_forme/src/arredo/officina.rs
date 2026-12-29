@@ -589,6 +589,18 @@ impl Banco {
         self.tri(i[0], i[1], i[2]);
         self.tri(i[0], i[2], i[3]);
     }
+    /// Un rettangolo della tavola in punti (x0, y0, x1, y1) su un quadrilatero, come [`Self::figura`].
+    pub fn punti(&mut self, p: [Vec3; 4], r: [f32; 4], modo: f32) {
+        let k = 1.0 / super::tavola::LATO as f32;
+        let n = (p[2] - p[0]).cross(p[3] - p[1]).normalize_or(Vec3::Z);
+        let pen = Pennello::nuovo(Strato::Bianco).con(modo);
+        let uv = [[r[0], r[3]], [r[2], r[3]], [r[2], r[1]], [r[0], r[1]]];
+        let i: Vec<u32> = (0..4)
+            .map(|j| self.v(p[j], n, Vec2::from(uv[j]) * k, &pen, 1.0))
+            .collect();
+        self.tri(i[0], i[1], i[2]);
+        self.tri(i[0], i[2], i[3]);
+    }
     /// Figura in piedi che guarda -z: centro (x, z), quote e larghezza.
     pub fn manifesto(
         &mut self,

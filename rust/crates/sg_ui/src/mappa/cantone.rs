@@ -10,7 +10,7 @@ use crate::pagine::Attrezzi;
 use crate::tema::Peso;
 use bevy::prelude::{Commands, Vec2};
 use serde::Deserialize;
-use sg_dati::coord::da_lv95;
+use sg_dati::coord::{IdTassello, da_lv95};
 use sg_dati::formato::Orizzonte;
 use sg_mondo::Magazzino;
 use std::path::Path as Cartella;
@@ -81,8 +81,6 @@ pub struct RegioneCantone {
     pub id: String,
     /// x minimo e massimo, z minimo e massimo.
     pub cuore: [f64; 4],
-    /// I dati sono su questo computer.
-    pub presente: bool,
 }
 
 pub struct Cantone {
@@ -252,7 +250,6 @@ impl Cantone {
                     da_lv95(r.cuore[1], r.cuore[3]),
                 );
                 RegioneCantone {
-                    presente: mag.scaffali().iter().any(|m| m.id == r.id),
                     id: r.id,
                     cuore: [x0, x1, z0, z1],
                 }
@@ -300,6 +297,11 @@ impl Cantone {
         self.regioni
             .iter()
             .find(|r| x >= r.cuore[0] && x < r.cuore[1] && z >= r.cuore[2] && z < r.cuore[3])
+    }
+
+    /// La regione è su questo computer (anche se è arrivata a gioco aperto).
+    pub fn c_e(&self, r: &RegioneCantone) -> bool {
+        self.mag.scaffali().iter().any(|m| m.id == r.id)
     }
 
     fn quota(&self, x: f64, z: f64) -> Option<f32> {
@@ -467,7 +469,7 @@ impl Cantone {
         // regioni: un velo su quelle che non sono ancora sul computer, un bordo blu attorno alle altre
         for presente in [false, true] {
             let mut b = PathBuilder::new();
-            for r in self.regioni.iter().filter(|r| r.presente == presente) {
+            for r in self.regioni.iter().filter(|r| self.c_e(r) == presente) {
                 let c = r.cuore.map(|v| v as f32);
                 let ([x0, y0], [x1, y1]) = (q.punto_di([c[0], c[2]]), q.punto_di([c[1], c[3]]));
                 if let Some(r) = Rect::from_ltrb(x0, y0 - dy, x1, y1 - dy) {
@@ -627,10 +629,11 @@ impl Carta for Cantone {
         }
         righe.push(format!("LV95: {}", super::testo_lv95(x, z)));
         let in_ticino = dentro(&self.confine, x as f32, z as f32);
-        let pronta = in_ticino && self.mag.regione_qui(x, z).is_some();
+        let pronta = in_ticino && self.mag.esiste(IdTassello::che_contiene(x, z));
         let nota = match (in_ticino, pronta) {
             (false, _) => "Fuori dal Canton Ticino.",
-            (true, false) => "Questa regione non è ancora su questo computer.",
+            // cosa si può fare lo dice il pannello, che sa a che punto è lo scaricamento
+            (true, false) => "",
             (true, true) => "",
         };
         SchedaPunto {
@@ -638,6 +641,9 @@ impl Carta for Cantone {
             righe,
             nota: nota.into(),
             si_parte: pronta,
+            manca: (in_ticino && !pronta)
+                .then(|| self.regione(x, z).map(|r| r.id.clone()))
+                .flatten(),
         }
     }
     fn sotto(&self, x: f64, z: f64, _scala: f64) -> String {
@@ -648,16 +654,14 @@ impl Carta for Cantone {
         format!("{}{quota}", super::testo_lv95(x, z))
     }
     fn stato(&self) -> String {
-        let quante = self.regioni.iter().filter(|r| r.presente).count();
+        let quante = self.regioni.iter().filter(|r| self.c_e(r)).count();
         let tutte = self.regioni.len();
         let ci_sono = if quante == 1 {
             "1 regione".into()
         } else {
             format!("{quante} regioni")
         };
-        format!(
-            "{ci_sono} su {tutte} su questo computer (bordo blu). Le altre si potranno scaricare più avanti."
-        )
+        format!("{ci_sono} su {tutte} su questo computer (bordo blu).")
     }
 }
 
@@ -684,7 +688,7 @@ mod prove {
         let k = Cantone::leggi(&c, mag).unwrap();
         assert!(k.localita.len() > 900 && k.strade.len() > 5000);
         assert_eq!(k.regioni.len(), 19);
-        assert!(k.regioni.iter().all(|r| !r.presente));
+        assert!(k.regioni.iter().all(|r| !k.c_e(r)));
         // Piazza Grande a Locarno
         assert_eq!(k.distretto(804.0, -18.0), Some("Locarnese"));
         assert_eq!(k.vicina(804.0, -18.0, 2500.0).unwrap().nome, "Locarno");

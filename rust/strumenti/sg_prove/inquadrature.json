@@ -1,9 +1,56 @@
 {
  "inquadrature": [
-    {"id": "confine_strada", "nome": "Il confine tra due regioni sulla cantonale (x = 8000)", "x": 7990, "z": -830, "ora": 14, "meteo": "sereno",
-     "cam": {"assoluto": true, "dx": -14, "dy": 3.2, "dz": 5, "gx": 30, "gy": 0.5, "gz": -2}},
-    {"id": "confine_alto", "nome": "Il confine tra due regioni dall'alto: fiume Ticino, campi, versanti", "x": 7990, "z": -830, "ora": 11, "meteo": "sereno",
-     "cam": {"assoluto": true, "dx": -500, "dy": 420, "dz": 1500, "gx": 900, "gy": -100, "gz": 200}},
+  {
+   "id": "bordo_solo",
+   "nome": "Con la sola regione di Locarno: dove finisce il suo bordo da 1 km (x = 9000)",
+   "x": 8700,
+   "z": -900,
+   "ora": 14,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": -160,
+    "dy": 60,
+    "dz": 40,
+    "gx": 500,
+    "gy": -40,
+    "gz": -60
+   }
+  },
+  {
+   "id": "confine_strada",
+   "nome": "Il confine tra due regioni sulla cantonale (x = 8000)",
+   "x": 7990,
+   "z": -830,
+   "ora": 14,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": -14,
+    "dy": 3.2,
+    "dz": 5,
+    "gx": 30,
+    "gy": 0.5,
+    "gz": -2
+   }
+  },
+  {
+   "id": "confine_alto",
+   "nome": "Il confine tra due regioni dall'alto: fiume Ticino, campi, versanti",
+   "x": 7990,
+   "z": -830,
+   "ora": 11,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": -500,
+    "dy": 420,
+    "dz": 1500,
+    "gx": 900,
+    "gy": -100,
+    "gz": 200
+   }
+  },
   {
    "id": "piazzale_bus_notte",
    "nome": "Piazzale dei bus alla stazione di notte",
@@ -685,7 +732,7 @@
   },
   {
    "id": "film_salita",
-   "nome": "Sequenza salendo a Orselina",
+   "nome": "Tornante a Orselina, la moto taglia sul prato",
    "x": 786,
    "z": -700,
    "ora": 10,
@@ -1270,6 +1317,229 @@
     "gx": 117,
     "gy": 0.9,
     "gz": -0.6
+   }
+  },
+  {
+   "id": "cartello_muralto",
+   "nome": "Ingresso di Muralto",
+   "x": 1187.6,
+   "z": -123.8,
+   "ora": 16,
+   "meteo": "sereno",
+   "cam": {
+    "mondo": true,
+    "dx": 1187.6,
+    "dy": 198.8,
+    "dz": -123.8,
+    "gx": 1185.2,
+    "gy": 198.9,
+    "gz": -128.9
+   }
+  },
+  {
+   "id": "cartello_lungo",
+   "nome": "Ingresso di un paese con il nome lungo",
+   "x": 4934.3,
+   "z": -1520.7,
+   "ora": 12,
+   "meteo": "sereno",
+   "cam": {
+    "mondo": true,
+    "dx": 4934.3,
+    "dy": 266.0,
+    "dz": -1520.7,
+    "gx": 4929.9,
+    "gy": 266.0,
+    "gz": -1518.6
+   }
+  },
+  {
+   "id": "diga_valle",
+   "nome": "Diga di Contra dalla valle",
+   "x": 4700,
+   "z": -2600,
+   "ora": 13,
+   "meteo": "sereno",
+   "cam": {
+    "mondo": true,
+    "dx": 4700,
+    "dy": 400,
+    "dz": -2600,
+    "gx": 4820,
+    "gy": 370,
+    "gz": -3080
+   }
+  },
+  {
+   "id": "diga_lago",
+   "nome": "Diga di Contra dal lago",
+   "x": 4640,
+   "z": -3230,
+   "ora": 13,
+   "meteo": "sereno",
+   "cam": {
+    "mondo": true,
+    "dx": 4640,
+    "dy": 520,
+    "dz": -3230,
+    "gx": 4830,
+    "gy": 450,
+    "gz": -3080
+   }
+  },
+  {
+   "id": "cedro_stazione",
+   "nome": "Il cedro accanto al binario 1",
+   "x": 1298.9,
+   "z": -339.27,
+   "ora": 15,
+   "meteo": "sereno",
+   "cam": {
+    "mondo": true,
+    "dx": 1288,
+    "dy": 222,
+    "dz": -352,
+    "gx": 1329,
+    "gy": 219,
+    "gz": -331
+   }
+  },
+  {
+   "id": "cabina_notte",
+   "nome": "Cabina della funivia di notte",
+   "x": 520,
+   "z": -745,
+   "ora": 20.3,
+   "meteo": "sereno",
+   "cam": {
+    "mondo": true,
+    "dx": 500,
+    "dy": 402,
+    "dz": -695,
+    "gx": 496,
+    "gy": 414,
+    "gz": -755
+   }
+  },
+  {
+   "id": "salita_casco",
+   "nome": "Dal casco in curva: l'ombra sul braccio",
+   "x": 786,
+   "z": -700,
+   "ora": 10,
+   "meteo": "sereno",
+   "moto": {
+    "kmh": 50,
+    "secondi": 1.75,
+    "vista": "casco",
+    "verso": [
+     551,
+     -1102
+    ]
+   }
+  },
+  {
+   "id": "marciapiede_giunto",
+   "nome": "Marciapiedi dove due tronconi di strada si toccano, sul lungolago",
+   "x": 1222,
+   "z": 22,
+   "ora": 16,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 4,
+    "dy": 5,
+    "dz": 14,
+    "gx": -6,
+    "gy": -1,
+    "gz": -18
+   }
+  },
+  {
+   "id": "incrocio_ciseri",
+   "nome": "Lungolago e Via Ciseri: marciapiedi che girano l'angolo e base del palazzo",
+   "x": 1204,
+   "z": -30,
+   "ora": 16,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 5,
+    "dy": 5,
+    "dz": 16,
+    "gx": -8,
+    "gy": -1,
+    "gz": -8
+   }
+  },
+  {
+   "id": "base_palazzo",
+   "nome": "Base del palazzo sul lungolago",
+   "x": 1200,
+   "z": -45,
+   "ora": 16,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 1,
+    "dy": 2.2,
+    "dz": 6,
+    "gx": -14,
+    "gy": 0,
+    "gz": -22
+   }
+  },
+  {
+   "id": "rotonda",
+   "nome": "Rotonda con l'isola erbosa, isole spartitraffico e triangoli di precedenza",
+   "x": -1514.5,
+   "z": 502.5,
+   "ora": 15,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": -14,
+    "dy": 7,
+    "dz": 24,
+    "gx": -11,
+    "gy": 0,
+    "gz": 0
+   }
+  },
+  {
+   "id": "ombra_fondovalle",
+   "nome": "I monti fanno ombra sul fondovalle, sera",
+   "x": 437,
+   "z": 253,
+   "ora": 18.3,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": -300,
+    "dy": 160,
+    "dz": 200,
+    "gx": 300,
+    "gy": -160,
+    "gz": 1500
+   }
+  },
+  {
+   "id": "film_continuo",
+   "nome": "Video continuo su strada: lungolago verso la città",
+   "x": 1247,
+   "z": 70,
+   "ora": 16,
+   "meteo": "sereno",
+   "moto": {
+    "kmh": 60,
+    "secondi": 1.2,
+    "vista": "dietro",
+    "film": 60,
+    "ogni": 2,
+    "verso": [
+     1200,
+     -131
+    ]
    }
   }
  ]

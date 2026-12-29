@@ -242,23 +242,27 @@ fn stazione(
         Option<Res<FormeMezzi>>,
     ),
     mut mostra: Local<Mostra>,
-    mut auto: Local<Option<Vec<Ferma>>>,
+    mut auto: Local<(Option<u32>, Vec<Ferma>)>,
     mut fatto: Local<Option<DVec3>>,
     mut pose: Query<(&mut Transform, &mut CellCoord, Option<&mut MeshTag>)>,
 ) {
     let (Some(mag), Some(vetro), Some(vita), Some(forme)) = (mag, vetro, vita, forme) else {
         return;
     };
-    if fatto.is_some_and(|p| p.distance(inq.occhio) < 1.5) {
+    // le regioni arrivano e se ne vanno mentre si guida
+    let nuove = auto.0 != Some(mag.generazione());
+    if !nuove && fatto.is_some_and(|p| p.distance(inq.occhio) < 1.5) {
         return;
     }
     *fatto = Some(inq.occhio);
-    let auto = auto.get_or_insert_with(|| {
-        mag.regioni()
-            .iter()
-            .flat_map(|r| della_stazione(&r.rete))
-            .collect()
-    });
+    if nuove {
+        let tutte = mag.regioni();
+        *auto = (
+            Some(mag.generazione()),
+            tutte.iter().flat_map(|r| della_stazione(&r.rete)).collect(),
+        );
+    }
+    let auto = &auto.1;
     let a = Attrezzi {
         forme: &forme,
         vita: &vita,

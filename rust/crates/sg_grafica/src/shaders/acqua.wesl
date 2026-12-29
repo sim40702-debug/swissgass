@@ -95,6 +95,14 @@ fn fragment(in: Esce) -> @location(0) vec4<f32> {
             s += q / max(r, 1e-3) * sin((r - fase * 0.5) * 50.0) * exp(-abs(r - fase * 0.5) * 22.0) * (1.0 - fase) * step(ca, pioggia()) * 0.5;
         }
     }
+    // un torrente ripido non è uno specchio piatto: la superficie pende e si rompe
+    var pende = 0.0;
+    if !lago {
+        var g = normalize(cross(dpdy(p), dpdx(p)));
+        g *= sign(g.y);
+        pende = smoothstep(0.06, 0.45, length(g.xz));
+        s -= g.xz / max(g.y, 0.3);
+    }
     let n = normalize(vec3(-s.x, 1.0, -s.y));
 
     // --- che cosa c'è sotto
@@ -126,7 +134,7 @@ fn fragment(in: Esce) -> @location(0) vec4<f32> {
     let nv = max(dot(n, v), 0.02);
     // da lontano le onde più piccole del pixel diventano ruvidità
     let ruvida = mix(0.05, 0.16, smoothstep(60.0, 1500.0, d)) + vento() * 0.05;
-    let fr = 0.02 + 0.98 * pow(1.0 - nv, 5.0) / (1.0 + 5.0 * ruvida);
+    let fr = (0.02 + 0.98 * pow(1.0 - nv, 5.0) / (1.0 + 5.0 * ruvida)) * (1.0 - 0.75 * pende);
     var r = reflect(-v, n);
     r.y = abs(r.y) + 0.002;
     r = normalize(r);

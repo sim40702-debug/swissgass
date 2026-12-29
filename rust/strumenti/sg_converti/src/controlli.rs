@@ -128,8 +128,36 @@ fn controlla_strade(r: &mut Rapporto, nome: &str, strade: &[Strada]) {
     }
 }
 
+/// Tratti che nessuna strada vera ha: più di 60 cm di dislivello in un passo, oltre il 35 %. Non è un errore del pacchetto
+/// (qualcuno viene dai dati di partenza), ma se il numero cresce la conversione è peggiorata.
+fn scalini(strade: &[Strada]) -> Vec<String> {
+    let mut v = Vec::new();
+    for (i, s) in strade.iter().enumerate() {
+        if s.riempimento || s.galleria {
+            continue;
+        }
+        for c in s.punti.windows(2) {
+            let (a, b) = (c[0], c[1]);
+            let lungo = (b[0] - a[0]).hypot(b[2] - a[2]);
+            let salto = (b[1] - a[1]).abs();
+            if lungo > 0.3 && salto > 0.6 && salto / lungo > 0.35 {
+                v.push(format!(
+                    "strada {i} «{}» {:?} a ({:.0}, {:.0}): {salto:.1} m in {lungo:.1} m",
+                    s.nome, s.tipo, a[0], a[2]
+                ));
+            }
+        }
+    }
+    v
+}
+
 fn controlla_regione(r: &mut Rapporto, g: &Regione) {
     controlla_strade(r, "strade", &g.strade);
+    let ripidi = scalini(&g.strade);
+    r.dico(format!("scalini nelle strade: {}", ripidi.len()));
+    for s in ripidi.iter().take(8) {
+        r.dico(format!("  {s}"));
+    }
     controlla_strade(r, "vie pedonali", &g.pedonali);
     let rotti = g
         .incroci
@@ -254,10 +282,19 @@ fn controlla_tasselli(r: &mut Rapporto, g: &Regione, tasselli: &[(IdTassello, bo
     let attesi = tasselli_in(g.area);
     let presenti: std::collections::HashSet<_> = tasselli.iter().map(|t| t.0).collect();
     r.conta(
-        "tasselli mancanti",
-        attesi.iter().filter(|id| !presenti.contains(id)).count(),
+        "tasselli del cuore mancanti",
+        attesi
+            .iter()
+            .filter(|id| nel_cuore(**id, g.cuore) && !presenti.contains(id))
+            .count(),
         None,
     );
+    let senza = attesi.iter().filter(|id| !presenti.contains(id)).count();
+    if senza > 0 {
+        r.dico(format!(
+            "pacchetto ridotto: {senza} tasselli di margine non ci sono (li portano le regioni vicine)"
+        ));
+    }
     r.conta(
         "tasselli in più",
         presenti.len().saturating_sub(attesi.len()),
@@ -355,7 +392,10 @@ pub fn verifica(percorso: &Path) -> Result<bool> {
         esempio,
     );
     let buchi = terreno.quote.iter().filter(|&&q| q == IGNOTO).count();
-    r.conta("punti del terreno senza quota", buchi, None);
+    // in un pacchetto ridotto il margine lontano manca apposta
+    if tasselli.len() == tasselli_in(regione.area).len() {
+        r.conta("punti del terreno senza quota", buchi, None);
+    }
     let (min, max) = terreno
         .quote
         .iter()

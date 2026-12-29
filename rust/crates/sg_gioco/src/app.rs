@@ -51,10 +51,13 @@ pub(crate) fn base(finestra: Option<Window>) -> PluginGroupBuilder {
 }
 
 fn comune(app: &mut App) {
-    let (magazzino, errori) = Magazzino::apri(&percorsi::dati());
+    let (magazzino, errori) = Magazzino::apri_da(&percorsi::cartelle_dati());
     for e in &errori {
         error!("{e}");
     }
+    app.insert_resource(crate::interfaccia::DatiRovinati(
+        errori.iter().filter_map(|e| e.file()).collect(),
+    ));
     carica_materiali(app);
     carica_natura(app);
     app.add_plugins((
@@ -134,6 +137,9 @@ pub fn gioca(prova: Option<crate::benchmark::Tipo>) {
     let mut app = App::new();
     app.add_plugins(base(Some(Window {
         title: "Swissgass".into(),
+        resolution: bevy::window::WindowResolution::new(1280, 800),
+        // si mostra quando c'è già qualcosa da vedere: niente lampo chiaro
+        visible: false,
         ..default()
     })))
     .insert_resource(occhio::ScalaInterna(0.6))
@@ -145,11 +151,28 @@ pub fn gioca(prova: Option<crate::benchmark::Tipo>) {
         crate::suono::SuonoPlugin,
         crate::tasti::TastiPlugin,
         crate::interfaccia::PontePlugin,
+        crate::aggiornamenti::AggiornamentiPlugin,
+        crate::regioni::RegioniPlugin,
     ))
     .insert_resource(crate::interfaccia::schermo_iniziale())
     .insert_resource(crate::benchmark::Benchmark::all_avvio(prova))
+    .insert_resource(ClearColor(sg_ui::tema::FONDO.with_alpha(1.0)))
     .add_systems(PostStartup, partenza)
+    .add_systems(Update, mostra_finestra)
     .run();
+}
+
+/// La finestra nasce nascosta e compare con il primo disegno già pronto.
+fn mostra_finestra(mut f: Query<&mut Window>, mut n: Local<u32>) {
+    if *n > 3 {
+        return;
+    }
+    *n += 1;
+    if *n == 3 {
+        for mut w in &mut f {
+            w.visible = true;
+        }
+    }
 }
 
 fn partenza(
