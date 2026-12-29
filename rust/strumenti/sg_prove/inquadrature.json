@@ -1,6 +1,23 @@
 {
  "inquadrature": [
   {
+   "id": "svincolo_sud",
+   "nome": "Bellinzona Sud: la rotonda sopra l'A2 e le rampe che salgono",
+   "x": 17080,
+   "z": -2752,
+   "ora": 14,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": -110,
+    "dy": 45,
+    "dz": 120,
+    "gx": 0,
+    "gy": 5,
+    "gz": 0
+   }
+  },
+  {
    "id": "bordo_solo",
    "nome": "Con la sola regione di Locarno: dove finisce il suo bordo da 1 km (x = 9000)",
    "x": 8700,
