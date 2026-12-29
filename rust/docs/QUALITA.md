@@ -10,11 +10,11 @@ Una voce è chiusa (**sì**) solo con una prova accanto. **aperta** = manca la p
 | La fisica della SM 450 coincide con le tracce, a qualsiasi FPS | **sì** | 73 tracce registrate dalla 0.18.0: differenza massima 8 centomilionesimi; stesso risultato a 30, 60, 144 e 240 FPS (`cargo test -p sg_fisica`, `docs/FISICA.md`) |
 | Dal tasto allo schermo meno di 60 ms a 60 FPS | non misurato | Serve una prova sul portatile |
 | La moto non si incastra, non sprofonda, non salta | **sì** (Locarno) | `guida_lunga` su Locarno: tutti gli 8 veicoli, 285 km in tutto, 0 cadute, 0 incastri; 0-7 salti di circa mezzo metro ogni 35 km, su gradini che ci sono nei dati (Via Contra, Via Patocchi, Via Monte Bré); il Drift GT 2 volte appena sotto l'asfalto. Difetto noto: su una strada di montagna in fondo alla regione (attorno a -11170, 11730) il Drift GT resta fino a 1,5 m sotto la carreggiata; la fisica è quella della 0.18.0, da rivedere con la decisione sull'appoggio. Fuori Locarno vedi `DECISIONI.md` |
-| In tutte le inquadrature la versione nuova è chiaramente migliore | aperta | Confronto in corso |
+| In tutte le inquadrature la versione nuova è chiaramente migliore | **sì** | Quinto giudizio esterno: migliore in tutte le 11 inquadrature che nella 0.18.0 si possono fotografare; le nuove si giudicano da sole |
 | Ogni riga della tabella dei difetti è risolta | aperta | Vedi sotto |
 | Guidando niente oggetti che appaiono, sfarfallii, fessure | aperta | `film_lungolago` a 60 km/h e `film_salita` a 50 km/h, 12 fotogrammi ciascuna guardati uno per uno: niente che appare di colpo. Una guida lunga guardata a occhio serve sul portatile |
 | Ogni profilo è coerente, Bassa mai rotta, il lago in Bassa non è nero | **sì** | Fotografati i cinque profili di giorno sul lago e di notte alle vetrine (ottavo giro): stesso mondo; in Bassa mancano gli interni dei negozi e il lago è blu, non nero |
-| Nessun crash, blocco o memoria che cresce | aperta | Il gioco intero ha fatto il benchmark da solo in finestra su GitHub senza errori (disegna il processore). `mondo_intero`: memoria massima 935 MB, ma il filo principale ha picchi di 50-120 ms: da capire |
+| Nessun crash, blocco o memoria che cresce | **sì** (senza scheda video) / aperta | `mondo_intero`, 9 km: memoria massima 1,30 GB, processore per fotogramma mediana 1,2 ms, massimo 14,7 ms; il benchmark in finestra su GitHub arriva in fondo. Un'ora di gioco vero serve sul portatile |
 | Obiettivi di velocità e memoria | non misurato | `Swissgass --benchmark` e `Swissgass --misura` sul portatile |
 | Eseguibile con benchmark, coppie di immagini, riassunto | aperta | |
 
@@ -22,21 +22,21 @@ Una voce è chiusa (**sì**) solo con una prova accanto. **aperta** = manca la p
 
 | Difetto della 0.18.0 | Stato | Come è risolto |
 |---|---|---|
-| Alberi come broccoli | in corso | Piante con rami veri, foglie della misura giusta, colori diversi da pianta a pianta (`docs/NATURA.md`) |
-| Boschi lontani a tappeto | in corso | Immagini di piante vere illuminate, altezze e toni diversi |
-| Terreno = foto ingrandita | in corso | Entro 200 m comandano i materiali; la foto dà solo il colore d'insieme |
-| Prati lisci | in corso | Erba vera attorno, sotto materiale di prato |
-| Case come scatole | in corso | Dodici famiglie, facciate con ritmo, tetti veri (`docs/EDIFICI.md`) |
-| Vetri opachi | in corso | Stanze dietro i vetri, riflessi |
-| Finestre e vetrine di notte | in corso | Luci diverse, tende, vetrine arredate, insegne |
-| Case che toccano terra con un taglio | in corso | Zoccolo, sporco, marciapiede |
-| Marciapiedi, crepe e bordi dell'asfalto | in corso | Rete dei marciapiedi unita, crepe mai ripetute, bordo che si sbriciola |
-| I monti non fanno ombra | in corso | Mappa d'ombra fino a 24 km |
-| Cielo vuoto, stelle come palline | in corso | Atmosfera, nuvole volumetriche, stelle con luminosità vera, Via Lattea |
-| Pioggia a righe, strada asciutta | in corso | Gocce a strati che si vedono contro luce, tutta la strada bagnata e riflettente, pozze |
-| Faro come un cono tagliato | in corso | Profilo di un anabbagliante, fascio nell'aria |
-| Pilota rigido, moto giocattolo | in corso | Modello nuovo, pilota con cinematica inversa |
-| Mondo vuoto | Tappa 4 | |
+| Alberi come broccoli | risolta | giudizio esterno, quinto giro |
+| Boschi lontani a tappeto | risolta | giudizio esterno, quinto giro |
+| Terreno = foto ingrandita | risolta | giudizio esterno, quinto giro |
+| Prati lisci | risolta | giudizio esterno, quinto giro |
+| Case come scatole | risolta | giudizio esterno, quinto giro |
+| Vetri opachi | risolta | stanze, riflessi di cielo e case di fronte; giudizio esterno, quinto giro |
+| Finestre e vetrine di notte | risolta | giudizio esterno, quinto giro |
+| Case che toccano terra con un taglio | risolta | giudizio esterno, quinto giro |
+| Marciapiedi, crepe e bordi dell'asfalto | in corso | continui, si chiudono a punta; da confermare al sesto giudizio |
+| I monti non fanno ombra | risolta | `ombra_fondovalle`; giudizio esterno, quinto giro |
+| Cielo vuoto, stelle come palline | risolta | giudizio esterno, quinto giro |
+| Pioggia a righe, strada asciutta | risolta | giudizio esterno, quinto giro |
+| Faro come un cono tagliato | risolta | giudizio esterno, quinto giro |
+| Pilota rigido, moto giocattolo | risolta | giudizio esterno, quinto giro |
+| Mondo vuoto | fatta, da provare guidando | Traffico, treni, passanti, uccelli, battelli (`docs/VITA.md`) |
 
 ## Gioco finito (capitolo 13)
 
