@@ -257,13 +257,13 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         // dentro la montagna: niente cielo, solo le lampade (stessi numeri di `sg_forme::arredo::opere`)
         let b = sottoterra(p);
         // la lampada è rivolta alla carreggiata: qui arriva più luce che sulla volta (che ce l'ha già nei vertici)
-        var e = 130.0;
+        var e = 260.0;
         let k0 = round(lungo / 12.0);
         for (var k = -2; k <= 2; k++) {
             let v = vec3((k0 + f32(k)) * 12.0 - lungo, lat, 4.7);
             let l2 = dot(v, v);
             let c = v.z * inverseSqrt(l2);
-            e += 5400.0 * (0.25 + 0.75 * c) * c / l2;
+            e += 11000.0 * (0.25 + 0.75 * c) * c / l2;
         }
         s.ao *= 1.0 - b;
         s.luce_propria = s.colore * (e * 0.3183 * esposizione() * b);

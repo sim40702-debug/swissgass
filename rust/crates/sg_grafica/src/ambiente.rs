@@ -394,7 +394,7 @@ impl Ambiente {
     }
 }
 
-const EV_GALLERIA: f32 = 7.0;
+const EV_GALLERIA: f32 = 7.7;
 
 /// Esposizione (EV a ISO 100) secondo l'altezza del sole in gradi, a cielo sereno.
 pub fn ev_da_elevazione(el: f32) -> f32 {

@@ -43,11 +43,26 @@ fn main() {
         inizio.elapsed().as_secs_f64() * 1000.0,
         memoria()
     );
-    let punti = Grafo::completo(&mag).giro(&[
-        LOCARNO.to_array(),
-        BELLINZONA.to_array(),
-        LOCARNO.to_array(),
-    ]);
+    // con SG_GIRO tutto il cantone: Locarno, Bellinzona, Lugano, Mendrisio, Lugano, Biasca, Airolo
+    let tappe = if std::env::var_os("SG_GIRO").is_some() {
+        let v = |e: f64, n: f64| <[f64; 2]>::from(sg_dati::coord::da_lv95(e, n));
+        vec![
+            LOCARNO.to_array(),
+            BELLINZONA.to_array(),
+            v(2_717_000.0, 1_096_000.0),
+            v(2_720_000.0, 1_081_000.0),
+            v(2_717_000.0, 1_096_000.0),
+            v(2_718_300.0, 1_135_000.0),
+            v(2_690_000.0, 1_153_400.0),
+        ]
+    } else {
+        vec![
+            LOCARNO.to_array(),
+            BELLINZONA.to_array(),
+            LOCARNO.to_array(),
+        ]
+    };
+    let punti = Grafo::completo(&mag).giro(&tappe);
     let mut auto = PilotaAutomatico::nuovo(punti, kmh / 3.6);
     println!("percorso di {:.1} km", auto.lunghezza() / 1000.0);
     assert!(
@@ -60,6 +75,10 @@ fn main() {
         ..Default::default()
     };
     let mut suolo = SuoloVivo::default();
+    // per confronto: la regola di appoggio di Locarno dappertutto
+    if std::env::var_os("SG_PRECISO").is_some() {
+        suolo.suolo.imposta_appoggio_preciso(true);
+    }
     metti_su_strada(&mut guida, &mut suolo, &mag, LOCARNO.x, LOCARNO.y).unwrap();
     let rimetti = |guida: &mut Guida, suolo: &SuoloVivo, auto: &PilotaAutomatico, s: f64| {
         let (d, q) = (auto.direzione(s), auto.punto(s));
@@ -180,7 +199,7 @@ fn main() {
             prima = guida.posizione();
             lento = 0.0;
         }
-        assert!(tempo < 7200.0, "due ore di gioco e non è ancora arrivato");
+        assert!(tempo < 21_600.0, "sei ore di gioco e non è ancora arrivato");
     }
     tempi.sort_by(f64::total_cmp);
     let q = |f: f64| tempi[((tempi.len() - 1) as f64 * f) as usize];

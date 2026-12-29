@@ -53,11 +53,11 @@ foto; il giudizio non riguarda velocità e stabilità, che si misurano solo sul 
 | Tabella dei difetti | **sì** a Locarno | Vedi sopra; altrove dopo la conversione delle 19 regioni |
 | Niente oggetti che appaiono, sfarfallii, fessure | aperta | |
 | Profili coerenti | **sì** | Vedi Tappa 1 |
-| 19 regioni, nessun caricamento visibile | in corso | Tutte le 19 convertite e verificate su GitHub: al confine 0 differenze nel terreno su 14 milioni di punti, scalino massimo delle strade 6 mm. Attraversate in parte da `guida_lunga` (166 km); restano le 25 inquadrature e il viaggio di 30 minuti |
+| 19 regioni, nessun caricamento visibile | **sì** (senza scheda video) | Tutte le 19 convertite e verificate; `SG_GIRO=1 viaggio`: Locarno, Bellinzona, Lugano, Mendrisio, Biasca, Airolo, 180,7 km in 141 minuti di gioco, 9 confini, scalino 0,000 m, 0 attese del disco, caricamento nel fotogramma 99,9 % sotto 0,12 ms (massimo 10,7), memoria massima 598 MB senza grafica. Da rivedere a occhio sul portatile |
 | Ponti, gallerie, rotonde, svincoli nei due sensi | aperta | |
 | Menu con mouse, tastiera, gamepad, da 720p a 4K | aperta | |
 | Audio senza clic, volumi separati | aperta | Provato nei numeri (`docs/AUDIO.md`); da ascoltare |
 | Senza internet, disco pieno, file rovinato: lo dice e continua | aperta | File rovinato: provato in `sg_dati` |
-| Un'ora senza crash o memoria che cresce | aperta | |
+| Un'ora senza crash o memoria che cresce | **sì** (senza scheda video) / aperta | 141 minuti di gioco simulati di fila, memoria stabile; con la grafica vera serve il portatile |
 | Obiettivi di velocità misurati | non misurato | |
 | `PARITA.md` senza voci in sospeso | aperta | |

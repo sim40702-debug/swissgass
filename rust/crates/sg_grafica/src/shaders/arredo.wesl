@@ -189,7 +189,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) davanti: bool) -> @location
             // dentro una galleria: niente cielo né sole, solo la luce delle lampade già calcolata (lux)
             let b = select(sottoterra(s.p), 1.0, segno < -5000.0);
             s.ao *= 1.0 - b;
-            s.luce_propria = s.colore * m.ao * (-segno * 0.3183 * 1.6 * espo * b) * (0.75 + 0.25 * dot(s.n, s.ng));
+            s.luce_propria = s.colore * m.ao * (-segno * 0.3183 * 2.6 * espo * b) * (0.75 + 0.25 * dot(s.n, s.ng));
         }
     }
     if modo != 11 && modo != 6 {

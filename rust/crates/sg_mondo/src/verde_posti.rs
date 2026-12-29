@@ -126,8 +126,12 @@ struct Nastro {
     sempre: bool,
 }
 
-/// Belvedere (x, z, raggio in metri): la piazzola sul lago di Vogorno, sopra la diga di Contra.
-const BELVEDERI: [[f64; 3]; 1] = [[4800.0, -3100.0, 19.0]];
+/// Belvedere (x, z, raggio in metri): il ciglio della strada della Verzasca sul lago di Vogorno, vicino alla diga di Contra.
+const BELVEDERI: [[f64; 3]; 3] = [
+    [4600.0, -3114.0, 13.0],
+    [4600.0, -3134.0, 14.0],
+    [4604.0, -3154.0, 14.0],
+];
 
 /// Quanto un edificio può sporgere fuori dal suo tassello (m).
 const SPORGE: f64 = 90.0;

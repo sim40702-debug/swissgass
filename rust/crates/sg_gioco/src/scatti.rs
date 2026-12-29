@@ -309,6 +309,10 @@ pub fn gira(
             inq.occhio = m + DVec3::new(a.sin() * c.dist, c.alt, a.cos() * c.dist);
             inq.guarda = m + avanti * c.guarda_avanti + DVec3::Y * c.guarda_alt;
         }
+        println!(
+            "{}: veicolo {:.0} {:.0} occhio {:.0} {:.0}",
+            s.id, m.x, m.z, inq.occhio.x, inq.occhio.z
+        );
         inq.fov = r.obiettivo.map_or(65.0, |o| sg_grafica::fuoco::campo(o[0]));
         guida.fissi = None;
         guida.automatico = None;

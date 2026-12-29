@@ -51,7 +51,7 @@ fn vertex(@location(0) q: vec3<f32>) -> Esce {
     var lato_q = cross(asse, dir);
     lato_q = lato_q / max(length(lato_q), 1e-3);
     let pixel = d * 2.0 / (view.clip_from_view[1][1] * view.main_pass_viewport.w);
-    let vero = select(0.0015, 0.0105 * vario, neve);
+    let vero = select(0.0015, 0.016 * vario, neve);
     let largo = max(vero, pixel * select(0.62, 0.85, neve));
     let corto = select(lunga * 0.5, max(lunga * 0.5, largo), neve);
     p += lato_q * q.y * largo + asse * q.z * (corto + select(0.0, largo, neve));
@@ -64,7 +64,7 @@ fn vertex(@location(0) q: vec3<f32>) -> Esce {
     var alfa = select(pow(resta, 0.8), sqrt(resta), neve) * bordo * satura((d - 0.35) * 1.5);
     let luce = luce_in_aria(p, -dir, select(1.6, 0.4, neve));
     if neve {
-        o.colore = vec4(luce * 1.35, alfa * satura(largo * 2.2 / max(corto, largo)));
+        o.colore = vec4(luce * 1.7, alfa * satura(largo * 2.2 / max(corto, largo)));
     } else {
         // la goccia è una lente: prende la luce di tutto il cielo e la concentra
         o.colore = vec4(luce * 1.5, alfa * mix(0.85, 0.9, notte()));
