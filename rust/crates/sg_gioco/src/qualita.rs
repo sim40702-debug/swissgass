@@ -83,7 +83,8 @@ fn applica(
         *c = CascadeShadowConfigBuilder {
             num_cascades: r.cascate,
             maximum_distance: r.ombre_lontane,
-            first_cascade_far_bound: r.ombre_lontane * 0.085,
+            // la fascia più fine arriva sempre oltre la moto vista da dietro: se no in Bassa la sua ombra spariva
+            first_cascade_far_bound: (r.ombre_lontane * 0.085).max(14.0),
             overlap_proportion: 0.15,
             ..default()
         }

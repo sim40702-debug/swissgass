@@ -4,6 +4,7 @@ Una riga per ogni passo finito, la più recente in alto.
 
 | Data | Tappa | Cosa |
 |---|---|---|
+| 2026-12-29 | 1 | **Grafica di Locarno promossa** dal giudizio esterno; restano le misure sul portatile |
 | 2026-12-29 | 1 | Quinto giudizio esterno: 13 difetti su 14 risolti; corretti scie, tende, fine dei marciapiedi |
 | 2026-12-29 | 3-4 | Regioni caricate guidando, scaricamento, aggiornamenti, traffico e vita, modalità foto |
 | 2026-12-28 | 1 | Vegetazione (primo giro): alberi, boschi lontani, erba, siepi |

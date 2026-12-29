@@ -1,0 +1,2 @@
+Scrivere qui una riga nuova fa partire la conversione delle 19 regioni su GitHub (.github/workflows/rust-regioni.yml).
+2026-12-29: prima conversione completa, dopo la promozione della Tappa 1.

@@ -11,12 +11,15 @@ Una voce è chiusa (**sì**) solo con una prova accanto. **aperta** = manca la p
 | Dal tasto allo schermo meno di 60 ms a 60 FPS | non misurato | Serve una prova sul portatile |
 | La moto non si incastra, non sprofonda, non salta | **sì** (Locarno) | `guida_lunga` su Locarno: tutti gli 8 veicoli, 285 km in tutto, 0 cadute, 0 incastri; 0-7 salti di circa mezzo metro ogni 35 km, su gradini che ci sono nei dati (Via Contra, Via Patocchi, Via Monte Bré); il Drift GT 2 volte appena sotto l'asfalto. Difetto noto: su una strada di montagna in fondo alla regione (attorno a -11170, 11730) il Drift GT resta fino a 1,5 m sotto la carreggiata; la fisica è quella della 0.18.0, da rivedere con la decisione sull'appoggio. Fuori Locarno vedi `DECISIONI.md` |
 | In tutte le inquadrature la versione nuova è chiaramente migliore | **sì** | Quinto giudizio esterno: migliore in tutte le 11 inquadrature che nella 0.18.0 si possono fotografare; le nuove si giudicano da sole |
-| Ogni riga della tabella dei difetti è risolta | aperta | Vedi sotto |
-| Guidando niente oggetti che appaiono, sfarfallii, fessure | aperta | `film_lungolago` a 60 km/h e `film_salita` a 50 km/h, 12 fotogrammi ciascuna guardati uno per uno: niente che appare di colpo. Una guida lunga guardata a occhio serve sul portatile |
+| Ogni riga della tabella dei difetti è risolta | **sì** | Sesto giudizio esterno: 14 su 14 in Alta ("Mondo vuoto" appartiene alla Tappa 4) |
+| Guidando niente oggetti che appaiono, sfarfallii, fessure | **sì**, con riserva | 60 fotogrammi di fila su strada (`film_continuo`) e `film_salita` guardati uno per uno: niente che appare di colpo, niente scie. Lo sfarfallio fine va guardato in gioco, a velocità vera, sul portatile |
 | Ogni profilo è coerente, Bassa mai rotta, il lago in Bassa non è nero | **sì** | Fotografati i cinque profili di giorno sul lago e di notte alle vetrine (ottavo giro): stesso mondo; in Bassa mancano gli interni dei negozi e il lago è blu, non nero |
 | Nessun crash, blocco o memoria che cresce | **sì** (senza scheda video) / aperta | `mondo_intero`, 9 km: memoria massima 1,30 GB, processore per fotogramma mediana 1,2 ms, massimo 14,7 ms; il benchmark in finestra su GitHub arriva in fondo. Un'ora di gioco vero serve sul portatile |
 | Obiettivi di velocità e memoria | non misurato | `Swissgass --benchmark` e `Swissgass --misura` sul portatile |
-| Eseguibile con benchmark, coppie di immagini, riassunto | aperta | |
+| Eseguibile con benchmark, coppie di immagini, riassunto | in corso | Windows compilato; Mac in coda su GitHub; coppie di immagini fatte |
+
+**Grafica promossa il 29 dicembre 2026** dal giudizio esterno (sesto giro). Riserve: il braccio del lampione corretto non è stato rivisto in
+foto; il giudizio non riguarda velocità e stabilità, che si misurano solo sul portatile.
 
 ### Tabella dei difetti (capitolo 8)
 
@@ -30,7 +33,7 @@ Una voce è chiusa (**sì**) solo con una prova accanto. **aperta** = manca la p
 | Vetri opachi | risolta | stanze, riflessi di cielo e case di fronte; giudizio esterno, quinto giro |
 | Finestre e vetrine di notte | risolta | giudizio esterno, quinto giro |
 | Case che toccano terra con un taglio | risolta | giudizio esterno, quinto giro |
-| Marciapiedi, crepe e bordi dell'asfalto | in corso | continui, si chiudono a punta; da confermare al sesto giudizio |
+| Marciapiedi, crepe e bordi dell'asfalto | risolta | giudizio esterno, sesto giro |
 | I monti non fanno ombra | risolta | `ombra_fondovalle`; giudizio esterno, quinto giro |
 | Cielo vuoto, stelle come palline | risolta | giudizio esterno, quinto giro |
 | Pioggia a righe, strada asciutta | risolta | giudizio esterno, quinto giro |
@@ -47,7 +50,7 @@ Una voce è chiusa (**sì**) solo con una prova accanto. **aperta** = manca la p
 | 8 veicoli con tastiera e gamepad, riconoscibili dal suono | aperta | Voci fatte e diverse nei numeri; nessuno le ha ascoltate |
 | 100 km di strade senza incastri | **sì** (Locarno) / aperta | 285 km su Locarno con 8 veicoli senza incastri né cadute. Fuori Locarno la regola di appoggio della 0.18.0 fa saltellare la moto (193 salti in 44 km): serve la decisione dell'utente |
 | 25 inquadrature migliori | aperta | |
-| Tabella dei difetti | aperta | |
+| Tabella dei difetti | **sì** a Locarno | Vedi sopra; altrove dopo la conversione delle 19 regioni |
 | Niente oggetti che appaiono, sfarfallii, fessure | aperta | |
 | Profili coerenti | **sì** | Vedi Tappa 1 |
 | 19 regioni, nessun caricamento visibile | aperta | 2 regioni convertite |
