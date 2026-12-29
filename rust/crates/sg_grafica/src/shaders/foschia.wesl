@@ -38,10 +38,11 @@ fn fragment(in: V) -> @location(0) vec4<f32> {
 
     let n = max(i32(amb.strati.w), 4);
     let sole = amb.luce_dir.xyz;
-    let f_sole = fase(dot(d, sole), 0.72);
+    let f_sole = fase(dot(d, sole), mix(0.72, 0.55, smoothstep(0.42, 0.12, amb.sole_vero.y)));
     let di_giorno = amb.sole_vero.y > 0.0;
     // con il sole basso i raggi tra gli alberi si vedono molto di più: l'aria del mattino è umida e il fondo è scuro
-    let radente = 1.0 + 3.0 * smoothstep(0.42, 0.12, amb.sole_vero.y);
+    let basso = smoothstep(0.42, 0.12, amb.sole_vero.y);
+    let radente = 1.0 + 8.0 * basso;
     let faro = amb.faro_pos.w > 0.0;
     if di_giorno || faro {
         var prima = 0.0;

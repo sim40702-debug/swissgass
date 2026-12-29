@@ -75,6 +75,8 @@ struct Prima {
     clip: Mat4,
     taglio: u32,
     misura: UVec2,
+    /// Dove stava la telecamera.
+    occhio: Vec3,
 }
 
 fn halton(mut i: u32, base: u32) -> f32 {
@@ -170,6 +172,7 @@ fn prepara_storia(
         // solo rotazione: serve per il cielo, che è all'infinito
         let mut da_vista = vista.world_from_view.to_matrix();
         da_vista.w_axis = Vec4::W;
+        let occhio = vista.world_from_view.translation();
         let clip = vista.clip_from_view * da_vista.inverse();
         let nuova = prima.is_none_or(|p| p.taglio != t.taglio || p.misura != piena);
         let clip_prima = prima.map_or(clip, |p| p.clip);
@@ -179,7 +182,14 @@ fn prepara_storia(
             piena: piena.as_vec2(),
             scarto: scarto.offset,
             nuova: if nuova { 1.0 } else { 0.0 },
-            fermo: t.fermo as f32,
+            // sotto zero = si gioca ma la telecamera non si sposta
+            fermo: if t.fermo > 0 {
+                t.fermo as f32
+            } else if prima.is_some_and(|p| p.occhio.distance(occhio) < 0.002) {
+                -1.0
+            } else {
+                0.0
+            },
         });
         parametri.write_buffer(&dispositivo, &coda);
         commands.entity(e).insert((
@@ -194,6 +204,7 @@ fn prepara_storia(
                 clip,
                 taglio: t.taglio,
                 misura: piena,
+                occhio,
             },
         ));
     }

@@ -60,9 +60,9 @@ pub fn candele(l: &Lampione) -> f32 {
     if l.neon {
         190.0
     } else if l.antico {
-        800.0
+        1700.0
     } else {
-        2100.0
+        3600.0
     }
 }
 
@@ -140,9 +140,9 @@ fn luce(l: &Lampione, d: f64, ultimo: f64, accese: f32) -> (Transform, CellCoord
             range: if l.neon {
                 12.0
             } else if l.antico {
-                17.0
+                24.0
             } else {
-                26.0
+                34.0
             },
             outer_angle: if l.antico || l.neon { 1.5 } else { 1.25 },
             inner_angle: if l.antico || l.neon { 0.9 } else { 0.55 },

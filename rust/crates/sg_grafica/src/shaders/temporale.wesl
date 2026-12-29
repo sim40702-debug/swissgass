@@ -163,7 +163,8 @@ fn fragment(in: FullscreenVertexOutput) -> Uscita {
         accumulo = (segnato - prima * 32.0) / 31.0 * (1.0 - tagliato * 0.6);
         // Qui prima c'era qualcosa di molto più vicino (un palo che si è spostato): il suo colore non c'entra più. Si
         // confronta con il punto più vicino dei nove attorno, così il bordo di ciò che sta fermo non perde la sua storia.
-        let scoperto = prima > 0.0 && prima + 1.5 < gradino(vicino);
+        // Da fermi no: le chiome bucherellate cambiano a ogni fotogramma e perderebbero la media.
+        let scoperto = par.fermo > -0.5 && prima > 0.0 && prima + 1.5 < gradino(vicino);
         if scoperto { accumulo = 0.0; }
         // quanto conta il campione di adesso: poco dove la storia è lunga e il campione è lontano dal centro
         let n = accumulo * 32.0;
