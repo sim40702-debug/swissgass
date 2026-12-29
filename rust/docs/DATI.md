@@ -55,6 +55,8 @@ regioni, la regola consigliata è la stessa: un pezzo appartiene alla regione ch
   sono doppioni.
 - `Magazzino::aggiungi` mette una regione appena scaricata senza riavviare. Chi tiene qualcosa per regione usa `RegioneViva::numero`,
   mai il posto nell'elenco di `regioni()`, che cambia.
+- Con una sola regione ridotta, oltre il suo bordo si vede il terreno a maglia larga con il suo colore, senza alberi né case. Come nella
+  0.18.0 non ci si può andare: la guida si ferma dove finiscono i tasselli.
 - Lo scaricamento (`sg_dati::scarico`) chiede pezzi da 8 MB, riprende dopo un'interruzione, controlla l'impronta e solo alla fine dà
   al file il suo nome. L'indirizzo del sito è ancora da decidere.
 
