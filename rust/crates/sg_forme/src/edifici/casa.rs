@@ -455,6 +455,22 @@ impl Casa {
                 0.75,
             );
         }
+        // la trave su cui poggiano i travetti: tra una testa e l'altra il muro non si vede più a gradini
+        let gronda = self
+            .tetto
+            .as_ref()
+            .is_some_and(|t| t.bordi.iter().any(|b| b.gronda && b.lato == f.lato));
+        if st.travetti && gronda && l.attaccato(self.cima - 0.6) < 0.6 {
+            let legno = self.copertura().sotto;
+            striscia(
+                g,
+                [self.cima - 0.24, self.cima + 0.02],
+                0.08,
+                &legno,
+                facce,
+                0.6,
+            );
+        }
         if st.cantonali {
             let da = f
                 .fasce

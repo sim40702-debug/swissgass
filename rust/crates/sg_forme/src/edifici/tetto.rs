@@ -418,10 +418,18 @@ pub fn disegna(g: &mut Guscio, t: &Tetto, c: &Copertura, liv: Livello) {
             let giu = if giu.y > 0.0 { -giu } else { giu };
             for k in 0..n {
                 let s = (l - (n - 1) as f32 * 0.85) / 2.0 + k as f32 * 0.85;
-                let m = b.a + u * s + sale * 0.4 + giu * 0.06;
+                let m = b.a + u * s + sale * 0.4 + giu * 0.035;
                 // terna destrorsa: u, giù, il resto
                 let z = u.cross(giu);
-                g.scatola(m, u * 0.045, giu * 0.06, z * 0.38, &c.sotto, 0b01_1111, 0.6);
+                g.scatola(
+                    m,
+                    u * 0.045,
+                    giu * 0.035,
+                    z * 0.38,
+                    &c.sotto,
+                    0b01_1111,
+                    0.6,
+                );
             }
         }
     }
