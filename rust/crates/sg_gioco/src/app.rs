@@ -143,9 +143,7 @@ pub fn gioca(prova: Option<crate::benchmark::Tipo>) {
         ..default()
     })))
     .insert_resource(occhio::ScalaInterna(0.6))
-    .insert_resource(crate::qualita::Scelte(Impostazioni::leggi(
-        &sg_dati::impostazioni::file(),
-    )));
+    .insert_resource(crate::qualita::Scelte(Impostazioni::all_avvio()));
     comune(&mut app);
     app.add_plugins((
         crate::suono::SuonoPlugin,

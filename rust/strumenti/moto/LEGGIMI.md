@@ -6,6 +6,7 @@ Tutto nasce da questi script: niente modelli o texture presi da fuori. Dalla car
 blender -b -t 2 -P strumenti/moto/crea.py                       # moto + pilota
 blender -b -t 2 -P strumenti/moto/crea.py -- --solo moto        # solo la moto
 blender -b -t 2 -P strumenti/moto/crea.py -- --solo pilota      # solo il pilota
+blender -b -t 2 -P strumenti/moto/crea.py -- --solo pilota --integrale    # pilota con il casco da strada
 blender -b -t 2 -P strumenti/moto/anteprima.py -- risorse/moto /tmp davanti,casco 32 0 "" 600x400
 ```
 

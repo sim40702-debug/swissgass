@@ -4,6 +4,7 @@
 # e cotti in un atlante unico: colore, normali, ORM (R = ombra nelle fessure, G = ruvidita', B = metallo).
 
 import math
+import sys
 
 import bpy
 import numpy as np
@@ -259,6 +260,9 @@ def stivale(P, l):
 
 # ------------------------------------------------------------------ casco
 
+# --integrale: casco da strada (mentoniera corta e tonda, niente frontino) in pilota_strada.glb
+INTEGRALE = "--integrale" in sys.argv
+
 C_CASCO = v3(0.788, 0, 1.654)
 R_CASCO = giro((0, 1, 0), 4)
 
@@ -276,6 +280,9 @@ def _mento(Q):
     d = None
     pt = [(0.010, 0.106, -0.072), (0.070, 0.098, -0.082), (0.120, 0.068, -0.088), (0.148, 0.026, -0.090), (0.152, 0.0, -0.090)]
     r = [0.030, 0.027, 0.0245, 0.0245, 0.0250]
+    if INTEGRALE:
+        pt = [(0.010, 0.104, -0.070), (0.062, 0.096, -0.078), (0.102, 0.068, -0.082), (0.123, 0.030, -0.083), (0.127, 0.0, -0.083)]
+        r = [0.032, 0.031, 0.030, 0.030, 0.030]
     A = Q * v3(1, 1, 1)
     A[:, 1] = np.abs(A[:, 1])
     for i in range(4):
@@ -305,7 +312,7 @@ def casco(P):
     A = Q.copy()
     A[:, 1] = np.abs(A[:, 1])
     d = sdf.togli(d, sdf.capsula_s(A, (0.150, 0.030, -0.080), (0.128, 0.066, -0.076), 0.0065, 0.0050, (0, 0, 1), 1.1), 0.002)
-    for z in (-0.082, -0.092, -0.102):
+    for z in (-0.078,) if INTEGRALE else (-0.082, -0.092, -0.102):
         d = sdf.togli(d, sdf.scatola(Q, (0.176, 0, z), (0.030, 0.036, 0.0050), 0.002), 0.001)
     d = sdf.togli(d, sdf.capsula_s(A, (0.092, 0.030, 0.108), (0.064, 0.044, 0.122), 0.0060, 0.0050, (0, 1, 0), 1.3), 0.002)
     d = sdf.togli(d, sdf.capsula_s(A, (-0.128, 0.030, 0.062), (-0.142, 0.022, 0.020), 0.0050, 0.0060, (0, 1, 0), 1.4), 0.002)
@@ -359,7 +366,7 @@ def frontino():
 
 # ------------------------------------------------------------------ pezzi
 
-PARTI = ["tuta", "guanto_s", "guanto_d", "stivale_s", "stivale_d", "casco", "interno", "frontino", "visiera"]
+PARTI = [p for p in ["tuta", "guanto_s", "guanto_d", "stivale_s", "stivale_d", "casco", "interno", "frontino", "visiera"] if not (INTEGRALE and p == "frontino")]
 MAT = {"tuta": "pelle_tuta", "guanto_s": "guanti", "guanto_d": "guanti", "stivale_s": "stivali", "stivale_d": "stivali", "casco": "casco", "interno": "stivali", "frontino": "casco", "visiera": "visiera"}
 MATERIALI = {
     "pelle_tuta": dict(ruvido=1.0, metallo=0.0, tex="pilota_colore", normale="pilota_normale", orm="pilota_orm"),
@@ -394,7 +401,8 @@ def forme():
     f["stivale_s"], f["stivale_d"] = s, specchio(s)
     f["casco"] = sdf.fondi(casco, C_CASCO - v3(0.18, 0.15, 0.17), C_CASCO + v3(0.21, 0.15, 0.17), 0.0026, 6400, "casco", organico=True)
     f["interno"] = sdf.fondi(imbottitura, C_CASCO - v3(0.15, 0.13, 0.14), C_CASCO + v3(0.15, 0.13, 0.13), 0.0045, 700, "interno", organico=True)
-    f["frontino"] = frontino()
+    if not INTEGRALE:
+        f["frontino"] = frontino()
     f["visiera"] = visiera()
     for n, p in f.items():
         p.nome = n
@@ -1107,6 +1115,7 @@ def crea(fuori, tmp, aggiungi_materiali):
         conteggi["lod%d" % lod] = sum(len(p["F"]) for p in lista)
         g.nodo(nome, radice, mesh=g.mesh(nome, lista), skin=0)
         print(nome, conteggi["lod%d" % lod], {p["mat"]: len(p["F"]) for p in lista}, flush=True)
-    byte = g.scrivi(fuori / "pilota.glb")
-    print("pilota.glb %.2f MB" % (byte / 1e6))
+    nome = "pilota_strada.glb" if INTEGRALE else "pilota.glb"
+    byte = g.scrivi(fuori / nome)
+    print("%s %.2f MB" % (nome, byte / 1e6))
     return conteggi

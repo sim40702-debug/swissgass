@@ -243,7 +243,7 @@ fn risultato(
 pub struct DatiRovinati(pub Vec<String>);
 
 /// Se manca solo qualcosa si gioca lo stesso, ma lo si dice.
-fn dati_rovinati(
+pub(crate) fn dati_rovinati(
     r: Option<Res<DatiRovinati>>,
     mag: Option<Res<Magazzino>>,
     mut a: ResMut<Avanzamento>,

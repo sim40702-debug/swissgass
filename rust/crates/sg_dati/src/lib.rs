@@ -11,3 +11,4 @@ pub mod foto;
 pub mod impostazioni;
 pub mod pacchetto;
 pub mod scarico;
+pub mod vecchio;

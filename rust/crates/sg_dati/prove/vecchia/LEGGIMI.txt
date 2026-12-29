@@ -1,0 +1,3 @@
+Memoria «localStorage» vera, scritta da Chromium 1243 con Playwright da una pagina di prova su http://localhost:8123 in sei
+aperture: valori inventati con i nomi della versione 0.18. Serve alle prove di src/vecchio.rs. Dentro ci sono tabelle compresse
+e un registro, con una voce cambiata e una cancellata.

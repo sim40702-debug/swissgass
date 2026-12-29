@@ -165,7 +165,7 @@ fn segui(
     let dt = tempo.delta_secs_f64();
     let t = tempo.elapsed_secs_wrapped();
     let galleria = v.in_galleria;
-    let tel = &scelte.0.telecamera;
+    let tel = scelte.0.telecamera_vera();
     let vel = v.velocita.abs() as f32;
     let corsa = (vel / 60.0).min(1.0);
     let cambiata = *stretta != Some(*vista);

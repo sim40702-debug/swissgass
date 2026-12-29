@@ -9,7 +9,7 @@ use sg_dati::scarico::{self, ErroreScarico, Manifesto, Voce};
 use sg_mondo::Magazzino;
 use sg_ui::{Avvisi, Regioni, Richiesta, StatoRegione};
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -17,6 +17,24 @@ use std::sync::{Arc, Mutex, PoisonError};
 /// Cartella dei dati sul sito; il numero è quello del formato: un gioco vecchio non trova dati che non sa leggere.
 fn sito() -> String {
     format!("https://github.com/{PROGETTO}/releases/download/swissgass-rs-dati-v{VERSIONE_FORMATO}")
+}
+
+/// Da dove si scarica e dove si mette. Le prove usano un sito finto.
+#[derive(Resource, Clone)]
+pub struct Fonte {
+    pub sito: String,
+    pub cartella: PathBuf,
+    pub opzioni: scarico::Opzioni,
+}
+
+impl Default for Fonte {
+    fn default() -> Self {
+        Self {
+            sito: sito(),
+            cartella: cartella_scaricate(),
+            opzioni: scarico::Opzioni::default(),
+        }
+    }
 }
 
 enum Notizia {
@@ -94,13 +112,13 @@ fn elenco(testo: &str, cartella: &Path) -> Result<Vec<(Voce, StatoRegione)>, Str
 }
 
 impl Lavori {
-    fn cerca(&self, mag: Magazzino) {
+    fn cerca(&self, mag: Magazzino, da: Fonte) {
         let manda = self.manda.clone();
         std::thread::spawn(move || {
-            let r = match leggi(&format!("{}/manifesto.json", sito())) {
-                Ok((200, t)) => elenco(&t, &cartella_scaricate()).inspect(|v| {
+            let r = match leggi(&format!("{}/manifesto.json", da.sito)) {
+                Ok((200, t)) => elenco(&t, &da.cartella).inspect(|v| {
                     for (voce, _) in v.iter().filter(|v| v.1 == StatoRegione::Arrivata) {
-                        if let Err(e) = mag.aggiungi(&cartella_scaricate().join(&voce.nome)) {
+                        if let Err(e) = mag.aggiungi(&da.cartella.join(&voce.nome)) {
                             warn!("{e}");
                         }
                     }
@@ -118,7 +136,7 @@ impl Lavori {
         });
     }
 
-    fn comincia(&mut self, mag: &Magazzino) {
+    fn comincia(&mut self, mag: &Magazzino, da: &Fonte) {
         if self.in_corso.is_some() || self.fila.is_empty() {
             return;
         }
@@ -128,14 +146,14 @@ impl Lavori {
         };
         let ferma = Arc::new(AtomicBool::new(false));
         self.in_corso = Some((id.clone(), ferma.clone()));
-        let (manda, mag) = (self.manda.clone(), mag.clone());
+        let (manda, mag, da) = (self.manda.clone(), mag.clone(), da.clone());
         std::thread::spawn(move || {
             let mut prima = u8::MAX;
             let r = scarico::scarica(
-                &sito(),
+                &da.sito,
                 &voce,
-                &cartella_scaricate(),
-                &scarico::Opzioni::default(),
+                &da.cartella,
+                &da.opzioni,
                 |fatti, tutti| {
                     let n = (fatti * 100 / tutti.max(1)) as u8;
                     if n != prima {
@@ -159,7 +177,7 @@ impl Lavori {
 
 fn gira(
     mut l: ResMut<Lavori>,
-    mag: Option<Res<Magazzino>>,
+    (mag, da): (Option<Res<Magazzino>>, Res<Fonte>),
     mut regioni: ResMut<Regioni>,
     mut richieste: MessageReader<Richiesta>,
     mut avvisi: ResMut<Avvisi>,
@@ -170,7 +188,7 @@ fn gira(
             Richiesta::ElencoRegioni if !l.chiesto => {
                 l.chiesto = true;
                 regioni.nota = "Guardo quali regioni si possono scaricare…".into();
-                l.cerca(mag.clone());
+                l.cerca(mag.clone(), da.clone());
             }
             Richiesta::ScaricaRegione(id) if l.voci.contains_key(id) => {
                 let gia = l.fila.contains(id) || l.in_corso.as_ref().is_some_and(|c| c.0 == *id);
@@ -231,6 +249,8 @@ fn gira(
                     Err(ErroreScarico::Fermato) => StatoRegione::Ferma(m),
                     Err(e) => {
                         warn!("regione {id}: {e}");
+                        // chi intanto guida non vede la mappa
+                        avvisi.di("Regione non scaricata: guarda perché sulla mappa del Ticino");
                         StatoRegione::Errore(e.to_string())
                     }
                 };
@@ -238,7 +258,7 @@ fn gira(
             }
         }
     }
-    l.comincia(&mag);
+    l.comincia(&mag, &da);
 }
 
 pub struct RegioniPlugin;
@@ -246,6 +266,7 @@ pub struct RegioniPlugin;
 impl Plugin for RegioniPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Lavori>()
+            .init_resource::<Fonte>()
             .init_resource::<Regioni>()
             .add_systems(Update, gira.in_set(crate::interfaccia::Ponte));
     }

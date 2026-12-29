@@ -206,9 +206,12 @@ pub fn attiva(v: Voce, i: &Impostazioni) -> bool {
             !i.schermata.essenziale && !i.schermata.nascondi_mappa
         }
         Voce::Minimappa => !i.schermata.essenziale,
-        Voce::Sfocatura => i
-            .grafica
-            .acceso(sg_dati::impostazioni::Effetto::SfocaturaMovimento),
+        Voce::Campo | Voce::Vibrazione => !i.schermata.meno_movimento,
+        Voce::Sfocatura => {
+            !i.schermata.meno_movimento
+                && i.grafica
+                    .acceso(sg_dati::impostazioni::Effetto::SfocaturaMovimento)
+        }
         _ => true,
     }
 }
@@ -780,12 +783,20 @@ pub(crate) fn spiega(
     }
 }
 
-pub(crate) fn entra(tempo: Res<Time<Real>>, mut nodi: Query<(&mut Entra, &mut UiTransform)>) {
+pub(crate) fn entra(
+    tempo: Res<Time<Real>>,
+    scelte: Res<Scelte>,
+    mut nodi: Query<(&mut Entra, &mut UiTransform)>,
+) {
     for (mut e, mut t) in &mut nodi {
         if e.tempo >= 1.0 {
             continue;
         }
-        e.tempo = (e.tempo + tempo.delta_secs().min(0.05) / 0.18).min(1.0);
+        e.tempo = if scelte.0.schermata.meno_movimento {
+            1.0
+        } else {
+            (e.tempo + tempo.delta_secs().min(0.05) / 0.18).min(1.0)
+        };
         let k = (1.0 - e.tempo).powi(3);
         t.translation = Val2::px(e.da.x * k, e.da.y * k);
     }

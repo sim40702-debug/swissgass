@@ -124,7 +124,8 @@ fn accorcia(note: &str) -> String {
 /// Legge una pagina di testo: codice della risposta e contenuto. Blocca: solo in un thread a parte.
 pub fn leggi(indirizzo: &str) -> Result<(u16, String), String> {
     let agente: ureq::Agent = ureq::Agent::config_builder()
-        .https_only(true)
+        // solo le prove parlano con un sito finto su questo computer
+        .https_only(!indirizzo.starts_with("http://127.0.0.1:"))
         .http_status_as_error(false)
         .user_agent(concat!("Swissgass/", env!("CARGO_PKG_VERSION")))
         .timeout_global(Some(Duration::from_secs(30)))

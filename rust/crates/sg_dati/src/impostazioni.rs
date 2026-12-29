@@ -265,6 +265,8 @@ pub struct Schermata {
     pub mappa_zoom: u8,
     /// Grandezza delle scritte: 0 = normale, 1 = grande.
     pub scritte: f32,
+    /// Niente vibrazione, allargamenti, sfocature e pannelli che scivolano.
+    pub meno_movimento: bool,
     /// Livelli spenti nella mappa grande (chiavi di `sg_ui::mappa::Livello`).
     pub livelli_spenti: Vec<String>,
 }
@@ -277,6 +279,7 @@ impl Default for Schermata {
             mappa_ruota: true,
             mappa_zoom: 2,
             scritte: 0.0,
+            meno_movimento: false,
             livelli_spenti: Vec::new(),
         }
     }
@@ -330,6 +333,24 @@ pub struct Impostazioni {
 }
 
 impl Impostazioni {
+    /// La telecamera da usare davvero: con «meno movimento» sta ferma, qualunque cosa dicano i cursori.
+    pub fn telecamera_vera(&self) -> Telecamera {
+        let mut t = self.telecamera.clone();
+        if self.schermata.meno_movimento {
+            (t.vibrazione, t.campo, t.sfocatura) = (0.0, 0.0, 0.0);
+        }
+        t
+    }
+
+    /// All'avvio: il file, o al primo avvio quello che si trova della versione di prima.
+    pub fn all_avvio() -> Self {
+        let f = file();
+        if f.exists() {
+            return Self::leggi(&f);
+        }
+        crate::vecchio::importa(&dati_dei_programmi()).unwrap_or_default()
+    }
+
     /// Legge il file; se manca o è rotto si parte da zero (il file rotto resta accanto, con `.rotto`).
     pub fn leggi(file: &Path) -> Self {
         let Ok(testo) = std::fs::read_to_string(file) else {
@@ -394,6 +415,11 @@ pub fn cartella() -> PathBuf {
     {
         return accanto.join("Dati personali");
     }
+    dati_dei_programmi().join("Swissgass")
+}
+
+/// Dove il sistema fa tenere ai programmi i dati di chi li usa.
+fn dati_dei_programmi() -> PathBuf {
     let da = |v: &str| std::env::var_os(v).map(PathBuf::from);
     let base = if cfg!(target_os = "windows") {
         da("APPDATA")
@@ -402,7 +428,7 @@ pub fn cartella() -> PathBuf {
     } else {
         da("XDG_CONFIG_HOME").or_else(|| da("HOME").map(|h| h.join(".config")))
     };
-    base.unwrap_or_else(|| PathBuf::from(".")).join("Swissgass")
+    base.unwrap_or_else(|| PathBuf::from("."))
 }
 
 /// Dove si mettono le regioni scaricate ([`crate::scarico`]). Il gioco le legge all'avvio insieme a quelle installate, e a

@@ -323,4 +323,5 @@ if __name__ == "__main__":
     if SOLO in ("tutto", "pilota"):
         import pilota
         esiti["pilota"] = pilota.crea(FUORI, TMP, aggiungi_materiali)
-    scrivi_json(esiti)
+    if "--integrale" not in ARG:
+        scrivi_json(esiti)

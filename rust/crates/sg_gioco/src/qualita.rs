@@ -92,7 +92,7 @@ fn applica(
     }
     for (e, mut f, mut m, ha) in &mut occhi {
         m.forza = if r.sfocatura {
-            scelte.0.telecamera.sfocatura
+            scelte.0.telecamera_vera().sfocatura
         } else {
             0.0
         };
@@ -381,9 +381,47 @@ fn limita(scelte: Res<Scelte>, prova: Res<Prova>, mut prossimo: Local<Option<Ins
     }
 }
 
+/// Dove si salvano, e l'ultimo errore da raccontare.
+#[derive(Resource, Clone)]
+pub struct Salvataggio {
+    pub file: std::path::PathBuf,
+    errore: std::sync::Arc<std::sync::Mutex<Option<String>>>,
+}
+
+impl Salvataggio {
+    pub fn in_file(file: std::path::PathBuf) -> Self {
+        Self {
+            file,
+            errore: std::sync::Arc::default(),
+        }
+    }
+}
+
+/// Perché non si è potuto scrivere, per chi gioca.
+pub fn perche_non_scrive(e: &std::io::Error) -> &'static str {
+    use std::io::ErrorKind as K;
+    match e.kind() {
+        K::StorageFull | K::QuotaExceeded => "il disco è pieno. Libera un po' di spazio",
+        K::PermissionDenied | K::ReadOnlyFilesystem => "la cartella non si può scrivere",
+        _ => "il disco non risponde",
+    }
+}
+
+fn racconta_errori(s: Res<Salvataggio>, avvisi: Option<ResMut<sg_ui::Avvisi>>) {
+    let e = s
+        .errore
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .take();
+    if let (Some(e), Some(mut a)) = (e, avvisi) {
+        a.di(format!("Impostazioni non salvate: {e}"));
+    }
+}
+
 /// Salva poco dopo l'ultimo cambio, non a ogni scatto di un cursore.
 fn salva(
     tempo: Res<Time<Real>>,
+    dove: Res<Salvataggio>,
     scelte: Res<Scelte>,
     prova: Res<Prova>,
     mut attesa: Local<Option<f32>>,
@@ -398,11 +436,16 @@ fn salva(
         *a -= tempo.delta_secs();
         if *a <= 0.0 {
             *attesa = None;
-            let i = scelte.0.clone();
+            let (i, dove) = (scelte.0.clone(), dove.clone());
             bevy::tasks::IoTaskPool::get()
                 .spawn(async move {
-                    if let Err(e) = i.scrivi(&sg_dati::impostazioni::file()) {
+                    if let Err(e) = i.scrivi(&dove.file) {
                         warn!("impostazioni non salvate: {e}");
+                        *dove
+                            .errore
+                            .lock()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner) =
+                            Some(perche_non_scrive(&e).into());
                     }
                 })
                 .detach();
@@ -416,6 +459,7 @@ impl Plugin for QualitaPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Scelte>()
             .init_resource::<Prova>()
+            .insert_resource(Salvataggio::in_file(sg_dati::impostazioni::file()))
             .init_resource::<sg_ui::Pausa>()
             .init_resource::<Dinamica>()
             .init_resource::<QualitaFoto>()
@@ -424,13 +468,51 @@ impl Plugin for QualitaPlugin {
                 PreUpdate,
                 (primo_avvio, (applica, momento, finestra)).chain(),
             )
-            .add_systems(Last, (dinamica, salva, limita).chain());
+            .add_systems(Last, (dinamica, salva, racconta_errori, limita).chain());
     }
 }
 
 #[cfg(test)]
 mod prove {
     use super::*;
+
+    #[test]
+    fn se_non_si_salva_lo_dice_e_continua() {
+        use std::io::{Error, ErrorKind};
+        assert!(perche_non_scrive(&Error::from(ErrorKind::StorageFull)).contains("disco è pieno"));
+        // al posto della cartella c'è un file: scrivere non può riuscire
+        let f = std::env::temp_dir().join(format!("sg_salva_{}", std::process::id()));
+        std::fs::write(&f, "x").unwrap();
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .insert_resource(Salvataggio::in_file(f.join("impostazioni.json")))
+            .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
+                Duration::from_millis(400),
+            ))
+            .init_resource::<Scelte>()
+            .init_resource::<Prova>()
+            .init_resource::<sg_ui::Avvisi>()
+            .add_systems(Update, (salva, racconta_errori).chain());
+        app.update();
+        app.world_mut().resource_mut::<Scelte>().0.suono.muto = true;
+        for _ in 0..200 {
+            app.update();
+            std::thread::sleep(Duration::from_millis(2));
+            if app.world().resource::<sg_ui::Avvisi>().ultimo().is_some() {
+                break;
+            }
+        }
+        let a = app.world().resource::<sg_ui::Avvisi>();
+        assert!(
+            a.ultimo()
+                .is_some_and(|t| t.starts_with("Impostazioni non salvate"))
+        );
+        assert!(
+            app.world().resource::<Scelte>().0.suono.muto,
+            "la scelta vale lo stesso"
+        );
+        std::fs::remove_file(f).unwrap();
+    }
 
     #[test]
     fn profilo_per_scheda() {
