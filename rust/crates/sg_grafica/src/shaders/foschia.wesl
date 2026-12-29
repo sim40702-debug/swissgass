@@ -38,11 +38,11 @@ fn fragment(in: V) -> @location(0) vec4<f32> {
 
     let n = max(i32(amb.strati.w), 4);
     let sole = amb.luce_dir.xyz;
-    let f_sole = fase(dot(d, sole), mix(0.72, 0.55, smoothstep(0.42, 0.12, amb.sole_vero.y)));
+    let f_sole = fase(dot(d, sole), 0.72);
     let di_giorno = amb.sole_vero.y > 0.0;
     // con il sole basso i raggi tra gli alberi si vedono molto di più: l'aria del mattino è umida e il fondo è scuro
     let basso = smoothstep(0.42, 0.12, amb.sole_vero.y);
-    let radente = 1.0 + 8.0 * basso;
+    let radente = 1.0 + 1.2 * basso;
     let faro = amb.faro_pos.w > 0.0;
     if di_giorno || faro {
         var prima = 0.0;
@@ -73,6 +73,30 @@ fn fragment(in: V) -> @location(0) vec4<f32> {
                 if e.w > 0.0 { c += vec3(1.0, 0.95, 0.86) * e.w * (0.06 + 0.5 * fase(dot(-d, e.xyz) , -0.55)) * densa * dt * passa; }
             }
             prima = t;
+        }
+    }
+    // Raggi tra gli alberi: dai buchi di cielo verso chi guarda. Si cammina sullo schermo dal punto al sole e si conta quanto
+    // cielo libero c'è: dietro una chioma si formano strisce chiare e scure che si aprono a ventaglio.
+    if di_giorno && basso > 0.0 {
+        let ps = view.clip_from_world * vec4(occhio + sole * 5000.0, 1.0);
+        if ps.w > 0.0 {
+            let area = view.main_pass_viewport;
+            let centro = (ps.xy / ps.w * vec2(0.5, -0.5) + 0.5) * area.zw + area.xy;
+            let via = centro - px;
+            let quanto = length(via) / area.w;
+            let passi = n * 2;
+            var libero = 0.0;
+            var pesi = 0.0;
+            for (var i = 0; i < passi; i++) {
+                let u = (f32(i) + trema) / f32(passi);
+                let q = clamp(px + via * u, area.xy, area.xy + area.zw - 1.0);
+                let peso = 0.35 + 0.65 * u;
+                libero += select(0.0, peso, textureLoad(vb::depth_prepass_texture, vec2<i32>(q), 0) <= 0.0);
+                pesi += peso;
+            }
+            let k = libero / pesi;
+            let striscia = pow(smoothstep(0.22, 0.9, k), 1.8) * exp(-quanto * 1.5) * smoothstep(0.0, 0.06, quanto);
+            c += amb.luce.rgb * vec3<f32>(1.0, 0.91, 0.78) * striscia * basso * select(0.12, 0.012, z <= 0.0);
         }
     }
     // lampade: la luce lungo il raggio visivo si somma in una formula, senza passi

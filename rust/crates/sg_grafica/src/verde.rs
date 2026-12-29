@@ -63,8 +63,8 @@ use wgpu::{PipelineStatisticsTypes, QuerySet, QuerySetDescriptor, QueryType};
 
 /// Piante per blocco.
 pub const PER_BLOCCO: usize = 64;
-/// Blocchi in tutto: 16384 x 64 piante x 16 byte = 16 MB.
-const BLOCCHI: usize = 16_384;
+/// Blocchi in tutto: 28672 x 64 piante x 16 byte = 29 MB. Con 16384 i boschi delle valli, con tutte le regioni, non ci stavano.
+const BLOCCHI: usize = 28_672;
 /// Pezzi di mondo presenti insieme.
 const PEZZI: usize = 4096;
 /// Le posizioni di una pianta stanno in 16 + 16 bit su questo lato (m).
