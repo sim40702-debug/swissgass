@@ -58,6 +58,9 @@ fn stesse_risposte_del_suolo() {
         return;
     };
     let (mut strada, mut terreno) = (Vec::new(), Vec::new());
+    // 240 m di A13 dove la conversione corregge apposta il calcolo dei ponti (`strumenti/estrai/correzioni.mjs`):
+    // lì la quota non è più quella della 0.18.0, ma cambia di meno di un millimetro
+    let mut corretta = Vec::new();
     let (mut marciapiedi, mut fondo_diverso, mut case_diverse) = (0, 0, 0);
     for s in &sonde {
         let [x, z, y, quota, superficie, _, _, dentro, ..] = *s;
@@ -73,7 +76,11 @@ fn stesse_risposte_del_suolo() {
         } else if su != superficie {
             fondo_diverso += 1;
         } else if c.su_strada {
-            strada.push((c.y - quota).abs());
+            if (5650.0..5950.0).contains(&x) && (-460.0..-240.0).contains(&z) {
+                corretta.push((c.y - quota).abs());
+            } else {
+                strada.push((c.y - quota).abs());
+            }
         } else {
             terreno.push((c.y - quota).abs());
         }
@@ -95,6 +102,7 @@ fn stesse_risposte_del_suolo() {
     }
     assert_eq!((fondo_diverso, case_diverse), (0, 0));
     assert!(percentile(&mut strada, 1.0) < 1e-4);
+    assert!(percentile(&mut corretta, 1.0) < 1e-3);
     // il terreno è un'altra griglia (4 m invece di 3,94, a triangoli): sulle pareti di roccia cambia anche di metri
     assert!(percentile(&mut terreno, 0.5) < 0.1);
 }
