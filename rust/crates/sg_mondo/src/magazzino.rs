@@ -533,6 +533,12 @@ impl Magazzino {
         self.regione_di(id).is_some()
     }
 
+    /// Il tassello non è sul disco (pacchetto ridotto), ma una regione caricata ne ha il terreno a maglia larga.
+    pub fn solo_largo(&self, id: IdTassello) -> bool {
+        let (x, z) = id.centro();
+        !self.esiste(id) && self.larga().regione(x, z).is_some()
+    }
+
     /// La regione padrona di un tassello, se è caricata.
     pub fn regione_di(&self, id: IdTassello) -> Option<Arc<RegioneViva>> {
         self.viva_numero(self.padrone(id)?)

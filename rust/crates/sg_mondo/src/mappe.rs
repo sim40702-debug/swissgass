@@ -7,8 +7,8 @@ use bevy::prelude::*;
 use bevy::tasks::{AsyncComputeTaskPool, Task, block_on, poll_once};
 use glam::Vec2;
 use rayon::prelude::*;
-use sg_dati::coord::IdTassello;
-use sg_dati::formato::{FOTO_LATO, MASCHERA_LATO, Uso};
+use sg_dati::coord::{IdTassello, LATO_TASSELLO};
+use sg_dati::formato::{FOTO_LATO, MASCHERA_LATO, Orizzonte, Tassello, Uso};
 use sg_grafica::ambiente::{Ambiente, AmbienteGpu};
 use sg_grafica::comune::{AggiornaAmbiente, CodaScritture, Comune, LATO_MAPPA, Scrittura};
 use sg_grafica::mappe::{Fissa, Griglia, MappaPronta, componi, prepara_fissa};
@@ -97,6 +97,37 @@ fn greto(acqua: impl Fn(i64, i64) -> bool) -> u8 {
     (bagnate * 255 / 25) as u8
 }
 
+/// Una "foto" fatta con i colori della maglia larga, un blocco BC1 di colore unito ogni 4 x 4 punti. Serve dove la foto manca:
+/// oltre il bordo dei pacchetti ridotti e in Italia. Senza, resterebbe nero o ciò che c'era prima in quel riquadro.
+fn foto_larga(o: &Orizzonte, ax: f64, az: f64) -> Vec<u8> {
+    let (c, r) = (o.colonne as i64, o.righe as i64);
+    let punto = |i: i64, j: i64, k: usize| {
+        let p = (j.clamp(0, r - 1) * c + i.clamp(0, c - 1)) as usize * 3 + k;
+        o.colori.get(p).copied().unwrap_or(0) as f64
+    };
+    let mut v = Vec::new();
+    for l in 0..LIVELLI_FOTO {
+        let blocchi = (FOTO_LATO >> l) / 4;
+        let passo = LATO_TASSELLO / blocchi as f64;
+        for j in 0..blocchi {
+            for i in 0..blocchi {
+                let u = (ax + (i as f64 + 0.5) * passo - o.x0) / o.passo as f64;
+                let w = (az + (j as f64 + 0.5) * passo - o.z0) / o.passo as f64;
+                let (iu, iw, fu, fw) = (u.floor() as i64, w.floor() as i64, u.fract(), w.fract());
+                let canale = |k: usize, massimo: f64| {
+                    let a = punto(iu, iw, k) * (1.0 - fu) + punto(iu + 1, iw, k) * fu;
+                    let b = punto(iu, iw + 1, k) * (1.0 - fu) + punto(iu + 1, iw + 1, k) * fu;
+                    ((a * (1.0 - fw) + b * fw) / 255.0 * massimo).round() as u16
+                };
+                let colore = canale(0, 31.0) << 11 | canale(1, 63.0) << 5 | canale(2, 31.0);
+                let [a, b] = colore.to_le_bytes();
+                v.extend_from_slice(&[a, b, a, b, 0, 0, 0, 0]);
+            }
+        }
+    }
+    v
+}
+
 /// Prepara le scritture di foto e maschere di un tassello.
 fn carica_riquadro(
     mag: &Magazzino,
@@ -104,8 +135,23 @@ fn carica_riquadro(
     foto: AssetId<Image>,
     suolo: AssetId<Image>,
 ) -> Option<(IdTassello, Vec<Scrittura>)> {
-    let t = mag.tassello(id)?;
-    let reg = mag.regione_di(id)?;
+    let (x, z) = id.centro();
+    let larga = mag.larga();
+    let t = mag.tassello(id);
+    let reg = match mag.regione_di(id) {
+        Some(r) => r,
+        None => larga.regione(x, z)?.clone(),
+    };
+    let vuoto = Tassello::default();
+    let dati_qui = t.as_ref().map_or(&vuoto, |t| &t.dati);
+    let (qx, qz) = id.angolo();
+    let finta;
+    let bc1 = if dati_qui.foto_bc1.is_empty() {
+        finta = foto_larga(&reg.regione.lontano, qx, qz);
+        &finta
+    } else {
+        &dati_qui.foto_bc1
+    };
     let (cx, cz) = (indice(id.ix) as u32, indice(id.iz) as u32);
     let mut v = Vec::new();
     let mut da = 0;
@@ -113,7 +159,7 @@ fn carica_riquadro(
         let lato = FOTO_LATO >> l;
         let blocchi = lato / 4;
         let byte = blocchi * blocchi * 8;
-        let Some(pezzo) = t.dati.foto_bc1.get(da..da + byte) else {
+        let Some(pezzo) = bc1.get(da..da + byte) else {
             break;
         };
         da += byte;
@@ -134,7 +180,7 @@ fn carica_riquadro(
     let acqua = |c: i64, r: i64| {
         let n = MASCHERA_LATO as i64 - 1;
         let i = r.clamp(0, n) as usize * MASCHERA_LATO + c.clamp(0, n) as usize;
-        t.dati.uso.get(i).copied() == Some(Uso::Acqua as u8)
+        dati_qui.uso.get(i).copied() == Some(Uso::Acqua as u8)
     };
     let mut dati = Vec::with_capacity(MASCHERA_LATO * MASCHERA_LATO * 4);
     for r in 0..MASCHERA_LATO {
@@ -146,8 +192,15 @@ fn carica_riquadro(
                 .qui(ax + c as f64 * 4.0 + 2.0, az + r as f64 * 4.0 + 2.0)
                 .0;
             dati.extend_from_slice(&[
-                t.dati.bosco.get(i).copied().unwrap_or(0),
-                t.dati.uso.get(i).copied().unwrap_or(0),
+                dati_qui.bosco.get(i).copied().unwrap_or_else(|| {
+                    // tassello assente: il bosco della maglia larga
+                    let o = &reg.regione.lontano;
+                    let i = ((ax + c as f64 * 4.0 + 2.0 - o.x0) / o.passo as f64).round() as usize;
+                    let j = ((az + r as f64 * 4.0 + 2.0 - o.z0) / o.passo as f64).round() as usize;
+                    let k = j * o.colonne as usize + i;
+                    o.bosco.get(k).copied().unwrap_or(0)
+                }),
+                dati_qui.uso.get(i).copied().unwrap_or(0),
                 (u * 2.5 * 255.0).min(255.0) as u8,
                 greto(|i, j| acqua(c as i64 + i, r as i64 + j)),
             ]);
@@ -362,10 +415,10 @@ fn aggiorna(
     let bacino = AsyncComputeTaskPool::get();
 
     // --- foto e maschere: 8 x 8 tasselli attorno
-    // una regione aggiunta adesso porta tasselli che prima non c'erano: quelli segnati vuoti si riguardano
+    // una regione aggiunta adesso porta tasselli che prima non c'erano: si riguardano tutti
     if vive.confini != mag.confini() && vive.lavori.is_empty() {
         vive.confini = mag.confini();
-        vive.riquadri.retain(|_, q| q.1 || !mag.esiste(q.0));
+        vive.riquadri.clear();
     }
     let centro = IdTassello::che_contiene(o.x - 250.0, o.z - 250.0);
     let mezza = RIQUADRI as i32 / 2;
@@ -397,7 +450,7 @@ fn aggiorna(
                 continue;
             }
             vive.riquadri.insert(k, (id, false));
-            if mag.viva(id) {
+            if mag.viva(id) || mag.solo_largo(id) {
                 let (m, f, s) = (mag.clone(), mappe.foto.id(), mappe.suolo.id());
                 vive.lavori
                     .push(bacino.spawn(async move { carica_riquadro(&m, id, f, s) }));

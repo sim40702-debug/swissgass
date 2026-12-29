@@ -329,6 +329,17 @@ fn elenca(
         for dx in -n..=n {
             let id = IdTassello::new(centro.ix + dx, centro.iz + dz);
             if !mag.esiste(id) {
+                // oltre il bordo di un pacchetto ridotto c'è solo il terreno largo: senza questo pezzo il riquadro da 2 km
+                // che lo contiene si nasconderebbe lasciando un buco
+                let d = distanza(id, o.x, o.z);
+                if d < massimo && mag.solo_largo(id) {
+                    v.push(Voglia {
+                        genere: Genere::Terreno,
+                        id,
+                        livello: 2,
+                        urgenza: d,
+                    });
+                }
                 continue;
             }
             // senza la sua regione le quote larghe e le strade non ci sono ancora
@@ -537,11 +548,11 @@ pub(crate) fn aggiorna(
                     q.ix * RIQUADRO + k % RIQUADRO,
                     q.iz * RIQUADRO + k / RIQUADRO,
                 );
-                !mag.esiste(id)
-                    || mondo
-                        .posti
-                        .get(&(Genere::Terreno, id))
-                        .is_some_and(|t| !t.entita.is_empty())
+                mondo
+                    .posti
+                    .get(&(Genere::Terreno, id))
+                    .is_some_and(|t| !t.entita.is_empty())
+                    || !(mag.esiste(id) || mag.solo_largo(id))
             });
         for e in &p.entita {
             if let Ok(mut v) = visibili.get_mut(*e) {
