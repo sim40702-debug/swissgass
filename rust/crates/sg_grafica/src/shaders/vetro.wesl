@@ -374,13 +374,25 @@ fn fragment(in: Passa) -> @location(0) vec4<f32> {
     let m = leggi_vicina(in.p + ng * 5.0);
     let alto = max(m.z - quota(in.p), 0.0) / 13.0;
     let piano = r.y / max(length(r.xz), 0.05);
-    let coperto = smoothstep(alto + 0.12, alto - 0.12, piano) * step(0.05, alto);
-    let fronte = luce_volta(vec3(-r.x, 0.2, -r.z)) * 0.42 * m.y + amb.luce.rgb * max(dot(normalize(vec3(-r.x, 0.0, -r.z)), amb.luce_dir.xyz), 0.0) * 0.13 * m.w;
-    specchio = mix(specchio, fronte, coperto * 0.92);
+    // la casa di fronte sta su un piano a 14 m: tetti di altezze diverse, muri di tinte diverse, finestre
+    let t_f = 14.0 / max(dot(r, ng), 0.12);
+    let x_f = dot(in.p.xz + r.xz * t_f, u.xz);
+    let y_f = r.y * t_f + q.y;
+    let casa_f = floor(x_f / 11.0);
+    let c_f = caso2(vec2<i32>(i32(casa_f), i32(floor(quota(in.p) / 40.0))));
+    let cima_f = alto * mix(0.78, 1.18, c_f);
+    let coperto = smoothstep(cima_f + 0.03, cima_f - 0.03, piano) * step(0.05, alto);
+    let w_f = abs(fract(vec2(x_f / 2.8, y_f / 3.0)) - 0.5) * vec2(2.8, 3.0);
+    // lontano le finestre riflesse si fondono con il muro
+    let vedo_f = 1.0 - smoothstep(20.0, 70.0, vista);
+    let buca = smoothstep(0.62, 0.5, w_f.x) * smoothstep(0.88, 0.76, w_f.y) * vedo_f + 0.2 * (1.0 - vedo_f);
+    let muro_f = mix(vec3(1.0, 0.86, 0.66), vec3(1.0, 0.97, 0.9), fract(c_f * 7.0)) * mix(0.75, 1.15, fract(c_f * 13.0)) * mix(1.0, 0.25, buca);
+    let fronte = luce_volta(vec3(-r.x, 0.2, -r.z)) * 0.55 * m.y + amb.luce.rgb * max(dot(normalize(vec3(-r.x, 0.0, -r.z)), amb.luce_dir.xyz), 0.0) * 0.2 * m.w;
+    specchio = mix(specchio, fronte * muro_f, coperto * 0.95);
     // doppio vetro: quattro facce riflettono
     // quello delle vetrine è un vetro solo, antiriflesso
-    let f0v = select(0.085, 0.04, tipo == VETRINA);
-    let f = satura(f0v + (1.0 - f0v) * pow(1.0 - nv, 5.0));
+    let f0v = select(0.17, 0.06, tipo == VETRINA);
+    let f = satura(f0v + (1.0 - f0v) * pow(1.0 - nv, 4.0));
     var c = dentro * (1.0 - f) * vec3(0.9, 0.93, 0.92) + specchio * f * mix(0.75, 1.0, ombra);
 
     // bagliore del sole e luci della notte
