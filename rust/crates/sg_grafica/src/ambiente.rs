@@ -639,7 +639,10 @@ pub fn componi(amb: &Ambiente, volta: &CieloPronto, gpu: &mut AmbienteGpu) {
         Vec3::splat(media) / su.max(Vec3::splat(media * 0.2)),
         0.26 + 0.12 * (amb.elevazione() / 12.0).clamp(0.0, 1.0),
     );
-    let espo3 = bianco * espo;
+    // Da dentro una galleria l'occhio vede fuori molto chiaro, non una macchia bianca: la luce del giorno si abbassa mentre
+    // l'esposizione sale. Le lampade dentro non cambiano.
+    let fuori = 0.035f32.powf(amb.al_coperto);
+    let espo3 = bianco * espo * fuori;
     let altri = [
         amb.vento,
         amb.tempo,
