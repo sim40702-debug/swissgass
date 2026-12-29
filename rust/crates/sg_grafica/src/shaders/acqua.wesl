@@ -189,7 +189,9 @@ fn fragment(in: Esce) -> @location(0) vec4<f32> {
         sch = smoothstep(0.16 + onda, 0.02, profonda) * smoothstep(0.42, 0.62, gr.y * 0.5 + gf.y * 0.5) * 0.6;
     } else {
         let rapide = satura((corre - 1.1) * 0.6);
-        sch = rapide * smoothstep(0.52, 0.72, gr.y * 0.5 + gf.y * 0.6) + smoothstep(0.12, 0.0, profonda) * smoothstep(0.45, 0.6, gf.y) * 0.5;
+        // schiuma a ciuffi tra i sassi, mai un telo bianco
+        let fine = rumore4(m / 1.9 - in.corrente * t * 0.12);
+        sch = rapide * smoothstep(0.46, 0.70, gr.y * 0.2 + gf.y * 0.35 + fine.y * 0.5) * mix(0.85, 0.5, pende) + smoothstep(0.12, 0.0, profonda) * smoothstep(0.45, 0.6, gf.y) * 0.25;
     }
     colore = mix(colore, entra * 0.82, satura(sch));
     // bordo dell'acqua: sfuma nella riva invece di tagliarla

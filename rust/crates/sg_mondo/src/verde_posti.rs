@@ -6,7 +6,9 @@ use crate::magazzino::{Magazzino, TasselloVivo, su_maglia};
 use bevy::math::{DVec2, DVec3, Vec2, Vec3, Vec3Swizzles};
 use sg_dati::coord::{IdTassello, LATO_TASSELLO};
 use sg_dati::formato::{MASCHERA_LATO, Regione, TipoStrada};
+use sg_forme::acque::RUSCELLO;
 use sg_forme::caso::Caso;
+use sg_forme::edifici::attacco::{FITTO, SELCIATO};
 use sg_forme::piante::Specie;
 use sg_forme::rete::{Rete, sul_segmento};
 use sg_grafica::comune::rumore_qui;
@@ -176,7 +178,7 @@ impl Suolo {
                 || p.y.min(q.y) > a.y + m
         };
         let mut nastri = Vec::new();
-        for f in &r.fiumi {
+        for f in r.fiumi.iter().filter(|f| f.larghezza >= RUSCELLO) {
             for w in f.punti.windows(2) {
                 let (p, q) = (DVec2::from(w[0]), DVec2::from(w[1]));
                 if !fuori(p, q, 30.0) {
@@ -1306,11 +1308,17 @@ pub fn erba(mag: &Magazzino, ix: i32, iz: i32) -> Option<Mazzo> {
                 0.95
             };
             let dn = s.nastro(x, z, y);
+            // nei nuclei attorno alle case c'è il selciato: i ciuffi non lo bucano
+            let attorno = if s.reg().urbano.qui(x, z).0 > FITTO {
+                SELCIATO
+            } else {
+                0.45
+            };
             if d < margine
                 || dn < 0.55
                 || s.rete().in_piazza(x, z)
                 || s.acqua(x, z, y)
-                || s.edificio(x, z, y + 0.3, 0.45)
+                || s.edificio(x, z, y + 0.3, attorno)
             {
                 continue;
             }

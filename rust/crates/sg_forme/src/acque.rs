@@ -5,6 +5,10 @@ use glam::{DVec2, Vec2};
 use sg_dati::formato::{Fiume, Specchio};
 use std::collections::HashMap;
 
+/// Sotto questa larghezza (m) un corso d'acqua non si disegna: il suo letto è più stretto del passo delle quote (4 m), non
+/// c'è nel terreno, e l'acqua affiorerebbe a pezzi bianchi nei prati e lungo le strade.
+pub const RUSCELLO: f32 = 4.0;
+
 /// Acqua: posizioni (x, z rispetto all'origine data, y = quota), corrente (m/s nel piano), profondità stimata a riva.
 #[derive(Clone, Debug, Default)]
 pub struct Acqua {

@@ -40,8 +40,10 @@ pub fn disegna(f: &Forma, m: Mat4, occhio: Vec3, foto: &mut Foto, tavola: Option
             )
         });
         let area = (s[1].0 - s[0].0) * (s[2].1 - s[0].1) - (s[2].0 - s[0].0) * (s[1].1 - s[0].1);
-        if area >= 0.0 {
-            continue; // di spalle
+        // di spalle: nel gioco la faccia non c'è e si vede il vuoto dietro; con SG_SPALLE si colora di viola
+        let spalle = area >= 0.0;
+        if area == 0.0 || (spalle && std::env::var_os("SG_SPALLE").is_none()) {
+            continue;
         }
         let x0 = s.iter().map(|v| v.0).fold(f32::MAX, f32::min).max(0.0) as usize;
         let x1 = (s
@@ -127,7 +129,7 @@ pub fn disegna(f: &Forma, m: Mat4, occhio: Vec3, foto: &mut Foto, tavola: Option
                     + (cielo * 0.5 + Vec3::splat(n.dot(h).max(0.0).powf(60.0) * 2.0))
                         * lucido
                         * if modo as i32 == 1 { 0.3 } else { 0.8 };
-                foto.c[k] = l;
+                foto.c[k] = if spalle { Vec3::new(1.0, 0.0, 1.0) } else { l };
             }
         }
     }

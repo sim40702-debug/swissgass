@@ -9,7 +9,7 @@ use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
 use bevy::tasks::{AsyncComputeTaskPool, Task, block_on, poll_once};
 use glam::DVec2;
-use sg_forme::acque::{Acqua, fiume, specchio};
+use sg_forme::acque::{Acqua, RUSCELLO, fiume, specchio};
 use sg_grafica::materiali::{CORRENTE, Materiali};
 use std::collections::HashMap;
 
@@ -119,7 +119,7 @@ fn prepara(mag: &Magazzino, r: &RegioneViva) -> Vec<Pronta> {
         .fiumi
         .iter()
         .enumerate()
-        .filter(|(_, f)| tocca(&f.punti))
+        .filter(|(_, f)| f.larghezza >= RUSCELLO && tocca(&f.punti))
     {
         if let Some(p) = f.punti.get(f.punti.len() / 2) {
             gruppi
