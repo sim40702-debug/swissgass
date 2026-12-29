@@ -732,7 +732,7 @@
   },
   {
    "id": "film_salita",
-   "nome": "Sequenza salendo a Orselina",
+   "nome": "Tornante a Orselina, la moto taglia sul prato",
    "x": 786,
    "z": -700,
    "ora": 10,
@@ -1438,9 +1438,109 @@
     ]
    }
   },
-  {"id": "marciapiede_giunto", "nome": "Marciapiedi dove due tronconi di strada si toccano, sul lungolago", "x": 1222, "z": 22, "ora": 16, "meteo": "sereno", "cam": {"assoluto": true, "dx": 4, "dy": 5, "dz": 14, "gx": -6, "gy": -1, "gz": -18}},
-  {"id": "incrocio_ciseri", "nome": "Lungolago e Via Ciseri: marciapiedi che girano l'angolo e base del palazzo", "x": 1204, "z": -30, "ora": 16, "meteo": "sereno", "cam": {"assoluto": true, "dx": 5, "dy": 5, "dz": 16, "gx": -8, "gy": -1, "gz": -8}},
-  {"id": "base_palazzo", "nome": "Base del palazzo sul lungolago", "x": 1200, "z": -45, "ora": 16, "meteo": "sereno", "cam": {"assoluto": true, "dx": 1, "dy": 2.2, "dz": 6, "gx": -14, "gy": 0, "gz": -22}},
-  {"id": "rotonda", "nome": "Rotonda con l'isola erbosa, isole spartitraffico e triangoli di precedenza", "x": -1514.5, "z": 502.5, "ora": 15, "meteo": "sereno", "cam": {"assoluto": true, "dx": -14, "dy": 7, "dz": 24, "gx": -11, "gy": 0, "gz": 0}}
+  {
+   "id": "marciapiede_giunto",
+   "nome": "Marciapiedi dove due tronconi di strada si toccano, sul lungolago",
+   "x": 1222,
+   "z": 22,
+   "ora": 16,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 4,
+    "dy": 5,
+    "dz": 14,
+    "gx": -6,
+    "gy": -1,
+    "gz": -18
+   }
+  },
+  {
+   "id": "incrocio_ciseri",
+   "nome": "Lungolago e Via Ciseri: marciapiedi che girano l'angolo e base del palazzo",
+   "x": 1204,
+   "z": -30,
+   "ora": 16,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 5,
+    "dy": 5,
+    "dz": 16,
+    "gx": -8,
+    "gy": -1,
+    "gz": -8
+   }
+  },
+  {
+   "id": "base_palazzo",
+   "nome": "Base del palazzo sul lungolago",
+   "x": 1200,
+   "z": -45,
+   "ora": 16,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": 1,
+    "dy": 2.2,
+    "dz": 6,
+    "gx": -14,
+    "gy": 0,
+    "gz": -22
+   }
+  },
+  {
+   "id": "rotonda",
+   "nome": "Rotonda con l'isola erbosa, isole spartitraffico e triangoli di precedenza",
+   "x": -1514.5,
+   "z": 502.5,
+   "ora": 15,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": -14,
+    "dy": 7,
+    "dz": 24,
+    "gx": -11,
+    "gy": 0,
+    "gz": 0
+   }
+  },
+  {
+   "id": "ombra_fondovalle",
+   "nome": "I monti fanno ombra sul fondovalle, sera",
+   "x": 437,
+   "z": 253,
+   "ora": 18.3,
+   "meteo": "sereno",
+   "cam": {
+    "assoluto": true,
+    "dx": -300,
+    "dy": 160,
+    "dz": 200,
+    "gx": 300,
+    "gy": -160,
+    "gz": 1500
+   }
+  },
+  {
+   "id": "film_continuo",
+   "nome": "Video continuo su strada: lungolago verso la città",
+   "x": 1247,
+   "z": 70,
+   "ora": 16,
+   "meteo": "sereno",
+   "moto": {
+    "kmh": 60,
+    "secondi": 1.2,
+    "vista": "dietro",
+    "film": 60,
+    "ogni": 2,
+    "verso": [
+     1200,
+     -131
+    ]
+   }
+  }
  ]
 }
