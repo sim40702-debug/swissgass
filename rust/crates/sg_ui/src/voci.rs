@@ -35,6 +35,7 @@ pub enum Voce {
     MappaRuota,
     MappaZoom,
     Scritte,
+    MenoMovimento,
     Focale,
     Inclinazione,
     FuocoDaSolo,
@@ -132,6 +133,7 @@ impl Voce {
             Self::MappaRuota => "La minimappa gira con te",
             Self::MappaZoom => "Ingrandimento della minimappa",
             Self::Scritte => "Grandezza delle scritte",
+            Self::MenoMovimento => "Meno movimento",
             Self::Focale => "Focale",
             Self::Inclinazione => "Inclinazione",
             Self::FuocoDaSolo => "Fuoco automatico",
@@ -214,6 +216,9 @@ impl Voce {
             Self::Minimappa => "La piccola mappa rotonda in basso a sinistra.",
             Self::MappaRuota => "Spento, il nord resta sempre in alto.",
             Self::MappaZoom => "Verso destra si vede più da vicino.",
+            Self::MenoMovimento => {
+                "Per chi soffre il mal di mare: niente vibrazione, effetto velocità, sfocatura e pannelli che scivolano."
+            }
             Self::Scritte => "Ingrandisce tutte le scritte e gli strumenti.",
             Self::Focale => {
                 "Numeri piccoli: vista larga. Numeri grandi: avvicina e schiaccia le distanze."
@@ -259,7 +264,8 @@ impl Voce {
             | Self::Minimappa
             | Self::MappaRuota
             | Self::FuocoDaSolo
-            | Self::Doppia => Tipo::Interruttore,
+            | Self::Doppia
+            | Self::MenoMovimento => Tipo::Interruttore,
         }
     }
 
@@ -310,6 +316,7 @@ impl Voce {
             Self::MappaRuota => da_uno(h.mappa_ruota),
             Self::MappaZoom => f32::from(h.mappa_zoom),
             Self::Scritte => h.scritte,
+            Self::MenoMovimento => da_uno(h.meno_movimento),
             Self::Focale => rapporto(i.foto.focale, FOCALI),
             Self::Inclinazione => i.foto.inclinazione,
             Self::FuocoDaSolo => da_uno(i.foto.fuoco_da_solo),
@@ -371,6 +378,7 @@ impl Voce {
             Self::MappaRuota => i.schermata.mappa_ruota = si,
             Self::MappaZoom => i.schermata.mappa_zoom = v as u8,
             Self::Scritte => i.schermata.scritte = v,
+            Self::MenoMovimento => i.schermata.meno_movimento = si,
             Self::Focale => i.foto.focale = tra(v, FOCALI),
             Self::Inclinazione => i.foto.inclinazione = v,
             Self::FuocoDaSolo => i.foto.fuoco_da_solo = si,
@@ -461,6 +469,7 @@ pub fn gruppi(s: crate::stato::Scheda) -> Vec<Gruppo> {
         S::Telecamera => vec![g(
             "Vista",
             &[
+                Voce::MenoMovimento,
                 Voce::CampoBase,
                 Voce::Campo,
                 Voce::Vibrazione,

@@ -593,6 +593,8 @@ pub(crate) fn annuncia(
     let dt = tempo.delta_secs();
     let nome = if !s.su_strada {
         "Fuori strada"
+    } else if s.strada.is_empty() {
+        "Strada senza nome"
     } else {
         s.strada.as_str()
     };
@@ -600,15 +602,18 @@ pub(crate) fn annuncia(
         a.candidata = (nome.into(), 0.0);
     }
     a.candidata.1 += dt;
-    let quanto = if s.su_strada { 0.35 } else { 1.2 };
+    // un pezzetto di strada senza nome tra due vie non è una notizia
+    let quanto = if s.su_strada && !s.strada.is_empty() {
+        0.35
+    } else {
+        1.2
+    };
     if a.candidata.1 > quanto && a.via != nome {
         a.via = nome.into();
         for (mut v, figli) in &mut vie {
-            v.resta = if nome.is_empty() { 0.0 } else { 4.5 };
+            v.resta = 4.5;
             for f in figli {
-                if let Ok(mut t) = testi.get_mut(*f)
-                    && !nome.is_empty()
-                {
+                if let Ok(mut t) = testi.get_mut(*f) {
                     scrivi(&mut t, nome);
                 }
             }

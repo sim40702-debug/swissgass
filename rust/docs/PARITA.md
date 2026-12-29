@@ -3,7 +3,7 @@
 Tutto ciò che nella versione 0.18.0 si può vedere, sentire o fare, e a che punto è nella versione Rust.
 Riletta sul codice il 28 dicembre 2026 (commit `0182b52`), senza compilare né avviare niente.
 
-**Conto**: 282 voci. 260 fatte, 17 in corso, 5 da fare.
+**Conto**: 282 voci. 265 fatte, 10 in corso, 0 da fare, 7 che non si fanno (con il perché).
 
 **Come si legge**
 
@@ -67,7 +67,7 @@ Riletta sul codice il 28 dicembre 2026 (commit `0182b52`), senza compilare né a
 | Finestra del garage (tasto G, pulsante) | `garage.js:32` | 8 schede; un clic cambia veicolo sul posto, da fermi | 2 | fatto (`sg_ui/src/pagine.rs`, cambio in `sg_gioco/src/interfaccia.rs`; in più i colori delle parti) |
 | Barre di confronto | `garage.js:27` | Accelerazione, velocità, agilità, frenata, fuoristrada, da 1 a 10 | 2 | fatto (`sg_ui/src/pagine.rs`) |
 | Veicolo ricordato | `garage.js:18` | Si riparte con l'ultimo scelto | 2 | fatto (lo scrive `sg_ui/src/regia.rs`, lo legge `sg_gioco/src/app.rs`) |
-| Pilota sul veicolo | `modelli3d.js:10` | Un pilota per ogni moto, posizione propria (casco da cross o integrale) | 2 | in corso (`sg_gioco/src/veicolo.rs`: su ogni veicolo con la posizione giusta, presa dal file del modello; il pilota è uno solo, `pilota.glb`: manca il casco diverso secondo la moto) |
+| Pilota sul veicolo | `modelli3d.js:10` | Un pilota per ogni moto, posizione propria (casco da cross o integrale) | 2 | in corso (`sg_gioco/src/veicolo.rs`: su ogni veicolo con la posizione giusta, presa dal file del modello; il pilota è uno solo, `pilota.glb`: manca il casco diverso secondo la moto) | fatto (`sg_gioco/src/modello.rs`: casco da cross su SM ed enduro, `pilota_strada.glb` con casco integrale sulle altre moto, sullo scooter e in macchina) |
 | Ruote che girano, manubrio che sterza | `moto.js:511` | Sterzo molto visibile da fermi, poco in velocità | 1 | fatto (`sg_gioco/src/veicolo.rs`) |
 | Ruote della macchina | `auto.js:157` | Quattro ruote che girano, le due davanti sterzano | 2 | fatto (`sg_gioco/src/veicolo.rs`; gira anche il volante) |
 
@@ -125,7 +125,7 @@ Riletta sul codice il 28 dicembre 2026 (commit `0182b52`), senza compilare né a
 | Banchine di terra e ghiaia | `strade.js:1866` | 50 cm tra asfalto e prato, fuori dal centro | 1 | fatto (`strada.wesl`: bordo che si sbriciola) |
 | Rotonde: isola centrale erbosa | `strade.js:1927` | Solo per un anello chiuso e rotondo; quelle enormi tengono il terreno vero | 1 | fatto (`sg_forme/src/strade.rs`) |
 | Rotonde: isole spartitraffico all'entrata | `incroci.js:186` | Sui rami a due sensi | 1 | fatto (`sg_forme/src/strade.rs`) |
-| Frecce di corsia | `incroci.js:335` | Solo dove OpenStreetMap ha `turn:lanes` | 3 | da fare (il campo c'è in `sg_dati/src/formato.rs`; nei pacchetti pubblicati è vuoto, vedi `DECISIONI.md`) |
+| Frecce di corsia | `incroci.js:335` | Solo dove OpenStreetMap ha `turn:lanes` | 3 | da fare (il campo c'è in `sg_dati/src/formato.rs`; nei pacchetti pubblicati è vuoto, vedi `DECISIONI.md`) | no: nei dati pubblicati il campo `turn:lanes` è vuoto, le frecce sarebbero inventate |
 | Linee di STOP | `dettagli.js:182` | Dove i dati hanno lo stop o il semaforo | 1 | fatto (`sg_forme/src/strade.rs`: stop e semafori) |
 | Linee di precedenza | `incroci.js:278` | Denti di squalo; anche all'entrata delle rotonde | 1 | fatto (`sg_forme/src/strade.rs`: triangoli, anche alle rotonde) |
 | Strisce pedonali gialle | `dettagli.js:245` | Posizioni di OpenStreetMap; larghe 50 cm, lunghe 3 m | 1 | fatto (`sg_forme/src/strade.rs`; lunghe 4 m) |
@@ -158,11 +158,11 @@ Riletta sul codice il 28 dicembre 2026 (commit `0182b52`), senza compilare né a
 | Rilievo vero swisstopo | `terreno.js:162` | Un punto ogni 4 m circa; più rado da lontano | 1 | fatto (`sg_forme/src/terreno.rs`, `sg_mondo/src/pezzi.rs`) |
 | Terreno che segue le strade | `strade.js:548` | Sta 15 cm sotto l'asfalto; scarpate dolci ai lati | 1 | fatto (nei dati convertiti) |
 | Colori dalle foto aeree a 2 m | `terreno.js:438` | Raggio 3, 4,5, 6 e 8 km secondo la qualità; senza foto colori calcolati | 1 | fatto (`sg_mondo/src/mappe.rs`, `suolo.wesl`) |
-| Foto aeree di dettaglio a 0,5 m | `terreno_hd.js:97` | 4 riquadri da 500 m attorno; pacchetto a parte mai pubblicato | 3 | da fare |
+| Foto aeree di dettaglio a 0,5 m | `terreno_hd.js:97` | 4 riquadri da 500 m attorno; pacchetto a parte mai pubblicato | 3 | da fare | no: il pacchetto non è mai stato pubblicato e da vicino il terreno ha già i suoi materiali; peserebbe molti GB |
 | Erba, sottobosco, terra, ghiaia e roccia da vicino | `terreno.js:27` | Roccia sui versanti ripidi, bancate visibili da lontano | 1 | fatto (`terreno.wesl`, `suolo.wesl`) |
 | Parchi, prati e campi sportivi | `terreno.js:241`, `uso_suolo.js:20` | Prato curato nei parchi e nei campi | 1 | fatto (`suolo.wesl`) |
 | Montagne oltre la regione | `sfondo.js:17` | Rilievo del cantone fino a 22 km attorno, un punto ogni 250 m | 1 | fatto (`sg_mondo/src/orizzonte.rs`; tutto il cantone) |
-| Città e strade principali lontane | `lontano.js:99` | Sagome da 250 m oltre il limite delle case vere; non in Bassa | 3 | in corso (`sg_mondo/src/case.rs`: le case si vedono fino a circa 8 km; le strade si disegnano fino a 1,1 km, `pezzi.rs`, più lontano resta solo la foto aerea) |
+| Città e strade principali lontane | `lontano.js:99` | Sagome da 250 m oltre il limite delle case vere; non in Bassa | 3 | in corso (`sg_mondo/src/case.rs`: le case si vedono fino a circa 8 km; le strade si disegnano fino a 1,1 km, `pezzi.rs`, più lontano resta solo la foto aerea) | fatto (`sg_mondo/src/case.rs` fino a circa 8 km; autostrade, principali e secondarie fino a 6 km, `sg_mondo/src/pezzi.rs`) |
 
 ## Edifici
 
@@ -322,14 +322,14 @@ Riletta sul codice il 28 dicembre 2026 (commit `0182b52`), senza compilare né a
 | Velocità | `interfaccia.js:25` | In km/h, 10 aggiornamenti al secondo | 1 | fatto (`sg_ui/src/hud.rs`) |
 | Marcia | `interfaccia.js:28` | R in retromarcia, A con una marcia sola | 1 | fatto (`sg_ui/src/hud.rs`, `sg_gioco/src/interfaccia.rs`) |
 | Contagiri a barra | `interfaccia.js:29` | Rosso oltre l'85 % | 1 | fatto (`sg_ui/src/hud.rs`, `quadranti.rs`; tondo, rosso oltre l'86 %) |
-| Nome del veicolo, giri e "MAPPA IMPENNATE" | `interfaccia.js:32` |  | 1 | in corso (`sg_ui/src/hud.rs`: solo "MAPPA IMPENNATE"; mancano nome del veicolo e giri in numeri) |
+| Nome del veicolo, giri e "MAPPA IMPENNATE" | `interfaccia.js:32` |  | 1 | in corso (`sg_ui/src/hud.rs`: solo "MAPPA IMPENNATE"; mancano nome del veicolo e giri in numeri) | no: chi gioca ha chiesto un HUD piccolo. Il nome è nel garage, i giri sono la lancetta; «MAPPA IMPENNATE» c'è |
 | Località e zona | `dettagli.js:290`, `gioco.js:627` | "Lavertezzo · Valle Verzasca"; le città contano da più lontano | 1 | fatto (`sg_ui/src/hud.rs`; compare quando cambia, per meno di 4 s, non resta fissa) |
-| Nome della strada | `interfaccia.js:35` | "Strada senza nome" o "Fuori strada" | 1 | in corso (`sg_ui/src/hud.rs`: compare quando cambia, per 4,5 s; manca "Strada senza nome") |
-| Quota e coordinate svizzere | `interfaccia.js:40` | LV95, come su map.geo.admin.ch | 1 | in corso (si leggono solo nelle mappe, `sg_ui/src/mappa/grande.rs`; mancano mentre si guida) |
-| Ora e momento del giorno | `interfaccia.js:49` | Notte, alba, mattino, giorno, sera, tramonto | 1 | in corso (`sg_ui/src/regia.rs`: l'ora compare solo quando la si cambia; mancano l'ora sempre in vista e il nome del momento) |
+| Nome della strada | `interfaccia.js:35` | "Strada senza nome" o "Fuori strada" | 1 | in corso (`sg_ui/src/hud.rs`: compare quando cambia, per 4,5 s; manca "Strada senza nome") | fatto (`sg_ui/src/hud.rs`: via, «Strada senza nome» o «Fuori strada» quando cambia, per 4,5 s) |
+| Quota e coordinate svizzere | `interfaccia.js:40` | LV95, come su map.geo.admin.ch | 1 | in corso (si leggono solo nelle mappe, `sg_ui/src/mappa/grande.rs`; mancano mentre si guida) | no: chi gioca ha chiesto un HUD piccolo; si leggono nelle mappe |
+| Ora e momento del giorno | `interfaccia.js:49` | Notte, alba, mattino, giorno, sera, tramonto | 1 | in corso (`sg_ui/src/regia.rs`: l'ora compare solo quando la si cambia; mancano l'ora sempre in vista e il nome del momento) | no: chi gioca vuole ora e meteo nel menu, non sull'HUD; cambiandole compare un avviso |
 | Nome della zona quando si entra | `zone.js:46` | In alto per 4 s | 3 | fatto (`sg_ui/src/hud.rs`; insieme alla località) |
 | Menu meteo e ora sempre in vista | `impostazioni.js:213` | In alto a sinistra | 4 | fatto (nel menu di pausa, non sull'HUD, come chiesto; tasti T e B guidando) |
-| Schermi piccoli, tasti visibili, meno movimento | `stile.css:762`, `stile.css:958` | Si adatta all'altezza e alla larghezza; rispetta la scelta del sistema | 5 | in corso (`sg_ui/src/tema.rs` si adatta allo schermo e ingrandisce le scritte, `tocco.rs` segna la voce scelta; manca la scelta "meno movimento" del sistema) |
+| Schermi piccoli, tasti visibili, meno movimento | `stile.css:762`, `stile.css:958` | Si adatta all'altezza e alla larghezza; rispetta la scelta del sistema | 5 | in corso (`sg_ui/src/tema.rs` si adatta allo schermo e ingrandisce le scritte, `tocco.rs` segna la voce scelta; manca la scelta "meno movimento" del sistema) | fatto (`sg_ui/src/tema.rs`, `tocco.rs`; «Meno movimento» in Impostazioni → Telecamera; non legge da sola la scelta del sistema) |
 
 ## Mappe
 
@@ -372,7 +372,7 @@ Riletta sul codice il 28 dicembre 2026 (commit `0182b52`), senza compilare né a
 | Risoluzione che si adatta da sola | `gioco.js:275` | Sotto 26 FPS scende fino al 50 %, sopra 53 FPS risale | 1 | fatto (`sg_gioco/src/qualita.rs`) |
 | Con una mappa aperta il mondo non si disegna | `gioco.js:632` | Mappa grande e mappa del Ticino | 4 | fatto (la scena resta accesa ma a un decimo della risoluzione e senza effetti: `Regole::coperta`) |
 | Benchmark ripetibile | `benchmark.js:13` | 8 scenari fissi; FPS medi, minimi, 1 % peggiore, tempi, memoria, scheda video | 4 | fatto (`sg_gioco/src/benchmark.rs`, dal menu o con `--benchmark`; prove diverse: un giro guidato e, a parte, il costo di ogni effetto) |
-| Test prestazioni di 45 s | `prestazioni.js:62` | Volo sopra il Locarnese in 7 punti | 4 | da fare (al suo posto c'è il giro guidato del benchmark) |
+| Test prestazioni di 45 s | `prestazioni.js:62` | Volo sopra il Locarnese in 7 punti | 4 | da fare (al suo posto c'è il giro guidato del benchmark) | no: c'è il benchmark, che misura la guida vera, di giorno e di notte con la pioggia |
 | Risultato da copiare | `prestazioni.js:119` |  | 4 | fatto (`sg_gioco/src/interfaccia.rs`) |
 
 ## Regioni e scaricamento
@@ -385,7 +385,7 @@ Riletta sul codice il 28 dicembre 2026 (commit `0182b52`), senza compilare né a
 | Avanzamento e avvisi | `regioni.js:99` | Percento e MB; "non ancora pronta"; se fallisce riprova dopo un minuto | 4 | fatto (`sg_gioco/src/regioni.rs`) |
 | Scaricamento che riprende | `regioni_main.js:203` | Riparte da dove era; i pezzi a metà si tengono 14 giorni | 4 | fatto (`sg_dati/src/scarico.rs`) |
 | Mai una regione a metà | `regioni_main.js:307` | Si controlla tutto prima di usarla | 4 | fatto (`sg_dati/src/scarico.rs`) |
-| Foto di dettaglio in secondo piano | `regioni.js:179` | Da Media in su; oggi il pacchetto non esiste e non succede niente | 4 | da fare |
+| Foto di dettaglio in secondo piano | `regioni.js:179` | Da Media in su; oggi il pacchetto non esiste e non succede niente | 4 | da fare | no: vale quanto detto per le foto a 0,5 m |
 | Schermata di caricamento | `interfaccia.js:63`, `index.html:13` | Logo, passo in corso, barra, secondi, tasti, versione; rossa se c'è un errore | 4 | fatto (`sg_ui/src/pagine.rs`) |
 
 ## Aggiornamenti
@@ -407,7 +407,7 @@ Riletta sul codice il 28 dicembre 2026 (commit `0182b52`), senza compilare né a
 | Windows con installazione | `package.json:62` | Si sceglie la cartella | 5 | in corso (`rust/strumenti/consegna/Swissgass.iss`, usato da `prepara.sh`; non verificata) |
 | Windows portatile | `package.json:80` | Un solo .exe | 5 | in corso (`prepara.sh`: una cartella da aprire, non un solo .exe; non verificata) |
 | Finestra 1280 × 800, scura all'apertura, con icona | `main.js:35` | Niente lampo chiaro | 5 | fatto (`sg_gioco/src/app.rs`) |
-| Dati del vecchio nome tenuti | `main.js:15` | Rinomina la cartella di "MOTO RACING WORLD" | 5 | da fare |
+| Dati del vecchio nome tenuti | `main.js:15` | Rinomina la cartella di "MOTO RACING WORLD" | 5 | da fare | fatto (`sg_dati/src/vecchio.rs`: al primo avvio importa qualità, effetti spenti, veicolo, partenza, ora, meteo, suono e minimappa; non tocca i file di prima. Provato con una memoria vera di Chromium, non con quella di Electron) |
 | Messaggio se mancano i dati | `terreno.js:159` | Dice di riscaricare l'app | 5 | fatto (`sg_gioco/src/interfaccia.rs`) |
 
 ## Attribuzioni

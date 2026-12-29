@@ -622,7 +622,8 @@ impl Carta for Cantone {
             .min_by(|a, b| a.1.total_cmp(&b.1))
             .filter(|s| s.1 < 250.0);
         if let Some((s, _)) = strada {
-            righe.push(format!("Strada: {}", s.nome));
+            // più numeri insieme nei dati: "2;13"
+            righe.push(format!("Strada: {}", s.nome.replace(';', ", ")));
         }
         if let Some(q) = self.quota(x, z) {
             righe.push(format!("Quota: {q:.0} m"));

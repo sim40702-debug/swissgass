@@ -81,6 +81,20 @@ const ORDINE_PARTI: [&str; 11] = [
     "cinture",
 ];
 
+/// Il pilota per un veicolo: casco da cross su motard ed enduro, integrale sulle altre moto e in macchina.
+pub fn pilota(id: IdVeicolo) -> String {
+    let cross = matches!(
+        id,
+        IdVeicolo::Sm450 | IdVeicolo::Sm690 | IdVeicolo::Enduro450
+    );
+    let strada = "moto/pilota_strada.glb";
+    if !cross && crate::percorsi::risorse().join(strada).is_file() {
+        strada.into()
+    } else {
+        "moto/pilota.glb".into()
+    }
+}
+
 impl Misure {
     /// Parti che si possono colorare, in ordine.
     pub fn parti(&self) -> Vec<String> {

@@ -345,6 +345,10 @@ pub struct Avvisi {
 }
 
 impl Avvisi {
+    /// L'ultimo avviso ancora da mostrare o in vista.
+    pub fn ultimo(&self) -> Option<&str> {
+        self.coda.last().map(|a| a.0.as_str())
+    }
     pub fn di(&mut self, testo: impl Into<String>) {
         let t = testo.into();
         // lo stesso avviso non si ripete: si allunga

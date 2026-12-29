@@ -25,6 +25,8 @@ pub enum Genere {
     /// Terreno lontano a riquadri di 2 km (4 x 4 tasselli): l'id è quello del riquadro, in unità di 2 km.
     TerrenoLontano,
     Strade,
+    /// Le strade principali viste da lontano: un nastro senza righe né marciapiedi.
+    StradeLontane,
 }
 
 /// Fin dove arriva ogni livello del terreno (m) e con quale passo.
@@ -35,6 +37,8 @@ const RIQUADRO: i32 = 4;
 #[derive(Resource, Clone, Debug)]
 pub struct Raggi {
     pub strade: f64,
+    /// Fin dove si vedono le strade principali (0 = come le altre).
+    pub strade_lontane: f64,
     /// Lavori contemporanei in secondo piano.
     pub lavori: usize,
     /// Pezzi finiti da mettere nel mondo a ogni fotogramma.
@@ -45,6 +49,7 @@ impl Default for Raggi {
     fn default() -> Self {
         Self {
             strade: 1100.0,
+            strade_lontane: 6000.0,
             lavori: 3,
             per_fotogramma: 4,
         }
@@ -267,6 +272,87 @@ fn costruisci_strade(mag: &Magazzino, id: IdTassello) -> Fatto {
     fatto
 }
 
+/// Solo le strade che da lontano si vedono davvero: autostrade, semiautostrade, principali e secondarie, all'aperto.
+fn costruisci_strade_lontane(mag: &Magazzino, id: IdTassello) -> Fatto {
+    use sg_dati::formato::TipoStrada as T;
+    let (ax, az) = id.angolo();
+    let mut fatto = Fatto {
+        pezzi: Vec::new(),
+        angolo: DVec3::new(ax, 0.0, az),
+        marciapiedi: Vec::new(),
+        lampioni: Vec::new(),
+    };
+    let Some(reg) = mag.regione_di(id) else {
+        return fatto;
+    };
+    let maglie = mag.larga();
+    let mut f = Forma::default();
+    let tratti = reg
+        .rete
+        .per_tassello
+        .get(&id)
+        .map_or(&[][..], Vec::as_slice);
+    for &(s, i) in tratti {
+        let strada = &reg.regione.strade[s as usize];
+        let grande = matches!(
+            strada.tipo,
+            T::Autostrada | T::Semiautostrada | T::Principale | T::Secondaria
+        );
+        if !grande || strada.galleria || strada.riempimento {
+            continue;
+        }
+        let (a, b) = reg.rete.segmento(s, i);
+        // il terreno lontano è a maglia larga: il nastro gli sta sopra, mai dentro
+        let sopra = |p: DVec3| {
+            let t = f64::from(maglie.quota(p.x, p.z));
+            DVec3::new(p.x - ax, p.y.max(t) + 1.2, p.z - az).as_vec3()
+        };
+        nastro(
+            &mut f,
+            sopra(a),
+            sopra(b),
+            (strada.larghezza * 0.5).max(3.5),
+        );
+    }
+    if !f.vuota() {
+        fatto.pezzi.push(Pezzo {
+            forma: a_mesh(f),
+            tinta: Tinta::Strada,
+            tag: 0,
+            ombra: false,
+        });
+    }
+    fatto
+}
+
+/// Un pezzo di nastro largo due volte `mezza`, con gli attributi che si aspetta il materiale delle strade.
+fn nastro(f: &mut Forma, a: Vec3, b: Vec3, mezza: f32) {
+    let v = Vec3::new(b.x - a.x, 0.0, b.z - a.z);
+    let l = v.length();
+    if l < 0.05 {
+        return;
+    }
+    // verso destra: così il davanti dei triangoli guarda in su
+    let lato = Vec3::new(-v.z, 0.0, v.x) / l * mezza;
+    let base = f.posizioni.len() as u32;
+    // un poco più lungo: tra un pezzo e l'altro non resta la fessura
+    let oltre = (b - a) / l * (mezza * 0.35);
+    for (p, s, lungo) in [
+        (a - oltre, -1.0, 0.0),
+        (a - oltre, 1.0, 0.0),
+        (b + oltre, -1.0, l),
+        (b + oltre, 1.0, l),
+    ] {
+        f.posizioni.push((p + lato * s).to_array());
+        f.normali.push([0.0, 1.0, 0.0]);
+        f.uv.push([s * mezza, lungo]);
+        // come i raccordi: asfalto pieno, senza righe né bordo che si sbriciola
+        f.uv1.push([50.0, 0.0]);
+        f.colori.push([0.0, 0.0, 0.0, 1.0]);
+    }
+    f.indici.extend([0, 1, 2, 1, 3, 2].map(|k| base + k));
+}
+
 /// I soli piani dei marciapiedi di un tassello, per le prove senza disegno.
 pub fn marciapiedi_di(mag: &Magazzino, id: IdTassello) -> Vec<[DVec3; 3]> {
     costruisci_strade(mag, id).marciapiedi
@@ -277,6 +363,7 @@ fn costruisci(mag: &Magazzino, genere: Genere, id: IdTassello, livello: u8) -> F
         Genere::Terreno => costruisci_terreno(mag, id, livello),
         Genere::TerrenoLontano => costruisci_lontano(mag, id),
         Genere::Strade => costruisci_strade(mag, id),
+        Genere::StradeLontane => costruisci_strade_lontane(mag, id),
     }
 }
 
@@ -323,8 +410,9 @@ fn elenca(
 ) -> Vec<Voglia> {
     let mut v = Vec::new();
     let massimo = LIVELLI_TERRENO[2].0 + 260.0;
+    let largo = massimo.max(raggi.strade_lontane);
     let centro = IdTassello::che_contiene(o.x, o.z);
-    let n = (massimo / LATO_TASSELLO).ceil() as i32;
+    let n = (largo / LATO_TASSELLO).ceil() as i32;
     for dz in -n..=n {
         for dx in -n..=n {
             let id = IdTassello::new(centro.ix + dx, centro.iz + dz);
@@ -361,6 +449,14 @@ fn elenca(
             } else {
                 0.0
             };
+            if d >= raggi.strade + m && d < raggi.strade_lontane {
+                v.push(Voglia {
+                    genere: Genere::StradeLontane,
+                    id,
+                    livello: 0,
+                    urgenza: 1500.0 + d,
+                });
+            }
             if d < raggi.strade + m {
                 v.push(Voglia {
                     genere: Genere::Strade,
@@ -486,7 +582,9 @@ pub(crate) fn aggiorna(
         match mondo.posti.get(&(v.genere, v.id)) {
             Some(p) if p.lavoro.is_some() => {}
             Some(p) if p.livello == v.livello && !p.entita.is_empty() => {}
-            Some(p) if p.livello == v.livello && v.genere == Genere::Strade => {}
+            Some(p)
+                if p.livello == v.livello
+                    && matches!(v.genere, Genere::Strade | Genere::StradeLontane) => {}
             _ => da_fare.push(v),
         }
     }
@@ -588,5 +686,53 @@ impl Plugin for PezziPlugin {
                     .after(crate::regioni::SeguiRegioni)
                     .before(SeguiOcchio),
             );
+    }
+}
+
+#[cfg(test)]
+mod prove {
+    use super::*;
+    use std::path::Path;
+
+    #[test]
+    fn il_nastro_guarda_in_su() {
+        let mut f = Forma::default();
+        for b in [Vec3::X, Vec3::NEG_X, Vec3::Z, Vec3::new(-1.0, 0.4, 2.0)] {
+            nastro(&mut f, Vec3::ZERO, b * 30.0, 4.0);
+        }
+        for t in f.indici.as_chunks::<3>().0 {
+            let [a, b, c] = t.map(|i| Vec3::from(f.posizioni[i as usize]));
+            assert!((b - a).cross(c - a).y > 0.0);
+        }
+        nastro(&mut f, Vec3::ZERO, Vec3::ZERO, 4.0);
+        assert_eq!(f.posizioni.len(), 16, "un pezzo lungo zero non si disegna");
+    }
+
+    /// Con i dati veri, se ci sono: attorno a Locarno le strade lontane sono poche e leggere.
+    #[test]
+    fn strade_lontane_leggere() {
+        let dati = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dati");
+        let (mag, _) = Magazzino::apri(&dati);
+        if mag.vuoto() {
+            return;
+        }
+        mag.prepara(804.0, -18.0);
+        let c = IdTassello::che_contiene(804.0, -18.0);
+        let (mut pezzi, mut vertici) = (0, 0);
+        for iz in -12..=12 {
+            for ix in -12..=12 {
+                let id = IdTassello::new(c.ix + ix, c.iz + iz);
+                if !mag.viva(id) {
+                    continue;
+                }
+                for p in costruisci_strade_lontane(&mag, id).pezzi {
+                    pezzi += 1;
+                    vertici += p.forma.count_vertices();
+                }
+            }
+        }
+        println!("strade lontane: {pezzi} pezzi, {vertici} vertici");
+        assert!((20..300).contains(&pezzi), "{pezzi}");
+        assert!(vertici < 150_000, "{vertici}");
     }
 }

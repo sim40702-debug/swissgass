@@ -592,6 +592,12 @@ mod prove {
 
     impl Prova {
         fn nuova() -> Self {
+            Self::con(|_| {})
+        }
+        fn con(prepara: impl FnOnce(&mut App)) -> Self {
+            Self::grande(UVec2::new(1920, 1080), prepara)
+        }
+        fn grande(misura: UVec2, prepara: impl FnOnce(&mut App)) -> Self {
             let mut app = App::new();
             app.add_plugins(crate::app::base(None).set(RenderPlugin {
                 render_creation: RenderCreation::Automatic(Box::new(WgpuSettings {
@@ -621,14 +627,15 @@ mod prove {
                 .world_mut()
                 .resource_mut::<Assets<Image>>()
                 .add(Image::new_target_texture(
-                    1920,
-                    1080,
+                    misura.x,
+                    misura.y,
                     TextureFormat::Rgba8UnormSrgb,
                     None,
                 ));
             app.world_mut()
                 .spawn((Camera2d, IsDefaultUiCamera, RenderTarget::Image(i.into())));
             let pad = app.world_mut().spawn(Gamepad::default()).id();
+            prepara(&mut app);
             app.finish();
             app.cleanup();
             let mut p = Self { app, pad };
@@ -774,6 +781,413 @@ mod prove {
             p.preme(if ai_dischi { B::DPadRight } else { B::DPadDown });
         }
         assert_eq!(p.scelte().garage.len(), 1, "{:?}", p.scelte().garage);
+    }
+
+    /// Un sito di dati finto su questo computer: il manifesto e una regione, intera o rovinata per strada.
+    fn sito_finto(manifesto: String, dati: Vec<u8>) -> String {
+        use std::io::{BufRead, BufReader, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", l.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for c in l.incoming() {
+                let mut c = c.unwrap();
+                let righe: Vec<String> = BufReader::new(c.try_clone().unwrap())
+                    .lines()
+                    .map_while(Result::ok)
+                    .take_while(|r| !r.is_empty())
+                    .collect();
+                let corpo = if righe[0].contains("manifesto.json") {
+                    manifesto.as_bytes()
+                } else {
+                    &dati
+                };
+                let n = corpo.len();
+                let _ = write!(
+                    c,
+                    "HTTP/1.1 200 OK\r\nContent-Length: {n}\r\nConnection: close\r\n\r\n"
+                );
+                let _ = c.write_all(corpo);
+            }
+        });
+        base
+    }
+
+    /// La mappa del Ticino aperta su Bellinzona, che non è su questo computer.
+    fn a_bellinzona(nome: &str, sito: Option<bool>, liberi: u64) -> (Prova, std::path::PathBuf) {
+        use sg_dati::scarico::{Manifesto, Opzioni};
+        let c = std::env::temp_dir().join(format!("sg_gioco_{nome}_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&c);
+        std::fs::create_dir_all(c.join("su")).unwrap();
+        let f = c.join("R_2712_1106.sgr");
+        let t = (
+            sg_dati::coord::IdTassello::new(0, 0),
+            true,
+            Default::default(),
+        );
+        sg_dati::pacchetto::scrivi(&f, &Default::default(), &[t]).unwrap();
+        let mut dati = std::fs::read(&f).unwrap();
+        let m = Manifesto {
+            file: vec![Manifesto::voce_di(&f).unwrap()],
+        };
+        let sito = match sito {
+            // nessuno risponde a questo indirizzo
+            None => "http://127.0.0.1:1".into(),
+            Some(buono) => {
+                if !buono {
+                    let n = dati.len() / 2;
+                    dati[n] ^= 0x55;
+                }
+                sito_finto(serde_json::to_string(&m).unwrap(), dati)
+            }
+        };
+        let fonte = crate::regioni::Fonte {
+            sito,
+            cartella: c.join("giu"),
+            opzioni: Opzioni {
+                attesa: std::time::Duration::from_millis(1),
+                tentativi: 2,
+                liberi: if liberi == 0 {
+                    |_| Some(0)
+                } else {
+                    |_| Some(u64::MAX)
+                },
+                ..Default::default()
+            },
+        };
+        let mut p = Prova::con(|app| {
+            app.insert_resource(Magazzino::apri(&c.join("su")).0)
+                .insert_resource(sg_ui::mappa::CartellaRisorse(percorsi::risorse()))
+                .insert_resource(fonte)
+                .add_plugins(crate::regioni::RegioniPlugin);
+        });
+        p.aspetta("le mappe", |p| {
+            p.app.world().resource::<Carte>().cantone.is_some()
+        });
+        p.app
+            .world_mut()
+            .resource_mut::<Schermo>()
+            .apri(Pagina::Cantone);
+        p.gira(3);
+        let punto = {
+            use sg_ui::mappa::grande::Carta;
+            let k = p.app.world().resource::<Carte>().cantone.clone().unwrap();
+            k.punto(18_121.0, -2852.0, "")
+        };
+        let mut s = p.app.world_mut().resource_mut::<StatoMappa>();
+        s.scelto = Some(([18_121.0, -2852.0], punto));
+        s.prova_cerca("");
+        (p, c)
+    }
+
+    impl Prova {
+        fn aspetta(&mut self, cosa: &str, si: impl Fn(&Self) -> bool) {
+            for _ in 0..3000 {
+                self.gira(1);
+                if si(self) {
+                    return;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            panic!("aspettato troppo: {cosa}");
+        }
+        fn si_legge(&mut self, t: &str) -> bool {
+            let mut q = self.app.world_mut().query::<&Text>();
+            q.iter(self.app.world()).any(|x| x.0.contains(t))
+        }
+        fn aspetta_scritta(&mut self, t: &str) {
+            for _ in 0..3000 {
+                self.gira(1);
+                if self.si_legge(t) {
+                    return;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            panic!("non si legge «{t}»");
+        }
+        /// Il gioco va avanti: si torna a guidare e il menu si apre ancora.
+        fn continua(&mut self) {
+            self.preme(B::Start);
+            assert_eq!(self.pagina(), Pagina::Guida);
+            self.preme(B::Start);
+            assert_eq!(self.pagina(), Pagina::Menu);
+        }
+        fn scarica_regione(&mut self) {
+            self.aspetta_scritta("si può scaricare");
+            self.app
+                .world_mut()
+                .write_message(Richiesta::ScaricaRegione("R_2712_1106".into()));
+        }
+    }
+
+    /// Ogni scritta che si vede: testo, rettangolo, e se sta in un elenco che scorre (lì sotto può uscire).
+    fn scritte(w: &mut World) -> Vec<(String, Rect, Option<Rect>)> {
+        let mut q = w.query::<(
+            Entity,
+            &Text,
+            &ComputedNode,
+            &bevy::ui::UiGlobalTransform,
+            &InheritedVisibility,
+        )>();
+        let mut v = Vec::new();
+        for (e, t, n, g, vis) in q.iter(w) {
+            if !vis.get() || t.0.trim().is_empty() || n.size().min_element() < 1.0 {
+                continue;
+            }
+            let r = Rect::from_center_size(g.translation, n.size());
+            let mut taglio = None;
+            let mut su = e;
+            while let Some(p) = w.get::<ChildOf>(su) {
+                su = p.parent();
+                if let (Some(nodo), Some(n), Some(g)) = (
+                    w.get::<Node>(su),
+                    w.get::<ComputedNode>(su),
+                    w.get::<bevy::ui::UiGlobalTransform>(su),
+                ) && (nodo.overflow.x != OverflowAxis::Visible
+                    || nodo.overflow.y != OverflowAxis::Visible)
+                {
+                    taglio = Some(Rect::from_center_size(g.translation, n.size()));
+                    break;
+                }
+            }
+            v.push((t.0.clone(), r, taglio));
+        }
+        v
+    }
+
+    /// Scritte fuori dallo schermo, tagliate di lato o una sopra l'altra.
+    fn difetti(w: &mut World, misura: UVec2) -> Vec<String> {
+        let schermo = Rect::from_corners(Vec2::ZERO, misura.as_vec2()).inflate(1.0);
+        let v = scritte(w);
+        let mut d = Vec::new();
+        let mut dentro = Vec::new();
+        for (t, r, taglio) in &v {
+            let limite = match taglio {
+                // in un elenco conta solo la larghezza; quello che è scorso via non si guarda
+                Some(c) => {
+                    if r.max.y > c.max.y + 1.0 || r.min.y < c.min.y - 1.0 {
+                        continue;
+                    }
+                    c.inflate(1.0)
+                }
+                None => schermo,
+            };
+            if !limite.contains(r.min) || !limite.contains(r.max) {
+                d.push(format!("«{t}» esce: {r:?} da {limite:?}"));
+            }
+            dentro.push((t, r));
+        }
+        for (k, (a, ra)) in dentro.iter().enumerate() {
+            for (b, rb) in &dentro[k + 1..] {
+                let i = ra.intersect(**rb);
+                // «km/h» sta apposta nello spazio vuoto sotto le cifre della velocità
+                let voluto = *b == "km/h" || *a == "km/h";
+                if !voluto && i.width() > 3.0 && i.height() > 3.0 {
+                    d.push(format!("«{a}» sopra «{b}»"));
+                }
+            }
+        }
+        d
+    }
+
+    #[test]
+    fn nessuna_scritta_tagliata_o_sovrapposta() {
+        let mut tutti = Vec::new();
+        for (x, y) in [(1280, 720), (1920, 1080), (2560, 1440), (3840, 2160)] {
+            for scritte_grandi in [0.0, 1.0] {
+                let misura = UVec2::new(x, y);
+                let mut p = Prova::grande(misura, |app| {
+                    app.insert_resource(Risultato {
+                        testo: String::new(),
+                        file: "/home/chi_gioca/.config/Swissgass/benchmark_percorso_1767000000.txt"
+                            .into(),
+                        righe: (0..9)
+                            .map(|n| sg_ui::RigaEsito {
+                                nome: format!("Locarno sotto la pioggia di notte {n}"),
+                                fps: 112.4,
+                                media_ms: 8.9,
+                                p99_ms: 21.4,
+                                blocchi: 3,
+                            })
+                            .collect(),
+                    });
+                });
+                p.app
+                    .world_mut()
+                    .resource_mut::<Scelte>()
+                    .0
+                    .schermata
+                    .scritte = scritte_grandi;
+                let mut pagine = vec![
+                    Pagina::Guida,
+                    Pagina::Caricamento,
+                    Pagina::Menu,
+                    Pagina::Garage,
+                    Pagina::Foto,
+                    Pagina::Comandi,
+                    Pagina::Attribuzioni,
+                    Pagina::Aggiornamenti,
+                    Pagina::Esito,
+                    Pagina::Mappa,
+                    Pagina::Cantone,
+                ];
+                pagine.extend(Scheda::TUTTE.map(Pagina::Impostazioni));
+                for pagina in pagine {
+                    p.app.world_mut().resource_mut::<Schermo>().apri(pagina);
+                    p.gira(12);
+                    for d in difetti(p.app.world_mut(), misura) {
+                        tutti.push(format!("{x}x{y} scritte +{scritte_grandi} {pagina:?}: {d}"));
+                    }
+                }
+            }
+        }
+        assert!(
+            tutti.is_empty(),
+            "{} difetti:\n{}",
+            tutti.len(),
+            tutti.join("\n")
+        );
+    }
+
+    /// Tutte le voci premibili di ogni pagina si raggiungono con le frecce o la croce del gamepad.
+    #[test]
+    fn ogni_voce_si_raggiunge() {
+        use sg_ui::tocco::Premibile;
+        let mut p = Prova::grande(UVec2::new(1280, 720), |_| {});
+        let mut pagine = vec![
+            Pagina::Menu,
+            Pagina::Garage,
+            Pagina::Foto,
+            Pagina::Comandi,
+            Pagina::Attribuzioni,
+            Pagina::Aggiornamenti,
+            Pagina::Esito,
+            Pagina::Mappa,
+            Pagina::Cantone,
+        ];
+        pagine.extend(Scheda::TUTTE.map(Pagina::Impostazioni));
+        let mut mancano = Vec::new();
+        for pagina in pagine {
+            p.app.world_mut().resource_mut::<Schermo>().apri(pagina);
+            p.gira(6);
+            let voci: Vec<Entity> = {
+                let w = p.app.world_mut();
+                let mut q = w.query::<(Entity, &Premibile, &InheritedVisibility)>();
+                q.iter(w)
+                    .filter(|v| v.1.attivo && v.1.con_le_frecce && v.2.get())
+                    .map(|v| v.0)
+                    .collect()
+            };
+            // si visita tutto quello che si può raggiungere, una mossa alla volta
+            let mut visti = std::collections::HashSet::new();
+            p.preme(B::DPadDown);
+            let mut da_fare: Vec<Entity> =
+                p.app.world().resource::<Fuoco>().chi.into_iter().collect();
+            while let Some(e) = da_fare.pop() {
+                if !visti.insert(e) {
+                    continue;
+                }
+                let cursore = p.app.world().get::<sg_ui::elementi::Cursore>(e).is_some();
+                for b in [B::DPadDown, B::DPadUp, B::DPadLeft, B::DPadRight] {
+                    if cursore && matches!(b, B::DPadLeft | B::DPadRight) {
+                        continue;
+                    }
+                    {
+                        let mut f = p.app.world_mut().resource_mut::<Fuoco>();
+                        f.chi = Some(e);
+                        f.tastiera = true;
+                    }
+                    p.gira(1);
+                    p.preme(b);
+                    da_fare.extend(p.app.world().resource::<Fuoco>().chi);
+                }
+            }
+            for v in voci.iter().filter(|v| !visti.contains(*v)) {
+                let c = p.app.world().get::<sg_ui::elementi::Comando>(*v);
+                mancano.push(format!("{pagina:?}: {c:?}"));
+            }
+        }
+        assert!(
+            mancano.is_empty(),
+            "non si raggiungono:\n{}",
+            mancano.join("\n")
+        );
+    }
+
+    #[test]
+    fn senza_internet_lo_dice_e_continua() {
+        let (mut p, c) = a_bellinzona("rete", None, 1);
+        p.aspetta_scritta("Non riesco a collegarmi a internet");
+        p.continua();
+        std::fs::remove_dir_all(c).unwrap();
+    }
+
+    #[test]
+    fn disco_pieno_lo_dice_e_continua() {
+        let (mut p, c) = a_bellinzona("pieno", Some(true), 0);
+        p.scarica_regione();
+        p.aspetta_scritta("Sul disco non c'è abbastanza posto");
+        assert!(p.si_legge("Riprova"));
+        p.continua();
+        std::fs::remove_dir_all(c).unwrap();
+    }
+
+    #[test]
+    fn file_rovinato_lo_dice_e_continua() {
+        let (mut p, c) = a_bellinzona("rovinato", Some(false), 1);
+        p.scarica_regione();
+        p.aspetta_scritta("è arrivato rovinato e l'ho buttato");
+        assert!(p.app.world().resource::<Magazzino>().vuoto(), "non si usa");
+        assert_eq!(
+            std::fs::read_dir(c.join("giu")).unwrap().count(),
+            0,
+            "non resta"
+        );
+        p.continua();
+        std::fs::remove_dir_all(c).unwrap();
+    }
+
+    #[test]
+    fn una_regione_buona_arriva() {
+        let (mut p, c) = a_bellinzona("buona", Some(true), 1);
+        p.scarica_regione();
+        p.aspetta("la regione", |p| {
+            !p.app.world().resource::<Magazzino>().vuoto()
+        });
+        assert!(c.join("giu/R_2712_1106.sgr").is_file());
+        std::fs::remove_dir_all(c).unwrap();
+    }
+
+    #[test]
+    fn dati_installati_rovinati_all_avvio() {
+        use sg_ui::elementi::Comando as C;
+        let c = std::env::temp_dir().join(format!("sg_avvio_{}", std::process::id()));
+        std::fs::create_dir_all(&c).unwrap();
+        let t = (
+            sg_dati::coord::IdTassello::new(0, 0),
+            true,
+            Default::default(),
+        );
+        sg_dati::pacchetto::scrivi(&c.join("buona.sgr"), &Default::default(), &[t]).unwrap();
+        let d = std::fs::read(c.join("buona.sgr")).unwrap();
+        std::fs::write(c.join("rotta.sgr"), &d[..d.len() / 2]).unwrap();
+        let (mag, errori) = Magazzino::apri(&c);
+        let rotti = errori.iter().filter_map(|e| e.file()).collect();
+        let mut p = Prova::con(|app| {
+            app.insert_resource(mag)
+                .insert_resource(crate::interfaccia::DatiRovinati(rotti))
+                .insert_resource(crate::interfaccia::schermo_iniziale())
+                .add_systems(Startup, crate::interfaccia::dati_rovinati);
+        });
+        assert_eq!(p.pagina(), Pagina::Caricamento);
+        p.aspetta_scritta("rovinata o manca (rotta.sgr");
+        // «Esci» e, accanto, «Vai avanti lo stesso»
+        for b in [B::DPadDown, B::DPadRight] {
+            p.preme(b);
+        }
+        assert!(p.fuoco_su(|c| *c == C::Continua));
+        p.preme(B::South);
+        assert_eq!(p.pagina(), Pagina::Guida, "si può andare avanti lo stesso");
+        std::fs::remove_dir_all(c).unwrap();
     }
 
     #[test]

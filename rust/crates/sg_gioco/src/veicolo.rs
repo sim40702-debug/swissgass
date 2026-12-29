@@ -97,7 +97,7 @@ fn carica(
             .id()
     };
     let moto = metti(format!("{}.glb", modello::file(id)));
-    let pilota = metti("moto/pilota.glb".to_string());
+    let pilota = metti(modello::pilota(id));
     commands.entity(moto).insert(CorpoMoto);
     commands.entity(pilota).insert(CorpoPilota);
     *parti = Parti {
