@@ -173,6 +173,8 @@ pub fn forma(lampioni: &[Lampione], id: IdTassello, f: &mut Forma) {
                     p + Vec3::Y * (alto - 0.5 + 0.5 * a.sin()) + v * (0.75 * (1.0 - a.cos())),
                 );
             }
+            // l'ultimo tratto entra nella testa: se si fermasse prima si vedrebbe il cielo in mezzo
+            curva.push(p + Vec3::Y * alto + v * 1.0);
             f.tubo(&curva, 0.04, 8, &zinco);
             // testa a LED: sottile, con la lente sotto
             let t = c + v * 0.0;

@@ -78,7 +78,7 @@ jobs:
           path: |
             rust/dati
             rust/risorse/materiali*.sgm
-          key: mondo-${{ hashFiles('rust/crates/sg_dati/src/**', 'rust/strumenti/sg_converti/src/**', 'rust/strumenti/estrai/**', 'rust/strumenti/converti_regione.sh', 'rust/strumenti/sg_materiali/**', 'rust/crates/sg_forme/src/strato.rs') }}
+          key: mondo2-${{ hashFiles('rust/crates/sg_dati/src/**', 'rust/strumenti/sg_converti/src/**', 'rust/strumenti/estrai/**', 'rust/strumenti/converti_regione.sh', 'rust/strumenti/sg_materiali/**', 'rust/crates/sg_forme/src/strato.rs') }}
       - uses: actions/setup-node@v4
         if: steps.salvati.outputs.cache-hit != 'true'
         with:
@@ -104,6 +104,7 @@ jobs:
           c=$(dirname "$(find /tmp/cantone -name rilievo.bin | head -1)")
           [ -f "$c/stato.json" ] || gh release download ticino-completo-dati -R "$GITHUB_REPOSITORY" -p stato.json -D "$c"
           cd rust && cargo run --release -p sg_converti -- orizzonte "$c" dati/orizzonte.sgo dati
+          mkdir -p dati/snello && cargo run --release -p sg_converti -- snello dati/R_2696_1106.sgr dati/snello/R_2696_1106.sgr
       - name: Materiali
         if: steps.salvati.outputs.cache-hit != 'true'
         run: |
@@ -117,6 +118,7 @@ jobs:
           path: |
             rust/dati/*.sgr
             rust/dati/*.sgo
+            rust/dati/snello/*.sgr
             rust/risorse/materiali*.sgm
           retention-days: 7
           compression-level: 0

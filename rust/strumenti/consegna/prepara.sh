@@ -10,7 +10,10 @@ versione=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 
 copia_risorse() {   # $1 = cartella che contiene dati/ e risorse/
   mkdir -p "$1/dati" "$1/risorse"
-  cp dati/R_2696_1106.sgr dati/orizzonte.sgo "$1/dati/"
+  # Locarno ridotta (cuore + 1 km): con quella intera l'installatore supera i 170 MB
+  local locarno=dati/snello/R_2696_1106.sgr
+  if [ ! -f "$locarno" ]; then echo "Manca $locarno (sg_converti snello)" >&2; exit 1; fi
+  cp "$locarno" dati/orizzonte.sgo "$1/dati/"
   cp -R risorse/moto risorse/auto risorse/vita risorse/natura.sgn risorse/cantone.json "$1/risorse/"
   # materiali a 512 punti: quelli da 1024 si scaricano a parte
   cp risorse/materiali_base.sgm "$1/risorse/"
@@ -50,3 +53,11 @@ case $nome in
     ;;
 esac
 du -sh "$fuori"/*
+# limiti dell'installatore: 170 MB su Windows, 215 su Mac
+for f in "$fuori"/*Installazione.exe "$fuori"/*.dmg; do
+  [ -f "$f" ] || continue
+  limite=170; [[ "$f" == *.dmg ]] && limite=215
+  mega=$(($(wc -c < "$f") / 1000000))
+  echo "$(basename "$f"): $mega MB (limite $limite)"
+  if [ "$mega" -gt "$limite" ]; then echo "Troppo grande" >&2; exit 1; fi
+done

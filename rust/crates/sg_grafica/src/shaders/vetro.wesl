@@ -323,7 +323,7 @@ fn fragment(in: Passa) -> @location(0) vec4<f32> {
                     c = mix(parete, min(e.c, vec3(1.0)), e.a);
                     luce_ = mix(luce_, 0.75, e.a);
                 }
-                dentro = c * luce_ * (e_giorno * 0.4 + accesa * espo * 1.25);
+                dentro = c * luce_ * (e_giorno * 0.75 + accesa * espo * 1.25);
             }
         }
         // --- tende: ai lati, o velo intero
@@ -386,7 +386,9 @@ fn fragment(in: Passa) -> @location(0) vec4<f32> {
     // lontano le finestre riflesse si fondono con il muro
     let vedo_f = 1.0 - smoothstep(20.0, 70.0, vista);
     let buca = smoothstep(0.62, 0.5, w_f.x) * smoothstep(0.88, 0.76, w_f.y) * vedo_f + 0.2 * (1.0 - vedo_f);
-    let muro_f = mix(vec3(1.0, 0.86, 0.66), vec3(1.0, 0.97, 0.9), fract(c_f * 7.0)) * mix(0.75, 1.15, fract(c_f * 13.0)) * mix(1.0, 0.25, buca);
+    // nel vetro grande dei negozi le finestre riflesse, storte e scure, sembrerebbero macchie: lì restano appena accennate
+    let scuro_f = select(0.25, 0.8, tipo == VETRINA);
+    let muro_f = mix(vec3(1.0, 0.86, 0.66), vec3(1.0, 0.97, 0.9), fract(c_f * 7.0)) * mix(0.75, 1.15, fract(c_f * 13.0)) * mix(1.0, scuro_f, buca);
     let fronte = luce_volta(vec3(-r.x, 0.2, -r.z)) * 0.55 * m.y + amb.luce.rgb * max(dot(normalize(vec3(-r.x, 0.0, -r.z)), amb.luce_dir.xyz), 0.0) * 0.2 * m.w;
     specchio = mix(specchio, fronte * muro_f, coperto * 0.95);
     // doppio vetro: quattro facce riflettono
