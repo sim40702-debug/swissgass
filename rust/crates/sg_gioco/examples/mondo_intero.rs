@@ -18,6 +18,14 @@ use std::time::{Duration, Instant};
 const DA: DVec2 = DVec2::new(5200.0, -900.0);
 const A: DVec2 = DVec2::new(12_500.0, -900.0);
 
+/// Millisecondi che il filo ha passato in coda per un processore occupato da altri (Linux).
+fn coda_ms() -> f64 {
+    std::fs::read_to_string("/proc/thread-self/schedstat")
+        .ok()
+        .and_then(|s| s.split(' ').nth(1)?.parse::<f64>().ok())
+        .map_or(0.0, |ns| ns / 1e6)
+}
+
 fn memoria() -> f64 {
     let s = std::fs::read_to_string("/proc/self/statm").unwrap_or_default();
     s.split(' ')
@@ -105,15 +113,22 @@ fn main() {
     let mut generazione = mag.generazione();
     let partito = Instant::now();
     let mut tempo = 0.0;
+    let (mut peggio_fermo, mut fermi) = ((0.0f64, 0.0), 0);
     loop {
         tempo += dt;
         let anticipo = tempo / fretta - partito.elapsed().as_secs_f64();
         if anticipo > 0.0 {
             std::thread::sleep(Duration::from_secs_f64(anticipo));
         }
-        let t = processore_ms();
+        let (t, c, o) = (processore_ms(), coda_ms(), Instant::now());
         app.update();
         let ms = processore_ms() - t;
+        // né al lavoro né in coda: fermo ad aspettare un altro filo (un lucchetto, un compito)
+        let fermo = o.elapsed().as_secs_f64() * 1000.0 - ms - (coda_ms() - c);
+        if fermo > peggio_fermo.0 {
+            peggio_fermo = (fermo, tempo);
+        }
+        fermi += usize::from(fermo > 8.0);
         if ms > 25.0 {
             println!("  fotogramma da {ms:.1} ms a {tempo:.1} s");
         }
@@ -157,6 +172,10 @@ fn main() {
             .take(6)
             .map(|t| format!("{:.1} ms a {:.0} s", t.0, t.1))
             .collect::<Vec<_>>()
+    );
+    println!(
+        "fermo ad aspettare altri fili: al massimo {:.1} ms (a {:.0} s), {fermi} fotogrammi oltre 8 ms",
+        peggio_fermo.0, peggio_fermo.1
     );
     indietro.sort_unstable();
     println!(

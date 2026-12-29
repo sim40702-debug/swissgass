@@ -4,8 +4,10 @@
 //
 // Qui non si ricalcola niente a modo nostro: si esegue il codice VERO di anteprima/src (con un "fetch" finto che legge
 // dal disco), nello stesso ordine di gioco.js. Cosi' quote, larghezze, incroci ed edifici sono quelli della 0.18.0 per
-// costruzione. L'unica differenza voluta: il terreno viene prima ricampionato da 3,937 m a 4 m esatti e POI appoggiato alle
+// costruzione. Due differenze volute. La prima: il terreno viene prima ricampionato da 3,937 m a 4 m esatti e POI appoggiato alle
 // strade da adattaTerreno, che cosi' lavora proprio sui punti che il gioco nuovo disegna.
+//
+// La seconda e' in correzioni.mjs: ponti e rampe che nella 0.18.0 facevano scalini di metri.
 //
 // Scrive (tutte le coordinate sono gia' quelle del gioco nuovo, origine a Locarno):
 //   regione.json   strade, incroci, barriere, piazze, vie pedonali, acque, ferrovie, aree, zone, arredo, stazione
@@ -16,6 +18,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { correggiAlCaricamento } from "./correzioni.mjs";
 
 const [cartellaDati, uscita] = process.argv.slice(2);
 if (!cartellaDati || !uscita) {
@@ -39,6 +42,7 @@ globalThis.fetch = async function (url) {
     arrayBuffer: async function () { const b = fs.readFileSync(f); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); }
   };
 };
+correggiAlCaricamento();
 const modulo = function (nome) { return import(path.join(sorgenti, nome)); };
 const { caricaTerreno, quotaTerreno } = await modulo("terreno.js");
 const { caricaStrade, adattaTerreno, larghezzaIn, sullAsfalto, stradaVicina } = await modulo("strade.js");

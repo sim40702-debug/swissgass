@@ -128,8 +128,36 @@ fn controlla_strade(r: &mut Rapporto, nome: &str, strade: &[Strada]) {
     }
 }
 
+/// Tratti che nessuna strada vera ha: più di 60 cm di dislivello in un passo, oltre il 35 %. Non è un errore del pacchetto
+/// (qualcuno viene dai dati di partenza), ma se il numero cresce la conversione è peggiorata.
+fn scalini(strade: &[Strada]) -> Vec<String> {
+    let mut v = Vec::new();
+    for (i, s) in strade.iter().enumerate() {
+        if s.riempimento || s.galleria {
+            continue;
+        }
+        for c in s.punti.windows(2) {
+            let (a, b) = (c[0], c[1]);
+            let lungo = (b[0] - a[0]).hypot(b[2] - a[2]);
+            let salto = (b[1] - a[1]).abs();
+            if lungo > 0.3 && salto > 0.6 && salto / lungo > 0.35 {
+                v.push(format!(
+                    "strada {i} «{}» {:?} a ({:.0}, {:.0}): {salto:.1} m in {lungo:.1} m",
+                    s.nome, s.tipo, a[0], a[2]
+                ));
+            }
+        }
+    }
+    v
+}
+
 fn controlla_regione(r: &mut Rapporto, g: &Regione) {
     controlla_strade(r, "strade", &g.strade);
+    let ripidi = scalini(&g.strade);
+    r.dico(format!("scalini nelle strade: {}", ripidi.len()));
+    for s in ripidi.iter().take(8) {
+        r.dico(format!("  {s}"));
+    }
     controlla_strade(r, "vie pedonali", &g.pedonali);
     let rotti = g
         .incroci
