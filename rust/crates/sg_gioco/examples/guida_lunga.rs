@@ -42,6 +42,10 @@ fn main() {
         ..Default::default()
     };
     let mut suolo = SuoloVivo::default();
+    // per confronto: la regola di appoggio di Locarno in tutto il Ticino (nel gioco è spenta)
+    if std::env::var_os("SG_PRECISO").is_some() {
+        suolo.suolo.imposta_appoggio_preciso(true);
+    }
     let (mut fatti, mut cadute, mut fermi, mut salti, mut sprofonda, mut senza) =
         (0.0, 0, 0, 0, 0, 0);
     let mut giri = 0;

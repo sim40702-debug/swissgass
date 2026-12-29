@@ -16,7 +16,7 @@ Una voce è chiusa (**sì**) solo con una prova accanto. **aperta** = manca la p
 | Ogni profilo è coerente, Bassa mai rotta, il lago in Bassa non è nero | **sì** | Fotografati i cinque profili di giorno sul lago e di notte alle vetrine (ottavo giro): stesso mondo; in Bassa mancano gli interni dei negozi e il lago è blu, non nero |
 | Nessun crash, blocco o memoria che cresce | **sì** (senza scheda video) / aperta | `mondo_intero`, 9 km: memoria massima 1,30 GB, processore per fotogramma mediana 1,2 ms, massimo 14,7 ms; il benchmark in finestra su GitHub arriva in fondo. Un'ora di gioco vero serve sul portatile |
 | Obiettivi di velocità e memoria | non misurato | `Swissgass --benchmark` e `Swissgass --misura` sul portatile |
-| Eseguibile con benchmark, coppie di immagini, riassunto | in corso | Windows compilato; Mac in coda su GitHub; coppie di immagini fatte |
+| Eseguibile con benchmark, coppie di immagini, riassunto | **sì** (Windows) / in corso | Installatore Windows 145 MB (limite 170), mai avviato su un Windows vero; Mac in coda su GitHub; coppie consegnate |
 
 **Grafica promossa il 29 dicembre 2026** dal giudizio esterno (sesto giro). Riserve: il braccio del lampione corretto non è stato rivisto in
 foto; il giudizio non riguarda velocità e stabilità, che si misurano solo sul portatile.
@@ -48,12 +48,12 @@ foto; il giudizio non riguarda velocità e stabilità, che si misurano solo sul 
 | Fisica uguale alle tracce, a qualsiasi FPS | **sì** (SM 450) / aperta | Gli altri veicoli hanno 61 tracce uguali; mancano prove nel mondo disegnato |
 | Tasto → schermo sotto 60 ms | non misurato | |
 | 8 veicoli con tastiera e gamepad, riconoscibili dal suono | aperta | Voci fatte e diverse nei numeri; nessuno le ha ascoltate |
-| 100 km di strade senza incastri | **sì** (Locarno) / aperta | 285 km su Locarno con 8 veicoli senza incastri né cadute. Fuori Locarno la regola di appoggio della 0.18.0 fa saltellare la moto (193 salti in 44 km): serve la decisione dell'utente |
+| 100 km di strade senza incastri | **sì** (Locarno) / aperta | Locarno: 8 veicoli, nessun incastro. Tutto il Ticino, 166 km con la regola di oggi: 502 salti, 10 cadute, 1 blocco; con la regola di Locarno 15, 1, 0. Decide l'utente (`DECISIONI.md`) |
 | 25 inquadrature migliori | aperta | |
 | Tabella dei difetti | **sì** a Locarno | Vedi sopra; altrove dopo la conversione delle 19 regioni |
 | Niente oggetti che appaiono, sfarfallii, fessure | aperta | |
 | Profili coerenti | **sì** | Vedi Tappa 1 |
-| 19 regioni, nessun caricamento visibile | aperta | 2 regioni convertite |
+| 19 regioni, nessun caricamento visibile | in corso | Tutte le 19 convertite e verificate su GitHub: al confine 0 differenze nel terreno su 14 milioni di punti, scalino massimo delle strade 6 mm. Attraversate in parte da `guida_lunga` (166 km); restano le 25 inquadrature e il viaggio di 30 minuti |
 | Ponti, gallerie, rotonde, svincoli nei due sensi | aperta | |
 | Menu con mouse, tastiera, gamepad, da 720p a 4K | aperta | |
 | Audio senza clic, volumi separati | aperta | Provato nei numeri (`docs/AUDIO.md`); da ascoltare |

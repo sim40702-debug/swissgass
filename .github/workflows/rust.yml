@@ -132,8 +132,8 @@ jobs:
       matrix:
         include:
           - { os: windows-latest, nome: Windows, bersaglio: x86_64-pc-windows-msvc }
-          - { os: macos-15, nome: Mac-arm64, bersaglio: aarch64-apple-darwin }
-          - { os: macos-15, nome: Mac-x64, bersaglio: x86_64-apple-darwin }
+          # tutti e due i Mac sulla stessa macchina: GitHub ne ha poche e in coda le annulla
+          - { os: macos-15, nome: Mac, bersaglio: aarch64-apple-darwin x86_64-apple-darwin }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     defaults:
@@ -149,15 +149,19 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
-          key: ${{ matrix.bersaglio }}
-      - name: Compila
+          key: ${{ matrix.nome }}
+      - name: Compila e prepara
         run: |
-          rustup target add ${{ matrix.bersaglio }}
-          cargo build --release -p sg_gioco --target ${{ matrix.bersaglio }}
-      - name: Prepara
-        run: strumenti/consegna/prepara.sh ${{ matrix.nome }} target/${{ matrix.bersaglio }}/release
+          mkdir -p fatti
+          for b in ${{ matrix.bersaglio }}; do
+            rustup target add "$b"
+            cargo build --release -p sg_gioco --target "$b"
+            case $b in *windows*) nome=Windows ;; aarch64-apple*) nome=Mac-arm64 ;; *) nome=Mac-x64 ;; esac
+            strumenti/consegna/prepara.sh "$nome" "target/$b/release"
+            mv uscite/consegna/* fatti/
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: Swissgass-rs-${{ matrix.nome }}
-          path: rust/uscite/consegna/*
+          path: rust/fatti/*
           retention-days: 14
