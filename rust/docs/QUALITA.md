@@ -54,7 +54,7 @@ foto; il giudizio non riguarda velocità e stabilità, che si misurano solo sul 
 | Niente oggetti che appaiono, sfarfallii, fessure | aperta | |
 | Profili coerenti | **sì** | Vedi Tappa 1 |
 | 19 regioni, nessun caricamento visibile | **sì** (senza scheda video) | Tutte le 19 convertite e verificate; `SG_GIRO=1 viaggio`: Locarno, Bellinzona, Lugano, Mendrisio, Biasca, Airolo, 180,7 km in 141 minuti di gioco, 9 confini, scalino 0,000 m, 0 attese del disco, caricamento nel fotogramma 99,9 % sotto 0,12 ms (massimo 10,7), memoria massima 598 MB senza grafica. Da rivedere a occhio sul portatile |
-| Ponti, gallerie, rotonde, svincoli nei due sensi | aperta | |
+| Ponti, gallerie, rotonde, svincoli nei due sensi | **sì** con la regola di Locarno / aperta | `opere_due_sensi`, tutti quelli delle 19 regioni, 3423 passaggi, 491 km, nei due sensi dove è permesso. Regola di oggi: 11 cadute, 1 blocco, 1368 salti. Regola di Locarno: 1 caduta, 1 blocco, 115 salti. Decide l'utente |
 | Menu con mouse, tastiera, gamepad, da 720p a 4K | aperta | |
 | Audio senza clic, volumi separati | aperta | Provato nei numeri (`docs/AUDIO.md`); da ascoltare |
 | Senza internet, disco pieno, file rovinato: lo dice e continua | aperta | File rovinato: provato in `sg_dati` |
