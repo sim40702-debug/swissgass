@@ -68,5 +68,5 @@ foto; il giudizio non riguarda velocità e stabilità, che si misurano solo sul 
 |---|---|---|
 | Piazza Grande con la neve | Ringhiere lontane un po' spezzate | 2 |
 | Strada bagnata di notte | Riflessi delle vetrine più deboli da quando i lampioni sono più forti | 2 |
-| Ovunque | I ruscelli larghi meno di 4 m non si disegnano: uscivano dal prato a pezzi | 3 |
+| Ruscelli | Non cambiano aspetto con pioggia e neve | 1 |
 | Tre punti in montagna (-11941 1153, 3683 -59192, -11915 1147) | Il Drift GT scende per un attimo fino a 0,7 m sotto l'asfalto | 2 |
