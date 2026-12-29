@@ -181,6 +181,18 @@ impl SuoloVivo {
         }
     }
 
+    /// Mette (o toglie, se vuoti) i marciapiedi costruiti di un tassello.
+    pub fn marciapiedi(&mut self, id: IdTassello, piani: &[[DVec3; 3]]) {
+        let chiave = ((id.ix as u32 as u64) << 32) | id.iz as u32 as u64;
+        self.suolo.togli_marciapiedi(chiave);
+        if piani.is_empty() {
+            return;
+        }
+        let vertici: Vec<[f64; 3]> = piani.iter().flatten().map(|v| v.to_array()).collect();
+        let indici: Vec<u32> = (0..vertici.len() as u32).collect();
+        self.suolo.aggiungi_marciapiedi(chiave, &vertici, &indici);
+    }
+
     /// Regioni e tasselli tenuti adesso.
     pub fn quanti(&self) -> (usize, usize) {
         (self.regioni.len(), self.caricati.len())
@@ -314,14 +326,7 @@ fn comandi_pad(g: &Gamepad) -> Comandi {
 
 fn marciapiedi(mut arrivi: MessageReader<MarciapiediPronti>, mut suolo: ResMut<SuoloVivo>) {
     for m in arrivi.read() {
-        let chiave = ((m.id.ix as u32 as u64) << 32) | m.id.iz as u32 as u64;
-        suolo.suolo.togli_marciapiedi(chiave);
-        if m.piani.is_empty() {
-            continue;
-        }
-        let vertici: Vec<[f64; 3]> = m.piani.iter().flatten().map(|v| v.to_array()).collect();
-        let indici: Vec<u32> = (0..vertici.len() as u32).collect();
-        suolo.suolo.aggiungi_marciapiedi(chiave, &vertici, &indici);
+        suolo.marciapiedi(m.id, &m.piani);
     }
 }
 

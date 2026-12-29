@@ -267,6 +267,11 @@ fn costruisci_strade(mag: &Magazzino, id: IdTassello) -> Fatto {
     fatto
 }
 
+/// I soli piani dei marciapiedi di un tassello, per le prove senza disegno.
+pub fn marciapiedi_di(mag: &Magazzino, id: IdTassello) -> Vec<[DVec3; 3]> {
+    costruisci_strade(mag, id).marciapiedi
+}
+
 fn costruisci(mag: &Magazzino, genere: Genere, id: IdTassello, livello: u8) -> Fatto {
     match genere {
         Genere::Terreno => costruisci_terreno(mag, id, livello),

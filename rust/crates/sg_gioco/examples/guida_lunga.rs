@@ -5,10 +5,12 @@
 #![allow(clippy::unwrap_used)]
 
 use bevy::math::{DVec2, DVec3};
+use sg_dati::coord::IdTassello;
 use sg_fisica::{Comandi, Evento, IdVeicolo, Simulatore, Suolo};
 use sg_gioco::guida::{Guida, SuoloVivo, metti_su_strada};
 use sg_mondo::Magazzino;
 use sg_mondo::percorso::{Grafo, PilotaAutomatico};
+use sg_mondo::pezzi::marciapiedi_di;
 
 fn main() {
     let arg: Vec<String> = std::env::args().skip(1).collect();
@@ -43,6 +45,7 @@ fn main() {
     let (mut fatti, mut cadute, mut fermi, mut salti, mut sprofonda, mut senza) =
         (0.0, 0, 0, 0, 0, 0);
     let mut giri = 0;
+    let mut marciapiedi = std::collections::HashSet::new();
     while fatti < km * 1000.0 && giri < 4000 {
         giri += 1;
         let a = strade[(caso() * strade.len() as f64) as usize];
@@ -79,6 +82,13 @@ fn main() {
             let p = guida.posizione();
             if !suolo.suolo.pronto(p.x, p.z, 150.0) {
                 suolo.prepara(&mag, p.x, p.z, 400.0);
+            }
+            // anche i marciapiedi: le ruote ci poggiano come nel gioco
+            for (dx, dz) in [(-60.0, -60.0), (60.0, -60.0), (-60.0, 60.0), (60.0, 60.0)] {
+                let id = IdTassello::che_contiene(p.x + dx, p.z + dz);
+                if marciapiedi.insert(id) && mag.esiste(id) {
+                    suolo.marciapiedi(id, &marciapiedi_di(&mag, id));
+                }
             }
             let v = *guida.sim.veicolo();
             let c = auto.guida(p, v.angolo, v.velocita);
