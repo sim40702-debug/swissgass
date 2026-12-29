@@ -41,10 +41,9 @@ pub struct SuoloVivo {
     pub attese: u32,
 }
 
-/// La regola di appoggio di Locarno (la moto sta sull'asfalto che si vede) anche nelle altre regioni. Nella 0.18.0 non era
-/// così: fuori da Locarno le ruote in salita stanno a scala, con salti fino a due metri. Cambia la guida: si accende solo
-/// con il consenso di chi gioca (vedi `docs/DECISIONI.md`).
-const APPOGGIO_PRECISO_OVUNQUE: bool = false;
+/// La regola di appoggio di Locarno (la moto sta sull'asfalto che si vede) in tutto il Ticino. Nella 0.18.0 fuori da Locarno le
+/// ruote in salita stavano a scala, con salti fino a due metri. L'utente ha detto sì il 29 dicembre 2026 (`docs/DECISIONI.md`).
+const APPOGGIO_PRECISO_OVUNQUE: bool = true;
 
 impl Default for SuoloVivo {
     fn default() -> Self {

@@ -33,5 +33,5 @@ Una riga di motivo per ogni scelta che un altro potrebbe voler cambiare. "Misura
   | Quella di oggi | 502 | 10 | 1 |
   | Quella di Locarno ovunque | 15 | 1 | 0 |
 
-  È la guida di oggi, quindi resta così: si cambia con la costante `APPOGGIO_PRECISO_OVUNQUE` in `sg_gioco/src/guida.rs`, solo con
-  il consenso dell'utente. **Chiesto, in attesa di risposta.**
+  **L'utente ha detto sì il 29 dicembre 2026**: la regola di Locarno vale in tutto il Ticino (`APPOGGIO_PRECISO_OVUNQUE` in
+  `sg_gioco/src/guida.rs`). A Locarno non cambia niente.

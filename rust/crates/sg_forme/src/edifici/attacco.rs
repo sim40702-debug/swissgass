@@ -122,7 +122,9 @@ fn marciapiedino(casa: &Casa, l: &Lato, t: &Telaio, s: &Sito, g: &mut Guscio) {
             || s.altre.iter().any(|v| v.distanza(q) < 0.25)
             || (s.din.occupato)(q, y(m, larga), 0.15)
             || (s.din.occupato)(l.a + l.u * m + l.n * 0.3, y(m, 0.3), 0.1)
-            || (suolo(m, 0.05) - suolo(m, larga)).abs() > larga * 0.6)
+            || (suolo(m, 0.05) - suolo(m, larga)).abs() > larga * 0.6
+            // sul ripido la base starebbe in aria come una lama: meglio niente
+            || piano[k].max(piano[k + 1]) - suolo(m, larga) > 0.85)
     };
     let fatti: Vec<bool> = (0..n).map(si_puo).collect();
     for k in (0..n).filter(|k| fatti[*k]) {
