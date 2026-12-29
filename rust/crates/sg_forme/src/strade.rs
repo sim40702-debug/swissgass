@@ -1407,10 +1407,11 @@ impl Cantiere<'_> {
                     v(&cb, fb, yb),
                     v(&ca, fa, ya),
                 ];
-                if lato > 0.0 {
+                // il muro guarda fuori dalla strada
+                if lato < 0.0 {
                     p = [p[1], p[0], p[3], p[2]];
                 }
-                let u0 = if lato > 0.0 { -cb.s } else { ca.s } as f32;
+                let u0 = if lato < 0.0 { -cb.s } else { ca.s } as f32;
                 self.out
                     .superfici
                     .quadro(p, Vec2::new(u0, 0.0), &pen, [0.6, 0.6, 1.0, 1.0]);
