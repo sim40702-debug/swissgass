@@ -55,9 +55,9 @@ foto; il giudizio non riguarda velocità e stabilità, che si misurano solo sul 
 | Profili coerenti | **sì** | Vedi Tappa 1 |
 | 19 regioni, nessun caricamento visibile | **sì** (senza scheda video) | Tutte le 19 convertite e verificate; `SG_GIRO=1 viaggio`: Locarno, Bellinzona, Lugano, Mendrisio, Biasca, Airolo, 180,7 km in 141 minuti di gioco, 9 confini, scalino 0,000 m, 0 attese del disco, caricamento nel fotogramma 99,9 % sotto 0,12 ms (massimo 10,7), memoria massima 598 MB senza grafica. Da rivedere a occhio sul portatile |
 | Ponti, gallerie, rotonde, svincoli nei due sensi | **sì** con la regola di Locarno / aperta | `opere_due_sensi`, tutti quelli delle 19 regioni, 3423 passaggi, 491 km, nei due sensi dove è permesso. Regola di oggi: 11 cadute, 1 blocco, 1368 salti. Regola di Locarno: 1 caduta, 1 blocco, 115 salti. Decide l'utente |
-| Menu con mouse, tastiera, gamepad, da 720p a 4K | aperta | |
+| Menu con mouse, tastiera, gamepad, da 720p a 4K | **sì**, con riserva | 36 schermate guardate a 1280x720, 1920x1080, 2560x1440, 3840x2160; prova automatica su scritte tagliate o sovrapposte in 17 pagine; ogni voce raggiunta con un gamepad finto. Mai provato un gamepad vero |
 | Audio senza clic, volumi separati | aperta | Provato nei numeri (`docs/AUDIO.md`); da ascoltare |
-| Senza internet, disco pieno, file rovinato: lo dice e continua | aperta | File rovinato: provato in `sg_dati` |
+| Senza internet, disco pieno, file rovinato: lo dice e continua | **sì** (simulato) | Prove a livello di gioco: senza rete, disco pieno, regione arrivata rovinata, dati installati rovinati |
 | Un'ora senza crash o memoria che cresce | **sì** (senza scheda video) / aperta | 141 minuti di gioco simulati di fila, memoria stabile; con la grafica vera serve il portatile |
 | Obiettivi di velocità misurati | non misurato | |
-| `PARITA.md` senza voci in sospeso | aperta | |
+| `PARITA.md` senza voci in sospeso | in corso | 265 fatte, 7 escluse con il motivo, 10 a metà: quasi tutte aspettano una prova su un Mac o un Windows vero, o la pubblicazione dei dati |

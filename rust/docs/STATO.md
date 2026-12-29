@@ -4,6 +4,8 @@ Una riga per ogni passo finito, la più recente in alto.
 
 | Data | Tappa | Cosa |
 |---|---|---|
+| 2026-12-29 | 3 | 19 regioni convertite, viaggio di 180 km, tutti i ponti, gallerie, rotonde e svincoli percorsi |
+| 2026-12-29 | 5 | Ultime funzioni, menu da 720p a 4K, 248 prove verdi |
 | 2026-12-29 | 1 | **Grafica di Locarno promossa** dal giudizio esterno; restano le misure sul portatile |
 | 2026-12-29 | 1 | Quinto giudizio esterno: 13 difetti su 14 risolti; corretti scie, tende, fine dei marciapiedi |
 | 2026-12-29 | 3-4 | Regioni caricate guidando, scaricamento, aggiornamenti, traffico e vita, modalità foto |
