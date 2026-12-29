@@ -182,8 +182,8 @@ fn aria(colore: vec3<f32>, p: vec3<f32>) -> vec3<f32> {
     let raggio = p - da;
     let lunga = length(raggio);
     let d = raggio / max(lunga, 1e-3);
-    let y0 = quota(da) - amb.bruma.z;
-    let y1 = quota(p) - amb.bruma.z;
+    let y0 = quota(da) - amb.bruma.z - amb.luogo.w;
+    let y1 = quota(p) - amb.bruma.z - amb.luogo.w;
     let sereno = amb.aria.rgb * spessore(1.0, amb.aria.w, y0, y1, lunga);
     let bassa = spessore(amb.bruma.x, amb.bruma.y, y0, y1, lunga);
     let passa = exp(-(sereno + vec3(bassa)));

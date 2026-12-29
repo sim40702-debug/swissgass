@@ -644,11 +644,48 @@ fn aggiorna(
 
 pub struct MappePlugin;
 
+/// Cerca il fondovalle: il punto più basso entro un chilometro e mezzo. Da lì parte la nebbia.
+fn fondovalle(
+    mag: Option<Res<Magazzino>>,
+    occhio: Res<PosizioneOcchio>,
+    mut amb: ResMut<Ambiente>,
+    tempo: Res<Time>,
+    mut visto: Local<Option<(DVec3, u32, f32)>>,
+) {
+    let Some(mag) = mag else { return };
+    let p = occhio.0;
+    let vecchio = visto.is_none_or(|v| v.0.distance(p) > 120.0 || v.1 != mag.generazione());
+    let meta = if vecchio {
+        let l = mag.larga();
+        let mut basso = f32::MAX;
+        for r in -6..=6 {
+            for c in -6..=6 {
+                basso = basso.min(l.quota(p.x + c as f64 * 250.0, p.z + r as f64 * 250.0));
+            }
+        }
+        let lontano = visto.is_none_or(|v| v.0.distance(p) > 1000.0);
+        if lontano {
+            amb.fondovalle = basso;
+        }
+        *visto = Some((p, mag.generazione(), basso));
+        basso
+    } else {
+        visto.map_or(amb.fondovalle, |v| v.2)
+    };
+    // guidando si sposta piano: la nebbia non fa scalini
+    let passo = (meta - amb.fondovalle) * (tempo.delta_secs() * 0.25).min(1.0);
+    if passo.abs() > 0.001 {
+        amb.fondovalle += passo;
+    }
+}
+
 impl Plugin for MappePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<MappeVive>().add_systems(
             PostUpdate,
-            aggiorna.after(SeguiOcchio).before(AggiornaAmbiente),
+            (aggiorna, fondovalle)
+                .after(SeguiOcchio)
+                .before(AggiornaAmbiente),
         );
     }
 }

@@ -126,6 +126,9 @@ struct Nastro {
     sempre: bool,
 }
 
+/// Belvedere (x, z, raggio in metri): la piazzola sul lago di Vogorno, sopra la diga di Contra.
+const BELVEDERI: [[f64; 3]; 1] = [[4800.0, -3100.0, 19.0]];
+
 /// Quanto un edificio può sporgere fuori dal suo tassello (m).
 const SPORGE: f64 = 90.0;
 
@@ -425,6 +428,10 @@ impl Suolo {
     }
     /// Un albero può stare qui? Ritorna la quota.
     fn libero(&self, x: f64, z: f64, dalla_strada: f64, dalla_casa: f32) -> Option<f64> {
+        // punti panoramici tenuti sgombri: niente alberi davanti alla vista
+        if BELVEDERI.iter().any(|b| (b[0] - x).hypot(b[1] - z) < b[2]) {
+            return None;
+        }
         let y = self.quota(x, z)?;
         if self.acqua(x, z, y) || self.nastro(x, z, y) < 1.6 {
             return None;

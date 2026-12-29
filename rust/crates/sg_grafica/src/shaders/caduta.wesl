@@ -51,21 +51,23 @@ fn vertex(@location(0) q: vec3<f32>) -> Esce {
     var lato_q = cross(asse, dir);
     lato_q = lato_q / max(length(lato_q), 1e-3);
     let pixel = d * 2.0 / (view.clip_from_view[1][1] * view.main_pass_viewport.w);
-    let vero = select(0.0015, 0.0075 * vario, neve);
-    let largo = max(vero, pixel * 0.62);
+    let vero = select(0.0015, 0.0105 * vario, neve);
+    let largo = max(vero, pixel * select(0.62, 0.85, neve));
     let corto = select(lunga * 0.5, max(lunga * 0.5, largo), neve);
     p += lato_q * q.y * largo + asse * q.z * (corto + select(0.0, largo, neve));
     o.clip = position_world_to_clip(p);
     o.uv = q.yz;
     o.fiocco = select(0.0, 1.0, neve);
     let bordo = satura((lato * 0.5 - max(abs(verso.x), max(abs(verso.y), abs(verso.z)))) / (lato * 0.12));
-    var alfa = satura(vero / largo) * bordo * satura((d - 0.35) * 1.5);
+    // chi è più piccolo di un punto dello schermo sbiadisce, ma non sparisce: da lontano una nevicata si vede eccome
+    let resta = satura(vero / largo);
+    var alfa = select(pow(resta, 0.8), sqrt(resta), neve) * bordo * satura((d - 0.35) * 1.5);
     let luce = luce_in_aria(p, -dir, select(1.6, 0.4, neve));
     if neve {
-        o.colore = vec4(luce * 0.95, alfa * 0.95 * satura(largo * 2.2 / max(corto, largo)));
+        o.colore = vec4(luce * 1.35, alfa * satura(largo * 2.2 / max(corto, largo)));
     } else {
         // la goccia è una lente: prende la luce di tutto il cielo e la concentra
-        o.colore = vec4(luce * 1.5, alfa * mix(0.55, 0.8, notte()));
+        o.colore = vec4(luce * 1.5, alfa * mix(0.85, 0.9, notte()));
     }
     return o;
 }

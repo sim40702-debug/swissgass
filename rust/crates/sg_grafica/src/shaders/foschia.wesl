@@ -31,7 +31,7 @@ fn fragment(in: V) -> @location(0) vec4<f32> {
     let lunga = select(min(length(fondo), 160.0), 160.0, z <= 0.0);
     let trema = puntini(px);
     // quante goccioline ci sono nell'aria (1/m)
-    let y0 = quota(occhio) - amb.bruma.z;
+    let y0 = quota(occhio) - amb.bruma.z - amb.luogo.w;
     let nebbia = amb.bruma.x * exp(-max(y0, 0.0) / amb.bruma.y);
     let densa = nebbia + pioggia() * 0.0022 + nevicata() * 0.004 + 0.00035 + amb.suolo.x * 0.0006;
     var c = vec3(0.0);
@@ -40,6 +40,8 @@ fn fragment(in: V) -> @location(0) vec4<f32> {
     let sole = amb.luce_dir.xyz;
     let f_sole = fase(dot(d, sole), 0.72);
     let di_giorno = amb.sole_vero.y > 0.0;
+    // con il sole basso i raggi tra gli alberi si vedono molto di più: l'aria del mattino è umida e il fondo è scuro
+    let radente = 1.0 + 3.0 * smoothstep(0.42, 0.12, amb.sole_vero.y);
     let faro = amb.faro_pos.w > 0.0;
     if di_giorno || faro {
         var prima = 0.0;
@@ -62,7 +64,7 @@ fn fragment(in: V) -> @location(0) vec4<f32> {
                         let v = leggi_vicina(p);
                         s *= smoothstep(v.x - 0.6, v.x + 1.4, quota(p));
                     }
-                    c += amb.luce.rgb * s * f_sole * densa * dt * passa * 0.7;
+                    c += amb.luce.rgb * s * f_sole * densa * dt * passa * 0.7 * radente;
                 }
             }
             if faro {
@@ -89,7 +91,8 @@ fn fragment(in: V) -> @location(0) vec4<f32> {
                 let vicino = d * clamp(b, 0.0, lunga) - q;
                 tutto *= satura(0.55 - vicino.y / h * 0.9);
             }
-            let sfuma = satura(1.0 - h2 / 90.0);
+            // dietro la telecamera si spegne piano: un taglio netto disegna un arco nel cielo
+            let sfuma = satura(1.0 - h2 / 90.0) * smoothstep(-6.0, -1.0, b);
             c += (*luce).color_inverse_square_range.rgb * esposizione() * tutto * sfuma * sfuma * densa * 0.10 * exp(-densa * max(b, 0.0));
         }
     }

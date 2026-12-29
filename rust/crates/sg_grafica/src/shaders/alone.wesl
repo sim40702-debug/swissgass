@@ -26,7 +26,7 @@ fn vertex(v_in: Vertex) -> Fuori {
     let mat = mesh_functions::get_world_from_local(v_in.instance_index);
     let c = mesh_functions::mesh_position_local_to_world(mat, vec4(v.position, 1.0)).xyz;
     var o: Fuori;
-    let y = max(quota(c) - amb.bruma.z, 0.0);
+    let y = max(quota(c) - amb.bruma.z - amb.luogo.w, 0.0);
     // nebbia e pioggia; l'aria limpida non conta
     let densita = max(amb.bruma.x * exp(-y / amb.bruma.y) + amb.sh[4].w * 0.0012 - 0.0004, 0.0);
     var forza = densita * 100.0 * esposizione();

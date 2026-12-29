@@ -115,7 +115,7 @@ impl Meteo {
             Meteo::Sereno | Meteo::Automatico => c(0.30, 1.0, 0.0, 0.0, 0.0, 2.2e-5, 0.00006, 90.0),
             Meteo::Variabile => c(0.5, 0.85, 0.1, 0.0, 0.0, 3.0e-5, 0.00012, 90.0),
             Meteo::Nuvoloso => c(0.92, 0.4, 0.55, 0.0, 0.0, 6.0e-5, 0.0003, 110.0),
-            Meteo::Nebbia => c(0.75, 0.3, 0.45, 0.0, 0.0, 2.0e-4, 0.0045, 110.0),
+            Meteo::Nebbia => c(0.75, 0.3, 0.45, 0.0, 0.0, 2.0e-4, 0.0065, 110.0),
             Meteo::PioggiaLeggera => c(0.9, 0.3, 0.65, 0.35, 0.0, 1.4e-4, 0.0006, 150.0),
             Meteo::PioggiaIntensa => c(1.0, 0.12, 0.9, 1.0, 0.0, 3.2e-4, 0.0012, 200.0),
             Meteo::NeveLeggera => c(0.92, 0.28, 0.65, 0.0, 0.35, 2.4e-4, 0.0008, 180.0),
@@ -185,6 +185,8 @@ pub struct Ambiente {
     pub correzione_ev: f32,
     /// Quota dell'osservatore, m.
     pub quota: f32,
+    /// Quota del fondovalle attorno (m): da lì parte la nebbia. Senza, nelle valli alte non arriverebbe mai.
+    pub fondovalle: f32,
 
     // --- calcolati ---
     pub meteo_attivo: Meteo,
@@ -218,6 +220,7 @@ impl Default for Ambiente {
             in_ombra: 0.0,
             correzione_ev: 0.0,
             quota: 200.0,
+            fondovalle: QUOTA_LAGO,
             meteo_attivo: Meteo::Sereno,
             adesso: Meteo::Sereno.condizione(),
             sole: Vec3::Y,
@@ -391,7 +394,7 @@ impl Ambiente {
     }
 }
 
-const EV_GALLERIA: f32 = 6.2;
+const EV_GALLERIA: f32 = 7.0;
 
 /// Esposizione (EV a ISO 100) secondo l'altezza del sole in gradi, a cielo sereno.
 pub fn ev_da_elevazione(el: f32) -> f32 {
@@ -462,7 +465,7 @@ pub struct AmbienteGpu {
     /// Regole di qualità: x campioni dell'occlusione, y passi dell'ombra di contatto, z passi dei riflessi sullo
     /// schermo, w stanze dietro i vetri (0 o 1).
     pub regole: Vec4,
-    /// x dentro una galleria 0-1, y ora del giorno 0-24 (orologi), z = 1 senza ombre dei monti e lontane, w libero.
+    /// x dentro una galleria 0-1, y ora del giorno 0-24 (orologi), z = 1 senza ombre dei monti e lontane, w quota del fondovalle sopra il lago (m).
     pub luogo: Vec4,
 }
 
@@ -650,7 +653,12 @@ pub fn componi(amb: &Ambiente, volta: &CieloPronto, gpu: &mut AmbienteGpu) {
         ((amb.ora - 12.0) / 24.0 + amb.giorno / 365.25) * std::f32::consts::TAU,
     ];
     gpu.luce = (luce * espo3).extend(amb.notte);
-    gpu.luogo = Vec4::new(amb.al_coperto, amb.ora, 0.0, 0.0);
+    gpu.luogo = Vec4::new(
+        amb.al_coperto,
+        amb.ora,
+        0.0,
+        (amb.fondovalle - QUOTA_LAGO).max(0.0),
+    );
     for k in 0..9 {
         let mut v = volta.sh[k] * spento;
         if k == 0 {

@@ -60,9 +60,9 @@ pub fn candele(l: &Lampione) -> f32 {
     if l.neon {
         190.0
     } else if l.antico {
-        330.0
+        800.0
     } else {
-        1300.0
+        2100.0
     }
 }
 
@@ -128,7 +128,11 @@ fn luce(l: &Lampione, d: f64, ultimo: f64, accese: f32) -> (Transform, CellCoord
     let sfuma = 1.0 - ((d / ultimo - 0.72) / 0.28).clamp(0.0, 1.0) as f32;
     let col = colore(l);
     (
-        Transform::from_translation(scarto).looking_to(Vec3::NEG_Y, Vec3::X),
+        Transform::from_translation(scarto).looking_to(
+            // un po' verso la carreggiata, come i lampioni veri
+            Vec3::new(l.verso.x as f32 * 0.35, -1.0, l.verso.y as f32 * 0.35),
+            Vec3::new(-l.verso.y as f32, 0.0, l.verso.x as f32),
+        ),
         cella,
         SpotLight {
             color: Color::linear_rgb(col.x, col.y, col.z),
