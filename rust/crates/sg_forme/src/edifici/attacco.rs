@@ -11,6 +11,10 @@ use crate::caso::Caso;
 use crate::strato::Strato;
 use glam::{Vec2, Vec3};
 
+/// Densità della zona oltre la quale tra le case c'è il selciato invece del prato, e fin dove arriva dal muro (m).
+pub const FITTO: f32 = 0.27;
+pub const SELCIATO: f32 = 4.0;
+
 pub fn attacco(casa: &Casa, liv: Livello, s: &Sito, out: &mut Uscita) {
     let g = &mut out.muri;
     let vicino = liv == Livello::Vicino;
@@ -43,6 +47,12 @@ pub fn attacco(casa: &Casa, liv: Livello, s: &Sito, out: &mut Uscita) {
             }
         }
     }
+    // Il selciato dei vicoli c'è anche da media distanza, a maglia larga: se no tra le case tornerebbero terra e prato.
+    if liv == Livello::Medio && s.densita > FITTO && casa.stile.famiglia != Famiglia::Capannone {
+        for l in casa.pianta.lati.iter().filter(|l| l.portico.is_none()) {
+            lastrico(l, &Telaio::nuovo(l.a, l.u, l.n), s, 2.6, 2.0, g);
+        }
+    }
     if casa.con_giardino() {
         recinto(casa, vicino, s, g);
     }
@@ -50,8 +60,8 @@ pub fn attacco(casa: &Casa, liv: Livello, s: &Sito, out: &mut Uscita) {
 
 /// Fascia pavimentata lungo il muro: copre il taglio tra intonaco e prato.
 fn marciapiedino(casa: &Casa, l: &Lato, t: &Telaio, s: &Sito, g: &mut Guscio) {
-    if s.densita > 0.27 && casa.stile.famiglia != Famiglia::Capannone {
-        return lastrico(l, t, s, g);
+    if s.densita > FITTO && casa.stile.famiglia != Famiglia::Capannone {
+        return lastrico(l, t, s, 1.3, 1.0, g);
     }
     let c = Caso::nuovo(casa.id() ^ 0x31).intero(3);
     let (larga, v) = match casa.stile.famiglia {
@@ -195,9 +205,8 @@ fn piano_base(casa: &Casa, x: &[f32], larga: f32, suolo: &dyn Fn(f32, f32) -> f3
 }
 
 /// In centro tra le case non c'è prato: acciottolato fino alla strada o a metà strada con la casa di fronte.
-fn lastrico(l: &Lato, t: &Telaio, s: &Sito, g: &mut Guscio) {
-    const LARGO: f32 = 4.0;
-    const PASSO: f32 = 1.0;
+fn lastrico(l: &Lato, t: &Telaio, s: &Sito, lungo: f32, passo: f32, g: &mut Guscio) {
+    const LARGO: f32 = SELCIATO;
     let v = Vernice::nuova(Strato::Ciottoli).per(0.8);
     let guida = Vernice::nuova(Strato::Granito).per(0.85);
     let e = |k: usize| {
@@ -208,7 +217,7 @@ fn lastrico(l: &Lato, t: &Telaio, s: &Sito, g: &mut Guscio) {
         }
     };
     let (e0, e1) = (e(0), e(1));
-    let n = ((l.l + e0 + e1) / 1.3).ceil().max(1.0) as usize;
+    let n = ((l.l + e0 + e1) / lungo).ceil().max(1.0) as usize;
     let y = |x: f32, d: f32| {
         let q = t.p(x, 0.0, d);
         (s.din.terreno)(q.x, q.z) + 0.05
@@ -251,7 +260,7 @@ fn lastrico(l: &Lato, t: &Telaio, s: &Sito, g: &mut Guscio) {
         if fa.max(fb) < 0.3 {
             continue;
         }
-        let righe = (fa.max(fb) / PASSO).ceil() as usize;
+        let righe = (fa.max(fb) / passo).ceil() as usize;
         for j in 0..righe {
             let (r0, r1) = (j as f32 / righe as f32, (j + 1) as f32 / righe as f32);
             // tra lo spigolo (diagonale) e il bordo

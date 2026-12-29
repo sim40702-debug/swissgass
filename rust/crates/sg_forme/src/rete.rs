@@ -99,6 +99,8 @@ pub struct Rete {
     /// Lato interno (+1 destra, -1 sinistra) delle strade attorno a un'isola: lì non c'è marciapiede né banchina.
     pub interni: HashMap<u32, f64>,
     pub rami: Vec<Ramo>,
+    /// Strisce pedonali per strada: metri dall'inizio (anche appena oltre i capi, se stanno sul troncone accanto).
+    pub strisce: HashMap<u32, Vec<f64>>,
 }
 
 pub fn veloce(s: &Strada) -> bool {
@@ -227,6 +229,7 @@ impl Rete {
             isole: Vec::new(),
             interni: HashMap::new(),
             rami: Vec::new(),
+            strisce: HashMap::new(),
         };
         for (s, strada) in regione.strade.iter().enumerate() {
             let mut cum = vec![0.0];
@@ -270,7 +273,34 @@ impl Rete {
         r.calcola_raccordi();
         r.calcola_seguiti();
         r.calcola_isole();
+        r.calcola_strisce();
         r
+    }
+
+    fn calcola_strisce(&mut self) {
+        let mut strisce: HashMap<u32, Vec<f64>> = HashMap::new();
+        let tot = |s: u32| self.progressive[s as usize].last().copied().unwrap_or(0.0);
+        for p in &self.regione.arredo.strisce {
+            let Some((s, i, t, _)) = self.piu_vicina(p[0], p[1], 8.0) else {
+                continue;
+            };
+            let cum = &self.progressive[s as usize];
+            let d = cum[i as usize] + (cum[i as usize + 1] - cum[i as usize]) * t;
+            strisce.entry(s).or_default().push(d);
+            for (fine, manca) in [(false, d), (true, tot(s) - d)] {
+                if let Some(q) = self.seguiti.get(&(s, fine))
+                    && manca < 3.0
+                {
+                    let d = if q.fine {
+                        tot(q.strada) + manca
+                    } else {
+                        -manca
+                    };
+                    strisce.entry(q.strada).or_default().push(d);
+                }
+            }
+        }
+        self.strisce = strisce;
     }
 
     /// Le rotonde con l'isola: stesse regole di `aggiungiRotonde`. In OpenStreetMap un anello è spesso spezzato in archi:

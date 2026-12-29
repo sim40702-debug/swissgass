@@ -8,6 +8,7 @@ use crate::strato::Strato;
 use glam::{DVec2, DVec3, Vec2, Vec3};
 use sg_dati::coord::IdTassello;
 use sg_dati::formato::{Strada, Superficie, TipoStrada};
+use std::collections::HashMap;
 
 /// Ciò che la strada deve sapere del mondo attorno.
 pub struct Attorno<'a> {
@@ -202,6 +203,53 @@ struct Tratto {
     unito: [bool; 2],
 }
 
+/// In quante parti si divide il fianco di un pezzo di marciapiede.
+const PARTI: usize = 4;
+
+fn mezzo_y(a: &Sezione, b: &Sezione) -> f64 {
+    (a.2 + b.2) / 2.0
+}
+
+/// Dove stanno i marciapiedi del tassello, a celle: serve a sapere se uno passa sopra l'altro.
+struct Pianta(HashMap<(i32, i32), Vec<(usize, [DVec2; 4], f64)>>);
+
+impl Pianta {
+    const LATO: f64 = 4.0;
+
+    fn nuova(tratti: &[Tratto]) -> Self {
+        let mut m: HashMap<_, Vec<_>> = HashMap::new();
+        for (k, t) in tratti.iter().enumerate() {
+            for w in t.sezioni.windows(2) {
+                let q = [w[0].0, w[1].0, w[1].1, w[0].1];
+                let mn = q.iter().fold(DVec2::MAX, |a, b| a.min(*b)) / Self::LATO;
+                let mx = q.iter().fold(DVec2::MIN, |a, b| a.max(*b)) / Self::LATO;
+                for x in mn.x.floor() as i32..=mx.x.floor() as i32 {
+                    for z in mn.y.floor() as i32..=mx.y.floor() as i32 {
+                        m.entry((x, z))
+                            .or_default()
+                            .push((k, q, mezzo_y(&w[0], &w[1])));
+                    }
+                }
+            }
+        }
+        Self(m)
+    }
+
+    /// Il punto sta sul piano di un marciapiede diverso da `io`, circa alla stessa quota?
+    fn altri(&self, io: usize, p: DVec2, y: f64) -> bool {
+        let c = (p / Self::LATO).floor();
+        self.0.get(&(c.x as i32, c.y as i32)).is_some_and(|l| {
+            l.iter().any(|(k, q, v)| {
+                let lato = |i: usize| (q[(i + 1) % 4] - q[i]).perp_dot(p - q[i]);
+                let l = [lato(0), lato(1), lato(2), lato(3)];
+                *k != io
+                    && (v - y).abs() < 0.3
+                    && (l.iter().all(|v| *v > 0.0) || l.iter().all(|v| *v < 0.0))
+            })
+        })
+    }
+}
+
 /// Metri in cui il marciapiede scende a filo dell'asfalto dove finisce.
 const RAMPA: f64 = 1.6;
 
@@ -213,6 +261,8 @@ fn altezza_cordolo(su: f64) -> f64 {
     0.015 + (ALTO_CORDOLO - 0.015) * su.clamp(0.0, 1.0)
 }
 
+/// Metà della lunghezza delle strisce pedonali, con un po' d'aria.
+const MEZZE_STRISCE: f64 = 2.15;
 /// Dislivello (m) oltre il quale la strada è sostenuta da un muro.
 const SALTO_MURO: f64 = 0.45;
 /// Ciglio piano tra l'asfalto e un muretto basso: le ruote ci poggiano ancora.
@@ -397,10 +447,27 @@ impl Cantiere<'_> {
         if lunga < 0.01 {
             return;
         }
+        // un campione ogni 2,6 m al massimo, più i bordi delle strisce pedonali: lì la mezzeria si interrompe di netto
+        let strisce = rete.strisce.get(&indice).map_or(&[][..], |l| l);
+        let sulle_strisce = |d: f64| strisce.iter().any(|q| (q - d).abs() < MEZZE_STRISCE);
         let pezzi = (lunga / 2.6).ceil().max(1.0) as usize;
-        let campioni: Vec<Campione> = (0..=pezzi)
-            .map(|k| {
-                let mut c = campiona(s, cum, seg, k as f64 / pezzi as f64);
+        let mut tt: Vec<f64> = (0..=pezzi).map(|k| k as f64 / pezzi as f64).collect();
+        for q in strisce {
+            for d in [-0.01, 0.01] {
+                for v in [q - MEZZE_STRISCE - d, q + MEZZE_STRISCE + d] {
+                    let t = (v - cum[seg]) / lunga;
+                    if t > 0.0 && t < 1.0 {
+                        tt.push(t);
+                    }
+                }
+            }
+        }
+        tt.sort_by(f64::total_cmp);
+        let pezzi = tt.len() - 1;
+        let campioni: Vec<Campione> = tt
+            .into_iter()
+            .map(|t| {
+                let mut c = campiona(s, cum, seg, t);
                 self.giunta(indice, &mut c);
                 c
             })
@@ -513,7 +580,7 @@ impl Cantiere<'_> {
             luci.push([
                 accesa(h - 0.35, bordi || cuc > 0),
                 accesa(-h + 0.35, bordi || cuc < 0),
-                accesa(0.0, centro),
+                accesa(0.0, centro && !sulle_strisce(c.s)),
             ]);
         }
         for k in 0..pezzi {
@@ -799,6 +866,7 @@ impl Cantiere<'_> {
         hb: f64,
         gira: bool,
         pen: &Pennello,
+        sopra: [bool; PARTI],
     ) {
         const CORDOLO: f64 = 0.14;
         let granito = Pennello::nuovo(Strato::Granito);
@@ -816,31 +884,33 @@ impl Cantiere<'_> {
                 (q.y - self.origine.y) as f32,
             )
         };
-        let mut quadro = |p: [Vec3; 4], uv: [[f32; 2]; 4], pen: &Pennello, ao: [f32; 4]| {
-            let p2 = if gira { [p[1], p[0], p[3], p[2]] } else { p };
-            let uv = if gira {
-                [uv[1], uv[0], uv[3], uv[2]]
-            } else {
-                uv
+        let mut quadro =
+            |p: [Vec3; 4], uv: [[f32; 2]; 4], pen: &Pennello, ao: [f32; 4], piatto: bool| {
+                let p2 = if gira { [p[1], p[0], p[3], p[2]] } else { p };
+                let uv = if gira {
+                    [uv[1], uv[0], uv[3], uv[2]]
+                } else {
+                    uv
+                };
+                let ao = if gira {
+                    [ao[1], ao[0], ao[3], ao[2]]
+                } else {
+                    ao
+                };
+                let n = (p2[1] - p2[0])
+                    .cross(p2[3] - p2[0])
+                    .try_normalize()
+                    .unwrap_or(Vec3::Y);
+                let n = if piatto { Vec3::Y } else { n };
+                let f = &mut self.out.superfici;
+                let i = p2.map(|_| 0u32);
+                let mut i = i;
+                for k in 0..4 {
+                    i[k] = f.vertice(p2[k], n, Vec2::from(uv[k]), pen, ao[k]);
+                }
+                f.indici
+                    .extend_from_slice(&[i[0], i[1], i[2], i[0], i[2], i[3]]);
             };
-            let ao = if gira {
-                [ao[1], ao[0], ao[3], ao[2]]
-            } else {
-                ao
-            };
-            let n = (p2[1] - p2[0])
-                .cross(p2[3] - p2[0])
-                .try_normalize()
-                .unwrap_or(Vec3::Y);
-            let f = &mut self.out.superfici;
-            let i = p2.map(|_| 0u32);
-            let mut i = i;
-            for k in 0..4 {
-                i[k] = f.vertice(p2[k], n, Vec2::from(uv[k]), pen, ao[k]);
-            }
-            f.indici
-                .extend_from_slice(&[i[0], i[1], i[2], i[0], i[2], i[3]]);
-        };
         let (sa, sb) = (a.3 as f32, b.3 as f32);
         // faccia del cordolo, smusso, testa in granito, piano
         let giu = 0.06;
@@ -854,6 +924,7 @@ impl Cantiere<'_> {
             [[sb, 0.0], [sa, 0.0], [sa, 0.15], [sb, 0.15]],
             &granito,
             [0.45, 0.45, 1.0, 1.0],
+            false,
         );
         let (ma, mb) = (a.0.lerp(a.1, 0.02 / la), b.0.lerp(b.1, 0.02 / lb));
         quadro(
@@ -861,12 +932,14 @@ impl Cantiere<'_> {
             [[sb, 0.15], [sa, 0.15], [sa, 0.17], [sb, 0.17]],
             &granito,
             [1.0; 4],
+            false,
         );
         quadro(
             [v(mb, yb), v(ma, ya), v(ca, ya + 0.002), v(cb, yb + 0.002)],
             [[sb, 0.17], [sa, 0.17], [sa, 0.3], [sb, 0.3]],
             &granito,
             [1.0; 4],
+            false,
         );
         let piano = [v(cb, yb + 0.002), v(ca, ya + 0.002), v(a.1, za), v(b.1, zb)];
         quadro(
@@ -879,18 +952,42 @@ impl Cantiere<'_> {
             ],
             pen,
             [1.0; 4],
+            false,
         );
         // bordo esterno: scende fino al terreno
         let (ta, tb) = (
             (self.att.terreno)(a.1.x, a.1.y).min(za) - 0.25,
             (self.att.terreno)(b.1.x, b.1.y).min(zb) - 0.25,
         );
-        quadro(
-            [v(b.1, zb), v(a.1, za), v(a.1, ta), v(b.1, tb)],
-            [[sb, 0.0], [sa, 0.0], [sa, 0.4], [sb, 0.4]],
-            &Pennello::nuovo(Strato::Cemento),
-            [1.0, 1.0, 0.5, 0.5],
-        );
+        // dove due marciapiedi si accavallano (punta tra due vie) il fianco sporge di pochi centimetri dal piano
+        // dell'altro: lì è pavimento anche lui, se no sembra una scheggia scura
+        let cemento = Pennello::nuovo(Strato::Cemento);
+        for (k, sopra) in sopra.iter().enumerate() {
+            let (t0, t1) = (k as f64 / PARTI as f64, (k + 1) as f64 / PARTI as f64);
+            let q = |t: f64| a.1.lerp(b.1, t);
+            let l = |x: f64, y: f64, t: f64| x + (y - x) * t;
+            quadro(
+                [
+                    v(q(t1), l(za, zb, t1)),
+                    v(q(t0), l(za, zb, t0)),
+                    v(q(t0), l(ta, tb, t0)),
+                    v(q(t1), l(ta, tb, t1)),
+                ],
+                [
+                    [l(a.3, b.3, t1) as f32, 0.0],
+                    [l(a.3, b.3, t0) as f32, 0.0],
+                    [l(a.3, b.3, t0) as f32, 0.4],
+                    [l(a.3, b.3, t1) as f32, 0.4],
+                ],
+                if *sopra { pen } else { &cemento },
+                if *sopra {
+                    [1.0; 4]
+                } else {
+                    [1.0, 1.0, 0.5, 0.5]
+                },
+                *sopra,
+            );
+        }
         let m = |q: DVec2, y: f64| DVec3::new(q.x, y, q.y);
         let g = [m(a.0, ya), m(b.0, yb), m(b.1, zb), m(a.1, za)];
         self.out.marciapiedi.push([g[0], g[1], g[2]]);
@@ -1168,7 +1265,7 @@ impl Cantiere<'_> {
         }
     }
 
-    fn posa(&mut self, t: &Tratto) {
+    fn posa(&mut self, numero: usize, t: &Tratto, pianta: &Pianta) {
         let n = t.sezioni.len();
         if n < 2 {
             return;
@@ -1210,7 +1307,11 @@ impl Cantiere<'_> {
                 continue;
             }
             let pen = self.pavimento(mezzo);
-            self.pezzo_marciapiede(a, b, alto(a.3), alto(b.3), t.gira, &pen);
+            let sopra = std::array::from_fn(|k| {
+                let q = a.1.lerp(b.1, (k as f64 + 0.5) / PARTI as f64);
+                pianta.altri(numero, q, mezzo_y(a, b))
+            });
+            self.pezzo_marciapiede(a, b, alto(a.3), alto(b.3), t.gira, &pen, sopra);
             if j == 0 && !t.unito[0] {
                 self.testata(a, alto(a.3), t.gira);
             }
@@ -1245,7 +1346,7 @@ impl Cantiere<'_> {
             self.locale(s.0, ya),
             self.locale(s.1, yb),
         ];
-        if gira {
+        if !gira {
             p = [p[1], p[0], p[3], p[2]];
         }
         self.out.superfici.quadro(
@@ -2040,8 +2141,10 @@ pub fn costruisci(rete: &Rete, id: IdTassello, att: &Attorno) -> StradeTassello 
         c.asfalto(*s, *i as usize);
         c.bordi(*s, *i as usize);
     }
-    for t in c.tratti() {
-        c.posa(&t);
+    let tratti = c.tratti();
+    let pianta = Pianta::nuova(&tratti);
+    for (k, t) in tratti.iter().enumerate() {
+        c.posa(k, t, &pianta);
     }
     if let Some(r) = rete.raccordi_per_tassello.get(&id) {
         for k in r {
@@ -2179,6 +2282,78 @@ mod prove {
         assert_eq!(liberi.len(), 4, "solo i due capi della via: {liberi:?}");
         assert!(liberi.iter().all(|c| (c.0.x - 200.0).abs() > 80.0));
         assert!((metri - 2.0 * 198.5).abs() < 8.0, "{metri}");
+    }
+
+    #[test]
+    fn muri_e_testate_guardano_fuori() {
+        // terreno mezzo metro più in basso e niente abitato oltre x = 200: marciapiede che finisce, poi muretto
+        let r = Regione {
+            strade: vec![via(&[[100.0, 250.0], [200.0, 250.0], [300.0, 250.0]])],
+            ..Default::default()
+        };
+        let rete = Rete::nuova(Arc::new(r));
+        let att = Attorno {
+            terreno: &|_, _| 199.3,
+            edificio: &|_, _, _| false,
+            urbano: &|x, _| if x < 200.0 { 0.2 } else { 0.0 },
+        };
+        let s = costruisci(&rete, IdTassello::new(0, 0), &att);
+        let f = &s.superfici;
+        let numero = |s| Strato::TUTTI.iter().position(|q| *q == s).unwrap() as f32;
+        let (mut muri, mut capi) = (0, 0);
+        for t in f.indici.chunks(3) {
+            let [a, b, c] = [t[0], t[1], t[2]].map(|i| Vec3::from(f.posizioni[i as usize]));
+            let n = (b - a).cross(c - a).normalize_or_zero();
+            let m = (a + b + c) / 3.0;
+            let strato = f.uv1[t[0] as usize][0];
+            if strato == numero(Strato::MuroSasso) && m.x > 212.0 && m.x < 298.0 {
+                assert!(
+                    n.z * (m.z - 250.0) > 0.0,
+                    "muro girato verso la strada: {m} {n}"
+                );
+                muri += 1;
+            }
+            if strato == numero(Strato::Granito) && n.x.abs() > 0.9 {
+                let fuori = if m.x < 150.0 { -1.0 } else { 1.0 };
+                assert!(
+                    n.x * fuori > 0.0,
+                    "testata girata verso il marciapiede: {m} {n}"
+                );
+                capi += 1;
+            }
+        }
+        assert!(muri > 20 && capi == 8, "{muri} {capi}");
+    }
+
+    #[test]
+    fn la_mezzeria_si_ferma_alle_strisce() {
+        let mut r = Regione {
+            strade: vec![via(&[[100.0, 250.0], [200.0, 250.0]])],
+            ..Default::default()
+        };
+        r.strade[0].larghezza = 7.0;
+        r.arredo.strisce = vec![[150.0, 250.0]];
+        let rete = Rete::nuova(Arc::new(r));
+        let att = Attorno {
+            terreno: &|_, _| 199.85,
+            edificio: &|_, _, _| false,
+            urbano: &|_, _| 0.2,
+        };
+        let s = costruisci(&rete, IdTassello::new(0, 0), &att).strada;
+        let (mut dentro, mut fuori) = (0, 0);
+        for (k, u) in s.uv1.iter().enumerate() {
+            if u[0] < 0.0 || s.uv[k][0].abs() > 0.1 {
+                continue;
+            }
+            if (s.uv[k][1] - 50.0).abs() < 2.1 {
+                assert_eq!(s.colori[k][2], 0.0);
+                dentro += 1;
+            } else if (s.uv[k][1] - 50.0).abs() > 2.2 {
+                assert_eq!(s.colori[k][2], 1.0);
+                fuori += 1;
+            }
+        }
+        assert!(dentro > 0 && fuori > 50, "{dentro} {fuori}");
     }
 
     #[test]
