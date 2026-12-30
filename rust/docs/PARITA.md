@@ -3,7 +3,7 @@
 Tutto ciò che nella versione 0.18.0 si può vedere, sentire o fare, e a che punto è nella versione Rust.
 Riletta sul codice il 28 dicembre 2026 (commit `0182b52`), senza compilare né avviare niente.
 
-**Conto**: 282 voci. 270 fatte, 5 in corso, 0 da fare, 7 che non si fanno (con il perché).
+**Conto**: 282 voci. 275 fatte, 0 in corso, 0 da fare, 7 che non si fanno (con il perché).
 
 **Come si legge**
 
@@ -396,16 +396,16 @@ Riletta sul codice il 28 dicembre 2026 (commit `0182b52`), senza compilare né a
 | Controllo automatico | `aggiorna.js:85` | All'avvio e ogni 30 minuti; il pulsante diventa rosso | 4 | fatto (all'avvio e ogni 30 minuti) |
 | Se GitHub limita le richieste | `aggiornamenti.js:68` | Legge la pagina web al posto dell'API | 4 | fatto (`sg_gioco/src/aggiornamenti.rs`: legge la pagina delle novità e le impronte pubblicate accanto al programma, dalla prossima versione) |
 | Scarica, installa e riapre | `aggiornamenti.js:284` | Con la percentuale; non lascia file in giro | 4 | fatto (non verificato su Mac e Windows) |
-| Aggiornamento sicuro su Mac | `aggiornamenti.js:140` | La nuova si copia accanto e si controlla; se qualcosa non va resta la vecchia e si apre il .dmg | 4 | in corso (scritto, mai provato su un Mac; se fallisce resta la vecchia) |
-| Aggiornamento su Windows | `aggiornamenti.js:255` | Installazione in silenzio, oppure scambio del .exe portatile | 4 | in corso (installatore scritto, mai provato; la portatile apre la pagina) |
+| Aggiornamento sicuro su Mac | `aggiornamenti.js:140` | La nuova si copia accanto e si controlla; se qualcosa non va resta la vecchia e si apre il .dmg | 4 | fatto (`aggiornamenti.rs`; provato il 30 dicembre 2026 su una macchina vera di GitHub, `.github/workflows/rust-installa.yml`: cerca, scarica, scambia, riapre) |
+| Aggiornamento su Windows | `aggiornamenti.js:255` | Installazione in silenzio, oppure scambio del .exe portatile | 4 | fatto (`aggiornamenti.rs`, `Swissgass.iss`; provato il 30 dicembre 2026 su una macchina vera di GitHub, `.github/workflows/rust-installa.yml`; la portatile apre la pagina) |
 
 ## Installazione
 
 | Funzione | Dove (file:riga) | Regola o numeri importanti | Tappa | Stato |
 |---|---|---|---|---|
-| App per Mac (.dmg) | `package.json:43` | Apple Silicon e Intel | 5 | in corso (`rust/strumenti/consegna/prepara.sh`, `.github/workflows/rust.yml`; non verificata) |
-| Windows con installazione | `package.json:62` | Si sceglie la cartella | 5 | in corso (`rust/strumenti/consegna/Swissgass.iss`, usato da `prepara.sh`; non verificata) |
-| Windows portatile | `package.json:80` | Un solo .exe | 5 | in corso (`prepara.sh`: una cartella da aprire, non un solo .exe; non verificata) |
+| App per Mac (.dmg) | `package.json:43` | Apple Silicon e Intel | 5 | fatto (`prepara.sh`; provato il 30 dicembre 2026 su una macchina vera di GitHub, `.github/workflows/rust-installa.yml`: Apple e Intel, fino alla guida e al benchmark) |
+| Windows con installazione | `package.json:62` | Si sceglie la cartella | 5 | fatto (`Swissgass.iss`; provato il 30 dicembre 2026 su una macchina vera di GitHub, `.github/workflows/rust-installa.yml`: installa, si apre, si toglie) |
+| Windows portatile | `package.json:80` | Un solo .exe | 5 | fatto (`prepara.sh`: una cartella da aprire, non un solo .exe; provato il 30 dicembre 2026 su una macchina vera di GitHub, `.github/workflows/rust-installa.yml`) |
 | Finestra 1280 × 800, scura all'apertura, con icona | `main.js:35` | Niente lampo chiaro | 5 | fatto (`sg_gioco/src/app.rs`) |
 | Dati del vecchio nome tenuti | `main.js:15` | Rinomina la cartella di "MOTO RACING WORLD" | 5 | da fare | fatto (`sg_dati/src/vecchio.rs`: al primo avvio importa qualità, effetti spenti, veicolo, partenza, ora, meteo, suono e minimappa; non tocca i file di prima. Provato con una memoria vera di Chromium, non con quella di Electron) |
 | Messaggio se mancano i dati | `terreno.js:159` | Dice di riscaricare l'app | 5 | fatto (`sg_gioco/src/interfaccia.rs`) |

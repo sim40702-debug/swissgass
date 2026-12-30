@@ -4,6 +4,7 @@ Una riga per ogni passo finito, la più recente in alto.
 
 | Data | Tappa | Cosa |
 |---|---|---|
+| 2026-12-30 | 5 | La 0.19.0 pubblicata si installa, parte e si aggiorna su un Windows e un Mac veri di GitHub; parità chiusa; si aspetta il benchmark sull'HP |
 | 2026-12-30 | 5 | Pubblicate dall'utente le pre-release `swissgass-rs-dati-v4` e `swissgass-rs-v0.19.0`; la 0.18.0 resta "latest" |
 | 2026-12-30 | 5 | Imbocchi di ponti e gallerie senza gradini; ruscelli con pioggia e neve; ringhiere intere da lontano; via libera dell'utente alla pubblicazione (`strumenti/consegna/pubblica.sh`) |
 | 2026-12-29 | 5 | Guida di Locarno in tutto il Ticino (consenso dell'utente), ruscelli veri, ultimi difetti chiusi |

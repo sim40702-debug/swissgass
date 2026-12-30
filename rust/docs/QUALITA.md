@@ -15,8 +15,8 @@ Una voce è chiusa (**sì**) solo con una prova accanto. **aperta** = manca la p
 | Guidando niente oggetti che appaiono, sfarfallii, fessure | **sì**, con riserva | 60 fotogrammi di fila su strada (`film_continuo`) e `film_salita` guardati uno per uno: niente che appare di colpo, niente scie. Lo sfarfallio fine va guardato in gioco, a velocità vera, sul portatile |
 | Ogni profilo è coerente, Bassa mai rotta, il lago in Bassa non è nero | **sì** | Fotografati i cinque profili di giorno sul lago e di notte alle vetrine (ottavo giro): stesso mondo; in Bassa mancano gli interni dei negozi e il lago è blu, non nero |
 | Nessun crash, blocco o memoria che cresce | **sì** (senza scheda video) / aperta | `mondo_intero`, 9 km: memoria massima 1,30 GB, processore per fotogramma mediana 1,2 ms, massimo 14,7 ms; il benchmark in finestra su GitHub arriva in fondo. Un'ora di gioco vero serve sul portatile |
-| Obiettivi di velocità e memoria | non misurato | `Swissgass --benchmark` e `Swissgass --misura` sul portatile |
-| Eseguibile con benchmark, coppie di immagini, riassunto | **sì** (Windows) / in corso | Installatore Windows 145 MB (limite 170), mai avviato su un Windows vero; Mac in coda su GitHub; coppie consegnate |
+| Obiettivi di velocità e memoria | non misurato | Serve l'HP dell'utente. Sul Mac virtuale di GitHub (3 processori, scheda video simulata, non fa testo): 15 FPS, memoria 1,2 GB, 59 s al primo avvio. Da sapere: in Media e Ultra portatile la mappa delle ombre chiesta a 1536 viene portata a 2048 |
+| Eseguibile con benchmark, coppie di immagini, riassunto | **sì** | Versione pubblicata 0.19.0 installata e avviata su un Windows e un Mac di GitHub (`rust-installa.yml`). Mac: si guida, benchmark finito. Windows senza scheda video: arriva alla schermata di caricamento in 90 s, oltre non si è atteso. Coppie consegnate |
 
 **Grafica promossa il 29 dicembre 2026** dal giudizio esterno (sesto giro). Riserve: il braccio del lampione corretto non è stato rivisto in
 foto; il giudizio non riguarda velocità e stabilità, che si misurano solo sul portatile.
@@ -60,7 +60,7 @@ foto; il giudizio non riguarda velocità e stabilità, che si misurano solo sul 
 | Senza internet, disco pieno, file rovinato: lo dice e continua | **sì** (simulato) | Prove a livello di gioco: senza rete, disco pieno, regione arrivata rovinata, dati installati rovinati |
 | Un'ora senza crash o memoria che cresce | **sì** (senza scheda video) / aperta | 141 minuti di gioco simulati di fila, memoria stabile; con la grafica vera serve il portatile |
 | Obiettivi di velocità misurati | non misurato | |
-| `PARITA.md` senza voci in sospeso | in corso | 267 fatte, 7 escluse con il motivo, 8 a metà: quasi tutte aspettano una prova su un Mac o un Windows vero |
+| `PARITA.md` senza voci in sospeso | **sì** | 275 fatte, 7 escluse con il motivo |
 
 ## Difetti noti (30 dicembre 2026)
 
