@@ -188,10 +188,19 @@ fn main() {
             if lento > 6.0 {
                 fermi += 1;
                 println!(
-                    "  fermo in {:.0} {:.0}, strada «{}»",
+                    "  fermo in {:.1} {:.1} ({:.1}), strada «{}», angolo {:.2}, percorso a {:.1} m in {:.1}, casa davanti {}",
                     ora.x,
                     ora.z,
-                    suolo.suolo.nome(v.strada)
+                    ora.y,
+                    suolo.suolo.nome(v.strada),
+                    v.angolo,
+                    auto.punto(auto.fatti).distance(ora),
+                    auto.punto(auto.fatti),
+                    [0.5, 1.0, 1.5].iter().any(|d| suolo.suolo.dentro_edificio(
+                        ora.x - v.angolo.sin() * d,
+                        ora.z - v.angolo.cos() * d,
+                        ora.y + 0.5
+                    ))
                 );
             }
             auto.fatti += 15.0;

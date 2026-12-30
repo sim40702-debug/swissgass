@@ -34,6 +34,9 @@ pub enum Modo {
     Siepe = 10,
     /// Neve sulle sporgenze: extra.x = centimetri di cui il vertice scende quando la neve manca.
     Neve = 11,
+    /// Sbarra sottile: extra = verso (x, z) e raggio dall'asse. Da lontano lo shader la tiene larga almeno un punto dello
+    /// schermo e la sfuma di altrettanto, se no si spezza.
+    Sottile = 12,
 }
 
 /// Con che cosa si disegna.
@@ -233,6 +236,25 @@ impl Guscio {
             if facce & (1 << i) != 0 {
                 self.quadro(p, v, if i == 5 { ao * 0.6 } else { ao });
             }
+        }
+    }
+
+    /// I vertici aggiunti da `da` in poi sono una sbarra con l'asse per `centro` lungo `asse` (unitario): modo `Sottile`.
+    /// extra: angolo attorno alla verticale, raggio in quarti di millimetro, seno dell'altezza.
+    pub fn sottile(&mut self, da: usize, centro: Vec3, asse: Vec3) {
+        for k in da..self.posizioni.len() {
+            let v = Vec3::from(self.posizioni[k]) - centro;
+            let v = v - asse * v.dot(asse);
+            let r = v.length();
+            let n = v.normalize_or(Vec3::Y);
+            let giro = n.z.atan2(n.x) / std::f32::consts::TAU + 0.5;
+            self.dati[k][1] = Modo::Sottile as u8;
+            self.extra[k] = [
+                (giro * 255.0).round() as u8,
+                (r * 4000.0).round().clamp(1.0, 255.0) as u8,
+                ((n.y * 0.5 + 0.5) * 254.0).round() as u8,
+                0,
+            ];
         }
     }
 

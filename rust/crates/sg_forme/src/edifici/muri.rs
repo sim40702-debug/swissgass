@@ -1045,6 +1045,7 @@ fn ringhiera(
             return;
         }
         for (h, m) in [(alto, r * 1.2), (0.09, r * 0.8)] {
+            let da = g.posizioni.len();
             g.scatola(
                 (a + b) / 2.0 + Vec3::Y * h,
                 u * (l / 2.0),
@@ -1054,6 +1055,7 @@ fn ringhiera(
                 0b11_0011,
                 1.0,
             );
+            g.sottile(da, a + Vec3::Y * h, u);
         }
         let n_sbarre = (l / if legno { 0.17 } else { 0.155 }).round().max(1.0) as usize;
         for k in 0..=n_sbarre {
@@ -1064,10 +1066,12 @@ fn ringhiera(
             let (x, z) = (u * w, n * w);
             let c = [mezzo + x - z * 0.6, mezzo + z, mezzo - x - z * 0.6];
             let h = Vec3::Y * (alto / 2.0 - 0.04);
+            let da = g.posizioni.len();
             for i in 0..if legno { 3 } else { 2 } {
                 let (p, q) = (c[(i + 1) % 3], c[i]);
                 g.quadro([p - h, q - h, q + h, p + h], v, 0.95);
             }
+            g.sottile(da, mezzo, Vec3::Y);
         }
     };
     let p = |s: f32, d: f32| t.p(s, y, d);

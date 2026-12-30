@@ -64,6 +64,29 @@ fn lunghezza_a(uv: vec2<f32>) -> vec3<f32> {
     return position_ndc_to_world(vec3(uv_to_ndc(uv), max(z, 1e-7)));
 }
 
+/// Cerchi delle gocce di pioggia sull'acqua, come pendenza.
+fn gocce(m: vec2<f32>, t: f32) -> vec2<f32> {
+    var s = vec2(0.0);
+    for (var k = 0; k < 2; k++) {
+        let g = m * (2.3 + f32(k)) + f32(k) * 5.7;
+        let c = floor(g);
+        let ca = caso2(vec2<i32>(c) + k * 17);
+        let fase = fract(t * 1.1 + ca * 7.0);
+        let q = fract(g) - 0.5;
+        let r = length(q);
+        s += q / max(r, 1e-3) * sin((r - fase * 0.5) * 50.0) * exp(-abs(r - fase * 0.5) * 22.0) * (1.0 - fase) * step(ca, pioggia()) * 0.5;
+    }
+    return s;
+}
+
+/// Quanta neve c'è (come in `suolo.wesl`, che vuole altre immagini: qui non servono).
+fn neve_a_terra(m: vec2<f32>, n: vec3<f32>, y: f32) -> f32 {
+    let mosso = (rumore4_livello(m / 170.0, 0.0).x - 0.5) * 420.0;
+    let fissa = smoothstep(-60.0, 220.0, y - amb.nuvole.w + mosso);
+    let fresca = amb.suolo.z * smoothstep(-90.0, 60.0, y - amb.suolo.w + mosso * 0.25);
+    return max(fissa, fresca) * smoothstep(0.35, 0.7, n.y);
+}
+
 /// Un ruscello: letto di ciottoli bagnati che si perde nell'erba, in mezzo un velo d'acqua che corre. È posato sul terreno
 /// (5 cm sopra) e si dissolve da lontano, prima che il terreno perda dettaglio.
 fn ruscello(in: Esce) -> vec4<f32> {
@@ -77,7 +100,9 @@ fn ruscello(in: Esce) -> vec4<f32> {
     let sassi = leggi(S_RIVA, m * 0.45);
     let r1 = rumore4(m / 9.0);
     let r2 = rumore4(m / 2.3);
-    let riva = -1.0 - in.uv.x + (r1.x - 0.5) * 0.9 + (r2.y - 0.5) * 0.5;
+    // dopo la pioggia il ruscello è più pieno
+    let piena = max(pioggia(), amb.suolo.y * 0.6);
+    let riva = -1.0 - in.uv.x + piena * 0.16 + (r1.x - 0.5) * 0.9 + (r2.y - 0.5) * 0.5;
     let letto = smoothstep(-0.05, 0.40, riva + (sassi.altezza - 0.5) * 0.35);
     let vicino = 1.0 - smoothstep(180.0, 260.0, d);
     if vicino * letto < 0.003 { return vec4(dietro, 1.0); }
@@ -88,9 +113,13 @@ fn ruscello(in: Esce) -> vec4<f32> {
     let vis = visibilita(p, g, in.clip, true);
     let l = amb.luce_dir.xyz;
     let entra = luce_volta(g) * vis.cielo + amb.luce.rgb * vis.sole * max(dot(g, l), 0.0) / PI;
-    let fuori = sassi.colore * mix(vec3(0.62, 0.60, 0.55), vec3(0.42), smoothstep(0.1, 0.7, riva)) * sassi.ao * entra;
+    var asciutto = sassi.colore * mix(mix(vec3(0.62, 0.60, 0.55), vec3(0.42), piena), vec3(0.42), smoothstep(0.1, 0.7, riva)) * sassi.ao;
+    // la neve copre le rive e i sassi che spuntano, non l'acqua che corre
+    let neve = neve_a_terra(m, g, p.y + amb.origine.y);
+    asciutto = mix(asciutto, vec3(0.80, 0.83, 0.88) * mix(0.86, 1.0, r2.x), satura(neve * 1.5 - 0.2 + (r2.y - 0.5) * 0.4 - smoothstep(0.2, 0.7, riva) * 0.35));
+    let fuori = asciutto * entra;
     // i sassi più alti restano all'asciutto
-    let bagno = smoothstep(0.28, 0.62, riva - (sassi.altezza - 0.45) * 0.7);
+    let bagno = smoothstep(0.28, 0.62, riva + piena * 0.12 - (sassi.altezza - 0.45) * mix(0.7, 0.4, piena));
     // increspature che scorrono con la corrente, in due fasi
     let f1 = fract(t * 0.6);
     let f2 = fract(t * 0.6 + 0.5);
@@ -98,12 +127,15 @@ fn ruscello(in: Esce) -> vec4<f32> {
     let q2 = (m - in.corrente * f2 * 1.67) / 1.1 + 0.43;
     let onda = mix(rumore4(q1), rumore4(q2), abs(f1 * 2.0 - 1.0));
     let corre = length(in.corrente);
-    let n = normalize(g + vec3(onda.y - 0.5, 0.0, onda.z - 0.5) * (0.35 + corre * 0.12));
+    var sp = (onda.yz - 0.5) * (0.35 + corre * 0.12);
+    if pioggia() > 0.01 && d < 40.0 { sp += gocce(m, t); }
+    let n = normalize(g + vec3(sp.x, 0.0, sp.y));
     let nv = max(dot(n, v), 0.02);
     let fr = (0.02 + 0.98 * pow(1.0 - nv, 5.0)) * 0.6;
     var r = reflect(-v, n);
     r = normalize(vec3(r.x, abs(r.y) + 0.002, r.z));
-    let fondo = sassi.colore * vec3(0.30, 0.35, 0.31) * entra;
+    // con la pioggia l'acqua porta terra: più torbida
+    let fondo = mix(sassi.colore * vec3(0.30, 0.35, 0.31), vec3(0.085, 0.078, 0.055), piena * 0.55) * entra;
     var acqua = mix(fondo, riflesso_monti(p, r, riflesso(p, r, 0.2)) * mix(0.25, 1.0, vis.cielo), fr);
     let h = normalize(l + v);
     acqua += amb.luce.rgb * vis.sole * ggx(satura(dot(n, h)), 0.05) * smith(nv, satura(dot(n, l)), 0.05) * 0.03 * satura(dot(n, l));
@@ -140,15 +172,7 @@ fn fragment(in: Esce) -> @location(0) vec4<f32> {
         s = mix(n1, n2, abs(f1 * 2.0 - 1.0)) * (0.12 + corre * 0.16);
     }
     if pioggia() > 0.01 && d < 60.0 {
-        for (var k = 0; k < 2; k++) {
-            let g = m * (2.3 + f32(k)) + f32(k) * 5.7;
-            let c = floor(g);
-            let ca = caso2(vec2<i32>(c) + k * 17);
-            let fase = fract(t * 1.1 + ca * 7.0);
-            let q = fract(g) - 0.5;
-            let r = length(q);
-            s += q / max(r, 1e-3) * sin((r - fase * 0.5) * 50.0) * exp(-abs(r - fase * 0.5) * 22.0) * (1.0 - fase) * step(ca, pioggia()) * 0.5;
-        }
+        s += gocce(m, t);
     }
     // un torrente ripido non è uno specchio piatto: la superficie pende e si rompe
     var pende = 0.0;

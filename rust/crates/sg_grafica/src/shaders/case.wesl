@@ -59,23 +59,39 @@ fn intervallo(dal_centro: vec2<f32>, origine: vec3<f32>, tag: u32) -> vec2<f32> 
     return vec2(basso, alto);
 }
 
-struct Posto { p: vec3<f32>, giu: f32, clip: vec4<f32>, sfuma: vec2<f32> }
+/// `sposta`: di quanto il vertice è stato mosso rispetto alla forma.
+struct Posto { p: vec3<f32>, sposta: vec3<f32>, clip: vec4<f32>, sfuma: vec2<f32>, dati: vec4<u32>, extra: vec4<u32> }
 
 fn metti(v: Entra) -> Posto {
     var o: Posto;
     let m = mesh_functions::get_world_from_local(v.istanza);
     o.p = mesh_functions::mesh_position_local_to_world(m, vec4(v.posizione, 1.0)).xyz;
+    o.dati = v.dati;
+    o.extra = v.extra;
+    let intero = o.p;
     @if(!PREPASS_PIPELINE || MOTION_VECTOR_PREPASS) {
         // neve sulle sporgenze: cresce con quella caduta, sparisce del tutto quando non c'è
         // anche lo strato deve essere neve: nei vetri `dati.y` è il numero dell'insegna o la merce, e può valere 11
         if v.dati.x == 32u && v.dati.y == 11u {
             let y = o.p.y + amb.origine.y;
             let c = max(amb.suolo.z * smoothstep(-90.0, 60.0, y - amb.suolo.w), smoothstep(-60.0, 220.0, y - amb.nuvole.w));
-            o.giu = f32(v.extra.x) * 0.01 * (1.0 - c);
-            o.p.y -= o.giu;
-            if c < 0.04 { o.giu = 1e5; o.p.y -= 1e5; }
+            o.p.y -= f32(v.extra.x) * 0.01 * (1.0 - c);
+            if c < 0.04 { o.p.y -= 1e5; }
+        }
+        // sbarre sottili: larghe almeno un punto e sfumate di altrettanto (diventano come `Rada`); nei vetri `dati.x` è piccolo
+        if v.dati.x > 12u && v.dati.y == 12u {
+            let giro = (f32(v.extra.x) / 255.0 - 0.5) * 6.2831853;
+            let su = f32(v.extra.z) / 254.0 * 2.0 - 1.0;
+            let piano = sqrt(max(1.0 - su * su, 0.0));
+            let r = f32(v.extra.y) / 4000.0;
+            let punto = 2.0 * distance(o.p, view.world_position) / (view.clip_from_view[1][1] * view.main_pass_viewport.w);
+            let k = max(0.6 * punto / r, 1.0);
+            o.p += vec3(cos(giro) * piano, su, sin(giro) * piano) * r * (k - 1.0);
+            o.dati.y = 3u;
+            o.extra = vec4(u32(255.0 / k + 0.5), 0u, 0u, 0u);
         }
     }
+    o.sposta = o.p - intero;
     o.sfuma = intervallo(vec2<f32>(v.casa) * 0.1, m[3].xyz, mesh_functions::get_tag(v.istanza));
     o.clip = position_world_to_clip(o.p);
     // casa di un altro livello: tutti i vertici nello stesso punto, la scheda video la butta subito
@@ -108,8 +124,8 @@ fn passa(v: Entra) -> Passa {
     o.n = v.normale.xyz;
     o.uv = v.uv;
     o.colore = v.colore;
-    o.dati = v.dati;
-    o.extra = v.extra;
+    o.dati = q.dati;
+    o.extra = q.extra;
     o.sfuma = q.sfuma;
     o.sporco = f32(v.dati.z) / 255.0;
     return o;
