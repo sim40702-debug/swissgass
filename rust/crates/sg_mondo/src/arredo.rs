@@ -792,6 +792,26 @@ fn chiarore(
     ));
 }
 
+/// Oltre questa distanza da tutti gli imbocchi (m) da dentro la galleria non si disegna il mondo di fuori. È più di quanto si
+/// vede della galleria stessa: chi guida non vede sparire né tornare niente.
+pub const SEPOLTO: f64 = 1200.0;
+
+/// I capi delle gallerie che non proseguono in un'altra galleria.
+fn imbocchi_di(strade: &[sg_dati::formato::Strada]) -> Vec<DVec3> {
+    let mut capi: HashMap<[i64; 2], (u32, DVec3)> = HashMap::new();
+    for s in strade.iter().filter(|s| s.galleria) {
+        for p in [s.punti.first(), s.punti.last()].into_iter().flatten() {
+            let k = [(p[0] * 2.0).round() as i64, (p[2] * 2.0).round() as i64];
+            capi.entry(k).or_insert((0, DVec3::from_array(*p))).0 += 1;
+        }
+    }
+    // un capo in comune tra due tronconi sta in mezzo alla galleria; nel dubbio (arrotondamenti) vale come imbocco
+    capi.into_values()
+        .filter(|c| c.0 == 1)
+        .map(|c| c.1)
+        .collect()
+}
+
 /// Dentro una galleria l'occhio si abitua al buio e non piove: lo dice la strada più vicina.
 fn al_coperto(
     mag: Option<Res<Magazzino>>,
@@ -799,10 +819,12 @@ fn al_coperto(
     tempo: Res<Time>,
     mut amb: ResMut<Ambiente>,
     mut prima: Local<DVec3>,
+    mut imbocchi: Local<HashMap<usize, Vec<DVec3>>>,
 ) {
     let Some(mag) = mag else { return };
     let o = occhio.0;
     let mut dentro = false;
+    let mut lontani = false;
     if let Some(r) = mag.regione_qui(o.x, o.z) {
         let rete = &r.rete;
         rete.vicini(o.x, o.z, |s, i| {
@@ -817,10 +839,21 @@ fn al_coperto(
                 && o.y > y - 0.5
                 && o.y < y + opere::ALTA;
         });
+        if dentro {
+            lontani = imbocchi
+                .entry(r.numero)
+                .or_insert_with(|| imbocchi_di(&rete.regione.strade))
+                .iter()
+                .all(|p| p.distance(o) > SEPOLTO);
+        }
     }
     // all'imbocco sopra la testa non c'è ancora la montagna
     let dentro = dentro && f64::from(mag.quota_larga(o.x, o.z)) > o.y + 1.0;
     let voluto = if dentro { 1.0 } else { 0.0 };
+    let sepolto = dentro && lontani;
+    if amb.sepolto != sepolto {
+        amb.sepolto = sepolto;
+    }
     let salto = DVec2::new(prima.x - o.x, prima.z - o.z).length() > 25.0;
     *prima = o;
     if salto {

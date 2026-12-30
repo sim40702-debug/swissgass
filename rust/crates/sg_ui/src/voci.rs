@@ -152,6 +152,9 @@ impl Voce {
             Self::Effetto(e) => match e {
                 Effetto::Ombre => "Ombre nitide vicino a te. Spegnerle dà molti FPS.",
                 Effetto::OmbreMonti => "La sera i monti fanno ombra sulle valli, come dal vero.",
+                Effetto::OmbreCase => {
+                    "Le case vicine fanno ombra sulla strada. Spegnerle alleggerisce i centri abitati."
+                }
                 Effetto::Occlusione => {
                     "Scurisce gli angoli e sotto le macchine: tutto sembra più appoggiato a terra."
                 }

@@ -55,6 +55,7 @@ impl Profilo {
 pub enum Effetto {
     Ombre,
     OmbreMonti,
+    OmbreCase,
     Occlusione,
     Riflessi,
     Nuvole,
@@ -71,9 +72,10 @@ pub enum Effetto {
 }
 
 impl Effetto {
-    pub const TUTTI: [Self; 15] = [
+    pub const TUTTI: [Self; 16] = [
         Self::Ombre,
         Self::OmbreMonti,
+        Self::OmbreCase,
         Self::Occlusione,
         Self::Riflessi,
         Self::Nuvole,
@@ -92,6 +94,7 @@ impl Effetto {
         match self {
             Self::Ombre => "Ombre vicine",
             Self::OmbreMonti => "Ombre dei monti e delle case lontane",
+            Self::OmbreCase => "Ombre delle case",
             Self::Occlusione => "Ombre negli angoli",
             Self::Riflessi => "Riflessi sul bagnato e sull'acqua",
             Self::Nuvole => "Nuvole",

@@ -64,6 +64,9 @@ pub fn bagliore() -> Bloom {
     }
 }
 
+/// Fin dove si vede, m.
+const LONTANO: f32 = 60000.0;
+
 pub fn crea(
     mut commands: Commands,
     radice: Res<Radice>,
@@ -76,7 +79,7 @@ pub fn crea(
         Projection::from(PerspectiveProjection {
             fov: 65f32.to_radians(),
             near: 0.08,
-            far: 60000.0,
+            far: LONTANO,
             ..default()
         }),
         Transform::default(),
@@ -295,6 +298,15 @@ fn applica(
             .normalize_or(Vec3::NEG_Z);
         *t = Transform::from_translation(scarto).looking_to(dir, inq.su);
         if let Projection::Perspective(p) = &mut *pr {
+            // in fondo a una galleria lunga fuori non si disegna niente
+            let far = if amb.sepolto {
+                sg_mondo::arredo::SEPOLTO as f32
+            } else {
+                LONTANO
+            };
+            if p.far != far {
+                p.far = far;
+            }
             let f = inq.fov.to_radians();
             if (p.fov - f).abs() > 1e-4 {
                 p.fov = f;

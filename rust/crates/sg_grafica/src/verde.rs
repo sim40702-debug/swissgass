@@ -827,6 +827,8 @@ struct Estratto {
     origine: DVec3,
     tempo: f32,
     stagione: Vec3,
+    /// In fondo a una galleria: non si disegna nessuna pianta.
+    sepolto: bool,
 }
 
 /// Quanto è autunno, quante foglie sono cadute e quanto è primavera (0-1) in un giorno dell'anno.
@@ -863,6 +865,7 @@ fn estrai(
         ),
         tempo: gpu.sh[1].w,
         stagione: stagione(amb.giorno),
+        sepolto: amb.sepolto,
         ..default()
     };
     if let Some(mut v) = vecchio {
@@ -1171,7 +1174,9 @@ fn prepara_viste(
             .clip_from_world
             .unwrap_or_else(|| cam.clip_from_view * cam.world_from_view.to_matrix().inverse());
         let pi = piani(clip);
-        let massimo = if ombra.is_some() {
+        let massimo = if e.sepolto {
+            0.0
+        } else if ombra.is_some() {
             q.ombre + 20.0
         } else {
             q.macchie.max(q.alberi)

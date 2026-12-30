@@ -179,6 +179,8 @@ pub struct Ambiente {
     pub ciclo: bool,
     /// Veicolo in galleria o al coperto 0-1.
     pub al_coperto: f32,
+    /// In fondo a una galleria lunga: gli imbocchi sono lontani e di fuori non si vede niente.
+    pub sepolto: bool,
     /// Ombra attorno alla telecamera 0-1 (l'occhio si abitua piano).
     pub in_ombra: f32,
     /// Correzione dell'esposizione dell'utente (in diaframmi).
@@ -217,6 +219,7 @@ impl Default for Ambiente {
             realistico: true,
             ciclo: false,
             al_coperto: 0.0,
+            sepolto: false,
             in_ombra: 0.0,
             correzione_ev: 0.0,
             quota: 200.0,

@@ -20,6 +20,8 @@ pub struct Regole {
     pub ombre: bool,
     /// Ombre larghe dei monti e delle case lontane.
     pub ombre_monti: bool,
+    /// Ombre nitide delle case vicine.
+    pub ombre_case: bool,
     pub ombre_lato: usize,
     pub ombre_lontane: f32,
     pub cascate: usize,
@@ -69,6 +71,7 @@ impl Regole {
             stanze: a(Effetto::Stanze) && p != Profilo::Bassa,
             ombre: a(Effetto::Ombre),
             ombre_monti: a(Effetto::OmbreMonti),
+            ombre_case: a(Effetto::OmbreCase),
             ombre_lato: v(1024.0, 1536.0, 1536.0, 2048.0, 4096.0) as usize,
             ombre_lontane: v(60.0, 90.0, 110.0, 150.0, 220.0),
             cascate: v(2.0, 3.0, 3.0, 3.0, 4.0) as usize,

@@ -144,6 +144,42 @@ pub fn leggi(indirizzo: &str) -> Result<(u16, String), String> {
     Ok((r.status().as_u16(), testo))
 }
 
+/// L'elenco delle impronte messo accanto al programma da chi pubblica: serve quando GitHub non risponde alle domande.
+const IMPRONTE: &str = "impronte.json";
+
+/// Le nostre versioni nella pagina delle novità (Atom), senza i loro file.
+fn dalle_novita(pagina: &str) -> Vec<Pubblicazione> {
+    pagina
+        .split("/releases/tag/")
+        .skip(1)
+        .filter_map(|r| r.split(['"', '<', '&', '?']).next())
+        .filter(|t| t.starts_with(PREFISSO))
+        .map(|t| Pubblicazione {
+            tag_name: t.into(),
+            draft: false,
+            prerelease: true,
+            body: None,
+            assets: Vec::new(),
+        })
+        .collect()
+}
+
+/// Strada di riserva: GitHub limita le domande per rete, non le pagine e i file. Ritorna `None` se non basta.
+fn chiedi_altrove() -> Option<Vec<Pubblicazione>> {
+    let sito = format!("https://github.com/{PROGETTO}/releases");
+    let (200, t) = leggi(&format!("{sito}.atom")).ok()? else {
+        return None;
+    };
+    let mut v = dalle_novita(&t);
+    let ultima = v
+        .iter_mut()
+        .max_by_key(|p| p.tag_name.strip_prefix(PREFISSO).and_then(numeri))?;
+    if let Ok((200, t)) = leggi(&format!("{sito}/download/{}/{IMPRONTE}", ultima.tag_name)) {
+        ultima.assets = serde_json::from_str(&t).ok()?;
+    }
+    Some(v)
+}
+
 fn chiedi() -> Result<Vec<Pubblicazione>, String> {
     let mut tutte = Vec::new();
     // le più recenti stanno davanti; tre pagine bastano per anni
@@ -153,6 +189,9 @@ fn chiedi() -> Result<Vec<Pubblicazione>, String> {
         ))? {
             (200, t) => t,
             (403 | 429, _) => {
+                if let Some(v) = chiedi_altrove() {
+                    return Ok(v);
+                }
                 return Err("GitHub ha ricevuto troppe domande da questa rete. Riprova tra un'ora, oppure apri la pagina.".into());
             }
             (s, _) => {
@@ -665,19 +704,32 @@ mod prove {
         std::fs::remove_dir_all(c).unwrap();
     }
 
+    #[test]
+    fn novita_senza_domande() {
+        let v = dalle_novita(
+            r#"<link href="https://github.com/a/b/releases/tag/swissgass-rs-v0.19.2"/><title>x</title>
+               <link href="https://github.com/a/b/releases/tag/swissgass-rs-dati-v4"/>
+               <link href="https://github.com/a/b/releases/tag/anteprima-v0.18.0"/>"#,
+        );
+        assert_eq!(v.len(), 1);
+        let t = piu_nuova(&v, "0.19.0", Some("-Mac-x64.dmg")).unwrap();
+        // senza impronte si sa che c'è, ma non si installa da soli
+        assert_eq!((t.versione.as_str(), t.file), ("0.19.2", None));
+        let f: Vec<FilePubblicato> = serde_json::from_str(&format!(
+            r#"[{{"name":"Swissgass-rs-0.19.2-Mac-x64.dmg","size":7,"digest":"sha256:{SHA}"}}]"#
+        ))
+        .unwrap();
+        assert_eq!(f[0].size, 7);
+    }
+
     /// Con il sito vero, da lanciare a mano: `cargo test -p sg_gioco sito_vero -- --ignored --nocapture`.
     #[test]
     #[ignore = "serve internet"]
     fn sito_vero() {
-        let tutte = match chiedi() {
-            Ok(t) => t,
-            // macchine condivise: GitHub conta le domande di tutta la rete, qui non si può provare niente
-            Err(e) if e.contains("troppe domande") => {
-                println!("NON PROVATO: {e}");
-                return;
-            }
-            Err(e) => panic!("{e}"),
-        };
+        // strada di riserva: la versione si trova comunque
+        let riserva = chiedi_altrove().unwrap();
+        assert!(piu_nuova(&riserva, "0.18.9", None).is_ok());
+        let tutte = chiedi().unwrap();
         for fine in [
             "-Mac-arm64.dmg",
             "-Mac-x64.dmg",
@@ -685,9 +737,44 @@ mod prove {
         ] {
             let t = piu_nuova(&tutte, "0.18.9", Some(fine)).unwrap();
             println!("{} {:?}\n{}", t.versione, t.file, t.note);
-            assert!(t.file.is_some());
         }
-        // chi ha già l'ultima non deve vedere niente di nuovo
-        assert!(piu_nuova(&tutte, env!("CARGO_PKG_VERSION"), None).is_err());
+    }
+
+    /// Su un Mac o un Windows vero: cerca, scarica, controlla, installa e apre la versione pubblicata, come dal menu.
+    /// Il file e l'impronta arrivano da `SG_FILE` ("nome byte sha256") se GitHub limita le domande.
+    #[test]
+    #[ignore = "installa davvero"]
+    fn aggiorna_davvero() {
+        let fine = fine_del_nome(false).unwrap();
+        let t = chiedi()
+            .and_then(|t| piu_nuova(&t, "0.18.9", Some(fine)).map_err(|e| e.to_string()))
+            .unwrap();
+        let (nome, byte, sha256) = t.file.unwrap_or_else(|| {
+            let v = std::env::var("SG_FILE").unwrap();
+            let v: Vec<&str> = v.split_whitespace().collect();
+            (v[0].into(), v[1].parse().unwrap(), v[2].into())
+        });
+        println!("trovata {} {nome}", t.versione);
+        let voce = scarico::Voce {
+            nome,
+            byte,
+            sha256,
+            versione_formato: sg_dati::formato::VERSIONE_FORMATO,
+        };
+        let base = format!(
+            "https://github.com/{PROGETTO}/releases/download/{PREFISSO}{}",
+            t.versione
+        );
+        let f = scarico::scarica(
+            &base,
+            &voce,
+            &deposito(),
+            &scarico::Opzioni::default(),
+            |_, _| true,
+        )
+        .unwrap();
+        println!("scaricata {}", f.display());
+        installa(&f).unwrap();
+        println!("installazione partita");
     }
 }

@@ -29,6 +29,10 @@ gh run download $GIRO_PROGRAMMA -n Swissgass-rs-Windows -D fatti
 gh run download $GIRO_PROGRAMMA -n Swissgass-rs-Mac -D fatti
 cd fatti
 for d in *-Portatile; do (cd "$d" && zip -qr "../$d.zip" .); done
+# le impronte accanto ai file: il gioco si aggiorna anche quando GitHub limita le domande
+for f in *Installazione.exe *Portatile.zip *.dmg; do
+  jq -n --arg n "$f" --argjson b "$(stat -c %s "$f")" --arg d "sha256:$(sha256sum "$f" | cut -d' ' -f1)" '{name: $n, size: $b, digest: $d}'
+done | jq -s . > impronte.json
 ls -l
 gh release create $t --prerelease --latest=false --title "Swissgass Rust 0.19.0 (prova)" --notes "Prima versione di prova di Swissgass riscritto in Rust. Non sostituisce la 0.18.0, che resta la versione consigliata.
 
@@ -37,7 +41,7 @@ gh release create $t --prerelease --latest=false --title "Swissgass Rust 0.19.0 
 - Non ancora provata su computer veri: la velocita' e' da misurare con Esc, Benchmark.
 - Windows e Mac possono avvisare che non conoscono l'autore: il programma non e' firmato.
 
-Codice: commit $COMMIT" *Installazione.exe *Portatile.zip *.dmg
+Codice: commit $COMMIT" *Installazione.exe *Portatile.zip *.dmg impronte.json
 }
 
 dati

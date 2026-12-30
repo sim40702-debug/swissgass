@@ -289,6 +289,11 @@ fn aggiorna(
             ));
             if k.0 > 1 {
                 e.insert(NotShadowCaster);
+            } else {
+                e.insert(FaOmbra);
+                if !regole.ombre_case {
+                    e.insert(NotShadowCaster);
+                }
             }
             g.muri = Some(e.id());
         }
@@ -522,6 +527,27 @@ fn prepara_luci(mut commands: Commands, radice: Res<Radice>) {
     }
 }
 
+/// Muri vicini: fanno ombra, se chi gioca non l'ha spenta.
+#[derive(Component)]
+struct FaOmbra;
+
+fn ombre(
+    regole: Res<Regole>,
+    muri: Query<(Entity, Has<NotShadowCaster>), With<FaOmbra>>,
+    mut commands: Commands,
+) {
+    if !regole.is_changed() {
+        return;
+    }
+    for (e, spenta) in &muri {
+        if spenta && regole.ombre_case {
+            commands.entity(e).remove::<NotShadowCaster>();
+        } else if !spenta && !regole.ombre_case {
+            commands.entity(e).insert(NotShadowCaster);
+        }
+    }
+}
+
 fn accendi(
     case: Res<Case>,
     (amb, regole): (Res<Ambiente>, Res<Regole>),
@@ -594,7 +620,9 @@ impl Plugin for CasePlugin {
             .add_systems(Startup, prepara_luci)
             .add_systems(
                 Update,
-                (aggiorna, accendi, conta).chain().before(SeguiOcchio),
+                (aggiorna, ombre, accendi, conta)
+                    .chain()
+                    .before(SeguiOcchio),
             );
     }
 }

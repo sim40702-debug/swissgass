@@ -1,0 +1,79 @@
+# Installa e avvia il gioco PUBBLICATO su un Windows e un Mac veri di GitHub, come farebbe chi gioca.
+# Parte quando cambia rust/strumenti/consegna/installa.txt (dentro: la versione). Non pubblica niente.
+name: Rust (installa e avvia)
+
+on:
+  push:
+    branches: ["claude/**"]
+    paths: ["rust/strumenti/consegna/installa.txt"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installa
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 100
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installa come chi gioca
+        run: |
+          v=$(head -1 rust/strumenti/consegna/installa.txt | tr -d '\r')
+          curl -sfLO "https://github.com/$GITHUB_REPOSITORY/releases/download/swissgass-rs-v$v/Swissgass-rs-$v-Windows-Installazione.exe"
+          curl -sfLO "https://github.com/$GITHUB_REPOSITORY/releases/download/swissgass-rs-v$v/Swissgass-rs-$v-Windows-Portatile.zip"
+          mkdir -p esito
+          powershell -File rust/strumenti/consegna/prova_windows.ps1 "$v"
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: rust, shared-key: prove, save-if: false }
+      - name: Aggiornamento dal gioco
+        run: |
+          v=$(head -1 rust/strumenti/consegna/installa.txt | tr -d '\r')
+          f="Swissgass-rs-$v-Windows-Installazione.exe"
+          export SG_FILE="$f $(stat -c %s "$f") $(sha256sum "$f" | cut -d' ' -f1)"
+          cd rust; cargo test -p sg_gioco --lib aggiorna_davvero -- --ignored --nocapture
+          # l'installatore lavora da solo e poi apre il gioco
+          for k in $(seq 60); do tasklist | grep -qi "^Swissgass.exe" && break; sleep 2; done
+          tasklist | grep -i "^Swissgass.exe"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: esito-windows, path: esito, retention-days: 5 }
+
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installa come chi gioca
+        run: |
+          v=$(head -1 rust/strumenti/consegna/installa.txt)
+          curl -sfLO "https://github.com/$GITHUB_REPOSITORY/releases/download/swissgass-rs-v$v/Swissgass-rs-$v-Mac-arm64.dmg"
+          curl -sfLO "https://github.com/$GITHUB_REPOSITORY/releases/download/swissgass-rs-v$v/Swissgass-rs-$v-Mac-x64.dmg"
+          mkdir -p esito
+          rust/strumenti/consegna/prova_mac.sh "$v"
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: rust, shared-key: prove, save-if: false }
+      - name: Aggiornamento dal gioco
+        run: |
+          v=$(head -1 rust/strumenti/consegna/installa.txt)
+          f="Swissgass-rs-$v-Mac-arm64.dmg"
+          export SG_FILE="$f $(stat -f %z "$f") $(shasum -a 256 "$f" | cut -d' ' -f1)"
+          touch /Applications/Swissgass.app/VECCHIA
+          (cd rust && cargo test -p sg_gioco --lib aggiorna_davvero -- --ignored --nocapture)
+          sleep 20
+          pgrep -lf Swissgass.app
+          test ! -e /Applications/Swissgass.app/VECCHIA
+          test ! -e /Applications/Swissgass.app.vecchia
+          codesign --verify --deep --strict /Applications/Swissgass.app && echo "firma locale a posto"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: esito-mac, path: esito, retention-days: 5 }
