@@ -421,6 +421,42 @@ fn appoggio_preciso() {
     assert!((quota(scala) - 59.64).abs() < 1e-9);
 }
 
+/// Una strada più importante finisce dove comincia un ponte in pendenza: sopra il ponte non deve sporgere con un gradino.
+#[test]
+fn imbocco_del_ponte_senza_gradino() {
+    let mut mondo = mondo_a_tasselli();
+    mondo.scarica_regione(0);
+    let strada = |punti: Vec<[f64; 3]>, ponte: bool, grado: i32| Strada {
+        nome: "Prova".into(),
+        larghezza: 6.6,
+        punti,
+        ponte,
+        grado,
+        ..Strada::default()
+    };
+    mondo.carica_regione(&Regione {
+        strade: vec![
+            strada(vec![[100.0, 260.0, 400.0], [200.0, 260.0, 400.0]], false, 1),
+            strada(vec![[200.0, 260.0, 400.0], [230.0, 255.0, 400.0]], true, 2),
+        ],
+        cuore: [-8000.0, 8000.0, -8000.0, 8000.0],
+        area: [-12000.0, 12000.0, -12000.0, 12000.0],
+        ..Regione::default()
+    });
+    let peggiore = |m: &SuoloMondo| {
+        let (mut y, mut peggio) = (260.0, 0.0f64);
+        for k in 0..300 {
+            let q = m.quota_suolo(195.0 + f64::from(k) * 0.1, 401.0, y).y;
+            peggio = peggio.max((q - y).abs());
+            y = q;
+        }
+        peggio
+    };
+    assert!(peggiore(&mondo) > 0.4, "senza la regola il gradino c'è");
+    mondo.imposta_appoggio_preciso(true);
+    assert!(peggiore(&mondo) < 0.03, "{}", peggiore(&mondo));
+}
+
 /// Quanto costa: una ricerca del suolo e un passo intero, sui dati veri di Locarno. Soglie valide solo ottimizzando.
 #[test]
 fn costo() {

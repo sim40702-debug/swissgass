@@ -290,7 +290,7 @@ impl SuoloMondo {
         if !r.dettaglio {
             return r
                 .strade
-                .sotto(x, z, y, self.appoggio_preciso)
+                .sotto(x, z, y, self.appoggio_preciso, self.appoggio_preciso)
                 .map(carreggiata);
         }
         let pavimento = |y: f64, differenza: f64, grado: i32, superficie: Superficie| StradaSotto {
@@ -318,7 +318,7 @@ impl SuoloMondo {
                 .pedonale_sotto(x, z, y)
                 .map(|(indice, m)| (IdStrada::Pedonale { regione, indice }, m))
         };
-        let mut migliore = r.strade.sotto(x, z, y, true).map(carreggiata);
+        let mut migliore = r.strade.sotto(x, z, y, true, false).map(carreggiata);
         // una via pedonale sopra una galleria (o sotto un ponte)
         if migliore.as_ref().is_some_and(|m| m.1.differenza > 2.0)
             && let Some(via) = pedonale()

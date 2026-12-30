@@ -146,16 +146,41 @@ impl Rete {
         a + (b - a) * t
     }
 
+    /// Il punto sta oltre il primo o l'ultimo punto della strada, misurato lungo il pezzo `i`?
+    fn oltre_la_fine(&self, i: usize, x: f64, z: f64) -> bool {
+        const FILO: f64 = 1e-3;
+        let s = self.di_chi[i];
+        let primo = i == self.strade[s as usize].inizio as usize;
+        let ultimo = self.di_chi.get(i + 2) != Some(&s);
+        let (a, b) = (&self.punti[i], &self.punti[i + 1]);
+        let verso = [b[0] - a[0], b[2] - a[2]];
+        let lungo = verso[0] * verso[0] + verso[1] * verso[1];
+        let t = (x - a[0]) * verso[0] + (z - a[2]) * verso[1];
+        (primo && t < -FILO) || (ultimo && t > lungo + FILO)
+    }
+
     /// La carreggiata sotto il punto. Se ce ne sono due (ponte sopra una strada) quella più vicina a `y`.
     ///
     /// `dettaglio` (regione di Locarno): tra i pezzi della stessa strada vale il più vicino e dove due carreggiate si
     /// sovrappongono le quote si raccordano. Nelle altre regioni vale il primo pezzo trovato, come nella 0.18.0.
-    pub fn sotto(&self, x: f64, z: f64, y: f64, dettaglio: bool) -> Option<StradaSotto> {
+    ///
+    /// `imbocchi`: agli imbocchi di ponti e gallerie in pendenza vale la strada che passa davvero sotto il punto. A Locarno è spento:
+    /// lì la guida deve restare identica alla 0.18.0.
+    pub fn sotto(
+        &self,
+        x: f64,
+        z: f64,
+        y: f64,
+        dettaglio: bool,
+        imbocchi: bool,
+    ) -> Option<StradaSotto> {
         let (cx, cz) = self.griglia.cella_di(x, z);
         let mut migliore: Option<StradaSotto> = None;
         // per ogni carreggiata sullo stesso piano: numero, distanza, quota, grado
         let mut sovrapposte = [(0u32, 0.0f64, 0.0f64, 0i32); SOVRAPPOSTE];
         let mut quante = 0;
+        // il pezzo scelto finisce prima del punto: lo copre solo con la sua testa rotonda
+        let mut migliore_testa = false;
         for ix in cx - 1..=cx + 1 {
             for iz in cz - 1..=cz + 1 {
                 for &pezzo in self.griglia.voci((ix, iz)) {
@@ -187,9 +212,20 @@ impl Rete {
                             None => {}
                         }
                     }
+                    let testa = imbocchi && self.oltre_la_fine(i, x, z);
                     let meglio = migliore.as_ref().is_none_or(|m| {
                         // due strade sullo stesso piano (incrocio): vale la più importante
                         let stesso_piano = differenza < 1.5 && m.differenza < 1.5;
+                        // Imbocco di un ponte o di una galleria in pendenza: la strada che lì finisce sporge piatta di qualche metro e, se è più
+                        // importante, li coprirebbe con un gradino. Vale quella che passa davvero sotto il punto.
+                        if stesso_piano
+                            && imbocchi
+                            && m.numero != Some(s)
+                            && (info.ponte || info.galleria || m.ponte || m.galleria)
+                            && testa != migliore_testa
+                        {
+                            return migliore_testa;
+                        }
                         if stesso_piano && dettaglio && m.numero == Some(s) {
                             distanza < m.distanza
                         } else if stesso_piano {
@@ -199,6 +235,7 @@ impl Rete {
                         }
                     });
                     if meglio {
+                        migliore_testa = testa;
                         migliore = Some(StradaSotto {
                             numero: Some(s),
                             distanza,
