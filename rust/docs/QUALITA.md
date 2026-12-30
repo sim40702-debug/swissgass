@@ -60,7 +60,7 @@ foto; il giudizio non riguarda velocità e stabilità, che si misurano solo sul 
 | Senza internet, disco pieno, file rovinato: lo dice e continua | **sì** (simulato) | Prove a livello di gioco: senza rete, disco pieno, regione arrivata rovinata, dati installati rovinati |
 | Un'ora senza crash o memoria che cresce | **sì** (senza scheda video) / aperta | 141 minuti di gioco simulati di fila, memoria stabile; con la grafica vera serve il portatile |
 | Obiettivi di velocità misurati | non misurato | |
-| `PARITA.md` senza voci in sospeso | in corso | 265 fatte, 7 escluse con il motivo, 10 a metà: quasi tutte aspettano una prova su un Mac o un Windows vero, o la pubblicazione dei dati |
+| `PARITA.md` senza voci in sospeso | in corso | 267 fatte, 7 escluse con il motivo, 8 a metà: quasi tutte aspettano una prova su un Mac o un Windows vero |
 
 ## Difetti noti (30 dicembre 2026)
 

@@ -669,7 +669,15 @@ mod prove {
     #[test]
     #[ignore = "serve internet"]
     fn sito_vero() {
-        let tutte = chiedi().unwrap();
+        let tutte = match chiedi() {
+            Ok(t) => t,
+            // macchine condivise: GitHub conta le domande di tutta la rete, qui non si può provare niente
+            Err(e) if e.contains("troppe domande") => {
+                println!("NON PROVATO: {e}");
+                return;
+            }
+            Err(e) => panic!("{e}"),
+        };
         for fine in [
             "-Mac-arm64.dmg",
             "-Mac-x64.dmg",

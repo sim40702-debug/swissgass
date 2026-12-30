@@ -3,7 +3,7 @@
 Tutto ciò che nella versione 0.18.0 si può vedere, sentire o fare, e a che punto è nella versione Rust.
 Riletta sul codice il 28 dicembre 2026 (commit `0182b52`), senza compilare né avviare niente.
 
-**Conto**: 282 voci. 265 fatte, 10 in corso, 0 da fare, 7 che non si fanno (con il perché).
+**Conto**: 282 voci. 267 fatte, 8 in corso, 0 da fare, 7 che non si fanno (con il perché).
 
 **Come si legge**
 
@@ -379,9 +379,9 @@ Riletta sul codice il 28 dicembre 2026 (commit `0182b52`), senza compilare né a
 
 | Funzione | Dove (file:riga) | Regola o numeri importanti | Tappa | Stato |
 |---|---|---|---|---|
-| Tutto il Ticino in 19 regioni | `regioni.js:1` | 24 × 24 km l'una, 2812 km², 262 549 edifici | 3 | in corso (`sg_mondo/src/magazzino.rs` apre tutte quelle presenti; qui ce ne sono 2 su 19; la conversione delle altre è pronta ma spenta, `.github/workflows/rust-regioni.yml`) |
+| Tutto il Ticino in 19 regioni | `regioni.js:1` | 24 × 24 km l'una, 2812 km², 262 549 edifici | 3 | fatto (`sg_mondo/src/magazzino.rs`; 19 su 19 convertite e pubblicate in `swissgass-rs-dati-v4`) |
 | Passare da una regione all'altra guidando | `regioni.js:207` | Si prepara a 2,5 km dal bordo, si passa 2 km oltre; stesso punto, direzione e velocità, breve caricamento | 3 | fatto (`sg_mondo/src/regioni.rs`, `magazzino.rs`; si carica a 9 km, si libera a 16, senza schermata di caricamento) |
-| Regione scaricata quando serve | `regioni_main.js:300` | 68–118 MB l'una; dentro l'app c'è Locarno | 4 | in corso (si scarica dalla mappa quando lo si chiede; manca la pubblicazione dei dati) |
+| Regione scaricata quando serve | `regioni_main.js:300` | 68–118 MB l'una; dentro l'app c'è Locarno | 4 | fatto (dalla mappa, quando lo si chiede; provato dal sito vero su Windows, Mac e Linux di GitHub) |
 | Avanzamento e avvisi | `regioni.js:99` | Percento e MB; "non ancora pronta"; se fallisce riprova dopo un minuto | 4 | fatto (`sg_gioco/src/regioni.rs`) |
 | Scaricamento che riprende | `regioni_main.js:203` | Riparte da dove era; i pezzi a metà si tengono 14 giorni | 4 | fatto (`sg_dati/src/scarico.rs`) |
 | Mai una regione a metà | `regioni_main.js:307` | Si controlla tutto prima di usarla | 4 | fatto (`sg_dati/src/scarico.rs`) |
