@@ -669,11 +669,14 @@ mod prove {
         }
         /// Scende nel menu finché il fuoco sta sul comando voluto e lo preme.
         fn scegli(&mut self, c: &sg_ui::elementi::Comando) {
+            self.scendi(c);
+            self.preme(B::South);
+        }
+        fn scendi(&mut self, c: &sg_ui::elementi::Comando) {
             for _ in 0..40 {
                 let w = self.app.world();
                 let chi = w.resource::<Fuoco>().chi;
                 if chi.and_then(|e| w.get::<sg_ui::elementi::Comando>(e)) == Some(c) {
-                    self.preme(B::South);
                     return;
                 }
                 self.preme(B::DPadDown);
@@ -722,7 +725,13 @@ mod prove {
         p.scegli(&C::Apri(Pagina::Impostazioni(Scheda::Grafica)));
         // un effetto si spegne, il dorsale cambia scheda, la croce muove un cursore
         let e = Voce::Effetto(sg_dati::impostazioni::Effetto::Nuvole);
-        p.scegli(&C::Cambia(e));
+        // gli effetti stanno su due colonne: Nuvole è a destra di Riflessi
+        p.scendi(&C::Cambia(Voce::Effetto(
+            sg_dati::impostazioni::Effetto::Riflessi,
+        )));
+        p.preme(B::DPadRight);
+        assert!(p.fuoco_su(|c| *c == C::Cambia(e)));
+        p.preme(B::South);
         assert!(
             !p.scelte()
                 .grafica
