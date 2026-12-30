@@ -1,6 +1,6 @@
 //! Che cosa c'è sotto le ruote in un punto: le strade vicine con le loro quote, il terreno e il suolo che vede la fisica.
 //!
-//! `cargo run -p sg_gioco --profile prova --example sonda -- CARTELLA_DATI X Z [X Z ...]`
+//! `cargo run -p sg_gioco --profile prova --example sonda -- CARTELLA_DATI X Z [X Z ...]`, oppure `CARTELLA_DATI gallerie`
 #![allow(clippy::unwrap_used)]
 
 use sg_fisica::Suolo;
@@ -10,6 +10,9 @@ use sg_mondo::Magazzino;
 fn main() {
     let arg: Vec<String> = std::env::args().skip(1).collect();
     let (mag, _) = Magazzino::apri(std::path::Path::new(&arg[0]));
+    if arg.get(1).is_some_and(|a| a == "gallerie") {
+        return gallerie(&mag);
+    }
     let n: Vec<f64> = arg[1..].iter().map(|s| s.parse().unwrap()).collect();
     let mut suolo = SuoloVivo::default();
     for c in n.chunks_exact(2) {
@@ -62,5 +65,41 @@ fn main() {
             }
             println!();
         }
+    }
+}
+
+/// Quanta strada in galleria sta oltre [`SEPOLTO`] da tutti gli imbocchi, e il punto più in fondo di ogni regione.
+fn gallerie(mag: &Magazzino) {
+    use sg_mondo::arredo::{SEPOLTO, imbocchi_di};
+    for numero in 0..mag.scaffali().len() {
+        let Some(r) = mag.carica(numero) else {
+            continue;
+        };
+        let strade = &r.regione.strade;
+        let capi = imbocchi_di(strade);
+        let (mut tutti, mut sepolti, mut fondo) = (0.0, 0.0, (0.0, [0.0; 3]));
+        for w in strade
+            .iter()
+            .filter(|s| s.galleria)
+            .flat_map(|s| s.punti.windows(2))
+        {
+            let l = (w[1][0] - w[0][0]).hypot(w[1][2] - w[0][2]);
+            let p = bevy::math::DVec3::from_array(w[0]);
+            let d = capi.iter().map(|c| c.distance(p)).fold(f64::MAX, f64::min);
+            tutti += l;
+            if d > SEPOLTO {
+                sepolti += l;
+            }
+            if d > fondo.0 {
+                fondo = (d, w[0]);
+            }
+        }
+        println!(
+            "regione {numero}: {:.1} km di gallerie, {:.1} in fondo; il punto più lontano a {:.0} m in {:.0?}",
+            tutti / 1000.0,
+            sepolti / 1000.0,
+            fondo.0,
+            fondo.1
+        );
     }
 }

@@ -797,7 +797,7 @@ fn chiarore(
 pub const SEPOLTO: f64 = 1200.0;
 
 /// I capi delle gallerie che non proseguono in un'altra galleria.
-fn imbocchi_di(strade: &[sg_dati::formato::Strada]) -> Vec<DVec3> {
+pub fn imbocchi_di(strade: &[sg_dati::formato::Strada]) -> Vec<DVec3> {
     let mut capi: HashMap<[i64; 2], (u32, DVec3)> = HashMap::new();
     for s in strade.iter().filter(|s| s.galleria) {
         for p in [s.punti.first(), s.punti.last()].into_iter().flatten() {

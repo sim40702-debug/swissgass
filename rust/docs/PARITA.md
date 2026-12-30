@@ -3,7 +3,7 @@
 Tutto ciò che nella versione 0.18.0 si può vedere, sentire o fare, e a che punto è nella versione Rust.
 Riletta sul codice il 28 dicembre 2026 (commit `0182b52`), senza compilare né avviare niente.
 
-**Conto**: 282 voci. 267 fatte, 8 in corso, 0 da fare, 7 che non si fanno (con il perché).
+**Conto**: 282 voci. 270 fatte, 5 in corso, 0 da fare, 7 che non si fanno (con il perché).
 
 **Come si legge**
 
@@ -148,7 +148,7 @@ Riletta sul codice il 28 dicembre 2026 (commit `0182b52`), senza compilare né a
 | Piloni dei ponti | `opere.js:206` | Uno ogni 28 m circa, se il ponte è alto più di 3 m | 3 | fatto (`sg_forme/src/arredo/opere.rs`) |
 | Gallerie: tubo ad arco | `opere.js:168` | Alto 5 m; 4,2 m i sottopassi sotto gli 80 m | 3 | fatto (`sg_forme/src/arredo/opere.rs`, chiamato da `sg_mondo/src/arredo.rs`) |
 | Portali delle gallerie | `opere.js:55` | Facciata di cemento, cornice, muri d'ala | 3 | fatto (`sg_forme/src/arredo/opere.rs`) |
-| Luce in fondo alla galleria, fuori non si disegna niente | `grafica/gallerie.js:230` | Il mondo torna quando ci si avvicina all'uscita | 3 | in corso (dal portale si vede il mondo vero, e l'occhio si abitua: `sg_mondo/src/arredo.rs`; manca la parte che da dentro non disegna il mondo fuori) |
+| Luce in fondo alla galleria, fuori non si disegna niente | `grafica/gallerie.js:230` | Il mondo torna quando ci si avvicina all'uscita | 3 | fatto (`sg_mondo/src/arredo.rs`: oltre 1200 m dagli imbocchi non si disegna il mondo di fuori; Mappo-Morettina, Gottardo) |
 | Paravalanghe | `opere.js:115` | Soletta a 4,8 m, muro a monte, pilastri verso valle ogni 5 m | 3 | fatto (`sg_forme/src/arredo/opere.rs`) |
 
 ## Terreno
@@ -361,7 +361,7 @@ Riletta sul codice il 28 dicembre 2026 (commit `0182b52`), senza compilare né a
 | Finestra Impostazioni (Esc, pulsante) | `impostazioni.js:118` |  | 4 | fatto (`sg_ui/src/pagine.rs`, `voci.rs`; sei schede) |
 | Qualità Bassa, Media, Alta, Ultra 4K | `impostazioni.js:20` | All'inizio Media; Ultra disegna a 3840 × 2160, al massimo il doppio dello schermo | 4 | fatto (`sg_grafica/src/regole.rs`, menu in `sg_ui/src/voci.rs`; 5 profili; Ultra disegna a 1440 righe, non a 2160) |
 | Effetti da spegnere uno a uno | `grafica/effetti.js:10` | 12 interruttori, restano salvati | 4 | fatto (15 interruttori, tutti collegati) |
-| Nuvole e ombre degli edifici sì/no | `impostazioni.js:179` | Anche in qualità alta | 4 | in corso (nuvole sì, `sg_ui/src/voci.rs`; le ombre delle sole case non si separano) |
+| Nuvole e ombre degli edifici sì/no | `impostazioni.js:179` | Anche in qualità alta | 4 | fatto (`sg_ui/src/voci.rs`: «Nuvole» e «Ombre delle case») |
 | Impostazioni ricordate | `impostazioni.js:45` | | 4 | fatto (`sg_dati/src/impostazioni.rs`, `sg_gioco/src/qualita.rs`) |
 
 ## Prestazioni e benchmark
@@ -394,7 +394,7 @@ Riletta sul codice il 28 dicembre 2026 (commit `0182b52`), senza compilare né a
 |---|---|---|---|---|
 | Pulsante Aggiorna | `aggiorna.js:19` | Dice se c'è una versione nuova, in preparazione, o senza il file per questo computer | 4 | fatto (`sg_gioco/src/aggiornamenti.rs`; mai provato con una versione vera: non ce ne sono) |
 | Controllo automatico | `aggiorna.js:85` | All'avvio e ogni 30 minuti; il pulsante diventa rosso | 4 | fatto (all'avvio e ogni 30 minuti) |
-| Se GitHub limita le richieste | `aggiornamenti.js:68` | Legge la pagina web al posto dell'API | 4 | in corso (lo dice e apre la pagina; non la legge al posto dell'API, lì l'impronta non c'è) |
+| Se GitHub limita le richieste | `aggiornamenti.js:68` | Legge la pagina web al posto dell'API | 4 | fatto (`sg_gioco/src/aggiornamenti.rs`: legge la pagina delle novità e le impronte pubblicate accanto al programma, dalla prossima versione) |
 | Scarica, installa e riapre | `aggiornamenti.js:284` | Con la percentuale; non lascia file in giro | 4 | fatto (non verificato su Mac e Windows) |
 | Aggiornamento sicuro su Mac | `aggiornamenti.js:140` | La nuova si copia accanto e si controlla; se qualcosa non va resta la vecchia e si apre il .dmg | 4 | in corso (scritto, mai provato su un Mac; se fallisce resta la vecchia) |
 | Aggiornamento su Windows | `aggiornamenti.js:255` | Installazione in silenzio, oppure scambio del .exe portatile | 4 | in corso (installatore scritto, mai provato; la portatile apre la pagina) |
