@@ -314,4 +314,31 @@ mod prove {
         assert!(elenco("non è un elenco", &c).is_err());
         std::fs::remove_dir_all(c).unwrap();
     }
+
+    /// Con il sito vero, da lanciare a mano: elenco, una regione intera, impronta, e il mondo che la apre.
+    #[test]
+    #[ignore = "serve internet"]
+    fn sito_vero() {
+        let cartella = std::env::temp_dir().join(format!("sg_sito_vero_{}", std::process::id()));
+        std::fs::create_dir_all(&cartella).unwrap();
+        let (codice, testo) = leggi(&format!("{}/manifesto.json", sito())).unwrap();
+        assert_eq!(codice, 200);
+        let v = elenco(&testo, &cartella).unwrap();
+        assert_eq!(v.len(), 19);
+        let (voce, _) = v.iter().min_by_key(|v| v.0.byte).unwrap();
+        let f = scarico::scarica(
+            &sito(),
+            voce,
+            &cartella,
+            &scarico::Opzioni::default(),
+            |_, _| true,
+        )
+        .unwrap();
+        assert!(voce.c_e(&cartella));
+        let (mag, _) = Magazzino::apri(&cartella);
+        assert_eq!(mag.scaffali().len(), 1);
+        assert!(mag.carica(0).is_some());
+        println!("scaricata e aperta {}", f.display());
+        std::fs::remove_dir_all(&cartella).unwrap();
+    }
 }

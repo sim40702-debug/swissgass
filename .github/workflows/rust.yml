@@ -62,6 +62,10 @@ jobs:
           workspaces: rust
       - name: Prove
         run: cargo test --workspace
+      # con [sito] nel messaggio: elenco, una regione e ricerca della versione dalle pre-release vere, senza accesso speciale
+      - name: Scaricamento dal sito vero
+        if: contains(github.event.head_commit.message, '[sito]')
+        run: cargo test -p sg_gioco --lib sito_vero -- --ignored --nocapture
 
   dati:
     runs-on: ubuntu-24.04

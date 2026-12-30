@@ -664,4 +664,22 @@ mod prove {
         assert_eq!(std::fs::read_to_string(q.join("x")).unwrap(), "dopo");
         std::fs::remove_dir_all(c).unwrap();
     }
+
+    /// Con il sito vero, da lanciare a mano: `cargo test -p sg_gioco sito_vero -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "serve internet"]
+    fn sito_vero() {
+        let tutte = chiedi().unwrap();
+        for fine in [
+            "-Mac-arm64.dmg",
+            "-Mac-x64.dmg",
+            "-Windows-Installazione.exe",
+        ] {
+            let t = piu_nuova(&tutte, "0.18.9", Some(fine)).unwrap();
+            println!("{} {:?}\n{}", t.versione, t.file, t.note);
+            assert!(t.file.is_some());
+        }
+        // chi ha già l'ultima non deve vedere niente di nuovo
+        assert!(piu_nuova(&tutte, env!("CARGO_PKG_VERSION"), None).is_err());
+    }
 }
