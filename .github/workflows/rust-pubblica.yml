@@ -1,0 +1,20 @@
+name: Pubblica Swissgass Rust
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/rust-pubblica.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  pubblica:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 9219f635018b8d31951d76fb211822db4affeecc
+      - run: rust/strumenti/consegna/pubblica.sh
