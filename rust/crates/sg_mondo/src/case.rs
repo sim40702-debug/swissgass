@@ -25,7 +25,7 @@ use sg_grafica::regole::Regole;
 use std::collections::HashMap;
 
 /// Lato dei gruppi e distanza a cui finisce ogni livello: gli stessi numeri di `case.wesl`.
-const LATI: [f64; 4] = [62.5, 125.0, 1000.0, 4000.0];
+const LATI: [f64; 4] = [62.5, 125.0, 500.0, 4000.0];
 /// La qualità moltiplica le prime due.
 const FINE: [f64; 4] = [60.0, 185.0, 2400.0, 8200.0];
 /// Si comincia a costruire tanti metri prima (a 130 km/h sono 36 m al secondo).
@@ -37,6 +37,8 @@ const RAGGIO_LUCI: f64 = 70.0;
 
 /// Passo della scala delle distanze (lo stesso di `case.wesl`).
 const PASSO_SCALA: f64 = 0.05;
+/// Nelle ombre le case con tutti i dettagli arrivano solo fin qui, rispetto a quelle che si vedono (come in `case.wesl`).
+const OMBRA_FINE: f64 = 0.45;
 /// Primo bit della scala nel `MeshTag`: prima ci sono il livello (2) e le parti pronte (16).
 const BIT_SCALA: u32 = 18;
 
@@ -159,7 +161,11 @@ fn lavora(mag: &Magazzino, k: Chiave) -> Uscita {
         2 => Dettaglio::Casa(Livello::Lontano),
         _ => Dettaglio::Sagoma,
     };
-    costruisci(&m, o, lato, dettaglio)
+    let mut u = costruisci(&m, o, lato, dettaglio);
+    for g in [&mut u.muri, &mut u.vetri, &mut u.neve] {
+        g.salda();
+    }
+    u
 }
 
 /// Il gruppo di case (62,5 m, dettaglio pieno) che contiene il punto, con la sua origine: per gli esempi.
@@ -440,23 +446,27 @@ fn aggiorna(
             }
         }
     }
-    // 5. un gruppo tutto dentro la distanza del livello più fine non ha niente da disegnare
+    // 5. un gruppo costruito in anticipo, o tutto dentro la distanza del livello più fine, non ha niente da disegnare
     for (k, g) in &case.gruppi {
-        if k.0 == 0 || !g.pronto {
+        if !g.pronto {
             continue;
         }
         let l = LATI[k.0 as usize];
         let c = origine(*k) + l / 2.0 - DVec2::new(occhio.0.x, occhio.0.z);
         let lontano = (c.abs() + l / 2.0).length();
         let quanti = if k.0 == 1 { 4 } else { 16 };
-        let tutto = g.tag >> 2 & 0xffff == (1 << quanti) - 1
-            && lontano < case.fine(k.0 as usize - 1) * 0.92;
+        // la casa può sporgere dal gruppo, il suo centro no
+        let presto = distanza(*k, occhio.0) > case.fine(k.0 as usize) * 1.07 + 1.0;
+        let tutto = k.0 > 0
+            && g.tag >> 2 & 0xffff == (1 << quanti) - 1
+            && lontano
+                < case.fine(k.0 as usize - 1) * if k.0 == 1 { OMBRA_FINE } else { 1.0 } * 0.92;
         for e in [g.muri, g.vetri, g.bianco.filter(|_| nevica)]
             .into_iter()
             .flatten()
         {
             if let Ok(mut v) = visibili.get_mut(e) {
-                v.set_if_neq(if tutto {
+                v.set_if_neq(if tutto || presto {
                     Visibility::Hidden
                 } else {
                     Visibility::Inherited
@@ -533,16 +543,24 @@ struct FaOmbra;
 
 fn ombre(
     regole: Res<Regole>,
-    muri: Query<(Entity, Has<NotShadowCaster>), With<FaOmbra>>,
+    case: Res<Case>,
+    occhio: Res<PosizioneOcchio>,
+    muri: Query<Has<NotShadowCaster>, With<FaOmbra>>,
     mut commands: Commands,
 ) {
-    if !regole.is_changed() {
-        return;
-    }
-    for (e, spenta) in &muri {
-        if spenta && regole.ombre_case {
+    for (k, g) in &case.gruppi {
+        let Some((e, spenta)) = g.muri.and_then(|e| Some((e, muri.get(e).ok()?))) else {
+            continue;
+        };
+        let limite = if k.0 == 0 {
+            case.fine(0) * OMBRA_FINE
+        } else {
+            f64::MAX
+        };
+        let fa = regole.ombre_case && distanza(*k, occhio.0) < limite * 1.07 + 1.0;
+        if fa && spenta {
             commands.entity(e).remove::<NotShadowCaster>();
-        } else if !spenta && !regole.ombre_case {
+        } else if !fa && !spenta {
             commands.entity(e).insert(NotShadowCaster);
         }
     }

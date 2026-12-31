@@ -116,6 +116,8 @@ pub fn crea(
     commands.spawn((
         Name::new("sole"),
         LuceDelCielo,
+        // vede anche le geometrie che servono solo a fare ombra
+        bevy::camera::visibility::RenderLayers::from_layers(&[0, crate::veicolo::STRATO_OMBRE]),
         DirectionalLight {
             shadow_maps_enabled: true,
             shadow_depth_bias: 0.03,

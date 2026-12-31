@@ -25,6 +25,8 @@ pub struct Attorno<'a> {
 pub struct StradeTassello {
     /// Materiale "strada" (vedi [`codice`]): asfalto, banchine, segnaletica, tombini.
     pub strada: Forma,
+    /// La stessa vista da qualche centinaio di metri: un campione ogni dieci metri, senza usura né banchine larghe.
+    pub strada_larga: Forma,
     /// Materiale generico: marciapiedi, cordoli, muri, ringhiere, guardrail.
     pub superfici: Forma,
     /// Piani dei marciapiedi per la fisica (coordinate del mondo).
@@ -438,7 +440,7 @@ impl Cantiere<'_> {
 
     // ---------------------------------------------------------------------------------------------- asfalto
 
-    fn asfalto(&mut self, indice: u32, seg: usize) {
+    fn asfalto(&mut self, indice: u32, seg: usize, larga: bool) {
         let rete = self.rete;
         let s = &rete.regione.strade[indice as usize];
         if s.sotto_piazza {
@@ -452,7 +454,8 @@ impl Cantiere<'_> {
         // un campione ogni 2,6 m al massimo, più i bordi delle strisce pedonali: lì la mezzeria si interrompe di netto
         let strisce = rete.strisce.get(&indice).map_or(&[][..], |l| l);
         let sulle_strisce = |d: f64| strisce.iter().any(|q| (q - d).abs() < MEZZE_STRISCE);
-        let pezzi = (lunga / 2.6).ceil().max(1.0) as usize;
+        let passo = if larga { 10.0 } else { 2.6 };
+        let pezzi = (lunga / passo).ceil().max(1.0) as usize;
         let mut tt: Vec<f64> = (0..=pezzi).map(|k| k as f64 / pezzi as f64).collect();
         for q in strisce {
             for d in [-0.01, 0.01] {
@@ -520,11 +523,21 @@ impl Cantiere<'_> {
             }));
             let [bs, bd] = [-1.0, 1.0].map(|lato| self.banchina(indice, c, lato));
             let mut lat: Vec<f64> = vec![-h - 1.5, -h - 0.4, -h];
-            let interni = (h / 1.8).ceil().max(1.0) as i32;
+            if larga {
+                lat.remove(0);
+            }
+            let interni = if larga {
+                1
+            } else {
+                (h / 1.8).ceil().max(1.0) as i32
+            };
             for k in 1 - interni..interni {
                 lat.push(h * k as f64 / interni as f64);
             }
-            lat.extend([h, h + 0.4, h + 1.5]);
+            lat.extend([h, h + 0.4]);
+            if !larga {
+                lat.push(h + 1.5);
+            }
             let fila = lat
                 .iter()
                 .map(|l| {
@@ -646,7 +659,9 @@ impl Cantiere<'_> {
                 ]);
             }
         }
-        self.usura(indice, s, &campioni, urbano, lunga);
+        if !larga {
+            self.usura(indice, s, &campioni, urbano, lunga);
+        }
     }
 
     /// Quota della vernice in un punto: appena sopra l'asfalto della strada più vicina.
@@ -2156,9 +2171,15 @@ pub fn costruisci(rete: &Rete, id: IdTassello, att: &Attorno) -> StradeTassello 
     let vuoto = Vec::new();
     let segmenti = rete.per_tassello.get(&id).unwrap_or(&vuoto);
     for (s, i) in segmenti {
-        c.asfalto(*s, *i as usize);
+        c.asfalto(*s, *i as usize, true);
+    }
+    let mut larga = std::mem::take(&mut c.out.strada);
+    for (s, i) in segmenti {
+        c.asfalto(*s, *i as usize, false);
         c.bordi(*s, *i as usize);
     }
+    // da qui in poi raccordi, strisce e scritte: da lontano restano i pezzi più grandi di un punto dello schermo
+    let asfalto = c.out.strada.indici.len();
     let tratti = c.tratti();
     let pianta = Pianta::nuova(&tratti);
     for (k, t) in tratti.iter().enumerate() {
@@ -2172,6 +2193,10 @@ pub fn costruisci(rete: &Rete, id: IdTassello, att: &Attorno) -> StradeTassello 
     c.segnaletica();
     c.isole();
     c.barriere();
+    let mut resto = c.out.strada.clone();
+    resto.indici.drain(..asfalto);
+    larga.unisci(&resto.leggera(0.3));
+    c.out.strada_larga = larga;
     c.out
 }
 

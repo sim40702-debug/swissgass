@@ -6,6 +6,7 @@ use bevy::core_pipeline::prepass::ViewPrepassTextures;
 use bevy::core_pipeline::{Core3d, Core3dSystems, FullscreenShader};
 use bevy::diagnostic::FrameCount;
 use bevy::prelude::*;
+use bevy::render::diagnostic::RecordDiagnostics;
 use bevy::render::extract_component::{ExtractComponent, ExtractComponentPlugin};
 use bevy::render::render_resource::binding_types::{texture_2d, texture_depth_2d, uniform_buffer};
 use bevy::render::render_resource::*;
@@ -158,6 +159,9 @@ fn disegna(
         &cache.get_bind_group_layout(&tubo.piano),
         &BindGroupEntries::sequential((scrittura.source, &prof.texture.default_view, par)),
     );
+    let cronometro = ctx.diagnostic_recorder();
+    let cronometro = cronometro.as_deref();
+    let tempo = cronometro.time_span(ctx.command_encoder(), "fuoco");
     let mut passo = ctx.begin_tracked_render_pass(RenderPassDescriptor {
         label: Some("fuoco"),
         color_attachments: &[Some(RenderPassColorAttachment {
@@ -174,6 +178,8 @@ fn disegna(
     passo.set_render_pipeline(t);
     passo.set_bind_group(0, &gruppo, &[]);
     passo.draw(0..3, 0..1);
+    drop(passo);
+    tempo.end(ctx.command_encoder());
 }
 
 pub struct FuocoPlugin;

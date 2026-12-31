@@ -9,6 +9,7 @@ use bevy::core_pipeline::{Core3d, Core3dSystems, FullscreenShader};
 use bevy::diagnostic::FrameCount;
 use bevy::prelude::*;
 use bevy::render::camera::{ExtractedCamera, MipBias, TemporalJitter};
+use bevy::render::diagnostic::RecordDiagnostics;
 use bevy::render::extract_component::{ExtractComponent, ExtractComponentPlugin};
 use bevy::render::render_resource::binding_types::{
     sampler, texture_2d, texture_depth_2d, uniform_buffer,
@@ -305,6 +306,9 @@ fn disegna(
             ops: Operations::default(),
         })
     };
+    let cronometro = ctx.diagnostic_recorder();
+    let cronometro = cronometro.as_deref();
+    let tempo = cronometro.time_span(ctx.command_encoder(), "temporale");
     let mut passo = ctx.begin_tracked_render_pass(RenderPassDescriptor {
         label: Some("temporale"),
         color_attachments: &[
@@ -319,6 +323,8 @@ fn disegna(
     passo.set_render_pipeline(t);
     passo.set_bind_group(0, &gruppo, &[]);
     passo.draw(0..3, 0..1);
+    drop(passo);
+    tempo.end(ctx.command_encoder());
 }
 
 /// Il passaggio che ricompone l'immagine: chi lavora su quella ridotta sta prima.

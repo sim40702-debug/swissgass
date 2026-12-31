@@ -239,6 +239,52 @@ impl Guscio {
         }
     }
 
+    /// Unisce i vertici identici: la scheda video ne calcola meno.
+    pub fn salda(&mut self) {
+        type Chiave = ([u32; 5], [i8; 4], [u8; 12], [i16; 2]);
+        let mut visti: std::collections::HashMap<Chiave, u32> =
+            std::collections::HashMap::with_capacity(self.posizioni.len());
+        let mut nuovo = Vec::with_capacity(self.posizioni.len());
+        let mut n = 0;
+        for i in 0..self.posizioni.len() {
+            let ([x, y, z], [u, v]) = (self.posizioni[i], self.uv[i]);
+            let mut b = [0u8; 12];
+            b[..4].copy_from_slice(&self.dati[i]);
+            b[4..8].copy_from_slice(&self.extra[i]);
+            b[8..].copy_from_slice(&self.colori[i]);
+            let k = (
+                [x, y, z, u, v].map(|a| (a + 0.0).to_bits()),
+                self.normali[i],
+                b,
+                self.casa[i],
+            );
+            let posto = *visti.entry(k).or_insert(n);
+            if posto == n {
+                let q = n as usize;
+                self.posizioni[q] = self.posizioni[i];
+                self.normali[q] = self.normali[i];
+                self.uv[q] = self.uv[i];
+                self.dati[q] = self.dati[i];
+                self.extra[q] = self.extra[i];
+                self.colori[q] = self.colori[i];
+                self.casa[q] = self.casa[i];
+                n += 1;
+            }
+            nuovo.push(posto);
+        }
+        let n = n as usize;
+        self.posizioni.truncate(n);
+        self.normali.truncate(n);
+        self.uv.truncate(n);
+        self.dati.truncate(n);
+        self.extra.truncate(n);
+        self.colori.truncate(n);
+        self.casa.truncate(n);
+        for i in &mut self.indici {
+            *i = nuovo[*i as usize];
+        }
+    }
+
     /// I vertici aggiunti da `da` in poi sono una sbarra con l'asse per `centro` lungo `asse` (unitario): modo `Sottile`.
     /// extra: angolo attorno alla verticale, raggio in quarti di millimetro, seno dell'altezza.
     pub fn sottile(&mut self, da: usize, centro: Vec3, asse: Vec3) {

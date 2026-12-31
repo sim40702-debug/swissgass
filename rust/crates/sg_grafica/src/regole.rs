@@ -74,7 +74,7 @@ impl Regole {
             ombre: a(Effetto::Ombre),
             ombre_monti: a(Effetto::OmbreMonti),
             ombre_case: a(Effetto::OmbreCase),
-            ombre_lato: v(1024.0, 1536.0, 1536.0, 2048.0, 4096.0) as usize,
+            ombre_lato: v(1024.0, 2048.0, 2048.0, 2048.0, 4096.0) as usize,
             ombre_lontane: v(60.0, 90.0, 110.0, 150.0, 220.0),
             cascate: v(2.0, 3.0, 3.0, 3.0, 4.0) as usize,
             nuvole: a(Effetto::Nuvole),

@@ -168,7 +168,8 @@ impl Mondo {
 }
 
 /// Da [`Forma`] a geometria per la scheda video, con normali e colori compatti.
-pub fn a_mesh(f: Forma) -> Mesh {
+pub fn a_mesh(mut f: Forma) -> Mesh {
+    f.salda();
     let mut m = Mesh::new(
         PrimitiveTopology::TriangleList,
         RenderAssetUsages::RENDER_WORLD,
@@ -428,7 +429,7 @@ fn costruisci_strade(mag: &Magazzino, id: IdTassello, livello: u8, scala: f64) -
     let lampioni = sg_forme::lampioni::posti(&reg.rete, id, &att);
     // da lontano: niente cordoli e fianchi più sottili di un punto dello schermo, lampioni di poche facce
     let leggere = [
-        (s.strada.leggera(0.1), Tinta::Strada),
+        (s.strada_larga, Tinta::Strada),
         (
             {
                 let mut f = superfici.leggera(0.25);
@@ -753,6 +754,7 @@ fn elenca(
 ) -> Vec<Voglia> {
     let mut v = Vec::new();
     let scala = mondo.scala;
+    let strade = raggi.strade * scala.clamp(0.7, 1.3) * 0.75;
     // un tassello può servire anche se è in fondo al suo riquadro
     let massimo = fine_terreno(2, scala) + 260.0 + LATO_TASSELLO * RIQUADRO as f64;
     let largo = massimo.max(raggi.strade_lontane);
@@ -794,7 +796,7 @@ fn elenca(
             } else {
                 0.0
             };
-            if d >= raggi.strade + m && d < raggi.strade_lontane {
+            if d >= strade + m && d < raggi.strade_lontane {
                 v.push(Voglia {
                     genere: Genere::StradeLontane,
                     id,
@@ -816,7 +818,7 @@ fn elenca(
                     urgenza: 300.0 + d,
                 });
             }
-            if d < raggi.strade + m {
+            if d < strade + m {
                 let margine = if attuale(Genere::Strade) == Some(0) {
                     250.0
                 } else {

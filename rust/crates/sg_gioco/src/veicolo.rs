@@ -4,7 +4,9 @@ use crate::guida::{Guida, Muovi};
 use crate::modello::{self, Modello};
 use crate::occhio::{Inquadratura, Vista};
 use bevy::camera::visibility::NoFrustumCulling;
+use bevy::camera::visibility::RenderLayers;
 use bevy::gltf::GltfAssetLabel;
+use bevy::light::NotShadowCaster;
 use bevy::math::{Affine3A, DVec3};
 use bevy::pbr::StandardMaterial;
 use bevy::prelude::*;
@@ -358,7 +360,6 @@ fn muovi(
     mut parti: ResMut<Parti>,
     mut pose: Query<&mut Transform, Without<Occhio>>,
     mut celle: Query<&mut CellCoord, Without<Occhio>>,
-    mut vis: Query<&mut Visibility>,
     modello: Res<Modello>,
 ) {
     if !parti.pronta {
@@ -488,10 +489,36 @@ fn muovi(
             &modello.0,
         );
     }
+}
 
-    // --- livelli di dettaglio e visibilità
-    let d = inq.occhio.distance(DVec3::from(posa.posizione)) as f32;
-    let [l0, l1] = modello.0.distanze_lod;
+/// Dove vanno le geometrie che fanno solo ombra: la telecamera guarda lo strato 0, il sole tutti e due.
+pub const STRATO_OMBRE: usize = 1;
+
+/// Quale versione del modello si vede e quale fa ombra. Quella piena (centomila triangoli e più) solo da vicinissimo, nel
+/// garage e in modalità foto; l'ombra la fa sempre quella media, che da sola ha la stessa sagoma.
+fn dettaglio(
+    guida: Res<Guida>,
+    inq: Res<Inquadratura>,
+    modello: Res<Modello>,
+    parti: Res<Parti>,
+    regole: Res<sg_grafica::regole::Regole>,
+    schermo: Option<Res<sg_ui::Schermo>>,
+    mut vis: Query<&mut Visibility>,
+    mut prima: Local<Option<(u8, u32)>>,
+    mut commands: Commands,
+) {
+    if !parti.pronta {
+        *prima = None;
+        return;
+    }
+    use sg_dati::impostazioni::Profilo;
+    let d = inq.occhio.distance(DVec3::from(guida.sim.posa().posizione)) as f32;
+    let [mut l0, l1] = modello.0.distanze_lod;
+    let in_posa =
+        schermo.is_some_and(|s| matches!(s.pagina(), sg_ui::Pagina::Garage | sg_ui::Pagina::Foto));
+    if !in_posa && !matches!(regole.profilo, Profilo::Alta | Profilo::Ultra) {
+        l0 = l0.min(2.4);
+    }
     let livello = if d < l0 {
         0
     } else if d < l1 {
@@ -499,14 +526,31 @@ fn muovi(
     } else {
         2
     };
+    let chi = parti.livelli.first().map_or(0, |l| l.2.to_bits() as u32);
+    if *prima == Some((livello, chi)) {
+        return;
+    }
+    *prima = Some((livello, chi));
+    let ombra = livello.max(1);
     for (l, _, e) in &parti.livelli {
+        let (si_vede, fa_ombra) = (*l == livello, *l == ombra);
         if let Ok(mut x) = vis.get_mut(*e) {
-            let si = *l == livello;
-            x.set_if_neq(if si {
+            x.set_if_neq(if si_vede || fa_ombra {
                 Visibility::Inherited
             } else {
                 Visibility::Hidden
             });
+        }
+        let mut c = commands.entity(*e);
+        if si_vede {
+            c.remove::<RenderLayers>();
+        } else {
+            c.insert(RenderLayers::layer(STRATO_OMBRE));
+        }
+        if fa_ombra {
+            c.remove::<NotShadowCaster>();
+        } else {
+            c.insert(NotShadowCaster);
         }
     }
 }
@@ -800,7 +844,10 @@ impl Plugin for VeicoloPlugin {
             .init_resource::<VeicoloPronto>()
             .init_resource::<sg_ui::Tingibili>()
             .add_systems(Update, (carica, trova).chain().before(Muovi))
-            .add_systems(Update, (muovi.after(Muovi), tingi).after(trova))
+            .add_systems(
+                Update,
+                (muovi.after(Muovi), dettaglio.after(muovi), tingi).after(trova),
+            )
             .add_systems(PostUpdate, luci.after(SeguiOcchio).after(AggiornaAmbiente));
     }
 }

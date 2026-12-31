@@ -5,6 +5,7 @@ use crate::ambiente::AmbienteGpu;
 use crate::comune::Comune;
 use bevy::core_pipeline::schedule::camera_driver;
 use bevy::prelude::*;
+use bevy::render::diagnostic::RecordDiagnostics;
 use bevy::render::extract_resource::{ExtractResource, ExtractResourcePlugin};
 use bevy::render::render_asset::RenderAssets;
 use bevy::render::render_resource::binding_types::{
@@ -215,6 +216,9 @@ fn disegna(
             ));
         }
     }
+    let cronometro = ctx.diagnostic_recorder();
+    let cronometro = cronometro.as_deref();
+    let tempo = cronometro.time_span(ctx.command_encoder(), "nuvole");
     let mut passo = ctx
         .command_encoder()
         .begin_compute_pass(&ComputePassDescriptor {
@@ -232,6 +236,8 @@ fn disegna(
         let n = lato.div_ceil(8);
         passo.dispatch_workgroups(n, n, 1);
     }
+    drop(passo);
+    tempo.end(ctx.command_encoder());
 }
 
 /// Ora o meteo cambiati di colpo: la cupola del cielo tiene luci assolute, e rifarla a pezzi lascerebbe per qualche

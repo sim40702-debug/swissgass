@@ -277,6 +277,46 @@ impl Forma {
         })
     }
 
+    /// Unisce i vertici identici: la scheda video ne calcola meno.
+    pub fn salda(&mut self) {
+        let mut visti: std::collections::HashMap<[u32; 14], u32> =
+            std::collections::HashMap::with_capacity(self.posizioni.len());
+        let mut nuovo = Vec::with_capacity(self.posizioni.len());
+        let mut n = 0;
+        for i in 0..self.posizioni.len() {
+            let mut k = [0u32; 14];
+            let voci = self.posizioni[i]
+                .iter()
+                .chain(&self.normali[i])
+                .chain(&self.uv[i])
+                .chain(&self.uv1[i])
+                .chain(&self.colori[i]);
+            for (a, b) in k.iter_mut().zip(voci) {
+                *a = (b + 0.0).to_bits();
+            }
+            let posto = *visti.entry(k).or_insert(n);
+            if posto == n {
+                let q = n as usize;
+                self.posizioni[q] = self.posizioni[i];
+                self.normali[q] = self.normali[i];
+                self.uv[q] = self.uv[i];
+                self.uv1[q] = self.uv1[i];
+                self.colori[q] = self.colori[i];
+                n += 1;
+            }
+            nuovo.push(posto);
+        }
+        let n = n as usize;
+        self.posizioni.truncate(n);
+        self.normali.truncate(n);
+        self.uv.truncate(n);
+        self.uv1.truncate(n);
+        self.colori.truncate(n);
+        for i in &mut self.indici {
+            *i = nuovo[*i as usize];
+        }
+    }
+
     /// Divide un tassello in `n` x `n` riquadri di `lato` metri secondo il centro dei triangoli: quelli fuori dalla vista
     /// non si disegnano. Ritorna (colonna, riga, forma) dei riquadri non vuoti.
     pub fn riquadri(&self, n: usize, lato: f32) -> Vec<(usize, usize, Forma)> {

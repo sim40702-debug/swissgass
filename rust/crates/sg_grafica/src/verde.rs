@@ -31,6 +31,7 @@ use bevy::pbr::{
 };
 use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
+use bevy::render::diagnostic::RecordDiagnostics;
 use bevy::render::extract_resource::{ExtractResource, ExtractResourcePlugin};
 use bevy::render::mesh::allocator::MeshSlabs;
 use bevy::render::render_asset::RenderAssets;
@@ -1396,6 +1397,9 @@ fn scarta(
     let Some(t) = cache.get_compute_pipeline(tubi.scarta) else {
         return;
     };
+    let cronometro = ctx.diagnostic_recorder();
+    let cronometro = cronometro.as_deref();
+    let tempo = cronometro.time_span(ctx.command_encoder(), "verde_scarta");
     let mut passo = ctx
         .command_encoder()
         .begin_compute_pass(&ComputePassDescriptor {
@@ -1409,6 +1413,8 @@ fn scarta(
             passo.dispatch_workgroups(v.quanti_blocchi.min(65_535), 1, 1);
         }
     }
+    drop(passo);
+    tempo.end(ctx.command_encoder());
 }
 
 // ---------------------------------------------------------------------------------------------------- programmi
