@@ -2,6 +2,7 @@
 pub mod aggiornamenti;
 pub mod app;
 pub mod benchmark;
+pub mod conti;
 pub mod contorno;
 pub mod diagnosi;
 pub mod dintorni;

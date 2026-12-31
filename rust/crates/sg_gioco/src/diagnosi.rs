@@ -119,6 +119,30 @@ pub fn passaggi(d: &DiagnosticsStore) -> Vec<(String, f32)> {
     v
 }
 
+/// Per ogni passata: migliaia di vertici, di triangoli che arrivano sullo schermo e di punti colorati (dove la scheda sa contarli).
+pub fn scrivi_passate(chi: &str, d: &DiagnosticsStore) {
+    let mut m: std::collections::BTreeMap<String, [f64; 3]> = default();
+    for x in d.iter() {
+        let p = x.path().as_str();
+        let Some((nome, che)) = p.strip_prefix("render/").and_then(|p| p.rsplit_once('/')) else {
+            continue;
+        };
+        let k = match che {
+            "vertex_shader_invocations" => 0,
+            "clipper_primitives_out" => 1,
+            "fragment_shader_invocations" => 2,
+            _ => continue,
+        };
+        m.entry(nome.into()).or_default()[k] = x.value().unwrap_or(0.0) / 1000.0;
+    }
+    let mut tutti = 0.0;
+    for (n, [v, t, f]) in m.iter().filter(|x| x.1[0] >= 1.0) {
+        println!("PASSATA {chi} {n}: vertici {v:.0}k triangoli {t:.0}k punti {f:.0}k");
+        tutti += v;
+    }
+    println!("PASSATA {chi} in tutto: vertici {tutti:.0}k");
+}
+
 #[derive(Component)]
 struct Pannello;
 

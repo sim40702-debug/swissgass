@@ -16,7 +16,7 @@ pub struct Maglia {
 }
 
 /// Quota interpolata su una griglia di passo `passo` (partendo da 0), sui due triangoli con diagonale NE-SO.
-fn su_griglia(quota: &dyn Fn(f64, f64) -> f32, passo: f64, x: f64, z: f64) -> f32 {
+pub fn su_griglia(quota: &dyn Fn(f64, f64) -> f32, passo: f64, x: f64, z: f64) -> f32 {
     let (x0, z0) = ((x / passo).floor() * passo, (z / passo).floor() * passo);
     let (fx, fz) = (((x - x0) / passo) as f32, ((z - z0) / passo) as f32);
     let ne = quota(x0 + passo, z0);
@@ -30,16 +30,26 @@ fn su_griglia(quota: &dyn Fn(f64, f64) -> f32, passo: f64, x: f64, z: f64) -> f3
     }
 }
 
+/// Il livello più grossolano in cui un riquadro si trasforma.
+#[derive(Clone, Copy)]
+pub struct Prossimo<'a> {
+    pub passo: f64,
+    /// Dove cade l'angolo di questo riquadro nella griglia grossolana (m dal nodo prima, in x e in z).
+    pub fase: [f64; 2],
+    /// Quota nello stesso sistema del riquadro.
+    pub quota: &'a dyn Fn(f64, f64) -> f32,
+}
+
 /// Costruisce un riquadro di lato `lato` metri con `celle` x `celle` quadrati.
 ///
 /// - `quota(x, z)`: quota nel punto (metri dall'angolo; può uscire un po' dal riquadro);
-/// - `prossimo`: passo del livello più grossolano (0 = nessuno), con la sua funzione di quota;
+/// - `prossimo`: il livello più grossolano, se c'è;
 /// - `foro(x, z)`: vero se lì il terreno è tagliato (imbocchi delle gallerie).
 pub fn maglia(
     lato: f64,
     celle: usize,
     quota: &dyn Fn(f64, f64) -> f32,
-    prossimo: Option<(f64, &dyn Fn(f64, f64) -> f32)>,
+    prossimo: Option<Prossimo>,
     foro: &dyn Fn(f64, f64) -> bool,
 ) -> Maglia {
     let passo = lato / celle as f64;
@@ -54,7 +64,11 @@ pub fn maglia(
             let dz = quota(x, z + passo) - quota(x, z - passo);
             let v = glam::Vec3::new(-dx, 2.0 * passo as f32, -dz).normalize();
             let larga = match &prossimo {
-                Some((p, q)) => su_griglia(q, *p, x, z) - y,
+                Some(p) => {
+                    let [fx, fz] = p.fase;
+                    let q = |x: f64, z: f64| (p.quota)(x - fx, z - fz);
+                    su_griglia(&q, p.passo, x + fx, z + fz) - y
+                }
                 None => 0.0,
             };
             m.posizioni.push([x as f32, y, z as f32]);
@@ -111,7 +125,17 @@ mod prove {
     #[test]
     fn guarda_in_su_e_i_livelli_combaciano() {
         let q = |x: f64, z: f64| (200.0 + 10.0 * (x * 0.05).sin() + z * 0.1) as f32;
-        let fine = maglia(100.0, 20, &q, Some((20.0, &q)), &|_, _| false);
+        let fine = maglia(
+            100.0,
+            20,
+            &q,
+            Some(Prossimo {
+                passo: 20.0,
+                fase: [0.0; 2],
+                quota: &q,
+            }),
+            &|_, _| false,
+        );
         for t in fine.indici[..20 * 20 * 6].chunks(3) {
             let [a, b, c] =
                 [t[0], t[1], t[2]].map(|i| glam::Vec3::from(fine.posizioni[i as usize]));

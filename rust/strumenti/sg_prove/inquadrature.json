@@ -1660,6 +1660,48 @@
     "gy": -0.5,
     "gz": 11
    }
+  },
+  {
+   "id": "hp_lago",
+   "nome": "Punto del benchmark: hp_lago",
+   "x": 1247,
+   "z": 70,
+   "ora": 15,
+   "meteo": "sereno",
+   "moto": {
+    "kmh": 3,
+    "secondi": 0.2,
+    "gas": 0.1,
+    "vista": "dietro"
+   }
+  },
+  {
+   "id": "hp_piazza",
+   "nome": "Punto del benchmark: hp_piazza",
+   "x": 804,
+   "z": -18,
+   "ora": 15,
+   "meteo": "sereno",
+   "moto": {
+    "kmh": 3,
+    "secondi": 0.2,
+    "gas": 0.1,
+    "vista": "dietro"
+   }
+  },
+  {
+   "id": "hp_pioggia",
+   "nome": "Punto del benchmark: hp_pioggia",
+   "x": 1170,
+   "z": -360,
+   "ora": 22,
+   "meteo": "pioggia_intensa",
+   "moto": {
+    "kmh": 3,
+    "secondi": 0.2,
+    "gas": 0.1,
+    "vista": "dietro"
+   }
   }
  ]
 }

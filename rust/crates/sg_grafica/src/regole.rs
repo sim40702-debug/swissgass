@@ -43,6 +43,8 @@ pub struct Regole {
     /// Densità e raggio dell'erba, distanza degli alberi con geometria (rispetto a Ultra portatile = 1).
     pub erba: f32,
     pub alberi: f32,
+    /// Fin dove terreno, strade e marciapiedi hanno la forma fine, rispetto a Ultra portatile = 1.
+    pub terreno: f32,
     /// Distanza dei dettagli delle case, rispetto a Ultra portatile = 1.
     pub case: f32,
     pub anisotropia: u16,
@@ -91,6 +93,7 @@ impl Regole {
             luci_raggio: f64::from(v(45.0, 60.0, 75.0, 110.0, 140.0)),
             erba: se(Effetto::Erba, v(0.35, 0.7, 1.0, 1.4, 2.0)),
             alberi: v(0.5, 0.8, 1.0, 1.6, 2.4),
+            terreno: v(0.8, 0.9, 1.0, 1.6, 2.6),
             case: v(0.6, 0.85, 1.0, 1.4, 1.8),
             anisotropia: v(2.0, 4.0, 4.0, 8.0, 16.0) as u16,
         }

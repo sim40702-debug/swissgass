@@ -104,6 +104,73 @@ pub fn posti(rete: &Rete, id: IdTassello, att: &Attorno) -> Vec<Lampione> {
     v
 }
 
+/// Gli stessi lampioni visti da lontano: palo e lampada, una trentina di triangoli.
+pub fn forma_semplice(lampioni: &[Lampione], id: IdTassello, f: &mut Forma) {
+    let (ox, oz) = id.angolo();
+    let loc = |p: DVec3| Vec3::new((p.x - ox) as f32, p.y as f32, (p.z - oz) as f32);
+    for l in lampioni {
+        let (p, c) = (loc(l.piede), loc(l.lampada));
+        let v = Vec3::new(l.verso.x as f32, 0.0, l.verso.y as f32);
+        let lato = Vec3::new(-v.z, 0.0, v.x);
+        let tubo = Pennello::nuovo(Strato::Metallo);
+        if l.antico {
+            let ferro = tubo.tinto([0.045, 0.05, 0.048]);
+            f.tubo(&[p - Vec3::Y * 0.3, c - Vec3::Y * 0.36], 0.065, 4, &ferro);
+            let luce = Pennello::nuovo(Strato::Bianco)
+                .tinto([1.0, 0.74, 0.42])
+                .con(acceso(42.0));
+            f.scatola(
+                c - Vec3::Y * 0.12,
+                v * 0.13,
+                Vec3::Y * 0.2,
+                lato * 0.13,
+                &luce,
+                true,
+            );
+            f.scatola(
+                c + Vec3::Y * 0.13,
+                v * 0.2,
+                Vec3::Y * 0.05,
+                lato * 0.2,
+                &ferro,
+                false,
+            );
+        } else {
+            let zinco = tubo.tinto([0.42, 0.43, 0.44]);
+            let alto = p + Vec3::Y * (c.y - p.y);
+            f.tubo(
+                &[p - Vec3::Y * 0.3, alto - Vec3::Y * 0.2, alto + v],
+                0.055,
+                4,
+                &zinco,
+            );
+            f.scatola(
+                c,
+                v * 0.34,
+                Vec3::Y * 0.045,
+                lato * 0.14,
+                &zinco.tinto([0.3, 0.31, 0.32]),
+                false,
+            );
+            let luce = Pennello::nuovo(Strato::Bianco)
+                .tinto([1.0, 0.8, 0.55])
+                .con(acceso(180.0));
+            let g = c - Vec3::Y * 0.048;
+            f.quadro(
+                [
+                    g - v * 0.25 - lato * 0.1,
+                    g + v * 0.25 - lato * 0.1,
+                    g + v * 0.25 + lato * 0.1,
+                    g - v * 0.25 + lato * 0.1,
+                ],
+                glam::Vec2::ZERO,
+                &luce,
+                [1.0; 4],
+            );
+        }
+    }
+}
+
 pub fn forma(lampioni: &[Lampione], id: IdTassello, f: &mut Forma) {
     let (ox, oz) = id.angolo();
     let loc = |p: DVec3| Vec3::new((p.x - ox) as f32, p.y as f32, (p.z - oz) as f32);

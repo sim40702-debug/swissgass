@@ -69,6 +69,7 @@ fn comune(app: &mut App) {
         crate::qualita::QualitaPlugin,
         crate::sbuffi::SbuffiPlugin,
         crate::diagnosi::DiagnosiPlugin,
+        crate::conti::ContiPlugin,
         crate::contorno::ContornoPlugin,
         crate::benchmark::BenchmarkPlugin,
         crate::vita::VitaPlugin,

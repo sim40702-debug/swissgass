@@ -245,6 +245,75 @@ impl Forma {
         self.indici.extend(altra.indici.iter().map(|i| i + base));
     }
 
+    /// Solo i triangoli per cui `quali` (chiamata con i tre vertici) dice di sì, con i soli vertici che servono.
+    pub fn scegli(&self, quali: impl Fn([Vec3; 3]) -> bool) -> Forma {
+        let mut f = Forma::default();
+        let mut posto = vec![u32::MAX; self.posizioni.len()];
+        for t in self.indici.as_chunks::<3>().0 {
+            if !quali(t.map(|i| Vec3::from(self.posizioni[i as usize]))) {
+                continue;
+            }
+            for i in t.map(|i| i as usize) {
+                if posto[i] == u32::MAX {
+                    posto[i] = f.posizioni.len() as u32;
+                    f.posizioni.push(self.posizioni[i]);
+                    f.normali.push(self.normali[i]);
+                    f.uv.push(self.uv[i]);
+                    f.uv1.push(self.uv1[i]);
+                    f.colori.push(self.colori[i]);
+                }
+                f.indici.push(posto[i]);
+            }
+        }
+        f
+    }
+
+    /// Per chi guarda da lontano: via i triangoli più sottili di `sottile` metri (cordoli, fianchi, ringhiere).
+    pub fn leggera(&self, sottile: f32) -> Forma {
+        self.scegli(|[a, b, c]| {
+            let doppia = (b - a).cross(c - a).length();
+            let lungo = a.distance(b).max(b.distance(c)).max(c.distance(a));
+            doppia > sottile * lungo
+        })
+    }
+
+    /// Divide un tassello in `n` x `n` riquadri di `lato` metri secondo il centro dei triangoli: quelli fuori dalla vista
+    /// non si disegnano. Ritorna (colonna, riga, forma) dei riquadri non vuoti.
+    pub fn riquadri(&self, n: usize, lato: f32) -> Vec<(usize, usize, Forma)> {
+        let cella = |v: f32| ((v / lato).floor().max(0.0) as usize).min(n - 1);
+        let mut chi: Vec<Vec<u32>> = vec![Vec::new(); n * n];
+        for t in self.indici.as_chunks::<3>().0 {
+            let m = t
+                .map(|i| Vec3::from(self.posizioni[i as usize]))
+                .iter()
+                .sum::<Vec3>()
+                / 3.0;
+            chi[cella(m.z) * n + cella(m.x)].extend_from_slice(t);
+        }
+        let mut posto = vec![u32::MAX; self.posizioni.len()];
+        let mut v = Vec::new();
+        for (k, ind) in chi.into_iter().enumerate().filter(|c| !c.1.is_empty()) {
+            let mut f = Forma::default();
+            for &i in &ind {
+                let q = i as usize;
+                if posto[q] == u32::MAX {
+                    posto[q] = f.posizioni.len() as u32;
+                    f.posizioni.push(self.posizioni[q]);
+                    f.normali.push(self.normali[q]);
+                    f.uv.push(self.uv[q]);
+                    f.uv1.push(self.uv1[q]);
+                    f.colori.push(self.colori[q]);
+                }
+                f.indici.push(posto[q]);
+            }
+            for &i in &ind {
+                posto[i as usize] = u32::MAX;
+            }
+            v.push((k % n, k / n, f));
+        }
+        v
+    }
+
     /// Controllo per le prove: niente numeri non validi, indici giusti, normali di lunghezza 1.
     pub fn controlla(&self) -> Result<(), String> {
         let n = self.posizioni.len();

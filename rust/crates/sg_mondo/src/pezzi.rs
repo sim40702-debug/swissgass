@@ -16,8 +16,9 @@ use sg_dati::formato::MASCHERA_LATO;
 use sg_forme::acque::{Acqua, RUSCELLO, ruscello};
 use sg_forme::forma::Forma;
 use sg_forme::strade::{self, Attorno};
-use sg_forme::terreno::{Maglia, maglia};
+use sg_forme::terreno::{Maglia, Prossimo, maglia, su_griglia};
 use sg_grafica::materiali::Materiali;
+use sg_grafica::regole::Regole;
 use std::collections::HashMap;
 
 /// Che cosa si costruisce per un tassello.
@@ -33,8 +34,40 @@ pub enum Genere {
     Ruscelli,
 }
 
-/// Fin dove arriva ogni livello del terreno (m) e con quale passo.
-pub const LIVELLI_TERRENO: [(f64, usize); 3] = [(600.0, 125), (1800.0, 50), (5000.0, 25)];
+/// Fin dove arriva ogni livello del terreno (m), con [`Regole::terreno`] = 1. I triangoli sono il costo maggiore su una
+/// grafica integrata: la maglia da 4 m sta solo dove la differenza si vede.
+/// 0 = passo 4 m, 1 = 10 m, 2 = 20 m (un tassello); poi i riquadri da 2 km: 3 = 40 m, 4 = 100 m, oltre 200 m.
+const FINE_TERRENO: [f64; 5] = [220.0, 1200.0, 2500.0, 6500.0, 14000.0];
+/// Celle per lato dei riquadri da 2 km.
+const CELLE_LONTANE: [usize; 3] = [50, 20, 10];
+/// Il tassello vicino è diviso in 5 x 5 blocchi da 100 m: quelli fuori dalla vista non si disegnano.
+const BLOCCHI: usize = 5;
+const LATO_BLOCCO: f64 = LATO_TASSELLO / BLOCCHI as f64;
+/// Fin dove strade e marciapiedi hanno cordoli, fianchi e lampioni interi.
+const FINE_STRADE: f64 = 200.0;
+
+/// Fin dove arriva il livello `l` del terreno con questa scala. Sotto le strade il passo non supera mai i 10 m.
+fn fine_terreno(l: usize, scala: f64) -> f64 {
+    FINE_TERRENO[l] * if l == 1 { scala.max(1.0) } else { scala }
+}
+
+/// Un blocco che si vede solo tra due distanze: al suo posto, più vicino o più lontano, ce n'è un altro.
+#[derive(Component, Clone, Copy, Debug)]
+pub struct ADistanza {
+    pub(crate) centro: DVec2,
+    pub(crate) mezzo: f64,
+    pub(crate) da: f64,
+    pub(crate) a: f64,
+}
+
+impl ADistanza {
+    pub(crate) fn si_vede(&self, x: f64, z: f64) -> bool {
+        let v = (DVec2::new(x, z) - self.centro).abs() - self.mezzo;
+        let d = v.max_element().max(0.0);
+        d >= self.da && d < self.a
+    }
+}
+
 const RIQUADRO: i32 = 4;
 /// Fin dove si fanno i ruscelli (m): lo shader li dissolve tra 180 e 260.
 pub const RUSCELLI: f64 = 280.0;
@@ -77,6 +110,7 @@ pub struct Pezzo {
     pub tinta: Tinta,
     pub tag: u32,
     pub ombra: bool,
+    pub distanza: Option<ADistanza>,
 }
 
 /// Risultato di un lavoro.
@@ -87,6 +121,9 @@ pub struct Fatto {
     pub marciapiedi: Vec<[DVec3; 3]>,
     pub lampioni: Vec<sg_forme::lampioni::Lampione>,
 }
+
+/// Livello di un pezzo fatto con altre distanze: non è quello che serve, qualunque sia.
+const RIFARE: u8 = 254;
 
 struct Posto {
     livello: u8,
@@ -110,6 +147,8 @@ pub struct Mondo {
     /// Le montagne oltre le regioni caricate sono al loro posto.
     pub orizzonte: bool,
     ultimo: Option<DVec3>,
+    /// [`Regole::terreno`] con cui sono fatti i pezzi.
+    scala: f64,
 }
 
 impl Mondo {
@@ -158,20 +197,85 @@ fn maglia_a_mesh(f: Maglia) -> Mesh {
     m
 }
 
-fn costruisci_terreno(mag: &Magazzino, id: IdTassello, livello: u8) -> Fatto {
+/// La maglia da 10 m di un tassello, con qualche nodo oltre il bordo: è la forma in cui si trasforma quella da 4 m.
+/// Dove passa una strada i nodi scendono quanto basta perché tra l'uno e l'altro il terreno non spunti dall'asfalto.
+struct Media {
+    quote: Vec<f32>,
+}
+
+impl Media {
+    const PASSO: f64 = 10.0;
+    const FUORI: i64 = 3;
+    const LATO: i64 = 50 + 2 * Self::FUORI + 1;
+
+    fn nuova(fine: &dyn Fn(f64, f64) -> f32, su_strada: &dyn Fn(f64, f64) -> bool) -> Self {
+        let nodo = |k: i64| (k - Self::FUORI) as f64 * Self::PASSO;
+        let i = |c: i64, r: i64| (r * Self::LATO + c) as usize;
+        let mut m = Self {
+            quote: (0..Self::LATO)
+                .flat_map(|r| (0..Self::LATO).map(move |c| (c, r)))
+                .map(|(c, r)| fine(nodo(c), nodo(r)))
+                .collect(),
+        };
+        let mut giu = vec![0.0f32; m.quote.len()];
+        for r in 0..Self::LATO - 1 {
+            for c in 0..Self::LATO - 1 {
+                let (x, z) = (nodo(c), nodo(r));
+                let mut troppo = 0.0f32;
+                for k in 0..16 {
+                    let (a, b) = (
+                        x + 1.25 + 2.5 * f64::from(k % 4),
+                        z + 1.25 + 2.5 * f64::from(k / 4),
+                    );
+                    if su_strada(a, b) {
+                        troppo = troppo.max(m.quota(a, b) - fine(a, b));
+                    }
+                }
+                if troppo > 0.0 {
+                    for q in [i(c, r), i(c + 1, r), i(c, r + 1), i(c + 1, r + 1)] {
+                        giu[q] = giu[q].max(troppo);
+                    }
+                }
+            }
+        }
+        for (q, g) in m.quote.iter_mut().zip(giu) {
+            *q -= g;
+        }
+        m
+    }
+
+    fn quota(&self, x: f64, z: f64) -> f32 {
+        let nodo = |x: f64, z: f64| {
+            let k =
+                |v: f64| ((v / Self::PASSO).round() as i64 + Self::FUORI).clamp(0, Self::LATO - 1);
+            self.quote[(k(z) * Self::LATO + k(x)) as usize]
+        };
+        su_griglia(&nodo, Self::PASSO, x, z)
+    }
+}
+
+fn costruisci_terreno(mag: &Magazzino, id: IdTassello, livello: u8, scala: f64) -> Fatto {
     let (ax, az) = id.angolo();
-    let (fine, celle) = LIVELLI_TERRENO[livello as usize];
     let maglie = mag.larga();
     let larga = |x: f64, z: f64| maglie.quota(ax + x, az + z);
-    let m = if livello >= 2 {
-        // bastano le quote larghe: il tassello non si apre nemmeno
-        maglia(
-            LATO_TASSELLO,
-            celle,
-            &larga,
-            Some((40.0, &larga)),
-            &|_, _| false,
-        )
+    let pezzo = |m: Maglia, l: usize, distanza| Pezzo {
+        forma: maglia_a_mesh(m),
+        tinta: Tinta::Terreno,
+        tag: fine_terreno(l, scala) as u32,
+        ombra: false,
+        distanza,
+    };
+    let mut pezzi = Vec::new();
+    if livello >= 2 {
+        // bastano le quote larghe: il tassello non si apre nemmeno. La griglia da 40 m parte dagli angoli dei riquadri da 2 km
+        let fase = [ax.rem_euclid(40.0), az.rem_euclid(40.0)];
+        let prossimo = Prossimo {
+            passo: 40.0,
+            fase,
+            quota: &larga,
+        };
+        let m = maglia(LATO_TASSELLO, 25, &larga, Some(prossimo), &|_, _| false);
+        pezzi.push(pezzo(m, 2, None));
     } else {
         let vic = mag.vicinato(id);
         let reg = mag.regione_di(id);
@@ -182,48 +286,113 @@ fn costruisci_terreno(mag: &Magazzino, id: IdTassello, livello: u8) -> Fatto {
             reg.as_ref()
                 .map_or(y, |r| y.min(r.rete.sotto_ponte(&ponti, x, z, y))) as f32
         };
-        let mut fori = vec![false; MASCHERA_LATO * MASCHERA_LATO];
-        if let Some(t) = vic.centro() {
-            for f in &t.dati.fori {
-                if let Some(q) = fori.get_mut(*f as usize) {
-                    *q = true;
+        let su_strada = |x: f64, z: f64| {
+            reg.as_ref().is_some_and(|r| {
+                r.rete
+                    .piu_vicina(ax + x, az + z, 14.0)
+                    .is_some_and(|(s, i, _, d)| {
+                        let l = r.regione.strade[s as usize].larghezza_in(i as usize);
+                        d < f64::from(l) / 2.0 + 1.5
+                    })
+            })
+        };
+        let media = Media::nuova(&fine_q, &su_strada);
+        let media_q = |x: f64, z: f64| media.quota(x, z);
+        if livello == 1 {
+            let prossimo = Prossimo {
+                passo: 20.0,
+                fase: [0.0; 2],
+                quota: &larga,
+            };
+            let m = maglia(LATO_TASSELLO, 50, &media_q, Some(prossimo), &|_, _| false);
+            pezzi.push(pezzo(m, 1, None));
+        } else {
+            let mut fori = vec![false; MASCHERA_LATO * MASCHERA_LATO];
+            if let Some(t) = vic.centro() {
+                for f in &t.dati.fori {
+                    if let Some(q) = fori.get_mut(*f as usize) {
+                        *q = true;
+                    }
+                }
+            }
+            let l = LATO_BLOCCO;
+            for k in 0..BLOCCHI * BLOCCHI {
+                let (bx, bz) = ((k % BLOCCHI) as f64 * l, (k / BLOCCHI) as f64 * l);
+                let sposta = |mut m: Maglia| {
+                    for p in &mut m.posizioni {
+                        p[0] += bx as f32;
+                        p[2] += bz as f32;
+                    }
+                    m
+                };
+                let foro = |x: f64, z: f64| {
+                    fori[((bz + z) / 4.0) as usize * MASCHERA_LATO + ((bx + x) / 4.0) as usize]
+                };
+                let bucato = (0..625)
+                    .any(|c| foro((c % 25) as f64 * 4.0 + 2.0, (c / 25) as f64 * 4.0 + 2.0));
+                // un imbocco di galleria resta aperto finché il tassello è fine
+                let cambio = if bucato {
+                    f64::MAX
+                } else {
+                    fine_terreno(0, scala)
+                };
+                let tra = |da, a| {
+                    Some(ADistanza {
+                        centro: DVec2::new(ax + bx + l / 2.0, az + bz + l / 2.0),
+                        mezzo: l / 2.0,
+                        da,
+                        a,
+                    })
+                };
+                let q0 = |x: f64, z: f64| fine_q(bx + x, bz + z);
+                let q1 = |x: f64, z: f64| media_q(bx + x, bz + z);
+                let q2 = |x: f64, z: f64| larga(bx + x, bz + z);
+                let verso = |passo, quota| {
+                    Some(Prossimo {
+                        passo,
+                        fase: [0.0; 2],
+                        quota,
+                    })
+                };
+                let m = maglia(l, 25, &q0, verso(10.0, &q1), &foro);
+                pezzi.push(pezzo(sposta(m), 0, tra(0.0, cambio)));
+                if !bucato {
+                    let m = maglia(l, 10, &q1, verso(20.0, &q2), &|_, _| false);
+                    pezzi.push(pezzo(sposta(m), 1, tra(cambio, f64::MAX)));
                 }
             }
         }
-        let foro = |x: f64, z: f64| {
-            livello == 0 && fori[(z / 4.0) as usize * MASCHERA_LATO + (x / 4.0) as usize]
-        };
-        if livello == 0 {
-            maglia(LATO_TASSELLO, celle, &fine_q, Some((10.0, &fine_q)), &foro)
-        } else {
-            maglia(LATO_TASSELLO, celle, &fine_q, Some((20.0, &larga)), &foro)
-        }
-    };
+    }
     Fatto {
-        pezzi: vec![Pezzo {
-            forma: maglia_a_mesh(m),
-            tinta: Tinta::Terreno,
-            tag: fine as u32,
-            ombra: false,
-        }],
+        pezzi,
         angolo: DVec3::new(ax, 0.0, az),
         marciapiedi: Vec::new(),
         lampioni: Vec::new(),
     }
 }
 
-fn costruisci_lontano(mag: &Magazzino, q: IdTassello) -> Fatto {
+fn costruisci_lontano(mag: &Magazzino, q: IdTassello, livello: u8, scala: f64) -> Fatto {
     let lato = LATO_TASSELLO * RIQUADRO as f64;
     let (ax, az) = (q.ix as f64 * lato, q.iz as f64 * lato);
     let maglie = mag.larga();
     let larga = |x: f64, z: f64| maglie.quota(ax + x, az + z);
-    let m = maglia(lato, 50, &larga, None, &|_, _| false);
+    let l = usize::from(livello).min(CELLE_LONTANE.len() - 1);
+    let prossimo = CELLE_LONTANE.get(l + 1).map(|c| Prossimo {
+        passo: lato / *c as f64,
+        fase: [0.0; 2],
+        quota: &larga,
+    });
+    let tag = FINE_TERRENO
+        .get(3 + l)
+        .map_or(0, |_| fine_terreno(3 + l, scala) as u32);
+    let m = maglia(lato, CELLE_LONTANE[l], &larga, prossimo, &|_, _| false);
     Fatto {
         pezzi: vec![Pezzo {
             forma: maglia_a_mesh(m),
             tinta: Tinta::Terreno,
-            tag: 0,
+            tag,
             ombra: false,
+            distanza: None,
         }],
         angolo: DVec3::new(ax, 0.0, az),
         marciapiedi: Vec::new(),
@@ -231,7 +400,7 @@ fn costruisci_lontano(mag: &Magazzino, q: IdTassello) -> Fatto {
     }
 }
 
-fn costruisci_strade(mag: &Magazzino, id: IdTassello) -> Fatto {
+fn costruisci_strade(mag: &Magazzino, id: IdTassello, livello: u8, scala: f64) -> Fatto {
     let (ax, az) = id.angolo();
     let mut fatto = Fatto {
         pezzi: Vec::new(),
@@ -249,14 +418,6 @@ fn costruisci_strade(mag: &Magazzino, id: IdTassello) -> Fatto {
         urbano: &|x, z| reg.regione.urbano.qui(x, z).0,
     };
     let s = strade::costruisci(&reg.rete, id, &att);
-    if !s.strada.vuota() {
-        fatto.pezzi.push(Pezzo {
-            forma: a_mesh(s.strada),
-            tinta: Tinta::Strada,
-            tag: 0,
-            ombra: false,
-        });
-    }
     let mut superfici = s.superfici;
     superfici.unisci(&sg_forme::piazze::piazze(&reg.rete, id, &|x, z| {
         vic.quota(x, z)
@@ -265,14 +426,53 @@ fn costruisci_strade(mag: &Magazzino, id: IdTassello) -> Fatto {
         vic.quota(x, z)
     }));
     let lampioni = sg_forme::lampioni::posti(&reg.rete, id, &att);
-    sg_forme::lampioni::forma(&lampioni, id, &mut superfici);
-    if !superfici.vuota() {
-        fatto.pezzi.push(Pezzo {
-            forma: a_mesh(superfici),
-            tinta: Tinta::Superficie,
-            tag: 0,
-            ombra: true,
-        });
+    // da lontano: niente cordoli e fianchi più sottili di un punto dello schermo, lampioni di poche facce
+    let leggere = [
+        (s.strada.leggera(0.1), Tinta::Strada),
+        (
+            {
+                let mut f = superfici.leggera(0.25);
+                sg_forme::lampioni::forma_semplice(&lampioni, id, &mut f);
+                f
+            },
+            Tinta::Superficie,
+        ),
+    ];
+    if livello == 0 {
+        sg_forme::lampioni::forma(&lampioni, id, &mut superfici);
+        let cambio = FINE_STRADE * scala;
+        let intere = [(s.strada, Tinta::Strada), (superfici, Tinta::Superficie)];
+        let tutte = intere
+            .into_iter()
+            .map(|f| (f, 0.0, cambio))
+            .chain(leggere.into_iter().map(|f| (f, cambio, f64::MAX)));
+        let l = LATO_BLOCCO;
+        for ((f, tinta), da, a) in tutte {
+            for (c, r, f) in f.riquadri(BLOCCHI, l as f32) {
+                fatto.pezzi.push(Pezzo {
+                    forma: a_mesh(f),
+                    tinta,
+                    tag: 0,
+                    ombra: da == 0.0 && matches!(tinta, Tinta::Superficie),
+                    distanza: Some(ADistanza {
+                        centro: DVec2::new(ax + (c as f64 + 0.5) * l, az + (r as f64 + 0.5) * l),
+                        mezzo: l / 2.0,
+                        da,
+                        a,
+                    }),
+                });
+            }
+        }
+    } else {
+        for (f, tinta) in leggere.into_iter().filter(|f| !f.0.vuota()) {
+            fatto.pezzi.push(Pezzo {
+                forma: a_mesh(f),
+                tinta,
+                tag: 0,
+                ombra: false,
+                distanza: None,
+            });
+        }
     }
     fatto.marciapiedi = s.marciapiedi;
     fatto.lampioni = lampioni;
@@ -327,6 +527,7 @@ fn costruisci_strade_lontane(mag: &Magazzino, id: IdTassello) -> Fatto {
             tinta: Tinta::Strada,
             tag: 0,
             ombra: false,
+            distanza: None,
         });
     }
     fatto
@@ -463,6 +664,7 @@ fn costruisci_ruscelli(mag: &Magazzino, id: IdTassello) -> Fatto {
             tinta: Tinta::Acqua,
             tag: 0,
             ombra: false,
+            distanza: None,
         });
     }
     Fatto {
@@ -475,33 +677,53 @@ fn costruisci_ruscelli(mag: &Magazzino, id: IdTassello) -> Fatto {
 
 /// I soli piani dei marciapiedi di un tassello, per le prove senza disegno.
 pub fn marciapiedi_di(mag: &Magazzino, id: IdTassello) -> Vec<[DVec3; 3]> {
-    costruisci_strade(mag, id).marciapiedi
+    costruisci_strade(mag, id, 1, 1.0).marciapiedi
 }
 
-fn costruisci(mag: &Magazzino, genere: Genere, id: IdTassello, livello: u8) -> Fatto {
+fn costruisci(mag: &Magazzino, genere: Genere, id: IdTassello, livello: u8, scala: f64) -> Fatto {
     match genere {
-        Genere::Terreno => costruisci_terreno(mag, id, livello),
-        Genere::TerrenoLontano => costruisci_lontano(mag, id),
-        Genere::Strade => costruisci_strade(mag, id),
+        Genere::Terreno => costruisci_terreno(mag, id, livello, scala),
+        Genere::TerrenoLontano => costruisci_lontano(mag, id, livello, scala),
+        Genere::Strade => costruisci_strade(mag, id, livello, scala),
         Genere::StradeLontane => costruisci_strade_lontane(mag, id),
         Genere::Ruscelli => costruisci_ruscelli(mag, id),
     }
 }
 
-/// Livello voluto per la distanza `d`, tenendo conto di quello che c'è già (per non cambiare avanti e indietro).
-fn livello_terreno(d: f64, attuale: Option<u8>) -> Option<u8> {
-    for (l, (fine, _)) in LIVELLI_TERRENO.iter().enumerate() {
-        // si prepara prima che serva: lì il livello fine ha ancora la forma di quello grossolano
-        let margine = if attuale == Some(l as u8) {
-            260.0
-        } else {
-            160.0
-        };
-        if d < fine + margine {
-            return Some(l as u8);
-        }
+/// Distanza (massimo tra le due direzioni) da un riquadro di 2 km.
+fn dal_riquadro(q: IdTassello, x: f64, z: f64) -> f64 {
+    let l = LATO_TASSELLO * RIQUADRO as f64;
+    let d = |v: f64, m: f64| (m - v).max(v - m - l).max(0.0);
+    d(x, q.ix as f64 * l).max(d(z, q.iz as f64 * l))
+}
+
+/// Il primo dei livelli `da..a` che arriva fin lì, tenendo conto di quello che c'è già (per non cambiare avanti e indietro).
+/// Si prepara prima che serva: lì il livello fine ha ancora la forma di quello grossolano.
+fn livello_a(
+    d: f64,
+    livelli: std::ops::Range<usize>,
+    attuale: Option<u8>,
+    scala: f64,
+) -> Option<u8> {
+    let da = livelli.start;
+    livelli
+        .map(|l| (l, (l - da) as u8))
+        .find(|(l, k)| {
+            let margine = if attuale == Some(*k) { 260.0 } else { 160.0 };
+            d < fine_terreno(*l, scala) + margine
+        })
+        .map(|l| l.1)
+}
+
+/// Livello di un tassello, o niente se lì basta il riquadro da 2 km. I sedici tasselli di un riquadro ci sono tutti o
+/// nessuno: così le due maglie non stanno mai una sull'altra.
+fn livello_terreno(id: IdTassello, x: f64, z: f64, attuale: Option<u8>, scala: f64) -> Option<u8> {
+    if let Some(l) = livello_a(distanza(id, x, z), 0..2, attuale, scala) {
+        return Some(l);
     }
-    None
+    let q = IdTassello::new(id.ix.div_euclid(RIQUADRO), id.iz.div_euclid(RIQUADRO));
+    let margine = if attuale.is_some() { 260.0 } else { 160.0 };
+    (dal_riquadro(q, x, z) < fine_terreno(2, scala) + margine).then_some(2)
 }
 
 /// Riquadri da 2 km che toccano un rettangolo.
@@ -530,7 +752,9 @@ fn elenca(
     o: DVec3,
 ) -> Vec<Voglia> {
     let mut v = Vec::new();
-    let massimo = LIVELLI_TERRENO[2].0 + 260.0;
+    let scala = mondo.scala;
+    // un tassello può servire anche se è in fondo al suo riquadro
+    let massimo = fine_terreno(2, scala) + 260.0 + LATO_TASSELLO * RIQUADRO as f64;
     let largo = massimo.max(raggi.strade_lontane);
     let centro = IdTassello::che_contiene(o.x, o.z);
     let n = (largo / LATO_TASSELLO).ceil() as i32;
@@ -540,13 +764,13 @@ fn elenca(
             if !mag.esiste(id) {
                 // oltre il bordo di un pacchetto ridotto c'è solo il terreno largo: senza questo pezzo il riquadro da 2 km
                 // che lo contiene si nasconderebbe lasciando un buco
-                let d = distanza(id, o.x, o.z);
-                if d < massimo && mag.solo_largo(id) {
+                let attuale = mondo.posti.get(&(Genere::Terreno, id)).map(|p| p.livello);
+                if mag.solo_largo(id) && livello_terreno(id, o.x, o.z, attuale, scala).is_some() {
                     v.push(Voglia {
                         genere: Genere::Terreno,
                         id,
                         livello: 2,
-                        urgenza: d,
+                        urgenza: distanza(id, o.x, o.z),
                     });
                 }
                 continue;
@@ -557,7 +781,7 @@ fn elenca(
             }
             let d = distanza(id, o.x, o.z);
             let attuale = |g| mondo.posti.get(&(g, id)).map(|p| p.livello);
-            if let Some(l) = livello_terreno(d, attuale(Genere::Terreno)) {
+            if let Some(l) = livello_terreno(id, o.x, o.z, attuale(Genere::Terreno), scala) {
                 v.push(Voglia {
                     genere: Genere::Terreno,
                     id,
@@ -593,17 +817,21 @@ fn elenca(
                 });
             }
             if d < raggi.strade + m {
+                let margine = if attuale(Genere::Strade) == Some(0) {
+                    250.0
+                } else {
+                    150.0
+                };
                 v.push(Voglia {
                     genere: Genere::Strade,
                     id,
-                    livello: 0,
+                    livello: u8::from(d >= FINE_STRADE * scala + margine),
                     urgenza: d * 0.8,
                 });
             }
         }
     }
     // riquadri da 2 km: tutto il resto delle regioni caricate, una volta sola dove si sovrappongono
-    let l = LATO_TASSELLO * RIQUADRO as f64;
     let vive = mag.regioni();
     let mut visti = std::collections::HashSet::new();
     let aree = vive.iter().map(|r| (r.regione.area, true));
@@ -615,12 +843,15 @@ fn elenca(
             {
                 continue;
             }
-            let d = |v: f64, m: f64| (m - v).max(v - m - l).max(0.0);
-            let dist = d(o.x, id.ix as f64 * l).max(d(o.z, id.iz as f64 * l));
+            let dist = dal_riquadro(id, o.x, o.z);
+            let attuale = mondo
+                .posti
+                .get(&(Genere::TerrenoLontano, id))
+                .map(|p| p.livello);
             v.push(Voglia {
                 genere: Genere::TerrenoLontano,
                 id,
-                livello: 0,
+                livello: livello_a(dist, 3..5, attuale, scala).unwrap_or(2),
                 urgenza: 900.0 + dist * 0.2,
             });
         }
@@ -644,12 +875,22 @@ pub(crate) fn aggiorna(
         ResMut<crate::luci::Lampioni>,
         Res<crate::orizzonte::Orizzonti>,
     ),
+    regole: Res<Regole>,
 ) {
     let _orologio = crate::Orologio::di("pezzi");
     let (Some(mag), Some(mat)) = (mag, mat) else {
         return;
     };
     let mondo = &mut *mondo;
+    let scala = f64::from(regole.terreno);
+    if mondo.scala != scala {
+        // qualità cambiata: si rifà tutto un po' alla volta, quello che c'è resta finché il nuovo non è pronto
+        mondo.scala = scala;
+        for p in mondo.posti.values_mut() {
+            p.livello = RIFARE;
+            p.lavoro = None;
+        }
+    }
     // 1. lavori finiti: si scambia il vecchio con il nuovo
     let mut finiti = Vec::new();
     let mut in_corso = 0;
@@ -685,6 +926,16 @@ pub(crate) fn aggiorna(
                 };
                 if !p.ombra {
                     e.insert(NotShadowCaster);
+                }
+                if let Some(d) = p.distanza {
+                    e.insert((
+                        d,
+                        if d.si_vede(occhio.0.x, occhio.0.z) {
+                            Visibility::Inherited
+                        } else {
+                            Visibility::Hidden
+                        },
+                    ));
                 }
                 if genere == Genere::TerrenoLontano {
                     // si accende al punto 4, se sotto non c'è già il terreno fine
@@ -737,7 +988,8 @@ pub(crate) fn aggiorna(
         in_corso += 1;
         mondo.mancanti -= 1;
         let (m, g, id, l) = (mag.clone(), v.genere, v.id, v.livello);
-        let lavoro = AsyncComputeTaskPool::get().spawn(async move { costruisci(&m, g, id, l) });
+        let lavoro =
+            AsyncComputeTaskPool::get().spawn(async move { costruisci(&m, g, id, l, scala) });
         let p = mondo.posti.entry((v.genere, v.id)).or_insert(Posto {
             livello: 255,
             entita: Vec::new(),
@@ -774,11 +1026,8 @@ pub(crate) fn aggiorna(
         if *g != Genere::TerrenoLontano {
             continue;
         }
-        let l = LATO_TASSELLO * RIQUADRO as f64;
-        let d = |v: f64, m: f64| (m - v).max(v - m - l);
         // lontano non c'è terreno fine: inutile contare i tasselli
-        let vicino = d(occhio.0.x, q.ix as f64 * l).max(d(occhio.0.z, q.iz as f64 * l))
-            < LIVELLI_TERRENO[2].0 + 300.0;
+        let vicino = dal_riquadro(*q, occhio.0.x, occhio.0.z) < fine_terreno(2, scala) + 300.0;
         let coperto = vicino
             && (0..RIQUADRO * RIQUADRO).all(|k| {
                 let id = IdTassello::new(
@@ -806,6 +1055,20 @@ pub(crate) fn aggiorna(
     mondo.ultimo = Some(occhio.0);
 }
 
+/// Tra i blocchi di livello diverso si vede quello giusto per la distanza.
+fn scambia_blocchi(
+    occhio: Res<PosizioneOcchio>,
+    mut blocchi: Query<(&ADistanza, &mut Visibility)>,
+) {
+    for (d, mut v) in &mut blocchi {
+        v.set_if_neq(if d.si_vede(occhio.0.x, occhio.0.z) {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        });
+    }
+}
+
 /// Quota di una maglia larga, riesportata per chi disegna l'orizzonte.
 pub fn quota_su(o: &sg_dati::formato::Orizzonte, x: f64, z: f64) -> f32 {
     su_maglia(o, x, z)
@@ -821,7 +1084,8 @@ impl Plugin for PezziPlugin {
             .add_message::<MarciapiediPronti>()
             .add_systems(
                 Update,
-                aggiorna
+                (aggiorna, scambia_blocchi)
+                    .chain()
                     .after(crate::regioni::SeguiRegioni)
                     .before(SeguiOcchio),
             );

@@ -233,7 +233,7 @@ pub fn gira(
     mag: Res<Magazzino>,
     mut inq: ResMut<Inquadratura>,
     mondo: Res<Mondo>,
-    (mappe, acque, veicolo, case, arredo, verde, conti): (
+    (mappe, acque, veicolo, case, arredo, verde, conti, diagnosi): (
         Res<MappeVive>,
         Res<sg_mondo::acque::Acque>,
         Res<crate::veicolo::VeicoloPronto>,
@@ -241,6 +241,7 @@ pub fn gira(
         Res<sg_mondo::arredo::ArredoVivo>,
         Res<sg_mondo::verde::VerdeVivo>,
         Res<sg_grafica::verde::ContiVerde>,
+        Res<bevy::diagnostic::DiagnosticsStore>,
     ),
     (mut tmp, occhi): (
         Query<(&mut Temporale, &mut Camera)>,
@@ -516,6 +517,10 @@ pub fn gira(
             }
         }
         r.in_corso = true;
+        // con `SG_PASSATE`: vertici e triangoli davvero elaborati dalla scheda, passata per passata
+        if std::env::var("SG_PASSATE").is_ok() {
+            crate::diagnosi::scrivi_passate(&s.id, &diagnosi);
+        }
         if std::env::var("SG_CONTI").is_ok()
             && let Ok(c) = conti.0.lock()
         {
