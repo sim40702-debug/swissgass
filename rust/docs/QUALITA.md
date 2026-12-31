@@ -15,7 +15,7 @@ Una voce è chiusa (**sì**) solo con una prova accanto. **aperta** = manca la p
 | Guidando niente oggetti che appaiono, sfarfallii, fessure | **sì**, con riserva | 60 fotogrammi di fila su strada (`film_continuo`) e `film_salita` guardati uno per uno: niente che appare di colpo, niente scie. Lo sfarfallio fine va guardato in gioco, a velocità vera, sul portatile |
 | Ogni profilo è coerente, Bassa mai rotta, il lago in Bassa non è nero | **sì** | Fotografati i cinque profili di giorno sul lago e di notte alle vetrine (ottavo giro): stesso mondo; in Bassa mancano gli interni dei negozi e il lago è blu, non nero |
 | Nessun crash, blocco o memoria che cresce | **sì** (senza scheda video) / aperta | `mondo_intero`, 9 km: memoria massima 1,30 GB, processore per fotogramma mediana 1,2 ms, massimo 14,7 ms; il benchmark in finestra su GitHub arriva in fondo. Un'ora di gioco vero serve sul portatile |
-| Obiettivi di velocità e memoria | non misurato | Serve l'HP dell'utente. Sul Mac virtuale di GitHub (3 processori, scheda video simulata, non fa testo): 15 FPS, memoria 1,2 GB, 59 s al primo avvio. Da sapere: in Media e Ultra portatile la mappa delle ombre chiesta a 1536 viene portata a 2048 |
+| Obiettivi di velocità e memoria | **no** sulla 0.19.0; 0.19.1 da misurare | HP dell'utente (Intel Graphics, 1920x1200), 0.19.0, 31 dicembre 2026: Ultra portatile 13-18 FPS, Bassa 21, memoria 4,4 GB, scheda 1,3 GB. Risoluzione ed effetti contavano poco: troppi triangoli. Vedi "Misure sull'HP" |
 | Eseguibile con benchmark, coppie di immagini, riassunto | **sì** | Versione pubblicata 0.19.0 installata e avviata su un Windows e un Mac di GitHub (`rust-installa.yml`). Mac: si guida, benchmark finito. Windows senza scheda video: arriva alla schermata di caricamento in 90 s, oltre non si è atteso. Coppie consegnate |
 
 **Grafica promossa il 29 dicembre 2026** dal giudizio esterno (sesto giro). Riserve: il braccio del lampione corretto non è stato rivisto in
@@ -59,7 +59,7 @@ foto; il giudizio non riguarda velocità e stabilità, che si misurano solo sul 
 | Audio senza clic, volumi separati | aperta | Provato nei numeri (`docs/AUDIO.md`); da ascoltare |
 | Senza internet, disco pieno, file rovinato: lo dice e continua | **sì** (simulato) | Prove a livello di gioco: senza rete, disco pieno, regione arrivata rovinata, dati installati rovinati |
 | Un'ora senza crash o memoria che cresce | **sì** (senza scheda video) / aperta | 141 minuti di gioco simulati di fila, memoria stabile; con la grafica vera serve il portatile |
-| Obiettivi di velocità misurati | non misurato | |
+| Obiettivi di velocità misurati | **no** | Misurati sull'HP con la 0.19.0: non raggiunti. Con la 0.19.1 si rimisura |
 | `PARITA.md` senza voci in sospeso | **sì** | 275 fatte, 7 escluse con il motivo |
 
 ## Difetti noti (30 dicembre 2026)
@@ -69,3 +69,31 @@ foto; il giudizio non riguarda velocità e stabilità, che si misurano solo sul 
 | Strada bagnata di notte | Riflessi delle vetrine deboli: corretto un errore che li scuriva, a occhio cambia poco | 1 |
 | -37370 2466 (Italia) | Una casa dei dati copre un ponte: ci si sbatte | 1 |
 | Regione di Locarno: -3151 -5767, -6151 -1071, 4516 2996 | Gradino di mezzo metro all'imbocco di un ponte, come nella 0.18.0 | 1 |
+
+## Misure sull'HP
+
+HP EliteBook 660 G11, benchmark dell'utente con la 0.19.0 (31 dicembre 2026), Ultra portatile a 1920x1200:
+
+| Dove | FPS | Scheda | di cui colore / profondità / ombre |
+|---|---|---|---|
+| Lungolago, 60 % | 14,3 | 61,5 ms | 24,4 / 18,8 / 14,5 |
+| Lungolago, 100 % | 13,0 | 68,3 ms | 29,8 / 19,2 / 15,1 |
+| Piazza Grande, 55 % | 18,0 | 48,9 ms | 18,3 / 13,7 / 13,3 |
+| Giro, giorno (Bassa) | 21,1 | 33,5 ms | 9,0 / 10,9 / 7,5 |
+
+Triangoli mandati alla scheda negli stessi posti, senza il verde (`SG_CONTI=1`, foto `hp_lago` e `hp_piazza`):
+
+| | 0.19.0 | 0.19.1 |
+|---|---|---|
+| Lungolago, vista | 3 830 000 | 940 000 |
+| Piazza Grande, vista | 3 970 000 | 1 000 000 |
+| Lungolago, tre ombre | 1 390 000 | 440 000 |
+| Piazza Grande, tre ombre | 2 730 000 | 1 020 000 |
+
+Che cosa è cambiato: terreno a cinque passi (4 m solo entro 180 m) e a blocchi da 100 m; monti fuori dalle regioni più radi con la
+distanza; strade e marciapiedi a blocchi, con una versione leggera oltre 150 m; case pronte in anticipo non più disegnate prima del
+tempo; moto con il modello medio (35 000 triangoli) quando si guida in Bassa, Media e Ultra portatile, e per le ombre in tutti i
+profili; vertici uguali uniti. Nessun effetto tolto. **Gli FPS della 0.19.1 non sono misurati**: qui non c'è una scheda video.
+
+Memoria: il gioco ne usa davvero 750 MB al massimo (contati uno a uno); il resto era memoria liberata e non restituita, più quella
+della scheda. Ora `mimalloc` e blocchi piccoli per la grafica: su questa macchina il processo passa da 3,7 a 2,9 GB, disegnatore software compreso.

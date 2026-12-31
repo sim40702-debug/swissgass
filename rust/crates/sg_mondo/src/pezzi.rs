@@ -37,14 +37,14 @@ pub enum Genere {
 /// Fin dove arriva ogni livello del terreno (m), con [`Regole::terreno`] = 1. I triangoli sono il costo maggiore su una
 /// grafica integrata: la maglia da 4 m sta solo dove la differenza si vede.
 /// 0 = passo 4 m, 1 = 10 m, 2 = 20 m (un tassello); poi i riquadri da 2 km: 3 = 40 m, 4 = 100 m, oltre 200 m.
-const FINE_TERRENO: [f64; 5] = [220.0, 1200.0, 2500.0, 6500.0, 14000.0];
+const FINE_TERRENO: [f64; 5] = [180.0, 1200.0, 2500.0, 6500.0, 14000.0];
 /// Celle per lato dei riquadri da 2 km.
 const CELLE_LONTANE: [usize; 3] = [50, 20, 10];
 /// Il tassello vicino è diviso in 5 x 5 blocchi da 100 m: quelli fuori dalla vista non si disegnano.
 const BLOCCHI: usize = 5;
 const LATO_BLOCCO: f64 = LATO_TASSELLO / BLOCCHI as f64;
 /// Fin dove strade e marciapiedi hanno cordoli, fianchi e lampioni interi.
-const FINE_STRADE: f64 = 200.0;
+const FINE_STRADE: f64 = 150.0;
 
 /// Fin dove arriva il livello `l` del terreno con questa scala. Sotto le strade il passo non supera mai i 10 m.
 fn fine_terreno(l: usize, scala: f64) -> f64 {

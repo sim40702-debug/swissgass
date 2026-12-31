@@ -58,6 +58,11 @@ pub struct Esito {
     /// Fotogrammi oltre 50 ms.
     pub blocchi: usize,
     pub scheda_ms: f32,
+    /// Processore: il gioco, e la preparazione del disegno.
+    pub gioco_ms: f32,
+    pub disegno_ms: f32,
+    /// I sistemi con il fotogramma più lento.
+    pub lenti: Vec<(String, f32)>,
     pub passaggi: Vec<(String, f32)>,
     pub memoria_mb: f32,
     pub fotogrammi: usize,
@@ -231,7 +236,7 @@ fn gira(
     compila: Res<InCompilazione>,
     mut amb: ResMut<Ambiente>,
     (mut vista, mut inq): (ResMut<Vista>, ResMut<Inquadratura>),
-    d: Res<DiagnosticsStore>,
+    (d, cpu): (Res<DiagnosticsStore>, Res<crate::diagnosi::Processore>),
     (scheda, dispositivo): (Option<Res<RenderAdapterInfo>>, Option<Res<RenderDevice>>),
     finestre: Query<&Window>,
     mut esci: MessageWriter<AppExit>,
@@ -304,6 +309,7 @@ fn gira(
         }
         c.tempo = -1.5;
         c.tempi.clear();
+        sg_mondo::peggiori();
     } else if c.tempo < 0.0 {
         // si parte a contare quando il mondo c'è e i programmi della scheda sono pronti
         let pronto = mondo.pronto() && case.pronte() && compila.quanti() == 0;
@@ -315,6 +321,9 @@ fn gira(
         } else {
             -1.5
         };
+        if c.tempo >= 0.0 {
+            sg_mondo::peggiori();
+        }
         if pronto && c.avvio.is_none() {
             c.avvio = Some(tempo.elapsed_secs());
         }
@@ -327,7 +336,7 @@ fn gira(
                 .as_ref()
                 .is_some_and(PilotaAutomatico::finito);
         if c.tempo >= p.secondi || arrivato {
-            c.esiti.push(esito(&p, &mut c.tempi, &d));
+            c.esiti.push(esito(&p, &mut c.tempi, &d, cpu.ms()));
             c.quale += 1;
             c.tempo = f32::NEG_INFINITY;
         }
@@ -335,7 +344,7 @@ fn gira(
     b.corso = Some(c);
 }
 
-fn esito(p: &Passo, tempi: &mut [f32], d: &DiagnosticsStore) -> Esito {
+fn esito(p: &Passo, tempi: &mut [f32], d: &DiagnosticsStore, cpu: (f32, f32)) -> Esito {
     let media = tempi.iter().sum::<f32>() / tempi.len().max(1) as f32;
     let pass = passaggi(d);
     Esito {
@@ -347,6 +356,13 @@ fn esito(p: &Passo, tempi: &mut [f32], d: &DiagnosticsStore) -> Esito {
         peggiore_ms: percentile(tempi, 1.0),
         blocchi: tempi.iter().filter(|t| **t > 50.0).count(),
         scheda_ms: pass.iter().map(|p| p.1).sum(),
+        gioco_ms: cpu.0,
+        disegno_ms: cpu.1,
+        lenti: sg_mondo::peggiori()
+            .into_iter()
+            .take(5)
+            .map(|(n, ms)| (n.to_string(), ms))
+            .collect(),
         passaggi: pass,
         memoria_mb: memoria().unwrap_or(0.0),
         fotogrammi: tempi.len(),
@@ -409,7 +425,7 @@ fn in_testo(r: &Rapporto) -> String {
     for e in &r.esiti {
         let _ = writeln!(
             s,
-            "\n{} [{}]\n  {:.1} FPS   media {:.1} ms   99° {:.1} ms   peggiore {:.1} ms   oltre 50 ms: {}   scheda {:.1} ms   memoria {:.0} MB",
+            "\n{} [{}]\n  {:.1} FPS   media {:.1} ms   99° {:.1} ms   peggiore {:.1} ms   oltre 50 ms: {}   scheda {:.1} ms   processore {:.1} + {:.1} ms   memoria {:.0} MB",
             e.nome,
             e.profilo,
             e.fps,
@@ -418,8 +434,22 @@ fn in_testo(r: &Rapporto) -> String {
             e.peggiore_ms,
             e.blocchi,
             e.scheda_ms,
+            e.gioco_ms,
+            e.disegno_ms,
             e.memoria_mb
         );
+        if !e.lenti.is_empty() {
+            let v: Vec<String> = e
+                .lenti
+                .iter()
+                .map(|(n, ms)| format!("{n} {ms:.0}"))
+                .collect();
+            let _ = writeln!(
+                s,
+                "    sistemi col fotogramma più lento (ms): {}",
+                v.join(", ")
+            );
+        }
         for (n, ms) in &e.passaggi {
             let _ = writeln!(s, "    {ms:6.2} ms  {n}");
         }

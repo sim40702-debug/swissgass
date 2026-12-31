@@ -32,18 +32,49 @@ pub fn processore_ms() -> f64 {
 
 /// Con la variabile `SG_LENTI=ms` scrive i sistemi che in un fotogramma usano più processore. Si tiene vivo fino alla fine
 /// del sistema.
-pub struct Orologio(Option<(&'static str, f64, f64)>);
+pub struct Orologio(
+    Option<(&'static str, f64, f64)>,
+    &'static str,
+    std::time::Instant,
+);
+
+/// Il fotogramma peggiore di ogni sistema dall'ultima volta che si è chiesto (ms): lo scrive il benchmark.
+static PEGGIORI: std::sync::Mutex<std::collections::BTreeMap<&'static str, f32>> =
+    std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+/// Prende i peggiori, dal più lento, e ricomincia da capo.
+pub fn peggiori() -> Vec<(&'static str, f32)> {
+    let m = std::mem::take(
+        &mut *PEGGIORI
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner),
+    );
+    let mut v: Vec<_> = m.into_iter().collect();
+    v.sort_by(|a, b| b.1.total_cmp(&a.1));
+    v
+}
 
 impl Orologio {
     pub fn di(nome: &'static str) -> Self {
         static SOGLIA: std::sync::LazyLock<Option<f64>> =
             std::sync::LazyLock::new(|| std::env::var("SG_LENTI").ok()?.parse().ok());
-        Self(SOGLIA.map(|s| (nome, processore_ms(), s)))
+        Self(
+            SOGLIA.map(|s| (nome, processore_ms(), s)),
+            nome,
+            std::time::Instant::now(),
+        )
     }
 }
 
 impl Drop for Orologio {
     fn drop(&mut self) {
+        let ms = self.2.elapsed().as_secs_f32() * 1000.0;
+        if ms > 0.5
+            && let Ok(mut m) = PEGGIORI.lock()
+        {
+            let q = m.entry(self.1).or_default();
+            *q = q.max(ms);
+        }
         if let Some((nome, t, soglia)) = &self.0 {
             let ms = processore_ms() - t;
             if ms > *soglia {

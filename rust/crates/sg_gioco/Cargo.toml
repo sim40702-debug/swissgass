@@ -29,6 +29,7 @@ arboard.workspace = true
 ureq.workspace = true
 bevy = { workspace = true, features = ["bevy_winit", "x11", "wayland", "bevy_window", "bevy_gltf", "bevy_world_serialization",
   "reflect_auto_register", "debug", "bevy_ui", "bevy_ui_render", "bevy_text", "bevy_gilrs", "bevy_state", "default_font"] }
+mimalloc = { version = "3.7.3", default-features = false }
 
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"

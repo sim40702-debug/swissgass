@@ -35,3 +35,5 @@ Una riga di motivo per ogni scelta che un altro potrebbe voler cambiare. "Misura
 
   **L'utente ha detto sì il 29 dicembre 2026**: la regola di Locarno vale in tutto il Ticino (`APPOGGIO_PRECISO_OVUNQUE` in
   `sg_gioco/src/guida.rs`). A Locarno non cambia niente.
+
+**31 dicembre 2026.** Terreno a blocchi e a cinque passi, invece di una maglia semplificata: il passaggio dolce tra i livelli resta esatto e le strade non affondano. L'"occlusion culling" di Bevy, provato, toglie solo il 4 % dei vertici sul lungolago: non usato.

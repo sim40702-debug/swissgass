@@ -42,6 +42,28 @@ fn raccogli(tempo: Res<Time<Real>>, mut t: ResMut<Tempi>) {
     }
 }
 
+/// Quanto lavora il processore in ogni fotogramma: il gioco, e la preparazione del disegno (che va in parallelo).
+#[derive(Resource, Clone, Default)]
+pub struct Processore(std::sync::Arc<[std::sync::atomic::AtomicU32; 2]>);
+
+#[derive(Resource, Default)]
+struct Partenza(Option<std::time::Instant>);
+
+impl Processore {
+    /// (gioco, disegno) in ms, ammorbiditi.
+    pub fn ms(&self) -> (f32, f32) {
+        let v = |i: usize| f32::from_bits(self.0[i].load(std::sync::atomic::Ordering::Relaxed));
+        (v(0), v(1))
+    }
+    fn segna(&self, i: usize, da: Option<std::time::Instant>) {
+        let Some(da) = da else { return };
+        let ms = da.elapsed().as_secs_f32() * 1000.0;
+        let o = std::sync::atomic::Ordering::Relaxed;
+        let prima = f32::from_bits(self.0[i].load(o));
+        self.0[i].store((prima + (ms - prima) * 0.05).to_bits(), o);
+    }
+}
+
 /// Memoria del processo in MB, letta dal sistema; `None` dove non si sa.
 #[allow(unsafe_code)]
 pub fn memoria() -> Option<f32> {
@@ -272,7 +294,30 @@ impl Plugin for DiagnosiPlugin {
         if std::env::var("SG_CONTI").is_err() {
             app.add_plugins(RenderDiagnosticsPlugin);
         }
-        app.init_resource::<Tempi>()
+        let p = Processore::default();
+        if let Some(r) = app.get_sub_app_mut(bevy::render::RenderApp) {
+            use bevy::render::{Render, RenderSystems};
+            r.insert_resource(p.clone())
+                .init_resource::<Partenza>()
+                .add_systems(
+                    Render,
+                    (
+                        (|mut t: ResMut<Partenza>| t.0 = Some(std::time::Instant::now()))
+                            .before(RenderSystems::ExtractCommands),
+                        // fin qui prepara; poi consegna alla scheda, e lì può anche aspettarla
+                        (|t: Res<Partenza>, p: Res<Processore>| p.segna(1, t.0))
+                            .after(RenderSystems::Prepare)
+                            .before(RenderSystems::Render),
+                    ),
+                );
+        }
+        app.insert_resource(p)
+            .init_resource::<Partenza>()
+            .add_systems(First, |mut t: ResMut<Partenza>| {
+                t.0 = Some(std::time::Instant::now());
+            })
+            .add_systems(Last, |t: Res<Partenza>, p: Res<Processore>| p.segna(0, t.0))
+            .init_resource::<Tempi>()
             .init_resource::<Aperto>()
             .init_resource::<sg_ui::Digitando>()
             .add_systems(Startup, crea)

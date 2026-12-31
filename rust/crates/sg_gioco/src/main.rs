@@ -22,6 +22,11 @@ use sg_dati::impostazioni::{Effetto, Impostazioni, Profilo};
 use sg_gioco::{app, benchmark::Tipo, scatti::Opzioni};
 use std::path::PathBuf;
 
+/// Il mondo si costruisce e si libera di continuo, in tanti fili: quello di serie di Windows e di Linux si tiene la memoria
+/// liberata (più di un gigabyte dopo pochi minuti), questo la restituisce ed è più svelto.
+#[global_allocator]
+static MEMORIA: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 fn main() -> anyhow::Result<()> {
     let arg: Vec<String> = std::env::args().skip(1).collect();
     let dopo = |nome: &str| {

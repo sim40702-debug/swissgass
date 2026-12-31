@@ -38,6 +38,16 @@ pub(crate) fn base(finestra: Option<Window>) -> PluginGroupBuilder {
                 ..default()
             },
         })
+        .set(bevy::render::RenderPlugin {
+            render_creation: bevy::render::settings::RenderCreation::Automatic(Box::new(
+                bevy::render::settings::WgpuSettings {
+                    // blocchi piccoli: su una grafica integrata la memoria della scheda è quella del computer
+                    memory_hints: bevy::render::settings::MemoryHints::MemoryUsage,
+                    ..default()
+                },
+            )),
+            ..default()
+        })
         .set(WindowPlugin {
             primary_window: finestra,
             exit_condition: if senza {

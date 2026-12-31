@@ -3389,6 +3389,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981"
 
 [[package]]
+name = "libmimalloc-sys"
+version = "3.7.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0c332fe7553efa50a4235f786c4d1c4f84c7d22ad125e0d5eeaaaf2bea28bbd2"
+dependencies = [
+ "cc",
+ "rustversion",
+]
+
+[[package]]
 name = "libredox"
 version = "0.1.25"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3515,6 +3525,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6b0ca1155a9ecc25aa12e8313a119f32edf0255fea2f44839c4ac0a12b2ac157"
 dependencies = [
  "libc",
+]
+
+[[package]]
+name = "mimalloc"
+version = "3.7.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e946aba5f3f43cc5637f603fb533f7506a17908d3a0a23a9c034892fb6602217"
+dependencies = [
+ "libmimalloc-sys",
+ "rustversion",
 ]
 
 [[package]]
@@ -4763,7 +4783,7 @@ dependencies = [
 
 [[package]]
 name = "sg_audio"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "cpal",
  "rtrb",
@@ -4774,7 +4794,7 @@ dependencies = [
 
 [[package]]
 name = "sg_converti"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "anyhow",
  "image",
@@ -4787,7 +4807,7 @@ dependencies = [
 
 [[package]]
 name = "sg_dati"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "bitcode",
  "fs4",
@@ -4802,7 +4822,7 @@ dependencies = [
 
 [[package]]
 name = "sg_fisica"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "libm",
  "serde",
@@ -4813,7 +4833,7 @@ dependencies = [
 
 [[package]]
 name = "sg_forme"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "glam 0.33.12",
  "sg_dati",
@@ -4821,13 +4841,14 @@ dependencies = [
 
 [[package]]
 name = "sg_gioco"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "anyhow",
  "arboard",
  "bevy",
  "big_space",
  "glam 0.33.12",
+ "mimalloc",
  "serde",
  "serde_json",
  "sg_audio",
@@ -4844,7 +4865,7 @@ dependencies = [
 
 [[package]]
 name = "sg_grafica"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "ab_glyph",
  "bevy",
@@ -4858,7 +4879,7 @@ dependencies = [
 
 [[package]]
 name = "sg_materiali"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "anyhow",
  "image",
@@ -4870,7 +4891,7 @@ dependencies = [
 
 [[package]]
 name = "sg_mondo"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "bevy",
  "big_space",
@@ -4884,7 +4905,7 @@ dependencies = [
 
 [[package]]
 name = "sg_natura"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "anyhow",
  "glam 0.33.12",
@@ -4897,7 +4918,7 @@ dependencies = [
 
 [[package]]
 name = "sg_prove"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "anyhow",
  "image",
@@ -4905,7 +4926,7 @@ dependencies = [
 
 [[package]]
 name = "sg_ui"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "ab_glyph",
  "bevy",
@@ -4921,7 +4942,7 @@ dependencies = [
 
 [[package]]
 name = "sg_vita"
-version = "0.19.0"
+version = "0.19.1"
 dependencies = [
  "glam 0.33.12",
  "sg_dati",
